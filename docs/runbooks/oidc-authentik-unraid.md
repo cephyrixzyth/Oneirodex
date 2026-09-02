@@ -40,7 +40,7 @@ Replace hostnames below with yours. Paths must match **exactly**.
 
 1. **Applications → Applications → Create**.
 2. **Name:** `Oneirodex`
-3. **Slug:** `oneirodex` (this becomes part of the issuer URL; older labs used `gametheca`)
+3. **Slug:** `oneirodex` (this becomes part of the issuer URL; older labs used `oneirodex`)
 4. **Provider:** the provider you just created
 5. **Launch URL (optional):** `https://games.example.com`
 
@@ -57,9 +57,9 @@ https://auth.example.com/application/o/oneirodex/
 ## 3. Groups → Oneirodex roles (optional but recommended)
 
 1. Authentik → **Directory → Groups** → create:
-   - `gametheca-admin`
-   - `gametheca-librarian`
-   - `gametheca-child`
+   - `oneirodex-admin`
+   - `oneirodex-librarian`
+   - `oneirodex-child`
 2. Add users to the right groups.
 3. Ensure the OAuth provider includes the **groups** claim (Authentik property mapping / scope for groups on that provider). Oneirodex reads `OIDC_ROLE_CLAIM=groups` by default.
 
@@ -67,9 +67,9 @@ Default role map in Oneirodex:
 
 ```json
 {
-  "gametheca-admin": "admin",
-  "gametheca-librarian": "librarian",
-  "gametheca-child": "child",
+  "oneirodex-admin": "admin",
+  "oneirodex-librarian": "librarian",
+  "oneirodex-child": "child",
   "admin": "admin",
   "librarian": "librarian",
   "child": "child"
@@ -90,9 +90,9 @@ OIDC_ISSUER_URL=https://auth.example.com/application/o/oneirodex/
 OIDC_CLIENT_ID=<paste Client ID>
 OIDC_CLIENT_SECRET=<paste Client Secret>
 OIDC_REDIRECT_URI=https://games.example.com/login/oidc/callback
-OIDC_SCOPES=openid email profile
+OIDC_SCOPES=openid email profile groups
 OIDC_ROLE_CLAIM=groups
-OIDC_ROLE_MAP={"admin":"admin","gametheca-admin":"admin","librarian":"librarian","gametheca-librarian":"librarian","child":"child","gametheca-child":"child"}
+OIDC_ROLE_MAP={"admin":"admin","oneirodex-admin":"admin","oneirodex-admin":"admin","librarian":"librarian","oneirodex-librarian":"librarian","oneirodex-librarian":"librarian","child":"child","oneirodex-child":"child","oneirodex-child":"child"}
 OIDC_DISPLAY_NAME=Sign in with SSO
 
 # Critical behind Unraid reverse proxy (Swag / NPM / Traefik)
@@ -139,7 +139,7 @@ Both must be on:
 3. Click it → Authentik login page (HTTPS on `auth.example.com`).
 4. After Authentik login → back to `https://games.example.com/login/oidc/callback` (not `http://IP:5006`).
 5. You land on Discover; refresh keeps the session.
-6. If the user is in `gametheca-admin`, their Oneirodex role should be `admin`.
+6. If the user is in `oneirodex-admin`, their Oneirodex role should be `admin`.
 
 ### Common Unraid failures
 
@@ -157,7 +157,7 @@ Both must be on:
 
 - [ ] Authentik installed + HTTPS on Unraid  
 - [ ] OAuth2 provider + Application (`slug` = issuer path)  
-- [ ] Redirect URI = `https://<gametheca>/login/oidc/callback`  
+- [ ] Redirect URI = `https://<oneirodex>/login/oidc/callback`  
 - [ ] Groups + groups claim (optional)  
 - [ ] Oneirodex Docker: `OIDC_*` + `TRUSTED_PROXIES=1` + secure cookies  
 - [ ] Restart Oneirodex  
@@ -170,7 +170,7 @@ Both must be on:
 
 Use this when Authentik is reachable only on the LAN, e.g. `http://192.0.2.10:9000`.
 
-example-nas (this checkout): Dockerman `authentik` + `authentik-worker` (`ghcr.io/goauthentik/server`, network `authentik-net`, ports **9000** / **9443**). Application slug **`oneirodex`**, confidential client id **`oneirodex`**. Groups `gametheca-admin` / `gametheca-librarian` / `gametheca-child` map to product roles via the default `OIDC_ROLE_MAP`. Redirect must be exactly `http://192.0.2.10:5006/login/oidc/callback`.
+example-nas (this checkout): Dockerman `authentik` + `authentik-worker` (`ghcr.io/goauthentik/server`, network `authentik-net`, ports **9000** / **9443**). Application slug **`oneirodex`**, confidential client id **`oneirodex`**. Groups `oneirodex-admin` / `oneirodex-librarian` / `oneirodex-child` (and `oneirodex-*` aliases) map to product roles via the default `OIDC_ROLE_MAP`. Redirect must be exactly `http://192.0.2.10:5006/login/oidc/callback`.
 
 ```env
 OIDC_ENABLED=true
@@ -184,7 +184,7 @@ SESSION_COOKIE_SECURE=false
 REMEMBER_COOKIE_SECURE=false
 ```
 
-In Authentik, register the **same** redirect URI (HTTP is fine for lab only). Create a local Oneirodex admin first — SSO stays optional until **both** `OIDC_ENABLED=true` **and** `global_settings.oidc_enabled` (Admin → Integrations → OIDC / SSO) are on. Put `akadmin` (or household users) in `gametheca-admin` if the first SSO login should be an admin.
+In Authentik, register the **same** redirect URI (HTTP is fine for lab only). Create a local Oneirodex admin first — SSO stays optional until **both** `OIDC_ENABLED=true` **and** `global_settings.oidc_enabled` (Admin → Integrations → OIDC / SSO) are on. Put `akadmin` (or household users) in `oneirodex-admin` if the first SSO login should be an admin.
 
 When you later put HTTPS in front, flip cookies to `true`, set `TRUSTED_PROXIES=1`, and update issuer/redirect to HTTPS URLs.
 
