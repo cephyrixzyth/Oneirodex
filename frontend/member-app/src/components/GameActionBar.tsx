@@ -6,6 +6,7 @@ import { queueClientCommand, fetchCompanionQueue } from '../api/clientCommands'
 import { honestyApiErrorMessage } from '../utils/playHonesty'
 import { isThinSeat } from '../utils/seatMode'
 import { showToast } from '../utils/toast'
+import './GameActionBar.css'
 
 /**
  * @param {'full' | 'compact'} [variant='full']
@@ -42,6 +43,8 @@ export function GameActionBar({
   )
   const [queueGame, setQueueGame] = useState('')
   const [queueText, setQueueText] = useState('')
+  const [queueOpen, setQueueOpen] = useState(false)
+  const queuePanelId = `od-companion-queue-${gameUuid || 'current'}`
   const [assistPack, setAssistPack] = useState(assistPackProp === undefined ? null : assistPackProp)
   const [remotePlay, setRemotePlay] = useState(remotePlayProp === undefined ? null : remotePlayProp)
   const updatesUrl = updateHref || `/game_details/${gameUuid}#updates`
@@ -122,6 +125,42 @@ export function GameActionBar({
     : lifecycleState === 'not_downloaded'
       ? 'Nothing local to uninstall yet'
       : 'Remove local install only (server library kept)'
+
+  async function toggleQueue() {
+    if (queueOpen) {
+      queueRequest.current++
+      setQueueOpen(false)
+      return
+    }
+    setQueueOpen(true)
+    const request = ++queueRequest.current
+    setQueueGame(gameUuid)
+    setQueueText('Loading companion queue…')
+    try {
+      const rows = await fetchCompanionQueue(gameUuid)
+      if (request !== queueRequest.current) return
+      setQueueText(
+        rows.length
+          ? rows
+              .map((row) =>
+                [
+                  row.action.replace(/_/g, ' '),
+                  row.status.replace(/_/g, ' '),
+                  row.target_device_id ? 'device ' + row.target_device_id.slice(-8) : '',
+                  row.retry_at && row.status === 'pending'
+                    ? 'retry after ' + new Date(row.retry_at).toLocaleTimeString()
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              )
+              .join('\n')
+          : 'No outstanding commands for this game.',
+      )
+    } catch {
+      if (request === queueRequest.current) setQueueText('The companion queue is unavailable.')
+    }
+  }
 
   function explain(message: any) {
     setStatusMessage(message)
@@ -437,42 +476,32 @@ export function GameActionBar({
         </button>
       ) : null}
       {!compact && canDownload && !isThin ? (
-        <details
-          onToggle={async (event) => {
-            if (!event.currentTarget.open) return
-            const request = ++queueRequest.current
-            setQueueGame(gameUuid)
-            setQueueText('Loading companion queue…')
-            try {
-              const rows = await fetchCompanionQueue(gameUuid)
-              if (request !== queueRequest.current) return
-              setQueueText(
-                rows.length
-                  ? rows
-                      .map((row) =>
-                        [
-                          row.action.replace(/_/g, ' '),
-                          row.status.replace(/_/g, ' '),
-                          row.target_device_id ? 'device ' + row.target_device_id.slice(-8) : '',
-                          row.retry_at && row.status === 'pending'
-                            ? 'retry after ' + new Date(row.retry_at).toLocaleTimeString()
-                            : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · '),
-                      )
-                      .join('\n')
-                  : 'No outstanding commands for this game.',
-              )
-            } catch {
-              if (request === queueRequest.current)
-                setQueueText('The companion queue is unavailable.')
-            }
+        // A segment like its neighbours, not a bare <details>: the disclosure
+        // triangle and default summary styling sat taller than the buttons and
+        // the opened text pushed the pill wider. The list opens as its own
+        // full-width row under the buttons instead.
+        <button
+          type="button"
+          className="od-action-bar__btn od-action-bar__queue-btn"
+          data-action="companion-queue"
+          aria-expanded={queueOpen}
+          aria-controls={queuePanelId}
+          title="Commands waiting for the companion on your devices"
+          onClick={() => {
+            void toggleQueue()
           }}
         >
-          <summary>Companion queue</summary>
-          {queueGame === gameUuid && <p style={{ whiteSpace: 'pre-line' }}>{queueText}</p>}
-        </details>
+          Companion queue
+          <span className="od-action-bar__queue-caret" aria-hidden="true">
+            {queueOpen ? '▴' : '▾'}
+          </span>
+        </button>
+      ) : null}
+      {queueOpen && queueGame === gameUuid ? (
+        <div className="od-action-bar__queue" id={queuePanelId} role="status">
+          <span className="od-action-bar__queue-title">Companion queue</span>
+          {queueText}
+        </div>
       ) : null}
       {statusMessage ? (
         <span className="od-action-bar__status" role="status">
