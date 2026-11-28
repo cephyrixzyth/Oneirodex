@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.1] — 2026-11-28
 
+### Changed
+
+- **The game details ☰ menu has everything the library tile's menu has.** Admins can now Refresh Images, Move Library, Remove from library and **Delete from server** (when deleting on disk is enabled) right from the details page, each behind a confirm, and the page goes back to the catalog once the title is gone. Members get the menu too, with Report an issue. The longer menu opens over the hero instead of running off the left edge or under the Summary.
+- **Companion queue** on the details page is now a button like Download, Install, Update and Uninstall instead of a stray disclosure triangle; the queue opens as its own row under the buttons.
+
 ### Fixed
 
 - **Wrong matches are no longer hidden for a month after an IGDB outage.** The post-scan check that fixes wrong matches marked a game as checked even when IGDB or a store lookup could not be reached, so it skipped that game for 30 days. It now tries again on the next scan.
