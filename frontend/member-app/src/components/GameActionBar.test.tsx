@@ -8,6 +8,7 @@ import { showToast } from '../utils/toast'
 
 vi.mock('../api/clientCommands', () => ({
   queueClientCommand: vi.fn(),
+  fetchCompanionQueue: vi.fn(),
 }))
 
 vi.mock('../api/downloads', () => ({
@@ -220,4 +221,23 @@ test('a thin seat keeps Moonlight — streaming is not a local install', () => {
   )
 
   expect(screen.getByRole('button', { name: /Play via Moonlight/i })).toBeInTheDocument()
+})
+
+test('Companion queue is a segment button that opens the queue as its own row', async () => {
+  const user = userEvent.setup()
+  vi.mocked(clientCommands.fetchCompanionQueue).mockResolvedValue([
+    { action: 'install', status: 'pending', target_device_id: 'device-abcdef12' },
+  ] as any)
+  const { container } = render(
+    <GameActionBar gameUuid="abc" lifecycleState="downloaded" clientConnected thinSeat={false} />,
+  )
+  expect(container.querySelector('details')).toBeNull()
+  const toggle = screen.getByRole('button', { name: /Companion queue/ })
+  expect(toggle).toHaveClass('od-action-bar__btn')
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await user.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(await screen.findByText(/install · pending · device abcdef12/)).toBeInTheDocument()
+  await user.click(toggle)
+  expect(container.querySelector('.od-action-bar__queue')).toBeNull()
 })

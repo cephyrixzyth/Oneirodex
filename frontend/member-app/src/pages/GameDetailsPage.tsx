@@ -212,7 +212,12 @@ export function GameDetailsPage() {
           is the whole pitch: cover, title, actions, trailer and shots. */}
       <div className={`od-details-page__top${hasMedia ? ' od-details-page__top--media' : ''}`}>
         <div className="od-details-page__hero">
-          <DetailsCoverColumn game={game} pathRows={pathRows} setPathModal={setPathModal} />
+          <DetailsCoverColumn
+            game={game}
+            pathRows={pathRows}
+            setPathModal={setPathModal}
+            onGameChanged={retry}
+          />
           <div className="od-details-page__hero-main">
             <h1>{game.name}</h1>
             <p className="od-details-page__meta-line">

@@ -1,0 +1,29 @@
+/* Companion queue toggle and panel.
+ *
+ * Bundled with the component rather than added to the theme's components.css:
+ * theme CSS only reaches a running install after an admin presses Reset Themes
+ * (see utils/theme_freshness.py), so a fix there would silently not ship. */
+.od-action-bar__queue-caret {
+  margin-left: 6px;
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+
+/* The opened queue is its own full-width row under the buttons. */
+.od-action-bar__queue {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--od-font-sm);
+  white-space: pre-line;
+  opacity: 0.9;
+}
+
+.od-action-bar__queue-title {
+  font-size: var(--od-font-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--od-text-muted);
+}
