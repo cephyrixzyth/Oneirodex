@@ -9,13 +9,26 @@ import type { DetailsGame, PathModalRequest, PathRow } from './detailsTypes'
 
 type LibraryOption = { uuid: string; name: string }
 
-function resultMessage(data: any, fallback: string) {
+function resultMessage(data: unknown, fallback: string) {
   if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>
     for (const key of ['message', 'error']) {
-      if (typeof data[key] === 'string' && data[key]) return data[key] as string
+      const value = record[key]
+      if (typeof value === 'string' && value) return value
     }
   }
   return fallback
+}
+
+function libraryOptions(rows: unknown, currentUuid: string | null | undefined): LibraryOption[] {
+  if (!Array.isArray(rows)) return []
+  const options: LibraryOption[] = []
+  for (const row of rows as Array<Record<string, unknown> | null>) {
+    const uuid = row?.uuid
+    if (!uuid || uuid === currentUuid) continue
+    options.push({ uuid: String(uuid), name: String(row?.name || 'Library') })
+  }
+  return options
 }
 
 /**
@@ -95,8 +108,11 @@ export function DetailsActionsMenu({
       } else {
         showToast(`Images for ${game.name} were not queued`, 'warn')
       }
-    } catch (err: any) {
-      showToast(err?.message || 'Could not queue the image refresh', 'error')
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error && err.message ? err.message : 'Could not queue the image refresh',
+        'error',
+      )
     }
   }
 
@@ -107,10 +123,7 @@ export function DetailsActionsMenu({
     setLibrariesError('')
     try {
       const rows = await getJson('/api/get_libraries', { label: 'libraries' })
-      const list = (Array.isArray(rows) ? rows : [])
-        .filter((row: any) => row?.uuid && row.uuid !== game.library_uuid)
-        .map((row: any) => ({ uuid: String(row.uuid), name: String(row.name || 'Library') }))
-      setLibraries(list)
+      setLibraries(libraryOptions(rows, game.library_uuid))
     } catch {
       setLibrariesError('Could not load libraries')
     }
