@@ -89,6 +89,7 @@ export interface DetailsGame {
   anticheat?: AnticheatReport | null
   store_specs?: DetailsRecord | null
   is_admin?: boolean
+  library_uuid?: string | null
   is_favorite?: boolean
   can_edit?: boolean
   can_cleanup_versions?: boolean

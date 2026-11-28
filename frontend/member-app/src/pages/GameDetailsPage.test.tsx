@@ -105,7 +105,11 @@ test('loads game details into SPA page with action bar', async () => {
   expect(screen.getByText('Climb the mountain.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Install$/i })).toBeInTheDocument()
   expect(screen.getByText(/Base game/i)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Admin actions' })).toBeNull()
+  // Members get the menu too, but only with Report an issue.
+  await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Report an issue' })).toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Edit Details' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Delete from server' })).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Cheats' })).toBeNull()
   await waitFor(() => {
     expect(global.fetch).toHaveBeenCalled()
@@ -383,7 +387,7 @@ test('admin ☰ menu exposes Edit Details / Edit Images', async () => {
   expect(await screen.findByRole('heading', { name: 'Celeste' })).toBeInTheDocument()
   const coverWrap = container.querySelector('.od-details-page__cover-wrap')
   expect(coverWrap).toBeTruthy()
-  const adminBtn = within(coverWrap! as HTMLElement).getByRole('button', { name: 'Admin actions' })
+  const adminBtn = within(coverWrap! as HTMLElement).getByRole('button', { name: 'More actions' })
   expect(adminBtn).toHaveAttribute('data-chrome-anchor', 'top-right')
   // The shared outside-click closer (od_dom_actions.js) shuts any open
   // aria-haspopup trigger that is not inside a known menu root — including on

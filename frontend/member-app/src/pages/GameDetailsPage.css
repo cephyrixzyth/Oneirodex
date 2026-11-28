@@ -253,6 +253,52 @@
   outline: none;
 }
 
+.od-details-page__admin-menu-panel {
+  /* Opens rightward, over the hero text. Anchored right it grew past the
+     cover's left edge and off the page once it carried the full menu. */
+  left: 0;
+  right: auto;
+  min-width: 13rem;
+  max-height: min(70vh, 32rem);
+  overflow-y: auto;
+}
+
+.od-details-page__admin-menu-item--sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.od-details-page__admin-submenu {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.25rem 0.75rem;
+  padding-left: 0.35rem;
+  border-left: 1px solid var(--od-border);
+}
+
+.od-details-page__admin-menu-note {
+  padding: 0.45rem 0.7rem;
+  font-size: var(--od-font-sm);
+  color: var(--od-text-muted);
+}
+
+.od-details-page__admin-menu-sep {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--od-border);
+}
+
+.od-details-page__admin-menu-item--danger {
+  color: var(--od-danger);
+}
+
+.od-details-page__admin-menu-item--danger:hover,
+.od-details-page__admin-menu-item--danger:focus-visible {
+  background: color-mix(in srgb, var(--od-danger) 16%, transparent);
+}
+
 /* A column of rows, each row a group. See the JSX comment: one wrapping row
    let the break points drift with the content, so which buttons ended up
    together changed per title. */
@@ -345,6 +391,14 @@
   background: var(--od-accent);
   color: var(--od-bg);
   font-weight: 600;
+}
+
+/* Inside the pill the opened queue reads as the pill's lower shelf, split
+   from the buttons by the same hairline the segments use. */
+.od-details-page .od-action-bar > .od-action-bar__queue {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--od-border);
+  background: color-mix(in srgb, var(--od-surface) 60%, var(--od-surface-2));
 }
 
 /* Below the fold the pill stretches rather than sitting content-sized, so a
@@ -894,4 +948,12 @@
    repeated title. */
 .od-details-tabs__panel > * > .od-details-page__section-head:first-child {
   justify-content: flex-end;
+}
+
+/* The same for the top band as a whole. It is one of the page's z-index: 1
+   children, so the fold that follows it painted over anything the band opens
+   downward past its own bottom — the cover's ☰ menu, now that it carries the
+   full tile menu, runs well past the cover. */
+.od-details-page > .od-details-page__top {
+  z-index: 2;
 }
