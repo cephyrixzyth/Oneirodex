@@ -5,7 +5,7 @@
  * (see utils/theme_freshness.py), so a fix there would silently not ship. */
 .od-action-bar__queue-caret {
   margin-left: 6px;
-  font-size: 0.8em;
+  font-size: var(--od-font-xs);
   opacity: 0.75;
 }
 

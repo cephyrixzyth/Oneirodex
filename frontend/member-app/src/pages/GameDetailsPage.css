@@ -291,12 +291,12 @@
 }
 
 .od-details-page__admin-menu-item--danger {
-  color: var(--od-danger, #ef6b6b);
+  color: var(--od-danger);
 }
 
 .od-details-page__admin-menu-item--danger:hover,
 .od-details-page__admin-menu-item--danger:focus-visible {
-  background: color-mix(in srgb, var(--od-danger, #ef6b6b) 16%, transparent);
+  background: color-mix(in srgb, var(--od-danger) 16%, transparent);
 }
 
 /* A column of rows, each row a group. See the JSX comment: one wrapping row
