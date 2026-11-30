@@ -211,6 +211,7 @@ class ClientDevice(db.Model):
     )
     device_id = db.Column(db.String(64), nullable=False)
     device_kind = db.Column(db.String(16), nullable=False, default='companion')
+    command_eligible = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     device_name = db.Column(db.String(128), nullable=True)
     client_version = db.Column(db.String(64), nullable=True)
     user_agent = db.Column(db.String(512), nullable=True)

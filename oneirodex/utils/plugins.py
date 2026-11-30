@@ -41,7 +41,7 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('compat.anticheat', 'Anti-cheat reports', 'metadata', 'Community anti-cheat compatibility list, read-only; one keyless fetch a day (INSP-35)'),
     PluginInfo('compat.save_paths', 'Save locations', 'metadata', 'Community save-location manifest, read-only; one keyless fetch a day (INSP-1)'),
     PluginInfo('achievements.retroachievements', 'RetroAchievements', 'emulator', 'Community achievement sets matched by ROM hash; member progress read-only (R1/R2)'),
-    PluginInfo('store.xbox', 'Xbox ownership', 'ownership', 'Register-only, opt-in, unofficial (xbox-webapi); CSV always (INSP-42)'),
+    PluginInfo('store.xbox', 'Xbox ownership', 'ownership', 'Register-only, opt-in, unofficial (python-xbox); CSV always (INSP-42)'),
     PluginInfo('store.psn', 'PlayStation ownership', 'ownership', 'Register-only, opt-in, unofficial (psnawp); CSV always (INSP-42)'),
     PluginInfo('export.esde', 'ES-DE export', 'export', 'gamelist.xml packs'),
     PluginInfo('export.pegasus', 'Pegasus export', 'export', 'metadata.pegasus.txt'),

@@ -18,6 +18,19 @@ def test_enqueue_and_claim_pending_commands(tmp_path, monkeypatch):
     assert cc.claim_pending_commands(9) == []
 
 
+def test_owner_cancellation_frees_a_full_retired_device_queue(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    rows = [cc.enqueue_client_command(9, f'game-{n}', 'install', target_device_id='retired')
+            for n in range(50)]
+    assert cc.cancel_queued_command(10, rows[0]['id']) == 'not_found'
+    assert cc.cancel_queued_command(9, rows[0]['id']) == 'cancelled'
+    assert len(cc.list_command_status(9)) == 49
+    cc.enqueue_client_command(9, 'replacement-work', 'install', target_device_id='replacement')
+    claimed, = cc.claim_pending_commands(9, device_id='replacement')
+    assert claimed['game_uuid'] == 'replacement-work'
+    assert cc.cancel_queued_command(9, claimed['id']) == 'in_flight'
+
+
 def test_enqueue_dedupes_same_game_action(tmp_path, monkeypatch):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
 

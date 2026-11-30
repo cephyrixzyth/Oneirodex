@@ -316,7 +316,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
 
         _opted = unofficial_store_opt_in()
         for sid, label, pkg, has_client in (
-            ('xbox', 'Xbox', 'xbox-webapi', _xbox_client()),
+            ('xbox', 'Xbox', 'python-xbox', _xbox_client()),
             ('psn', 'PlayStation Network', 'psnawp', _psn_client()),
         ):
             on = sid in _opted

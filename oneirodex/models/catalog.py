@@ -199,6 +199,17 @@ class Game(db.Model):
     def __repr__(self):
         return f"<Game id={self.id}, name={self.name}>"
 
+class GameDiskDeletion(db.Model):
+    __tablename__ = 'game_disk_deletions'
+
+    game_uuid = db.Column(db.String(36), primary_key=True)
+    operation_id = db.Column(db.String(32), nullable=False)
+    original_path = db.Column(db.Text, nullable=False)
+    staged_path = db.Column(db.Text, nullable=False)
+    phase = db.Column(db.String(16), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
 class GameUpdate(db.Model):
     __tablename__ = 'game_updates'
 
@@ -712,6 +723,7 @@ __all__ = [
     "Status",
     "Game",
     "GameUpdate",
+    "GameDiskDeletion",
     "GameExtra",
     "GameURL",
     "Image",

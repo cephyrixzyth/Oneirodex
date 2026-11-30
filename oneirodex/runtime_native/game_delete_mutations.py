@@ -12,6 +12,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
@@ -30,10 +31,19 @@ class GameDeleteMutationData:
             select(ScanJob.id).where(ScanJob.status == 'Running').limit(1),
         ).first() is not None
 
-    def delete_game(self, game_uuid: str, *, config) -> None:
+    def delete_game(self, game_uuid: str, *, config, disk_deletion=None) -> None:
         from oneirodex.utils.services.game_delete import delete_game
 
-        delete_game(game_uuid, config=config)
+        delete_game(game_uuid, config=config, disk_deletion=disk_deletion)
+
+    def delete_disk_game(self, game_uuid, path, *, app, allowed_bases):
+        from oneirodex.runtime_native.db_session import native_db
+        from oneirodex.utils.services.game_disk_delete import delete_game_from_disk
+
+        return delete_game_from_disk(
+            native_db.session, game_uuid, path, allowed_bases=allowed_bases,
+            delete_catalog=lambda uuid, job: self.delete_game(uuid, config=app.config, disk_deletion=job),
+        )
 
     def game(self, game_uuid):
         from sqlalchemy import select
@@ -284,6 +294,39 @@ async def _handle(
     image_request=False, find_user, find_token,
     commit_token_touch, load_user_id, login_manager, database_scope,
 ):
+    payload = {}
+    too_large = False
+    is_json = False
+    if full_disk:
+        from .library_admin_mutations import _json_object_or_form
+
+        payload, too_large = await _json_object_or_form(
+            request, app.config, preserve_non_object_json=True,
+        )
+    elif folder_request or image_request:
+        content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+        is_json = content_type == 'application/json' or (
+            content_type.startswith('application/') and content_type.endswith('+json')
+        )
+        if is_json:
+            try:
+                payload = await request.json()
+            except Exception:
+                payload = {}
+    return await run_in_threadpool(
+        _handle_in_scope, request, app=app, data=data, game_uuid=game_uuid,
+        folder_request=folder_request, full_disk=full_disk, image_request=image_request,
+        payload=payload, too_large=too_large, is_json=is_json,
+        find_user=find_user, find_token=find_token, commit_token_touch=commit_token_touch,
+        load_user_id=load_user_id, login_manager=login_manager, database_scope=database_scope,
+    )
+
+
+def _handle_in_scope(
+    request, *, app, data, game_uuid, folder_request, full_disk, image_request,
+    payload, too_large, is_json, find_user, find_token, commit_token_touch,
+    load_user_id, login_manager, database_scope,
+):
     scope = database_scope(app) if database_scope else nullcontext()
     with scope:
         auth = request_auth_context(
@@ -294,18 +337,10 @@ async def _handle(
         from .csrf_compat import csrf_error_response
 
         csrf = None
-        full_disk_payload = None
-        full_disk_too_large = False
-        if full_disk:
-            from .library_admin_mutations import _json_object_or_form
-
-            full_disk_payload, full_disk_too_large = await _json_object_or_form(
-                request, app.config, preserve_non_object_json=True,
-            )
         if auth.token is None:
             csrf_token = None
-            if full_disk and request.headers.get('X-CSRFToken') is None:
-                csrf_token = full_disk_payload.get('__form__', {}).get(
+            if full_disk and isinstance(payload, dict) and request.headers.get('X-CSRFToken') is None:
+                csrf_token = payload.get('__form__', {}).get(
                     str(app.config.get('WTF_CSRF_FIELD_NAME') or 'csrf_token'),
                 )
             csrf = csrf_error_response(
@@ -314,8 +349,8 @@ async def _handle(
         if csrf is not None:
             if (
                 full_disk
-                and isinstance(full_disk_payload, dict)
-                and '__form__' in full_disk_payload
+                and isinstance(payload, dict)
+                and '__form__' in payload
             ):
                 from .csrf_compat import csrf_html_error_response
 
@@ -330,8 +365,8 @@ async def _handle(
             if role != 'admin':
                 if (
                     full_disk
-                    and isinstance(full_disk_payload, dict)
-                    and '__form__' in full_disk_payload
+                    and isinstance(payload, dict)
+                    and '__form__' in payload
                 ):
                     from .response_compat import flask_redirect_response
 
@@ -345,13 +380,13 @@ async def _handle(
             elif auth.token is not None and not auth.has_scope('admin'):
                 response = _error('This token does not have the admin scope', 'forbidden', 403)
             elif folder_request:
-                response = await _delete_folder(request, app, data)
+                response = _delete_folder(app, data, payload, is_json=is_json)
             elif full_disk:
                 response = _delete_full_game(
-                    app, data, full_disk_payload, too_large=full_disk_too_large,
+                    app, data, payload, too_large=too_large,
                 )
             elif image_request:
-                response = await _delete_image(request, app, data)
+                response = _delete_image(request, app, data, payload)
             else:
                 response = _delete(app, data, game_uuid)
         if auth.should_set_session_cookie:
@@ -365,6 +400,7 @@ async def _handle(
 
 def _delete(app, data, game_uuid):
     from werkzeug.exceptions import NotFound
+    from oneirodex.utils.services.game_disk_delete import GameDeletionConflict
 
     if data.scan_running():
         return _error(
@@ -375,6 +411,8 @@ def _delete(app, data, game_uuid):
         data.delete_game(game_uuid, config=app.config)
     except NotFound:
         return _error('Game not found.', 'not_found', 404)
+    except GameDeletionConflict:
+        return _error('A disk deletion is already in progress for this game.', 'conflict', 409)
     except Exception:
         return _error("Couldn't remove that game. Nothing was changed.", 'internal', 500)
     from oneirodex.utils.api_contract import api_ok_payload
@@ -391,22 +429,12 @@ def _error(message, code, status, *, body_status=None):
     return JSONResponse(payload, status_code=status)
 
 
-async def _delete_folder(request, app, data):
-    content_type = (
-        request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
-    )
-    is_json = content_type == 'application/json' or (
-        content_type.startswith('application/') and content_type.endswith('+json')
-    )
+def _delete_folder(app, data, body, *, is_json):
     if not is_json:
         return _error(
             'The request Content-Type must be application/json.',
             'bad_request', 415, body_status='error',
         )
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
     folder_path = body.get('folder_path') if isinstance(body, dict) else None
     if not folder_path:
         return _error('Path is required.', 'bad_request', 400, body_status='error')
@@ -500,6 +528,9 @@ def _delete_full_game(app, data, payload, *, too_large=False):
 
     from oneirodex.schemas.admin_game_delete import DeleteFullGameBody
     from oneirodex.utils.validation import format_validation_errors
+    from oneirodex.utils.services.game_disk_delete import (
+        GameDeletionConflict, GameDeletionRecoveryPending,
+    )
 
     if too_large:
         return _error('Request body is too large.', 'bad_request', 413)
@@ -533,35 +564,43 @@ def _delete_full_game(app, data, payload, *, too_large=False):
         return _error('Game not found.', 'not_found', 404)
     full_path = game.full_disk_path
     is_directory = False
+    cleanup_pending = False
     try:
         try:
             disk_entry = data.game_path_stat(full_path) if full_path else None
             if disk_entry is not None:
-                is_safe, _error_message = data.safe_path(full_path, data.allowed_bases(app))
+                allowed_bases = data.allowed_bases(app)
+                is_safe, _error_message = data.safe_path(full_path, allowed_bases)
                 if not is_safe:
                     return _error('Access denied.', 'forbidden', 403)
                 is_directory = stat.S_ISDIR(disk_entry.st_mode)
-                data.remove_path(full_path)
-                if data.game_path_stat(full_path) is not None:
-                    raise OSError('Removal did not complete')
+                cleanup_pending = data.delete_disk_game(
+                    parsed.game_uuid, full_path, app=app, allowed_bases=allowed_bases,
+                )
         except OSError as exc:
             if isinstance(exc, PermissionError) or exc.errno == errno.EROFS:
                 message = (
                     'The server cannot write to the games folder. Check that the games mount '
                     'is read/write and the Oneirodex service account has permission to delete files.'
                 )
-                if is_directory:
-                    message += ' Some files may already have been removed.'
                 return _error(message, 'forbidden', 403)
             raise
-        data.delete_game(parsed.game_uuid, config=app.config)
+        if disk_entry is None:
+            data.delete_game(parsed.game_uuid, config=app.config)
+    except GameDeletionConflict:
+        data.rollback()
+        return _error('The game or its storage changed. Reload the game and try again.', 'conflict', 409)
+    except GameDeletionRecoveryPending:
+        return _error('Game deletion is waiting for storage recovery.', 'unavailable', 503)
     except Exception:
         rollback = getattr(data, 'rollback', None)
         if callable(rollback):
             rollback()
         return _error('Error deleting game from disk.', 'internal', 500)
 
-    if disk_entry is None:
+    if cleanup_pending:
+        message = 'Game removed from the library. Server files are pending cleanup.'
+    elif disk_entry is None:
         message = 'Game was not present on disk; removed from the library.'
     elif is_directory:
         message = 'Game and its folder have been deleted successfully.'
@@ -569,28 +608,18 @@ def _delete_full_game(app, data, payload, *, too_large=False):
         message = 'Game file has been deleted successfully.'
     from oneirodex.utils.api_contract import api_ok_payload
 
-    return JSONResponse(api_ok_payload({'message': message}))
+    result = {'message': message}
+    if cleanup_pending:
+        result['cleanup_pending'] = True
+    return JSONResponse(api_ok_payload(result))
 
 
-async def _delete_image(request, app, data):
+def _delete_image(request, app, data, body):
     from pydantic import ValidationError
 
     from oneirodex.schemas.admin_game_images import DeleteGameImageBody
     from oneirodex.utils.validation import format_validation_errors
 
-    content_type = (
-        request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
-    )
-    is_json = content_type == 'application/json' or (
-        content_type.startswith('application/') and content_type.endswith('+json')
-    )
-    if is_json:
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
-    else:
-        body = {}
     try:
         parsed = DeleteGameImageBody.model_validate({} if body is None else body)
     except ValidationError as exc:

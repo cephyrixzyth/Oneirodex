@@ -8559,6 +8559,11 @@ def test_lazy_asgi_dispatches_full_game_disk_delete_natively(monkeypatch):
         def delete_game(self, game_uuid, *, config):
             calls.append(('db', game_uuid, config is not None))
 
+        def delete_disk_game(self, game_uuid, path, *, app, allowed_bases):
+            self.remove_path(path)
+            self.delete_game(game_uuid, config=app.config)
+            return False
+
     monkeypatch.setattr(
         native_game_delete_mutations, 'GameDeleteMutationData', FakeFullGameDeleteData,
     )
