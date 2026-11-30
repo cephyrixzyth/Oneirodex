@@ -5,7 +5,7 @@ Bodies moved verbatim from ``oneirodex/utils/game_core.py`` in wave A2.3.
 import uuid
 from sqlalchemy import delete, func, select, update
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import Game, GameURL, Image, ScanJob, game_developer_association
+from oneirodex.models import Game, GameDiskDeletion, GameURL, Image, ScanJob, game_developer_association
 from oneirodex.utils.helpers.counts import delete_associations_for_game
 from oneirodex.utils.user_deletion import enqueue_game_image_cleanup, process_pending_file_jobs
 from oneirodex.utils.event_logging import log_system_event
@@ -30,7 +30,7 @@ def remove_from_lib(game_uuid, *, config=None, scan_job_id=None):
     return True
 
 
-def delete_game(game_identifier, *, config=None, scan_job_id=None):
+def delete_game(game_identifier, *, config=None, scan_job_id=None, disk_deletion=None):
     """Delete a game by UUID or Game object.""" 
     game_to_delete = None
     if isinstance(game_identifier, Game):
@@ -46,13 +46,18 @@ def delete_game(game_identifier, *, config=None, scan_job_id=None):
             logger.info(f"Invalid UUID format: {game_identifier}")
             from werkzeug.exceptions import NotFound
             raise NotFound()
-        game_to_delete = db.session.execute(select(Game).filter_by(uuid=game_uuid_str)).scalar_one_or_none()
+        game_to_delete = db.session.execute(
+            select(Game).filter_by(uuid=game_uuid_str).with_for_update()
+        ).scalar_one_or_none()
         if game_to_delete is None:
             logger.info(f"No game found with UUID {game_uuid_str}")
             from werkzeug.exceptions import NotFound
             raise NotFound()
 
     try:
+        if disk_deletion is None and db.session.get(GameDiskDeletion, game_uuid_str) is not None:
+            from oneirodex.utils.services.game_disk_delete import GameDeletionConflict
+            raise GameDeletionConflict()
         logger.info(f"Found game to delete: {game_to_delete}")
         db.session.execute(delete(GameURL).filter_by(game_uuid=game_uuid_str))
         delete_associations_for_game(game_to_delete)
@@ -83,6 +88,8 @@ def delete_game(game_identifier, *, config=None, scan_job_id=None):
             )
             if counted.rowcount != 1:
                 raise RuntimeError('Scan cancelled before removal')
+        if disk_deletion is not None:
+            disk_deletion.phase = 'committed'
         db.session.commit()
         logger.info(f'Deleted game with UUID: {game_uuid_str}')
     except Exception as e:

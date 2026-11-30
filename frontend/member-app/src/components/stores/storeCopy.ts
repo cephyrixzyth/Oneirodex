@@ -73,7 +73,7 @@ export const CONNECT_FIELDS: Record<string, ConnectField[]> = {
     { name: 'xuid', label: 'Gamertag, XUID or label (optional)', kind: 'text' },
     {
       name: 'credential',
-      label: 'xbox-webapi token JSON (written by xbox-authenticate)',
+      label: 'python-xbox token JSON (written by xbox-authenticate)',
       kind: 'secret-multiline',
       secret: true,
     },

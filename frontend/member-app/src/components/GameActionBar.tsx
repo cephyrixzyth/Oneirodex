@@ -125,13 +125,18 @@ export function GameActionBar({
 
   useEffect(() => {
     if (!queueOpen) return
-    let latestRequest = 0
+    let activeRequest: AbortController | undefined
+    let hasRows = false
+    setQueueText('Loading companion queue…')
     function refreshQueue() {
-      const request = ++latestRequest
-      setQueueText('Loading companion queue…')
-      fetchCompanionQueue(gameUuid)
+      if (document.visibilityState === 'hidden') return
+      activeRequest?.abort()
+      const request = new AbortController()
+      activeRequest = request
+      fetchCompanionQueue(gameUuid, request.signal)
         .then((rows) => {
-          if (request !== latestRequest) return
+          if (request.signal.aborted) return
+          hasRows = true
           setQueueText(
             rows.length
               ? rows
@@ -152,7 +157,9 @@ export function GameActionBar({
           )
         })
         .catch(() => {
-          if (request === latestRequest) setQueueText('The companion queue is unavailable.')
+          if (!request.signal.aborted && !hasRows) {
+            setQueueText('The companion queue is unavailable.')
+          }
         })
     }
 
@@ -161,9 +168,13 @@ export function GameActionBar({
     }
 
     window.addEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
+    document.addEventListener('visibilitychange', refreshQueue)
+    const timer = window.setInterval(refreshQueue, 10_000)
     refreshQueue()
     return () => {
-      latestRequest++
+      activeRequest?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshQueue)
       window.removeEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
     }
   }, [gameUuid, queueOpen])

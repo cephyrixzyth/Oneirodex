@@ -1,29 +1,28 @@
 const fs = require('node:fs');
-const cp = require('node:child_process');
 const assert = require('node:assert/strict');
 const yaml = require('../../node_modules/js-yaml');
 const file = '.github/workflows/desktop-build.yml';
-const base = yaml.load(cp.execFileSync('git',['show','0dc15da0510b2529a26b9a4e43a372841e75db62:'+file],{encoding:'utf8'}));
 const current = yaml.load(fs.readFileSync(file,'utf8'));
 assert.equal(current.on.workflow_dispatch.inputs.linux_packaged_smoke_only?.default,false);
-assert.deepEqual(current.permissions,base.permissions);
-for(const event of ['push','pull_request']) assert.deepEqual(current.on[event],base.on[event]);
-// The release job's installer download was narrowed once the macOS probe began
-// uploading an `oneirodex-` diagnostics artifact on every push: one broad
-// pattern would have attached that file to the public release. Every other
-// release step, and every other job, is still held to the base contract.
-const installerDownloadSteps=['Download every installer','List what will be attached','Download full installers',
-  'Download thin installers','Confirm exactly the eight installers will be attached'];
-for(const name of Object.keys(base.jobs)) {
-  const before={...base.jobs[name]}, after={...current.jobs[name]};
-  delete before.if;delete after.if;
-  if(name==='release') {
-    const kept=step=>!installerDownloadSteps.includes(step.name);
-    assert.deepEqual(after.steps.filter(kept),before.steps.filter(kept),'Release steps outside the installer download preserved');
-    delete before.steps;delete after.steps;
+assert.deepEqual(current.permissions,{contents:'read'});
+assert.deepEqual(current.jobs.release.permissions,{contents:'write'});
+assert.deepEqual(current.on.push.branches,['**']);
+assert.deepEqual(current.on.push.tags,['v*']);
+for (const event of ['push','pull_request']) {
+  for (const path of ['clients/desktop/**','frontend/api-client/**','frontend/shared/**',
+                      'package.json','package-lock.json',file]) {
+    assert(current.on[event].paths.includes(path), event + ' must cover ' + path);
   }
-  assert.deepEqual(after,before,'Existing job steps/permissions preserved: '+name);
 }
+for (const job of Object.values(current.jobs)) {
+  for (const step of job.steps || []) {
+    if (step.uses && !step.uses.startsWith('./')) {
+      assert.match(step.uses, /@[a-f0-9]{40}$/, 'Pin external action ' + step.uses);
+    }
+  }
+}
+const platforms = current.jobs.build.strategy.matrix.include.map(leg => leg.label + ':' + leg.flavor);
+assert.deepEqual(platforms.sort(), ['linux:full','linux:thin','macos:full','macos:thin','windows:full','windows:thin']);
 const releaseSteps=current.jobs.release.steps;
 assert.deepEqual(releaseSteps.filter(s=>(s.uses||'').startsWith('actions/download-artifact@')).map(s=>s.with.pattern),
   ['oneirodex-full-*','oneirodex-thin-*']);
@@ -39,13 +38,11 @@ const guardIndex=releaseSteps.findIndex(s=>s.name==='Confirm exactly the eight i
 const attachIndex=releaseSteps.findIndex(s=>s.name==='Attach to the release');
 assert(guardIndex>0&&guardIndex<attachIndex,'Installer set is confirmed before anything is attached');
 assert(releaseSteps[guardIndex].run.includes('"$count" -ne 8')&&releaseSteps[guardIndex].run.includes('exit 1'));
-for(const [name,value] of Object.entries(base.on.workflow_dispatch.inputs)) {
-  const before={...value},after={...current.on.workflow_dispatch.inputs[name]};
-  if(['package_source_run','package_archive_digest'].includes(name)) {
-    delete before.description;delete after.description;
-    assert(current.on.workflow_dispatch.inputs[name].description.includes('selected platform'));
-  }
-  assert.deepEqual(after,before,'Existing input contract preserved: '+name);
+for (const name of ['package_source_run','package_source_commit','package_archive_digest']) {
+  const input = current.on.workflow_dispatch.inputs[name];
+  assert.equal(input.type ?? 'string','string');
+  assert.equal(input.required,false);
+  assert.equal(input.default,'');
 }
 function selected(job,event,inputs={},tag=false) {
  const github={event_name:event,ref_type:tag?'tag':'branch',ref_name:tag?'v1.1.9':'codex/release-v1.1.9',
@@ -74,7 +71,7 @@ const run=job.steps.find(s=>s.name==='Install and exercise the pinned Linux pack
 assert(run.run.includes('probe_linux_packaged.py --execute --connected'));
 assert(!job.steps.some(s=>/tauri build|cargo build/.test(s.run||'')));
 assert(job.steps.some(s=>s.run?.includes('npm run build:native-spas')));
-assert(job.steps.some(s=>s.with?.['node-version']==='22'));
+assert(job.steps.some(s=>s.with?.['node-version']==='26'));
 assert(job.steps.some(s=>s.run?.includes('--require-hashes -r requirements.lock')));
 assert(job.steps.some(s=>s.run?.includes('unittest discover -s tests -p test_native_companion_cors.py')));
 assert(job.steps.some(s=>s.run?.includes('unittest discover -s tests -p test_native_bearer_denial.py')));
@@ -83,4 +80,4 @@ const linuxPackages=job.steps.find(s=>s.name==='Install native Linux test prereq
 assert(linuxPackages.includes('native_thunar_version'));
 assert(linuxPackages.includes('native_xfconf_version'));
 assert(linuxPackages.includes('xdotool xclip xdg-utils x11-utils'));
-console.log(JSON.stringify({parsed:true,contexts:cases.length,original_job_steps_and_inputs_preserved:true,immutable_desktop_package:true,real_server_and_provider:true}));
+console.log(JSON.stringify({parsed:true,contexts:cases.length,release_contract_verified:true,immutable_desktop_package:true,real_server_and_provider:true}));

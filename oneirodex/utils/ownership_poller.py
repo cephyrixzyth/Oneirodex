@@ -90,7 +90,7 @@ def _live_sync_handlers() -> dict:
         handlers['xbox'] = {
             'credential': store_ownership.xbox_live_ready,
             'sync': store_ownership.sync_xbox_owned_games,
-            'missing': 'no xbox-webapi token configured (or the package is not installed)',
+            'missing': 'no python-xbox token configured (or the package is not installed)',
         }
     if 'psn' in opted:
         handlers['psn'] = {

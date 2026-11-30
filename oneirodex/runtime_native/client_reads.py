@@ -83,6 +83,7 @@ class ClientReadData:
         from oneirodex.utils.client_presence import record_client_heartbeat
 
         kind = normalize_device_kind(device_kind)
+        command_eligible = should_deliver_install_commands(kind, api_token=token, user=user)
         device = record_client_heartbeat(
             user_id,
             device_id,
@@ -90,12 +91,13 @@ class ClientReadData:
             device_name=device_name,
             client_version=client_version,
             user_agent=user_agent,
+            command_eligible=command_eligible,
         )
         payload = device.to_dict()
         payload.update(resolve_client_capabilities(kind, api_token=token, user=user))
         payload['commands'] = (
             claim_pending_commands(user_id, **({'limit': 1, 'device_id': device_id, 'renew_lease': renew_lease} if leased else {'legacy_device_id': device_id}))
-            if should_deliver_install_commands(kind, api_token=token, user=user)
+            if command_eligible
             else []
         )
         return payload
@@ -109,6 +111,17 @@ class ClientReadData:
         return db.session.execute(
             select(Game).filter_by(uuid=game_uuid)
         ).scalars().first()
+
+    def queue_game_names(self, user, game_uuids):
+        from sqlalchemy import select
+        from oneirodex.models import Game
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.utils.library_acl import apply_game_access_filters
+
+        if not game_uuids:
+            return {}
+        query = select(Game.uuid, Game.name).where(Game.uuid.in_(game_uuids))
+        return dict(db.session.execute(apply_game_access_filters(query, user)).all())
 
     def can_access_game(self, user, game):
         from oneirodex.utils.library_acl import user_can_access_game
@@ -163,6 +176,53 @@ def create_client_reads_router(
 
     def open_database_scope():
         return database_scope(flask_app) if database_scope else nullcontext()
+
+    def queue_response(request, command_id=None):
+        from oneirodex.utils.client_commands import cancel_queued_command, list_command_status
+        from .oidc_status import _set_session_cookie
+
+        with open_database_scope():
+            auth = request_auth_context(
+                request, flask_app.config, find_user=find_user, find_token=find_token,
+                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+                login_manager=login_manager,
+            )
+            if auth.user is None:
+                response = _login_redirect(flask_app, request, login_manager, auth)
+            elif not auth.has_scope('read:library') or not auth.has_scope('write:download'):
+                response, _ = api_error('Companion queue access is unavailable.', code='forbidden')
+            elif command_id is None:
+                commands = list_command_status(auth.user.id)
+                game_names = data.queue_game_names(
+                    auth.user, {row['game_uuid'] for row in commands if row['game_uuid']},
+                )
+                for row in commands:
+                    row['game_name'] = game_names.get(row.pop('game_uuid'))
+                response, _ = api_ok({'commands': commands})
+            else:
+                response = None
+                if auth.token is None:
+                    response = csrf_error_response(request, auth.session_data, flask_app.config)
+                if response is None:
+                    outcome = cancel_queued_command(auth.user.id, command_id)
+                    if outcome == 'in_flight':
+                        response, _ = api_error('The companion already claimed this command.', code='conflict')
+                    elif outcome == 'not_found':
+                        response, _ = api_error('Pending command not found.', code='not_found')
+                    else:
+                        response, _ = api_ok({'cancelled': True})
+            if auth.user is not None and auth.should_set_session_cookie:
+                _set_session_cookie(response, flask_app, auth)
+            _finalize(response, flask_app, request)
+            return response
+
+    @router.get('/api/client/queue')
+    def client_queue(request: Request):
+        return queue_response(request)
+
+    @router.delete('/api/client/queue/{command_id}')
+    def client_queue_cancel(command_id: str, request: Request):
+        return queue_response(request, command_id)
 
     @router.api_route('/api/client/capabilities', methods=['GET', 'HEAD'])
     def client_capabilities(request: Request):
@@ -345,6 +405,7 @@ def create_client_reads_router(
                 target = {'target_device_id': target_device} if target_device else {}
 
                 from oneirodex.utils.client_commands import WRITE_DOWNLOAD_ACTIONS
+                from oneirodex.utils.client_presence import companion_target_eligible
 
                 if too_large:
                     response, _ = api_error(
@@ -354,6 +415,12 @@ def create_client_reads_router(
                     flask_response, status = api_error(
                         'Missing scope: write:download', code='forbidden',
                         detail={'required_scope': 'write:download'},
+                    )
+                    response = _from_flask_response(flask_response, status)
+                elif target_device and not companion_target_eligible(auth.user.id, target_device):
+                    flask_response, status = api_error(
+                        'This companion cannot receive commands. Select an eligible device.',
+                        code='conflict',
                     )
                     response = _from_flask_response(flask_response, status)
                 elif action == 'open_path':

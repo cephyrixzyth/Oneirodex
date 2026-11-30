@@ -576,6 +576,7 @@ class LazyASGIApp:
             '/api/client/identity',
             '/api/client/heartbeat',
             '/api/client/commands',
+            '/api/client/queue',
             '/api/announcements',
             '/api/collections',
             '/api/requests',
