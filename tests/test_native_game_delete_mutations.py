@@ -199,6 +199,32 @@ def test_native_unmatched_folder_delete_rejects_non_json_media_type(native_clien
     assert not any(call[0] in ('remove_path', 'remove_entry') for call in data.calls)
 
 
+def test_unmatched_folder_delete_reads_bounded_json_only_after_authorization(native_client):
+    runtime, data, csrf, cookie = native_client
+    received = []
+
+    async def stream():
+        for index in range(3):
+            received.append(index)
+            yield b' ' * (32 * 1024) + b' '
+
+    async def exercise():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runtime), base_url='http://testserver',
+        ) as client:
+            headers = {'Content-Type': 'application/json', 'Cookie': f'session={cookie}'}
+            denied = await client.post('/delete_folder', headers=headers, content=stream())
+            assert denied.status_code == 400
+            assert received == []
+            headers['X-CSRFToken'] = csrf
+            oversized = await client.post('/delete_folder', headers=headers, content=stream())
+            assert oversized.status_code == 413
+            assert received == [0, 1]
+
+    asyncio.run(exercise())
+    assert data.calls == []
+
+
 def test_native_unmatched_folder_delete_checks_permissions_before_staging(native_client):
     runtime, data, csrf, cookie = native_client
     data.ensure_path_removable = lambda _path: (_ for _ in ()).throw(

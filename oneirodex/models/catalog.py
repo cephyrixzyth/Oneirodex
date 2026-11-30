@@ -208,6 +208,9 @@ class GameDiskDeletion(db.Model):
     staged_path = db.Column(db.Text, nullable=False)
     phase = db.Column(db.String(16), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    last_attempt_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    parent_identity = db.Column(db.String(80), nullable=True)
+    entry_identity = db.Column(db.String(80), nullable=True)
 
 
 class GameUpdate(db.Model):

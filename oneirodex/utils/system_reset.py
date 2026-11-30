@@ -4,8 +4,8 @@ What this does and, more importantly, does not do
 -------------------------------------------------
 This empties Oneirodex's *database* — the catalog it built, the accounts it
 holds, the settings it was given. It never touches a single file on disk.
-Already committed account-deletion cleanup jobs survive every reset scope;
-the separate cleanup worker still finishes those earlier file deletions.
+Account and game deletion journals survive every reset scope, so the cleanup
+worker can still recover or finish earlier filesystem operations.
 
 That distinction is the whole point. A game library is years of collecting; the
 rows describing it are a cache that a scan can rebuild in an afternoon. So the
@@ -186,11 +186,10 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# These jobs record a deletion already committed before the reset. Erasing the
-# journal would cancel that deletion and strand personal files on disk. The
-# journal has no user/catalog foreign keys; plan_reset also guards its closure
+# Erasing these journals would strand files on disk. They have no user/catalog
+# foreign keys; plan_reset also guards its closure
 # so a future relationship cannot silently TRUNCATE it through CASCADE.
-PRESERVED_RESET_TABLES = frozenset({'user_deletion_file_jobs'})
+PRESERVED_RESET_TABLES = frozenset({'user_deletion_file_jobs', 'game_disk_deletions'})
 
 # Clearing library rows while their games still reference them would leave the
 # catalog pointing at nothing, so asking for one implies the other. Expressed as

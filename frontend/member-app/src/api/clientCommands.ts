@@ -35,7 +35,8 @@ async function selectCompanion(): Promise<string | undefined> {
     label: 'companion devices',
   })
   const devices: CompanionTarget[] = Array.isArray(result?.devices) ? result.devices : []
-  if (devices.length === 0) throw new Error('Connect a full Oneirodex companion to queue a command.')
+  if (devices.length === 0)
+    throw new Error('Connect a full Oneirodex companion to queue a command.')
   if (devices.length === 1 && devices[0]?.online !== false) return devices[0]?.device_id
   const dialog = document.createElement('dialog')
   dialog.className = 'od-dialog'
