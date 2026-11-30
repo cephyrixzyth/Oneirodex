@@ -188,6 +188,21 @@ def test_partial_brave_details_are_not_a_complete_search_answer(app, monkeypatch
     ]
 
 
+def test_strict_candidate_can_use_an_exact_hit_from_an_incomplete_lookup(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    hit = dict(SEARCH_HITS[0], details=_golden_gloves_details())
+
+    def partial(*_args, **_kwargs):
+        raise mss.MetaSearchUnavailable('Fixture unavailable', partial_hits=[hit])
+
+    monkeypatch.setattr(mss, 'search_meta_store', partial)
+    result = resolve_meta_store_search_candidate(['Golden Gloves'], raise_on_unavailable=True)
+    assert result['name'] == 'Golden Gloves'
+    with pytest.raises(mss.MetaSearchUnavailable):
+        resolve_meta_store_search_candidate(['Another Fixture'], raise_on_unavailable=True)
+
+
 def test_meta_site_recovery_allows_one_probe(app, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
