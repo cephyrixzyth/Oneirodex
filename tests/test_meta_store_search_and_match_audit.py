@@ -19,10 +19,9 @@ import pytest
 
 from oneirodex.product import PRODUCT_NAME
 from oneirodex.runtime_info import app_version
-from oneirodex.utils import http_retry
+from oneirodex.utils import http_retry, http_safe, meta_store_search
 from oneirodex.utils.meta_store import fetch_meta_store_app, parse_meta_store_page
 from oneirodex.utils.meta_store_search import (
-    _site_token,
     parse_brave_results,
     parse_site_search_response,
     reset_search_state,
@@ -49,17 +48,33 @@ GOLDEN_GLOVES_ID = '5682829115084320'
 
 
 def test_meta_public_requests_use_the_versioned_product_identity(monkeypatch):
-    responses = iter((FIXTURE.read_text(encoding='utf-8'), '"LSD",[],{"token":"fixture"}'))
-    user_agents = []
+    pages = {
+        meta_store_search.TOKEN_PAGE_URL: '"LSD",[],{"token":"fixture"}',
+        SEARCH_HITS[0]['url']: FIXTURE.read_text(encoding='utf-8'),
+    }
+    user_agents = {}
 
-    def request(_url, **kwargs):
-        user_agents.append(kwargs['headers']['User-Agent'])
-        return SimpleNamespace(text=next(responses))
+    def get(url, **kwargs):
+        user_agents[url] = kwargs['headers']['User-Agent']
+        return SimpleNamespace(text=pages[url])
 
-    monkeypatch.setattr(http_retry, 'request_with_backoff', request)
+    def post(method, url, **kwargs):
+        assert method == 'POST'
+        user_agents[url] = kwargs['headers']['User-Agent']
+        return SimpleNamespace(status_code=200, text=_site_response([
+            {'id': GOLDEN_GLOVES_ID, 'type': 'OCULUS_APP', 'title': 'Golden Gloves'},
+        ]))
+
+    monkeypatch.setenv('META_STORE_SITE_SEARCH', '1')
+    monkeypatch.setattr(meta_store_search, '_token', {'value': None, 'at': 0.0})
+    monkeypatch.setattr(http_retry, 'request_with_backoff', get)
+    monkeypatch.setattr(http_retry, 'throttle', lambda _host: None)
+    monkeypatch.setattr(http_safe, 'safe_request', post)
     assert fetch_meta_store_app(GOLDEN_GLOVES_ID)['name'] == 'Golden Gloves'
-    assert _site_token() == 'fixture'
-    assert user_agents == [f'{PRODUCT_NAME}/{app_version}'] * 2
+    assert search_meta_site('Golden Gloves')[0]['id'] == GOLDEN_GLOVES_ID
+    assert user_agents == dict.fromkeys(
+        [*pages, meta_store_search.GRAPHQL_URL], f'{PRODUCT_NAME}/{app_version}',
+    )
 
 
 def _golden_gloves_details():
