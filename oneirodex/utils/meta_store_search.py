@@ -73,6 +73,10 @@ _results: dict = {}
 class MetaSearchUnavailable(RuntimeError):
     """An enabled source could not complete the lookup."""
 
+    def __init__(self, message, *, partial_hits=()):
+        super().__init__(message)
+        self.partial_hits = partial_hits
+
 
 class _IncompleteHits(list):
     """Brave found title pages but some could not be read."""
@@ -390,7 +394,7 @@ def search_meta_store(
         if fallback is not None:
             if isinstance(fallback, _IncompleteHits):
                 if raise_on_unavailable:
-                    raise MetaSearchUnavailable('Brave title details unavailable')
+                    raise MetaSearchUnavailable('Brave title details unavailable', partial_hits=fallback)
                 return fallback
             hits = fallback
         elif brave_search_api_key():

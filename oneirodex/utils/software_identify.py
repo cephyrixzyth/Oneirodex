@@ -810,11 +810,13 @@ def resolve_meta_store_search_candidate(queries, *, raise_on_unavailable: bool =
     unavailable = None
     options = {'raise_on_unavailable': True} if raise_on_unavailable else {}
     for term in terms:
+        incomplete = False
         try:
             hits = search_meta_store(term, **options)
         except MetaSearchUnavailable as exc:
             unavailable = exc
-            continue
+            hits = exc.partial_hits
+            incomplete = True
         except Exception:  # noqa: BLE001 — a search miss must not break a scan
             if raise_on_unavailable:
                 raise
@@ -823,6 +825,8 @@ def resolve_meta_store_search_candidate(queries, *, raise_on_unavailable: bool =
         if matched is None:
             continue
         hit, mode, tail = matched
+        if incomplete and mode != 'exact_title':
+            continue
         details = hit.get('details') or fetch_meta_store_app(hit.get('id'))
         if not details:
             unavailable = MetaSearchUnavailable('Meta title details unavailable')

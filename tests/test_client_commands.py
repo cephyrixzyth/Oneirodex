@@ -1,6 +1,8 @@
 """Unit tests for companion command queue (no DB)."""
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from oneirodex.utils import client_commands as cc
 
@@ -56,6 +58,33 @@ def test_owner_can_cancel_expired_lease_without_another_client(tmp_path, monkeyp
     remaining, = cc.list_command_status(9)
     assert remaining['id'] == listed['id'] and remaining['status'] == 'pending'
     assert cc.cancel_queued_command(9, listed['id']) == 'cancelled'
+
+
+def test_owner_cancel_and_device_claim_have_one_winner(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    command = cc.enqueue_client_command(9, 'race-fixture', 'install', target_device_id='device')
+    ready = Barrier(2, timeout=5)
+
+    def claim():
+        ready.wait()
+        return cc.claim_pending_commands(9, device_id='device')
+
+    def cancel():
+        ready.wait()
+        return cc.cancel_queued_command(9, command['id'])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claiming = pool.submit(claim)
+        cancelling = pool.submit(cancel)
+        claimed = claiming.result(timeout=5)
+        result = cancelling.result(timeout=5)
+
+    if claimed:
+        assert [row['id'] for row in claimed] == [command['id']]
+        assert result == 'in_flight'
+    else:
+        assert result == 'cancelled'
+        assert cc.list_command_status(9) == []
 
 
 def test_enqueue_update_pack_includes_kind_and_version(tmp_path, monkeypatch):

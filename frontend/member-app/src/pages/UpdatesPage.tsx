@@ -424,7 +424,7 @@ export function UpdatesPage() {
                           Download {pack.kind}
                         </Button>
                       ) : null}
-                      {pack && game.client_connected && seatCanUseCompanion() ? (
+                      {pack && seatCanUseCompanion() ? (
                         <Button
                           type="button"
                           disabled={!canDownload || busyKey === applyKey}
@@ -441,7 +441,11 @@ export function UpdatesPage() {
                             void applyPack(game, pack)
                           }}
                         >
-                          {busyKey === applyKey ? 'Queuing…' : 'Apply with companion'}
+                          {busyKey === applyKey
+                            ? 'Queuing…'
+                            : game.client_connected
+                              ? 'Apply with companion'
+                              : 'Queue for companion'}
                         </Button>
                       ) : null}
                       {pack?.download_url && !canDownload ? (

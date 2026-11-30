@@ -123,10 +123,7 @@ export function DetailsVersionsSection({
                       {downloadBusy ? 'Queuing…' : 'Download'}
                     </Button>
                   ) : null}
-                  {companionSeat &&
-                  Boolean(game.client_connected) &&
-                  row.kind === 'update' &&
-                  rowHasDownload ? (
+                  {companionSeat && row.kind === 'update' && rowHasDownload ? (
                     <Button
                       type="button"
                       disabled={!canDownload || Boolean(busyVersionKey)}
@@ -157,7 +154,11 @@ export function DetailsVersionsSection({
                           })
                       }}
                     >
-                      {applyBusy ? 'Queuing…' : 'Apply with companion'}
+                      {applyBusy
+                        ? 'Queuing…'
+                        : game.client_connected
+                          ? 'Apply with companion'
+                          : 'Queue for companion'}
                     </Button>
                   ) : null}
                 </div>
