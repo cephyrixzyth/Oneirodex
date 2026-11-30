@@ -1,14 +1,22 @@
 import { vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GameActionBar } from './GameActionBar'
 import * as clientCommands from '../api/clientCommands'
+import { getJson, postJson } from '../api/client'
 import * as downloadsApi from '../api/downloads'
 import { showToast } from '../utils/toast'
 
-vi.mock('../api/clientCommands', () => ({
+vi.mock('../api/clientCommands', async (importOriginal) => ({
+  ...(await importOriginal<typeof clientCommands>()),
   queueClientCommand: vi.fn(),
   fetchCompanionQueue: vi.fn(),
+}))
+
+vi.mock('../api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/client')>()),
+  getJson: vi.fn(),
+  postJson: vi.fn(),
 }))
 
 vi.mock('../api/downloads', () => ({
@@ -29,6 +37,9 @@ vi.mock('../api/remotePlay', () => ({
 
 beforeEach(() => {
   vi.mocked(clientCommands.queueClientCommand).mockReset()
+  vi.mocked(clientCommands.fetchCompanionQueue).mockReset()
+  vi.mocked(getJson).mockReset()
+  vi.mocked(postJson).mockReset()
   vi.mocked(downloadsApi.initiateGameDownload).mockReset()
   vi.mocked(showToast).mockReset()
 })
@@ -240,4 +251,60 @@ test('Companion queue is a segment button that opens the queue as its own row', 
   expect(await screen.findByText(/install · pending · device abcdef12/)).toBeInTheDocument()
   await user.click(toggle)
   expect(container.querySelector('.od-action-bar__queue')).toBeNull()
+})
+
+test('an open Companion queue shows a newly submitted install command', async () => {
+  const user = userEvent.setup()
+  const { queueClientCommand } =
+    await vi.importActual<typeof clientCommands>('../api/clientCommands')
+  vi.mocked(clientCommands.fetchCompanionQueue)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: 'install-1', action: 'install', status: 'pending' }])
+  vi.mocked(getJson).mockResolvedValue({ devices: [] })
+  vi.mocked(postJson).mockResolvedValue({ ok: true })
+  vi.mocked(clientCommands.queueClientCommand).mockImplementation(queueClientCommand)
+  render(
+    <GameActionBar
+      gameUuid="abc"
+      lifecycleState="downloaded"
+      clientConnected
+      thinSeat={false}
+      assistPack={null}
+    />,
+  )
+
+  await user.click(screen.getByRole('button', { name: /Companion queue/ }))
+  expect(await screen.findByText('No outstanding commands for this game.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /^Install$/i }))
+
+  expect(await screen.findByText('Install queued for companion')).toBeInTheDocument()
+  expect(await screen.findByText('install · pending')).toBeInTheDocument()
+})
+
+test('an update queued outside the action bar supersedes an earlier queue read', async () => {
+  const user = userEvent.setup()
+  const { queueClientCommand } =
+    await vi.importActual<typeof clientCommands>('../api/clientCommands')
+  let resolveInitialRead: (rows: []) => void = () => {}
+  const initialRead = new Promise<[]>((resolve) => {
+    resolveInitialRead = resolve
+  })
+  vi.mocked(clientCommands.fetchCompanionQueue)
+    .mockReturnValueOnce(initialRead)
+    .mockResolvedValueOnce([{ id: 'update-1', action: 'update', status: 'pending' }])
+  vi.mocked(postJson).mockResolvedValue({ ok: true })
+  render(
+    <GameActionBar gameUuid="abc" lifecycleState="downloaded" clientConnected thinSeat={false} />,
+  )
+
+  await user.click(screen.getByRole('button', { name: /Companion queue/ }))
+  expect(screen.getByText('Loading companion queue…')).toBeInTheDocument()
+
+  await act(async () => {
+    await queueClientCommand('abc', 'update', { kind: 'extra', targetDeviceId: 'companion-1' })
+  })
+  expect(await screen.findByText('update · pending')).toBeInTheDocument()
+
+  await act(async () => resolveInitialRead([]))
+  expect(screen.getByText('update · pending')).toBeInTheDocument()
 })
