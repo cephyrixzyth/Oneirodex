@@ -11,7 +11,7 @@ Use before tagging a release; read the intended version from the root [`VERSION`
 - [ ] `clients/desktop/package.json`, `src-tauri/tauri.conf.json`, **`src-tauri/tauri.thin.conf.json`**, `Cargo.toml` **and `Cargo.lock`** (the lock records the crate's own version; a stale one breaks `--locked` builds); `oneirodex/__init__.py` fallback and `docs/openapi/openapi.json`
 - [ ] `frontend/member-app`, `frontend/admin-app`, `frontend/ops-glance`, `frontend/api-client`, `frontend/shared` package versions (npm workspaces — the single root [`package-lock.json`](../../package-lock.json) is the only lockfile; there are no per-app lockfiles to bump)
 - [ ] Desktop `client_version` needs no edit — it is injected from `package.json` at build time (`__APP_VERSION__`)
-- [ ] The six full and thin platform bundles contain eight installer files across NSIS, DMG, DEB, and AppImage. Linux bundles build on Ubuntu 24.04, and each AppImage opens its main window on that baseline before upload. `.msi` and `.rpm` remain disabled pending native-environment verification. [Desktop packaging](desktop-code-signing.md)
+- [ ] The six full and thin platform bundles contain eight installer files across NSIS, DMG, DEB, and AppImage. Linux bundles build on Ubuntu 24.04 with a checksum-verified Tauri launcher. Each AppImage opens its main window on that baseline before upload. `.msi` and `.rpm` remain disabled pending native-environment verification. [Desktop packaging](desktop-code-signing.md)
 - [ ] `docker-compose.yml` and `docker-compose.single.yml` image tags (`APP_IMAGE`, preferred Hub `cephyrixzyth/oneirodex:X.Y.Z`; local defaults must match root `VERSION`)
 - [ ] Root `README.md`, `docs/README.md`, active env examples, Unraid template/library path and project release snapshot
 
