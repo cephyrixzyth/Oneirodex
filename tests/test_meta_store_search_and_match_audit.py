@@ -154,6 +154,40 @@ def test_unavailable_meta_search_is_distinct_from_a_miss(app, monkeypatch):
     assert mss.search_meta_store('Golden Gloves', raise_on_unavailable=True) == []
 
 
+def test_legacy_search_does_not_cache_empty_site_answer_when_brave_is_unavailable(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: [])
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'fixture-key')
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+    assert search_meta_store('Golden Gloves') == []
+    with pytest.raises(mss.MetaSearchUnavailable):
+        search_meta_store('Golden Gloves', raise_on_unavailable=True)
+
+
+def test_partial_brave_details_are_not_a_complete_search_answer(app, monkeypatch):
+    from oneirodex.utils import http_retry, meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: [])
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'fixture-key')
+    hits = SEARCH_HITS[:2]
+    response = SimpleNamespace(json=lambda: {'web': {'results': hits}})
+    monkeypatch.setattr(http_retry, 'request_with_backoff', lambda *args, **kwargs: response)
+    details = {hits[1]['id']: {'name': hits[1]['name']}}
+    monkeypatch.setattr(mss, 'fetch_meta_store_app', details.get)
+
+    assert [hit['id'] for hit in search_meta_store('Golden Gloves')] == [hits[1]['id']]
+    with pytest.raises(mss.MetaSearchUnavailable):
+        search_meta_store('Golden Gloves', raise_on_unavailable=True)
+
+    details[hits[0]['id']] = {'name': hits[0]['name']}
+    assert [hit['id'] for hit in search_meta_store('Golden Gloves', raise_on_unavailable=True)] == [
+        hit['id'] for hit in hits
+    ]
+
+
 def test_meta_site_recovery_allows_one_probe(app, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event

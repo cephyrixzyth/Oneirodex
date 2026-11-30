@@ -74,6 +74,10 @@ class MetaSearchUnavailable(RuntimeError):
     """An enabled source could not complete the lookup."""
 
 
+class _IncompleteHits(list):
+    """Brave found title pages but some could not be read."""
+
+
 def _run_search(name, fetch):
     with _breaker_lock:
         state = _breakers.setdefault(name, {'failures': 0, 'at': 0.0, 'probing': False})
@@ -353,7 +357,9 @@ def _search_meta_via_brave(query, limit, api_key):
             'cover_url': details.get('cover_url'),
             'details': details,
         })
-    return hits if hits or not app_ids else None
+    if len(hits) < len(app_ids):
+        return _IncompleteHits(hits)
+    return hits
 
 
 def _live_search_allowed() -> bool:
@@ -382,9 +388,15 @@ def search_meta_store(
     if not hits:
         fallback = search_meta_via_brave(text, limit)
         if fallback is not None:
+            if isinstance(fallback, _IncompleteHits):
+                if raise_on_unavailable:
+                    raise MetaSearchUnavailable('Brave title details unavailable')
+                return fallback
             hits = fallback
-        elif raise_on_unavailable and brave_search_api_key():
-            raise MetaSearchUnavailable('Brave lookup unavailable')
+        elif brave_search_api_key():
+            if raise_on_unavailable:
+                raise MetaSearchUnavailable('Brave lookup unavailable')
+            return hits or []
     if hits is None:
         if raise_on_unavailable and meta_site_search_enabled():
             raise MetaSearchUnavailable('Meta lookup unavailable')

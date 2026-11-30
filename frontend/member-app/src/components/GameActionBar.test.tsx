@@ -281,7 +281,9 @@ test('an open Companion queue shows a newly submitted install command', async ()
   vi.mocked(clientCommands.fetchCompanionQueue)
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([{ id: 'install-1', action: 'install', status: 'pending' }])
-  vi.mocked(getJson).mockResolvedValue({ devices: [{ device_id: 'fixture-companion', online: true }] })
+  vi.mocked(getJson).mockResolvedValue({
+    devices: [{ device_id: 'fixture-companion', online: true }],
+  })
   vi.mocked(postJson).mockResolvedValue({ ok: true })
   vi.mocked(clientCommands.queueClientCommand).mockImplementation(queueClientCommand)
   render(

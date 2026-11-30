@@ -430,7 +430,7 @@ def list_command_status(user_id: int, *, game_uuid: str | None = None) -> list[d
     """Outstanding or failed work visible to its owner, omitting paths and lease secrets."""
     path = _store_path(user_id)
     with locked(path):
-        rows = _read_queue(path)
+        rows = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
     fields = ('id', 'action', 'status', 'target_device_id', 'retry_at', 'attempts')
     if game_uuid is None:
         fields += ('game_uuid',)
@@ -446,7 +446,7 @@ def cancel_queued_command(user_id: int, command_id: str) -> Literal['cancelled',
     """Cancel work before a companion claims it, under the claim lock."""
     path = _store_path(user_id)
     with locked(path):
-        queue = _read_queue(path)
+        queue = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
         for index, row in enumerate(queue):
             if row.get('id') != command_id:
                 continue
