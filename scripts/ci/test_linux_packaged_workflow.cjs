@@ -38,10 +38,20 @@ for (const leg of current.jobs.build.strategy.matrix.include) {
 const installerUpload = current.jobs.build.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
 assert.equal(installerUpload.with.path, '${{ matrix.artifacts }}');
 assert.equal(installerUpload.with['if-no-files-found'], 'error');
+const launcherSeed = current.jobs.build.steps.find(step => step.name === 'Stage the verified Linux AppImage launcher');
+const installerBuild = current.jobs.build.steps.find(step => step.name === 'Build (unsigned)');
+assert.equal(launcherSeed?.if, "matrix.label == 'linux'");
+assert.match(launcherSeed.run, /curl --fail\b/);
+assert.match(launcherSeed.run, /sha256sum --check --strict[\s\S]+install -m 0755/);
+assert(current.jobs.build.steps.indexOf(launcherSeed) < current.jobs.build.steps.indexOf(installerBuild));
 const appImageSmoke = current.jobs.build.steps.find(step => step.name === 'Launch Linux AppImage on the package baseline');
 assert.equal(appImageSmoke?.if, "matrix.label == 'linux'");
 assert.match(appImageSmoke.run, /--appimage-extract-and-run/);
 assert.match(appImageSmoke.run, /xdotool search --sync --onlyvisible/);
+assert.match(appImageSmoke.run, /timeout --kill-after=\d+s \d+s/);
+assert.match(appImageSmoke.run, /\^\$EXPECTED_WINDOW\$/);
+assert.match(appImageSmoke.run, /kill -0 "\$app"/);
+assert.match(appImageSmoke.run, /cat "\$APPIMAGE_LOG" >&2\s+exit 1/);
 assert(current.jobs.build.steps.indexOf(appImageSmoke) < current.jobs.build.steps.indexOf(installerUpload));
 const releaseSteps=current.jobs.release.steps;
 assert.deepEqual(releaseSteps.filter(s=>(s.uses||'').startsWith('actions/download-artifact@')).map(s=>s.with.pattern),
