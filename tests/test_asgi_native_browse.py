@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import stat
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from email.utils import formatdate, parsedate_to_datetime
@@ -8541,11 +8542,8 @@ def test_lazy_asgi_dispatches_full_game_disk_delete_natively(monkeypatch):
             calls.append(('game', game_uuid))
             return SimpleNamespace(full_disk_path='/safe/game')
 
-        def path_exists(self, _path):
-            return self.exists
-
-        def path_is_directory(self, _path):
-            return True
+        def game_path_stat(self, _path):
+            return SimpleNamespace(st_mode=stat.S_IFDIR) if self.exists else None
 
         def allowed_bases(self, _app):
             return ['/safe']
