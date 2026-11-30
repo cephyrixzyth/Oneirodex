@@ -49,9 +49,7 @@ export function DetailsExtrasSection({
             const sizeLabel = formatVersionSize(row.size)
             const pathMissing = row.path_missing === true || isVersionPathMissing(row)
             const hasDownload = Boolean(row.download_url && !pathMissing)
-            const canApplyWithCompanion = Boolean(
-              seatCanUseCompanion() && game.client_connected && row.uuid && hasDownload,
-            )
+            const canApplyWithCompanion = Boolean(seatCanUseCompanion() && row.uuid && hasDownload)
             return (
               <li key={row.id || row.uuid || row.label}>
                 <div className="od-details-page__version-row">
@@ -125,7 +123,11 @@ export function DetailsExtrasSection({
                             })
                         }}
                       >
-                        {applyBusy ? 'Queuing…' : 'Apply with companion'}
+                        {applyBusy
+                          ? 'Queuing…'
+                          : game.client_connected
+                            ? 'Apply with companion'
+                            : 'Queue for companion'}
                       </Button>
                     ) : null}
                   </div>

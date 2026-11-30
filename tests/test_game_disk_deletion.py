@@ -1,8 +1,12 @@
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
 
 from oneirodex.models import Game, GameDiskDeletion, Library, ScanJob
 from oneirodex.platform import LibraryPlatform
@@ -47,6 +51,62 @@ def test_rejected_catalog_delete_restores_game(app, db_session, game_on_disk, mo
     assert db_session.get(GameDiskDeletion, game_uuid) is None
 
 
+def test_disk_delete_removes_regular_file_and_catalog_entry(app, db_session, game_on_disk):
+    game_uuid, media = game_on_disk
+    game = db_session.query(Game).filter_by(uuid=game_uuid).one()
+    game.full_disk_path = str(media)
+    db_session.commit()
+
+    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
+
+    assert response.status_code == 200
+    assert not media.exists()
+    assert media.parent.is_dir()
+    assert GameDeleteMutationData().game(game_uuid) is None
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+
+
+def test_concurrent_delete_attempts_leave_one_result(db_session, game_on_disk, monkeypatch):
+    game_uuid, media = game_on_disk
+    engine = db_session.get_bind()
+    moving = Event()
+    release = Event()
+    move = game_disk_delete._move_entry
+
+    def hold_first_move(*args, **kwargs):
+        moving.set()
+        assert release.wait(10)
+        return move(*args, **kwargs)
+
+    monkeypatch.setattr(game_disk_delete, '_move_entry', hold_first_move)
+
+    def remove_game():
+        with Session(engine) as session:
+            def delete_catalog(uuid, job):
+                session.execute(delete(Game).where(Game.uuid == uuid))
+                job.phase = 'committed'
+                session.commit()
+
+            return game_disk_delete.delete_game_from_disk(
+                session, game_uuid, str(media.parent), allowed_bases=[media.parent.parent],
+                delete_catalog=delete_catalog,
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(remove_game)
+        try:
+            assert moving.wait(10)
+            second = pool.submit(remove_game)
+            with pytest.raises(game_disk_delete.GameDeletionConflict):
+                second.result(timeout=5)
+        finally:
+            release.set()
+        assert first.result(timeout=10) is False
+
+    assert not media.exists()
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+
+
 def test_lost_catalog_commit_acknowledgement_preserves_committed_delete(
     app, db_session, game_on_disk, monkeypatch,
 ):
@@ -73,11 +133,11 @@ def test_committed_game_purge_retries_when_worker_recovers(
     game_uuid, media = game_on_disk
     data = GameDeleteMutationData()
 
-    def blocked_purge(_path, **_kwargs):
+    def blocked_purge(*_args, **_kwargs):
         raise PermissionError('Injected file lock')
 
     with monkeypatch.context() as patch:
-        patch.setattr(game_disk_delete.shutil, 'rmtree', blocked_purge)
+        patch.setattr(game_disk_delete, '_purge_entry', blocked_purge)
         response = _delete_full_game(app, data, {'game_uuid': game_uuid})
 
     assert response.status_code == 200
@@ -109,7 +169,7 @@ def test_worker_recovers_prepared_deletion_without_overwriting_replacement(
         db_session, allowed_bases=GameDeleteMutationData().allowed_bases(app),
     )
 
-    assert should_skip_scan_dir(staged.name, [], [])
+    assert should_skip_scan_dir(staged.parent.name, [], [])
     assert pending == int(replacement)
     assert media.read_bytes() == (b'new fixture bytes' if replacement else b'fixture game bytes')
     assert staged.exists() == replacement
@@ -118,7 +178,7 @@ def test_worker_recovers_prepared_deletion_without_overwriting_replacement(
 
 def _stage_fixture(session, game_uuid, original, *, phase='prepared'):
     operation_id = uuid4().hex
-    staged = original.with_name(f'.oneirodex-delete-{operation_id}')
+    staged = game_disk_delete._staged_path(original, operation_id)
     job = GameDiskDeletion(
         game_uuid=game_uuid, operation_id=operation_id, original_path=str(original),
         staged_path=str(staged), phase=phase, created_at=datetime.now(timezone.utc),
@@ -127,6 +187,7 @@ def _stage_fixture(session, game_uuid, original, *, phase='prepared'):
     )
     session.add(job)
     session.commit()
+    staged.parent.mkdir(mode=0o700)
     original.rename(staged)
     return job
 
@@ -146,7 +207,7 @@ def test_recovery_retains_journal_when_storage_is_replaced(app, db_session, game
 
     assert game_disk_delete.reconcile_game_disk_deletions(db_session, allowed_bases=[root]) == 1
     assert db_session.get(GameDiskDeletion, game_uuid) is not None
-    assert (offline / staged.name / media.name).read_bytes() == b'fixture game bytes'
+    assert (offline / staged.relative_to(storage) / media.name).read_bytes() == b'fixture game bytes'
 
     storage.rmdir()
     offline.rename(storage)
@@ -188,6 +249,17 @@ def test_worker_finishes_an_interrupted_purge(db_session, game_on_disk):
     assert game_disk_delete.reconcile_game_disk_deletions(db_session, allowed_bases=[original.parent]) == 0
     assert not staged.exists()
     assert db_session.get(GameDiskDeletion, game_uuid) is None
+
+
+def test_committed_journal_survives_an_original_file_returning(db_session, game_on_disk):
+    game_uuid, media = game_on_disk
+    original = media.parent
+    job = _stage_fixture(db_session, game_uuid, original, phase='committed')
+    Path(job.staged_path).rename(original)
+
+    assert game_disk_delete.reconcile_game_disk_deletions(db_session, allowed_bases=[original.parent]) == 1
+    assert media.read_bytes() == b'fixture game bytes'
+    assert db_session.get(GameDiskDeletion, game_uuid) is not None
 
 
 def test_scan_admitted_after_early_guard_blocks_staging(app, db_session, game_on_disk, monkeypatch):

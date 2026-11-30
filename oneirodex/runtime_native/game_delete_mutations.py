@@ -598,6 +598,11 @@ def _delete_full_game(app, data, payload, *, too_large=False):
                 return _error(message, 'forbidden', 403)
             raise
         if disk_entry is None:
+            if full_path:
+                return _error(
+                    'The game files could not be located. Check the games mount or use Remove from library.',
+                    'unavailable', 503,
+                )
             data.delete_game(parsed.game_uuid, config=app.config)
     except GameDeletionConflict:
         data.rollback()

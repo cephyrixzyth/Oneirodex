@@ -352,8 +352,8 @@ def test_native_full_game_delete_explains_unwritable_storage(native_client, erro
 
 @pytest.mark.parametrize('error_number, status', [
     (errno.EACCES, 403),
-    (errno.ENOENT, 200),
-    (errno.ENOTDIR, 200),
+    (errno.ENOENT, 503),
+    (errno.ENOTDIR, 503),
 ])
 def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
     native_client, monkeypatch, error_number, status,
@@ -376,13 +376,25 @@ def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
 
     assert response.status_code == status
     assert not any(call[0] == 'remove_path' for call in data.calls)
+    assert not any(call[0] == 'game-1' for call in data.calls)
     if status == 403:
         assert response.json()['message'].startswith('The server cannot write to the games folder.')
         assert '/safe/games/Game' not in response.text
-        assert not any(call[0] == 'game-1' for call in data.calls)
     else:
-        assert response.json()['message'] == 'Game was not present on disk; removed from the library.'
-        assert any(call[0] == 'game-1' for call in data.calls)
+        assert 'Check the games mount or use Remove from library' in response.json()['message']
+
+
+def test_native_full_game_delete_can_remove_catalog_only_title(native_client):
+    runtime, data, csrf, cookie = native_client
+    data.game_row.full_disk_path = None
+
+    response = _request_json(
+        runtime, '/delete_full_game', {'game_uuid': 'game-1'}, csrf=csrf, cookie=cookie,
+    )
+
+    assert response.status_code == 200
+    assert response.json()['message'] == 'Game was not present on disk; removed from the library.'
+    assert any(call[0] == 'game-1' for call in data.calls)
 
 
 def test_native_full_game_delete_checks_path_before_fake_disk_and_db_effects(native_client):
