@@ -13,6 +13,8 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 
 ## Open / recurring debts (human 2026-08-01 + prior)
 
+| UID-231 | Companion queue | An open queue still showed its old contents after a command succeeded | Reload the open queue on successful submission and discard superseded reads. | Game details | done |
+
 | UID-230 | 3D library room depth | Rooms need distinct architecture and session-length original games | Aurora Observatory and Moonfall passed disposable gameplay qualification at 32212680 (run 45220750752). The seven additional themed rooms passed browser qualification with 21 captures at 3c833a0e (run 45226122413). Seven games, GPU and headset qualification, and gameplay pacing review remain open. | Room benchmark | in_progress |
 
 | UID-229 | Theme artwork and member identity | Stock avatars and placeholder covers previously used the default artwork; picker cards did not show each design | 1.3.3 adds per-request theme context, eight themed stock avatars, cover lettering and miniature picker cards. Remote populated Chromium review passes all eight theme saves/reloads, cover/avatar URLs, default dark mode and 13 README stills; screenshots inspected and cleanup verified. Focused cover/context/shared checks pass. [Evidence](parity-evidence/theme-art-release-v1.3.3.json). Broader classic-route, mobile, accessibility and theme-pack parity remain under UID-082. | Themes / Preferences | done (bounded correction) |

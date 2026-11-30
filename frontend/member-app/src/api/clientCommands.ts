@@ -1,5 +1,7 @@
 import { getJson, postJson } from './client'
 
+export const COMPANION_QUEUE_CHANGED_EVENT = 'od:companion-queue-changed'
+
 type CompanionTarget = { device_id: string; device_name?: string }
 
 type CommandStatus = {
@@ -86,5 +88,7 @@ export async function queueClientCommand(gameUuid: any, action: any, options: Lo
   if (options.select != null) {
     body.select = Boolean(options.select)
   }
-  return (await postJson('/api/client/commands', body, { label: 'client/commands' })) ?? {}
+  const result = await postJson('/api/client/commands', body, { label: 'client/commands' })
+  window.dispatchEvent(new CustomEvent(COMPANION_QUEUE_CHANGED_EVENT, { detail: gameUuid }))
+  return result ?? {}
 }
