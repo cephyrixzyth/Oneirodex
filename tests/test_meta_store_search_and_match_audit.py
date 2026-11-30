@@ -17,8 +17,12 @@ from uuid import uuid4
 
 import pytest
 
-from oneirodex.utils.meta_store import parse_meta_store_page
+from oneirodex.product import PRODUCT_NAME
+from oneirodex.runtime_info import app_version
+from oneirodex.utils import http_retry
+from oneirodex.utils.meta_store import fetch_meta_store_app, parse_meta_store_page
 from oneirodex.utils.meta_store_search import (
+    _site_token,
     parse_brave_results,
     parse_site_search_response,
     reset_search_state,
@@ -42,6 +46,20 @@ def _fresh_search_state():
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'meta_store_golden_gloves.html'
 GOLDEN_GLOVES_ID = '5682829115084320'
+
+
+def test_meta_public_requests_use_the_versioned_product_identity(monkeypatch):
+    responses = iter((FIXTURE.read_text(encoding='utf-8'), '"LSD",[],{"token":"fixture"}'))
+    user_agents = []
+
+    def request(_url, **kwargs):
+        user_agents.append(kwargs['headers']['User-Agent'])
+        return SimpleNamespace(text=next(responses))
+
+    monkeypatch.setattr(http_retry, 'request_with_backoff', request)
+    assert fetch_meta_store_app(GOLDEN_GLOVES_ID)['name'] == 'Golden Gloves'
+    assert _site_token() == 'fixture'
+    assert user_agents == [f'{PRODUCT_NAME}/{app_version}'] * 2
 
 
 def _golden_gloves_details():
