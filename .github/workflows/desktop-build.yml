@@ -323,7 +323,9 @@ jobs:
             extra_args: '-- --target universal-apple-darwin'
             artifacts: |
               clients/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-          - os: ubuntu-latest
+          # AppImages use the target system's glibc. Keep both builds on the
+          # Ubuntu 24.04 ABI even when ubuntu-latest advances.
+          - os: ubuntu-24.04
             label: linux
             flavor: full
             target_dir: release
@@ -331,7 +333,7 @@ jobs:
             artifacts: |
               clients/desktop/src-tauri/target/release/bundle/deb/*.deb
               clients/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             label: linux
             flavor: thin
             target_dir: release
@@ -369,6 +371,7 @@ jobs:
             libgtk-3-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
+            dbus-x11 xauth xdotool xvfb \
             patchelf \
             file
 
@@ -400,6 +403,31 @@ jobs:
 
       - name: Build (unsigned)
         run: npm run tauri:build${{ matrix.flavor == 'thin' && ':thin' || '' }} ${{ matrix.extra_args }}
+
+      - name: Launch Linux AppImage on the package baseline
+        if: matrix.label == 'linux'
+        env:
+          EXPECTED_WINDOW: ${{ matrix.flavor == 'thin' && 'Oneirodex Thin' || 'Oneirodex' }}
+        run: |
+          shopt -s nullglob
+          images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo 'Expected one Linux AppImage for this flavor.' >&2
+            exit 1
+          fi
+          runtime="$(mktemp -d)"
+          export XDG_CONFIG_HOME="$runtime/config" XDG_DATA_HOME="$runtime/data"
+          export APPIMAGE_LOG="$runtime/appimage.log"
+          if ! timeout --kill-after=5s 45s xvfb-run -a dbus-run-session -- bash -ec '
+            "$1" --appimage-extract-and-run >"$APPIMAGE_LOG" 2>&1 &
+            app=$!
+            trap "kill $app 2>/dev/null || true" EXIT
+            xdotool search --sync --onlyvisible --name "^$EXPECTED_WINDOW$" >/dev/null
+            kill -0 "$app"
+          ' smoke "${images[0]}"; then
+            cat "$APPIMAGE_LOG" >&2
+            exit 1
+          fi
 
       - name: Native Rust tests
         # Exercise native process/filesystem behavior on each host OS. The
