@@ -704,21 +704,23 @@ class TestMainBlueprint:
 
     @patch('flask_login.current_user')
     @patch('oneirodex.utils.scanning.is_scan_job_running')
-    @patch('os.path.isdir')
     @patch('shutil.rmtree')
-    @patch('os.path.exists')
     @patch('oneirodex.utils.security.is_safe_path_strict', return_value=(False, 'Access denied'))
     @patch('oneirodex.utils.services.game_delete.delete_game')
-    def test_delete_full_game_rejects_unsafe_path(self, mock_delete_game, mock_safe_path, mock_exists,
-                                                  mock_rmtree, mock_isdir, mock_is_scan_running,
-                                                  mock_current_user, client, app, db_session, admin_user, test_game):
+    def test_delete_full_game_rejects_unsafe_path(
+        self, mock_delete_game, mock_safe_path, mock_rmtree, mock_is_scan_running,
+        mock_current_user, client, db_session, admin_user, test_game, tmp_path,
+    ):
         """Test delete_full_game denies disk deletion when the game path is outside allowed bases."""
         mock_current_user.is_authenticated = True
         mock_current_user.role = 'admin'
         mock_current_user.name = admin_user.name
         mock_is_scan_running.return_value = False
-        mock_isdir.return_value = True
-        mock_exists.return_value = True
+
+        unsafe_folder = tmp_path / 'outside-library'
+        unsafe_folder.mkdir()
+        test_game.full_disk_path = str(unsafe_folder)
+        db_session.flush()
 
         with client.session_transaction() as sess:
             sess['_user_id'] = str(admin_user.id)
@@ -729,6 +731,7 @@ class TestMainBlueprint:
 
         data = json.loads(response.data)
         assert data['success'] == False
+        mock_safe_path.assert_called_once()
         mock_rmtree.assert_not_called()
         mock_delete_game.assert_not_called()
 
