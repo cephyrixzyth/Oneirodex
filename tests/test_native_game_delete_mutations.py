@@ -6,6 +6,7 @@ import hashlib
 import os
 import shutil
 import stat
+from threading import Event
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -70,6 +71,11 @@ class FakeGameDeleteData:
     def remove_path(self, path):
         self.calls.append(('remove_path', path))
         self.exists = False
+
+    def delete_disk_game(self, game_uuid, path, *, app, allowed_bases):
+        self.remove_path(path)
+        self.delete_game(game_uuid, config=app.config)
+        return False
 
     def game_path_stat(self, _path):
         return SimpleNamespace(st_mode=stat.S_IFREG) if self.exists else None
@@ -313,8 +319,6 @@ def test_native_full_game_delete_explains_unwritable_storage(native_client, erro
         'The server cannot write to the games folder. Check that the games mount is read/write '
         'and the Oneirodex service account has permission to delete files.'
     )
-    if stat.S_ISDIR(mode):
-        message += ' Some files may already have been removed.'
     assert response.json()['message'] == message
     assert data.exists
     assert not any(call[0] == 'game-1' for call in data.calls)
@@ -375,6 +379,44 @@ def test_native_full_game_delete_checks_path_before_fake_disk_and_db_effects(nat
     )
     assert denied.status_code == 403
     assert not any(call[0] == 'remove_path' for call in data.calls)
+
+
+def test_full_game_deletion_allows_an_unrelated_asgi_read(native_client):
+    runtime, data, csrf, cookie = native_client
+    entered = Event()
+    release = Event()
+    waited = []
+    delete = data.delete_disk_game
+
+    def slow_delete(*args, **kwargs):
+        entered.set()
+        waited.append(release.wait(2))
+        return delete(*args, **kwargs)
+
+    data.delete_disk_game = slow_delete
+
+    @runtime.get('/fixture-health')
+    async def health():
+        return {'ready': True}
+
+    async def exercise():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runtime), base_url='http://testserver',
+        ) as client:
+            deletion = asyncio.create_task(client.post(
+                '/delete_full_game', json={'game_uuid': 'game-1'},
+                headers={'X-CSRFToken': csrf, 'Cookie': f'session={cookie}'},
+            ))
+            try:
+                assert await asyncio.to_thread(entered.wait, 3)
+                assert (await client.get('/fixture-health')).json() == {'ready': True}
+            finally:
+                release.set()
+                response = await deletion
+            assert response.status_code == 200
+
+    asyncio.run(exercise())
+    assert waited == [True]
 
 
 @pytest.mark.parametrize(

@@ -396,6 +396,8 @@ While a scan is running, the current edit form announces that editing is paused 
 
 The supplied Compose files and Unraid Community Apps template mount games **read-only**. Scans work on that mount. **Delete from server** needs a read/write games mount and permission for the Oneirodex service account to delete files from the game's parent folder.
 
-If the action is missing, sign in as an administrator, check **Enable delete game on disk** in **Server Settings**, and reload the game page. If the action reports that the server cannot write to storage, check the Games path access mode in Unraid or the equivalent container bind in Compose. Enable write access only for the folder you want Oneirodex to manage. If a folder deletion fails midway, the library entry stays and some files may already have been removed. **Remove from library** leaves the files in place and a later scan can add the title again.
+If the action is missing, sign in as an administrator, check **Enable delete game on disk** in **Server Settings**, and reload the game page. If the action reports that the server cannot write to storage, check the Games path access mode in Unraid or the equivalent container bind in Compose. Enable write access only for the folder you want Oneirodex to manage.
+
+Oneirodex stages files on the same volume before removing the catalog entry. A failed catalog delete restores the staged files. If storage prevents recovery or cleanup, the server keeps the deletion record and retries. Restore access to the games mount and check the server log for pending recovery. Keep staged files available until the server finishes processing them. **Remove from library** leaves the files in place and a later scan can add the title again.
 
 Related: [themes-reset.md](themes-reset.md) · [settings-modules.md](settings-modules.md) · [unraid-deploy.md](../runbooks/unraid-deploy.md)

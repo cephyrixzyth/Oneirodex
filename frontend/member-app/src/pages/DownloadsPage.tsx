@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { checkStatus, deleteDownload, fetchMyDownloads } from '../api/downloads'
 import { PageStatus } from '../components/PageStatus'
+import { CompanionQueuePanel } from '../components/CompanionQueuePanel'
 
 const TERMINAL_STATUSES = new Set([
   'available',
@@ -17,6 +18,15 @@ function isTerminal(status: any) {
 }
 
 export function DownloadsPage() {
+  return (
+    <>
+      <CompanionQueuePanel />
+      <DownloadFiles />
+    </>
+  )
+}
+
+function DownloadFiles() {
   const [downloads, setDownloads] = useState<any>(null)
   const [error, setError] = useState<any>(null)
   const [retryCount, setRetryCount] = useState(0)

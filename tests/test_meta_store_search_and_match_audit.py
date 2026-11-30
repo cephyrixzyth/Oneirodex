@@ -140,6 +140,53 @@ def test_failed_search_is_not_cached(app):
     assert site.call_count == 2
 
 
+def test_unavailable_meta_search_is_distinct_from_a_miss(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'meta_site_search_enabled', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: None)
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'synthetic-key')
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+    with pytest.raises(RuntimeError):
+        mss.search_meta_store('Golden Gloves', raise_on_unavailable=True)
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: [])
+    assert mss.search_meta_store('Golden Gloves', raise_on_unavailable=True) == []
+
+
+def test_meta_site_recovery_allows_one_probe(app, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from oneirodex.utils import meta_store_search as mss
+
+    clock = [1000.0]
+    monkeypatch.setattr(mss.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(mss, '_site_token', lambda refresh=False: None)
+    for _ in range(mss.BREAKER_FAILURES):
+        assert mss.search_meta_site('before') is None
+    clock[0] += mss.BREAKER_COOLDOWN_SEC + 1
+    entered = Event()
+    release = Event()
+
+    def post(query, *_):
+        if query == 'first':
+            entered.set()
+            assert release.wait(3)
+        return SEARCH_HITS
+
+    monkeypatch.setattr(mss, '_site_token', lambda refresh=False: 'synthetic')
+    monkeypatch.setattr(mss, '_post_site_search', post)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(mss.search_meta_site, 'first')
+        try:
+            assert entered.wait(3)
+            assert mss.search_meta_site('second') is None
+        finally:
+            release.set()
+        assert first.result() == SEARCH_HITS
+    assert mss.search_meta_site('after') == SEARCH_HITS
+
+
 def test_meta_site_search_pauses_after_repeated_failures(app, monkeypatch):
     """A changed Meta endpoint must not cost every folder of every scan."""
     from oneirodex.utils import meta_store_search as mss
@@ -175,7 +222,7 @@ def test_meta_site_search_success_resets_the_breaker(app, monkeypatch):
     assert search_meta_site('x') is None
     # ...then one that works clears the count.
     assert search_meta_site('x') == SEARCH_HITS
-    assert not mss._breaker_open('meta_site')
+    assert mss._breakers['meta_site']['failures'] == 0
 
 
 # --- scoring Meta hits like the other stores ---------------------------------
@@ -409,6 +456,28 @@ def test_store_lookup_error_does_not_mark_games_checked(app, db_session, pc_libr
                   side_effect=RuntimeError('store down')):
         assert audit_library_matches([game], pc_library) == []
     assert game.match_checked_at is None
+
+
+def test_meta_outage_retries_the_game_on_the_next_scan(app, db_session, pc_library, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    game = _game(db_session, pc_library, name='Star Trek: Armada', igdb_id=1102,
+                 path='/pc/_g/Star Trek Deep Space Nine Dominion Wars')
+    monkeypatch.setattr('oneirodex.utils.services.scan_identify.search_igdb_for_game', lambda *a, **k: [])
+    monkeypatch.setattr('oneirodex.utils.metadata_providers.stage_d_source_ids', lambda: [])
+    monkeypatch.setattr('oneirodex.utils.metadata_providers.meta_store_enabled', lambda: True)
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'meta_site_search_enabled', lambda: True)
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'synthetic-key')
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: None)
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+
+    assert audit_library_matches([game], pc_library) == []
+    assert game.match_checked_at is None
+
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: [])
+    assert audit_library_matches([game], pc_library) == []
+    assert game.match_checked_at is not None
 
 
 @pytest.mark.integration
