@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The open Companion queue refreshes after a download, install, update, or uninstall command is queued.
+- Delete from server explains when the games mount is read-only or the service account lacks write permission.
+
 ## [1.5.1] — 2026-11-28
 
 ### Changed
