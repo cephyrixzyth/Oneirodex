@@ -25,7 +25,7 @@ const platforms = current.jobs.build.strategy.matrix.include.map(leg => leg.labe
 assert.deepEqual(platforms.sort(), ['linux:full','linux:thin','macos:full','macos:thin','windows:full','windows:thin']);
 assert.equal(current.jobs.build['runs-on'], '${{ matrix.os }}');
 const installerMatrix = {
-  linux: ['ubuntu-latest', 'release', '', ['deb/*.deb', 'appimage/*.AppImage']],
+  linux: ['ubuntu-24.04', 'release', '', ['deb/*.deb', 'appimage/*.AppImage']],
   macos: ['macos-latest', 'universal-apple-darwin/release', '-- --target universal-apple-darwin', ['dmg/*.dmg']],
   windows: ['windows-latest', 'release', '', ['nsis/*.exe']],
 };
@@ -38,6 +38,11 @@ for (const leg of current.jobs.build.strategy.matrix.include) {
 const installerUpload = current.jobs.build.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
 assert.equal(installerUpload.with.path, '${{ matrix.artifacts }}');
 assert.equal(installerUpload.with['if-no-files-found'], 'error');
+const appImageSmoke = current.jobs.build.steps.find(step => step.name === 'Launch Linux AppImage on the package baseline');
+assert.equal(appImageSmoke?.if, "matrix.label == 'linux'");
+assert.match(appImageSmoke.run, /--appimage-extract-and-run/);
+assert.match(appImageSmoke.run, /xdotool search --sync --onlyvisible/);
+assert(current.jobs.build.steps.indexOf(appImageSmoke) < current.jobs.build.steps.indexOf(installerUpload));
 const releaseSteps=current.jobs.release.steps;
 assert.deepEqual(releaseSteps.filter(s=>(s.uses||'').startsWith('actions/download-artifact@')).map(s=>s.with.pattern),
   ['oneirodex-full-*','oneirodex-thin-*']);
