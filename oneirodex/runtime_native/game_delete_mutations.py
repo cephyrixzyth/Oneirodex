@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+import errno
 import logging
 import os
 import shutil
+import stat
 from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
@@ -165,8 +167,11 @@ class GameDeleteMutationData:
     def path_exists(self, path):
         return os.path.exists(path)
 
-    def path_is_directory(self, path):
-        return os.path.isdir(path)
+    def game_path_stat(self, path):
+        try:
+            return os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return None
 
     def delete_image_record_and_file(self, image_id, *, config):
         from oneirodex.runtime_native.db_session import native_db as db
@@ -527,17 +532,28 @@ def _delete_full_game(app, data, payload, *, too_large=False):
     if game is None:
         return _error('Game not found.', 'not_found', 404)
     full_path = game.full_disk_path
-    on_disk = bool(full_path) and data.path_exists(full_path)
-    is_directory = on_disk and data.path_is_directory(full_path)
+    is_directory = False
     try:
-        if on_disk:
-            allowed_bases = data.allowed_bases(app)
-            is_safe, _error_message = data.safe_path(full_path, allowed_bases)
-            if not is_safe:
-                return _error('Access denied.', 'forbidden', 403)
-            data.remove_path(full_path)
-            if data.path_exists(full_path):
-                raise OSError('Removal did not complete')
+        try:
+            disk_entry = data.game_path_stat(full_path) if full_path else None
+            if disk_entry is not None:
+                is_safe, _error_message = data.safe_path(full_path, data.allowed_bases(app))
+                if not is_safe:
+                    return _error('Access denied.', 'forbidden', 403)
+                is_directory = stat.S_ISDIR(disk_entry.st_mode)
+                data.remove_path(full_path)
+                if data.game_path_stat(full_path) is not None:
+                    raise OSError('Removal did not complete')
+        except OSError as exc:
+            if isinstance(exc, PermissionError) or exc.errno == errno.EROFS:
+                message = (
+                    'The server cannot write to the games folder. Check that the games mount '
+                    'is read/write and the Oneirodex service account has permission to delete files.'
+                )
+                if is_directory:
+                    message += ' Some files may already have been removed.'
+                return _error(message, 'forbidden', 403)
+            raise
         data.delete_game(parsed.game_uuid, config=app.config)
     except Exception:
         rollback = getattr(data, 'rollback', None)
@@ -545,7 +561,7 @@ def _delete_full_game(app, data, payload, *, too_large=False):
             rollback()
         return _error('Error deleting game from disk.', 'internal', 500)
 
-    if not on_disk:
+    if disk_entry is None:
         message = 'Game was not present on disk; removed from the library.'
     elif is_directory:
         message = 'Game and its folder have been deleted successfully.'
