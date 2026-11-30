@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import hashlib
 import os
 import shutil
+import stat
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -69,8 +71,8 @@ class FakeGameDeleteData:
         self.calls.append(('remove_path', path))
         self.exists = False
 
-    def path_is_directory(self, _path):
-        return False
+    def game_path_stat(self, _path):
+        return SimpleNamespace(st_mode=stat.S_IFREG) if self.exists else None
 
     def delete_image_record_and_file(self, image_id, *, config):
         self.calls.append(('delete_image', image_id, config['SECRET_KEY']))
@@ -286,6 +288,71 @@ def test_native_unmatched_folder_delete_restores_folder_and_row_when_staged_clea
     assert marker.read_text(encoding='utf-8') == 'restore after staged cleanup failure'
     assert not list(tmp_path.glob('*.delete-*'))
     assert ('restore_entry', str(folder)) in data.calls
+
+
+@pytest.mark.parametrize('error_number, mode', [
+    (errno.EROFS, stat.S_IFREG),
+    (errno.EACCES, stat.S_IFREG),
+    (errno.EACCES, stat.S_IFDIR),
+])
+def test_native_full_game_delete_explains_unwritable_storage(native_client, error_number, mode):
+    runtime, data, csrf, cookie = native_client
+
+    def fail_removal(_path):
+        raise OSError(error_number, 'synthetic error containing /safe/games/Game')
+
+    data.game_path_stat = lambda _path: SimpleNamespace(st_mode=mode)
+    data.remove_path = fail_removal
+    response = _request_json(
+        runtime, '/delete_full_game', {'game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+
+    assert response.status_code == 403
+    message = (
+        'The server cannot write to the games folder. Check that the games mount is read/write '
+        'and the Oneirodex service account has permission to delete files.'
+    )
+    if stat.S_ISDIR(mode):
+        message += ' Some files may already have been removed.'
+    assert response.json()['message'] == message
+    assert data.exists
+    assert not any(call[0] == 'game-1' for call in data.calls)
+
+
+@pytest.mark.parametrize('error_number, status', [
+    (errno.EACCES, 403),
+    (errno.ENOENT, 200),
+    (errno.ENOTDIR, 200),
+])
+def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
+    native_client, monkeypatch, error_number, status,
+):
+    runtime, data, csrf, cookie = native_client
+    filesystem = GameDeleteMutationData()
+    real_stat = os.stat
+
+    def stat_game(path, *args, **kwargs):
+        if path == data.game_row.full_disk_path:
+            raise OSError(error_number, 'synthetic error containing /safe/games/Game')
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'stat', stat_game)
+    data.game_path_stat = filesystem.game_path_stat
+    response = _request_json(
+        runtime, '/delete_full_game', {'game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+
+    assert response.status_code == status
+    assert not any(call[0] == 'remove_path' for call in data.calls)
+    if status == 403:
+        assert response.json()['message'].startswith('The server cannot write to the games folder.')
+        assert '/safe/games/Game' not in response.text
+        assert not any(call[0] == 'game-1' for call in data.calls)
+    else:
+        assert response.json()['message'] == 'Game was not present on disk; removed from the library.'
+        assert any(call[0] == 'game-1' for call in data.calls)
 
 
 def test_native_full_game_delete_checks_path_before_fake_disk_and_db_effects(native_client):

@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fetchGameAssists } from '../api/assists'
 import { initiateGameDownload } from '../api/downloads'
 import { fetchRemotePlayStatus } from '../api/remotePlay'
-import { queueClientCommand, fetchCompanionQueue } from '../api/clientCommands'
+import {
+  COMPANION_QUEUE_CHANGED_EVENT,
+  fetchCompanionQueue,
+  queueClientCommand,
+} from '../api/clientCommands'
 import { honestyApiErrorMessage } from '../utils/playHonesty'
 import { isThinSeat } from '../utils/seatMode'
 import { showToast } from '../utils/toast'
@@ -34,16 +38,9 @@ export function GameActionBar({
   const isThin = thinSeat === undefined ? isThinSeat() : thinSeat
   const [busyAction, setBusyAction] = useState<any>(null)
   const [statusMessage, setStatusMessage] = useState('')
-  const queueRequest = useRef(0)
-  useEffect(
-    () => () => {
-      queueRequest.current++
-    },
-    [gameUuid],
-  )
-  const [queueGame, setQueueGame] = useState('')
+  const [queueGame, setQueueGame] = useState<string | null>(null)
   const [queueText, setQueueText] = useState('')
-  const [queueOpen, setQueueOpen] = useState(false)
+  const queueOpen = queueGame === gameUuid
   const queuePanelId = `od-companion-queue-${gameUuid || 'current'}`
   const [assistPack, setAssistPack] = useState(assistPackProp === undefined ? null : assistPackProp)
   const [remotePlay, setRemotePlay] = useState(remotePlayProp === undefined ? null : remotePlayProp)
@@ -126,41 +123,50 @@ export function GameActionBar({
       ? 'Nothing local to uninstall yet'
       : 'Remove local install only (server library kept)'
 
-  async function toggleQueue() {
-    if (queueOpen) {
-      queueRequest.current++
-      setQueueOpen(false)
-      return
+  useEffect(() => {
+    if (!queueOpen) return
+    let latestRequest = 0
+    function refreshQueue() {
+      const request = ++latestRequest
+      setQueueText('Loading companion queue…')
+      fetchCompanionQueue(gameUuid)
+        .then((rows) => {
+          if (request !== latestRequest) return
+          setQueueText(
+            rows.length
+              ? rows
+                  .map((row) =>
+                    [
+                      row.action.replace(/_/g, ' '),
+                      row.status.replace(/_/g, ' '),
+                      row.target_device_id ? 'device ' + row.target_device_id.slice(-8) : '',
+                      row.retry_at && row.status === 'pending'
+                        ? 'retry after ' + new Date(row.retry_at).toLocaleTimeString()
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  )
+                  .join('\n')
+              : 'No outstanding commands for this game.',
+          )
+        })
+        .catch(() => {
+          if (request === latestRequest) setQueueText('The companion queue is unavailable.')
+        })
     }
-    setQueueOpen(true)
-    const request = ++queueRequest.current
-    setQueueGame(gameUuid)
-    setQueueText('Loading companion queue…')
-    try {
-      const rows = await fetchCompanionQueue(gameUuid)
-      if (request !== queueRequest.current) return
-      setQueueText(
-        rows.length
-          ? rows
-              .map((row) =>
-                [
-                  row.action.replace(/_/g, ' '),
-                  row.status.replace(/_/g, ' '),
-                  row.target_device_id ? 'device ' + row.target_device_id.slice(-8) : '',
-                  row.retry_at && row.status === 'pending'
-                    ? 'retry after ' + new Date(row.retry_at).toLocaleTimeString()
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-              )
-              .join('\n')
-          : 'No outstanding commands for this game.',
-      )
-    } catch {
-      if (request === queueRequest.current) setQueueText('The companion queue is unavailable.')
+
+    function onQueueChanged(event: Event) {
+      if ((event as CustomEvent<string>).detail === gameUuid) refreshQueue()
     }
-  }
+
+    window.addEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
+    refreshQueue()
+    return () => {
+      latestRequest++
+      window.removeEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
+    }
+  }, [gameUuid, queueOpen])
 
   function explain(message: any) {
     setStatusMessage(message)
@@ -487,9 +493,7 @@ export function GameActionBar({
           aria-expanded={queueOpen}
           aria-controls={queuePanelId}
           title="Commands waiting for the companion on your devices"
-          onClick={() => {
-            void toggleQueue()
-          }}
+          onClick={() => setQueueGame(queueOpen ? null : gameUuid)}
         >
           Companion queue
           <span className="od-action-bar__queue-caret" aria-hidden="true">
@@ -497,7 +501,7 @@ export function GameActionBar({
           </span>
         </button>
       ) : null}
-      {queueOpen && queueGame === gameUuid ? (
+      {queueOpen ? (
         <div className="od-action-bar__queue" id={queuePanelId} role="status">
           <span className="od-action-bar__queue-title">Companion queue</span>
           {queueText}
