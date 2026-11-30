@@ -41,6 +41,23 @@ def test_enqueue_dedupes_same_game_action(tmp_path, monkeypatch):
     assert claimed[0]['action'] == 'install'
 
 
+def test_owner_can_cancel_expired_lease_without_another_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    listed = cc.enqueue_client_command(9, 'listed', 'install', target_device_id='retired')
+    direct = cc.enqueue_client_command(9, 'direct', 'install', target_device_id='retired')
+    assert len(cc.claim_pending_commands(9, device_id='retired')) == 2
+    path = cc._store_path(9)
+    queue = cc._read_queue(path)
+    for row in queue:
+        row['claimed_at'] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    cc._write_queue(path, queue)
+
+    assert cc.cancel_queued_command(9, direct['id']) == 'cancelled'
+    remaining, = cc.list_command_status(9)
+    assert remaining['id'] == listed['id'] and remaining['status'] == 'pending'
+    assert cc.cancel_queued_command(9, listed['id']) == 'cancelled'
+
+
 def test_enqueue_update_pack_includes_kind_and_version(tmp_path, monkeypatch):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
 

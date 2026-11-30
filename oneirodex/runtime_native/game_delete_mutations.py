@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 import errno
+import json
 import logging
 import os
 import shutil
@@ -11,11 +12,13 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
+from anyio import from_thread
 from fastapi import APIRouter, FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
+from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 
@@ -296,35 +299,40 @@ async def _handle(
 ):
     payload = {}
     too_large = False
-    is_json = False
     if full_disk:
         from .library_admin_mutations import _json_object_or_form
 
         payload, too_large = await _json_object_or_form(
             request, app.config, preserve_non_object_json=True,
         )
-    elif folder_request or image_request:
-        content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
-        is_json = content_type == 'application/json' or (
-            content_type.startswith('application/') and content_type.endswith('+json')
-        )
-        if is_json:
-            try:
-                payload = await request.json()
-            except Exception:
-                payload = {}
     return await run_in_threadpool(
         _handle_in_scope, request, app=app, data=data, game_uuid=game_uuid,
         folder_request=folder_request, full_disk=full_disk, image_request=image_request,
-        payload=payload, too_large=too_large, is_json=is_json,
+        payload=payload, too_large=too_large,
         find_user=find_user, find_token=find_token, commit_token_touch=commit_token_touch,
         load_user_id=load_user_id, login_manager=login_manager, database_scope=database_scope,
     )
 
+async def _read_delete_json(request, config):
+    content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+    is_json = content_type == 'application/json' or (
+        content_type.startswith('application/') and content_type.endswith('+json')
+    )
+    if not is_json:
+        return {}, False
+    limit = min(int(config.get('MAX_CONTENT_LENGTH') or 64 * 1024), 64 * 1024)
+    body = await read_bounded_body(request, limit)
+    if body is BODY_TOO_LARGE:
+        return body, True
+    try:
+        return json.loads(body), True
+    except (ValueError, UnicodeDecodeError):
+        return {}, True
+
 
 def _handle_in_scope(
     request, *, app, data, game_uuid, folder_request, full_disk, image_request,
-    payload, too_large, is_json, find_user, find_token, commit_token_touch,
+    payload, too_large, find_user, find_token, commit_token_touch,
     load_user_id, login_manager, database_scope,
 ):
     scope = database_scope(app) if database_scope else nullcontext()
@@ -379,14 +387,18 @@ def _handle_in_scope(
                     response = _error('Admin required', 'forbidden', 403)
             elif auth.token is not None and not auth.has_scope('admin'):
                 response = _error('This token does not have the admin scope', 'forbidden', 403)
-            elif folder_request:
-                response = _delete_folder(app, data, payload, is_json=is_json)
+            elif folder_request or image_request:
+                payload, is_json = from_thread.run(_read_delete_json, request, app.config)
+                if payload is BODY_TOO_LARGE:
+                    response = _error('Request body is too large.', 'payload_too_large', 413)
+                elif folder_request:
+                    response = _delete_folder(app, data, payload, is_json=is_json)
+                else:
+                    response = _delete_image(request, app, data, payload)
             elif full_disk:
                 response = _delete_full_game(
                     app, data, payload, too_large=too_large,
                 )
-            elif image_request:
-                response = _delete_image(request, app, data, payload)
             else:
                 response = _delete(app, data, game_uuid)
         if auth.should_set_session_cookie:
@@ -529,7 +541,7 @@ def _delete_full_game(app, data, payload, *, too_large=False):
     from oneirodex.schemas.admin_game_delete import DeleteFullGameBody
     from oneirodex.utils.validation import format_validation_errors
     from oneirodex.utils.services.game_disk_delete import (
-        GameDeletionConflict, GameDeletionRecoveryPending,
+        GameDeletionConflict, GameDeletionRecoveryPending, GameDeletionScanRunning,
     )
 
     if too_large:
@@ -590,6 +602,11 @@ def _delete_full_game(app, data, payload, *, too_large=False):
     except GameDeletionConflict:
         data.rollback()
         return _error('The game or its storage changed. Reload the game and try again.', 'conflict', 409)
+    except GameDeletionScanRunning:
+        return _error(
+            'A scan is running. Deleting games is available again as soon as it finishes.',
+            'forbidden', 403,
+        )
     except GameDeletionRecoveryPending:
         return _error('Game deletion is waiting for storage recovery.', 'unavailable', 503)
     except Exception:

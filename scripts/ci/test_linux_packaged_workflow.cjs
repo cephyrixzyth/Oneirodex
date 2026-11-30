@@ -23,6 +23,21 @@ for (const job of Object.values(current.jobs)) {
 }
 const platforms = current.jobs.build.strategy.matrix.include.map(leg => leg.label + ':' + leg.flavor);
 assert.deepEqual(platforms.sort(), ['linux:full','linux:thin','macos:full','macos:thin','windows:full','windows:thin']);
+assert.equal(current.jobs.build['runs-on'], '${{ matrix.os }}');
+const installerMatrix = {
+  linux: ['ubuntu-latest', 'release', '', ['deb/*.deb', 'appimage/*.AppImage']],
+  macos: ['macos-latest', 'universal-apple-darwin/release', '-- --target universal-apple-darwin', ['dmg/*.dmg']],
+  windows: ['windows-latest', 'release', '', ['nsis/*.exe']],
+};
+for (const leg of current.jobs.build.strategy.matrix.include) {
+  const [os, target, extraArgs, patterns] = installerMatrix[leg.label];
+  assert.deepEqual([leg.os, leg.target_dir, leg.extra_args], [os, target, extraArgs]);
+  assert.deepEqual(leg.artifacts.trim().split(/\s+/),
+    patterns.map(pattern => `clients/desktop/src-tauri/target/${target}/bundle/${pattern}`));
+}
+const installerUpload = current.jobs.build.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+assert.equal(installerUpload.with.path, '${{ matrix.artifacts }}');
+assert.equal(installerUpload.with['if-no-files-found'], 'error');
 const releaseSteps=current.jobs.release.steps;
 assert.deepEqual(releaseSteps.filter(s=>(s.uses||'').startsWith('actions/download-artifact@')).map(s=>s.with.pattern),
   ['oneirodex-full-*','oneirodex-thin-*']);
@@ -37,7 +52,11 @@ assert.deepEqual([...flavors].sort(),['full','thin']);
 const guardIndex=releaseSteps.findIndex(s=>s.name==='Confirm exactly the eight installers will be attached');
 const attachIndex=releaseSteps.findIndex(s=>s.name==='Attach to the release');
 assert(guardIndex>0&&guardIndex<attachIndex,'Installer set is confirmed before anything is attached');
-assert(releaseSteps[guardIndex].run.includes('"$count" -ne 8')&&releaseSteps[guardIndex].run.includes('exit 1'));
+const guard = releaseSteps[guardIndex].run;
+assert.match(guard, /unexpected="\$\(find installers -type f ! -name '\*\.exe' ! -name '\*\.dmg' ! -name '\*\.deb' ! -name '\*\.AppImage' \| wc -l\)"/);
+assert.match(guard, /if \[ "\$count" -ne 8 \] \|\| \[ "\$unexpected" -ne 0 \]; then[\s\S]*?exit 1/);
+assert.equal(releaseSteps[attachIndex].with.files, 'installers/**/*');
+assert.equal(releaseSteps[attachIndex].with.fail_on_unmatched_files, true);
 for (const name of ['package_source_run','package_source_commit','package_archive_digest']) {
   const input = current.on.workflow_dispatch.inputs[name];
   assert.equal(input.type ?? 'string','string');
