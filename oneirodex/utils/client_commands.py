@@ -7,7 +7,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from oneirodex.utils.library_paths import library_dir
 from oneirodex.utils.json_file_store import locked, write_json_atomic
 
@@ -426,13 +426,38 @@ def claim_pending_commands(user_id: int, *, limit: int = 10, device_id: str | No
     return claimed
 
 
-def command_status_for_game(user_id: int, game_uuid: str) -> list[dict[str, Any]]:
+def list_command_status(user_id: int, *, game_uuid: str | None = None) -> list[dict[str, Any]]:
     """Outstanding or failed work visible to its owner, omitting paths and lease secrets."""
     path = _store_path(user_id)
     with locked(path):
-        rows = _read_queue(path)
-    return [{key: row.get(key) for key in ('id', 'action', 'status', 'target_device_id', 'retry_at', 'attempts')}
-            for row in reversed(rows) if row.get('game_uuid') == game_uuid]
+        rows = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
+    fields = ('id', 'action', 'status', 'target_device_id', 'retry_at', 'attempts')
+    if game_uuid is None:
+        fields += ('game_uuid',)
+    return [{key: row.get(key) for key in fields}
+            for row in reversed(rows) if game_uuid is None or row.get('game_uuid') == game_uuid]
+
+
+def command_status_for_game(user_id: int, game_uuid: str) -> list[dict[str, Any]]:
+    return list_command_status(user_id, game_uuid=game_uuid)
+
+
+def cancel_queued_command(user_id: int, command_id: str) -> Literal['cancelled', 'not_found', 'in_flight']:
+    """Cancel work before a companion claims it, under the claim lock."""
+    path = _store_path(user_id)
+    with locked(path):
+        queue = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
+        for index, row in enumerate(queue):
+            if row.get('id') != command_id:
+                continue
+            if row.get('status') == 'in_flight':
+                return 'in_flight'
+            if row.get('status') != 'pending':
+                break
+            del queue[index]
+            _write_queue(path, queue)
+            return 'cancelled'
+    return 'not_found'
 
 
 def ack_client_commands(user_id: int, command_ids: list[str]) -> int:

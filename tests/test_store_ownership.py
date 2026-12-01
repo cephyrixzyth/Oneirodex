@@ -842,7 +842,7 @@ def test_unofficial_stores_go_live_only_when_opted_in(db_session, user, monkeypa
     connect_xbox_account(user.id, credential={'oauth': {'refresh_token': 'x'}})
     with pytest.raises(ValueError) as exc:
         sync_xbox_owned_games(user.id)
-    assert 'xbox-webapi' in str(exc.value) and 'CSV' in str(exc.value)
+    assert 'python-xbox' in str(exc.value) and 'CSV' in str(exc.value)
 
     # With the client (mocked), IDs + names land in the register and nothing else is called
     monkeypatch.setattr(store_ownership_xbox, 'client_available', lambda: True)

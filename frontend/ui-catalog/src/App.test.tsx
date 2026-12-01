@@ -1,5 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { App } from './App'
+
+const packs = Object.values(
+  import.meta.glob<{ id: string; name: string; icons: Record<string, string> }>(
+    '../../../oneirodex/setup/icon_themes/*/manifest.json',
+    { eager: true, import: 'default' },
+  ),
+)
 
 describe('UI catalog', () => {
   it('renders shared exports, real icon entries, and the shared filter specimen', () => {
@@ -12,7 +19,6 @@ describe('UI catalog', () => {
         /other packs draw their 17 declared icons; every other shared glyph keeps its standard outline shape/i,
       ),
     ).toBeInTheDocument()
-    expect(screen.getAllByText('17 shown · 17 declared')).toHaveLength(6)
     expect(screen.getAllByText('Shared drawing · all eras').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('discover era variants')).toBeInTheDocument()
     expect(screen.getAllByText('Pixel').length).toBeGreaterThan(0)
@@ -24,10 +30,23 @@ describe('UI catalog', () => {
 
   it('renders installed theme-pack SVGs as inspectable accent masks', () => {
     const { container } = render(<App />)
-    expect(container.querySelectorAll('.catalog__pack-glyph')).toHaveLength(85)
-    expect(container.querySelectorAll('.catalog__pack-glyph-missing')).toHaveLength(0)
+    expect(container.querySelectorAll('.catalog__pack')).toHaveLength(packs.length)
+    for (const pack of packs) {
+      const panel = screen.getByText(pack.name, { selector: 'summary > span' }).closest('details')!
+      const icons = Object.keys(pack.icons).sort()
+      expect(
+        within(panel).getByText(`${icons.length} shown · ${icons.length} declared`),
+      ).toBeVisible()
+      expect(
+        Array.from(panel.querySelectorAll('article > code'), (key) => key.textContent),
+      ).toEqual(icons)
+      expect(panel.querySelectorAll('.catalog__pack-glyph')).toHaveLength(
+        pack.id === 'outline' ? 0 : icons.length,
+      )
+      expect(panel.querySelectorAll('.catalog__pack-glyph-missing')).toHaveLength(0)
+      expect(panel.open).toBe(pack.id === 'outline')
+    }
     expect(screen.getByText('Outline')).toBeInTheDocument()
-    expect(container.querySelector('.catalog__pack')?.getAttribute('open')).not.toBeNull()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find an icon' }), {
       target: { value: 'plug' },
     })

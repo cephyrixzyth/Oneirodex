@@ -236,6 +236,7 @@ jobs:
         run: |
           npm run lint
           node scripts/ci/test_docker_preflight_workflow.cjs
+          node scripts/ci/test_linux_packaged_workflow.cjs
 
       - name: Run Prettier check
         run: npm run format:check

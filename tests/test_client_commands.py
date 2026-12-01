@@ -1,6 +1,8 @@
 """Unit tests for companion command queue (no DB)."""
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from oneirodex.utils import client_commands as cc
 
@@ -18,6 +20,19 @@ def test_enqueue_and_claim_pending_commands(tmp_path, monkeypatch):
     assert cc.claim_pending_commands(9) == []
 
 
+def test_owner_cancellation_frees_a_full_retired_device_queue(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    rows = [cc.enqueue_client_command(9, f'game-{n}', 'install', target_device_id='retired')
+            for n in range(50)]
+    assert cc.cancel_queued_command(10, rows[0]['id']) == 'not_found'
+    assert cc.cancel_queued_command(9, rows[0]['id']) == 'cancelled'
+    assert len(cc.list_command_status(9)) == 49
+    cc.enqueue_client_command(9, 'replacement-work', 'install', target_device_id='replacement')
+    claimed, = cc.claim_pending_commands(9, device_id='replacement')
+    assert claimed['game_uuid'] == 'replacement-work'
+    assert cc.cancel_queued_command(9, claimed['id']) == 'in_flight'
+
+
 def test_enqueue_dedupes_same_game_action(tmp_path, monkeypatch):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
 
@@ -26,6 +41,50 @@ def test_enqueue_dedupes_same_game_action(tmp_path, monkeypatch):
     claimed = cc.claim_pending_commands(1)
     assert len(claimed) == 1
     assert claimed[0]['action'] == 'install'
+
+
+def test_owner_can_cancel_expired_lease_without_another_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    listed = cc.enqueue_client_command(9, 'listed', 'install', target_device_id='retired')
+    direct = cc.enqueue_client_command(9, 'direct', 'install', target_device_id='retired')
+    assert len(cc.claim_pending_commands(9, device_id='retired')) == 2
+    path = cc._store_path(9)
+    queue = cc._read_queue(path)
+    for row in queue:
+        row['claimed_at'] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    cc._write_queue(path, queue)
+
+    assert cc.cancel_queued_command(9, direct['id']) == 'cancelled'
+    remaining, = cc.list_command_status(9)
+    assert remaining['id'] == listed['id'] and remaining['status'] == 'pending'
+    assert cc.cancel_queued_command(9, listed['id']) == 'cancelled'
+
+
+def test_owner_cancel_and_device_claim_have_one_winner(tmp_path, monkeypatch):
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    command = cc.enqueue_client_command(9, 'race-fixture', 'install', target_device_id='device')
+    ready = Barrier(2, timeout=5)
+
+    def claim():
+        ready.wait()
+        return cc.claim_pending_commands(9, device_id='device')
+
+    def cancel():
+        ready.wait()
+        return cc.cancel_queued_command(9, command['id'])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claiming = pool.submit(claim)
+        cancelling = pool.submit(cancel)
+        claimed = claiming.result(timeout=5)
+        result = cancelling.result(timeout=5)
+
+    if claimed:
+        assert [row['id'] for row in claimed] == [command['id']]
+        assert result == 'in_flight'
+    else:
+        assert result == 'cancelled'
+        assert cc.list_command_status(9) == []
 
 
 def test_enqueue_update_pack_includes_kind_and_version(tmp_path, monkeypatch):

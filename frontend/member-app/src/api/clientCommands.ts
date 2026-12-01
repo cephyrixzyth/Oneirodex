@@ -1,33 +1,48 @@
-import { getJson, postJson } from './client'
+import { deleteJson, getJson, postJson } from './client'
 
 export const COMPANION_QUEUE_CHANGED_EVENT = 'od:companion-queue-changed'
 
-type CompanionTarget = { device_id: string; device_name?: string }
+export type CompanionTarget = { device_id: string; device_name?: string; online?: boolean }
 
-type CommandStatus = {
+export type CommandStatus = {
   id: string
   action: string
   status: string
+  game_name?: string | null
   target_device_id?: string
   retry_at?: string
 }
 
-export async function fetchCompanionQueue(gameUuid: string): Promise<CommandStatus[]> {
-  const result = await getJson(
-    '/api/client/capabilities?command_game=' + encodeURIComponent(gameUuid),
-    {
-      label: 'companion queue',
-    },
-  )
+export async function fetchCompanionQueue(
+  gameUuid?: string,
+  signal?: AbortSignal,
+): Promise<CommandStatus[]> {
+  const path = gameUuid
+    ? '/api/client/capabilities?command_game=' + encodeURIComponent(gameUuid)
+    : '/api/client/queue'
+  const result = await getJson(path, { label: 'companion queue', signal })
   return Array.isArray(result?.commands) ? result.commands : []
 }
 
-async function selectCompanion(): Promise<string | undefined> {
+export async function cancelCompanionCommand(commandId: string) {
+  await deleteJson('/api/client/queue/' + encodeURIComponent(commandId), undefined, {
+    label: 'cancel companion command',
+  })
+}
+
+export async function fetchCompanionDevices(signal?: AbortSignal): Promise<CompanionTarget[]> {
   const result = await getJson('/api/client/capabilities?include_devices=1', {
     label: 'companion devices',
+    signal,
   })
-  const devices: CompanionTarget[] = Array.isArray(result?.devices) ? result.devices : []
-  if (devices.length < 2) return devices[0]?.device_id
+  return Array.isArray(result?.devices) ? result.devices : []
+}
+
+async function selectCompanion(): Promise<string | undefined> {
+  const devices = await fetchCompanionDevices()
+  if (devices.length === 0)
+    throw new Error('Connect a full Oneirodex companion to queue a command.')
+  if (devices.length === 1 && devices[0]?.online !== false) return devices[0]?.device_id
   const dialog = document.createElement('dialog')
   dialog.className = 'od-dialog'
   const heading = document.createElement('h2')
@@ -36,16 +51,21 @@ async function selectCompanion(): Promise<string | undefined> {
   form.method = 'dialog'
   const select = document.createElement('select')
   select.setAttribute('aria-label', 'Companion device')
+  const defaultDevice = devices.find((device) => device.online) ?? devices[0]
   for (const device of devices) {
     const option = document.createElement('option')
     option.value = device.device_id
-    option.textContent = (device.device_name || 'Companion') + ' · ' + device.device_id.slice(-8)
+    const online = device.online === false ? 'Offline' : 'Online'
+    option.textContent = `${device.device_name || 'Companion'} · ${device.device_id.slice(-8)} · ${online}`
+    option.selected = device === defaultDevice
     select.append(option)
   }
   const confirm = document.createElement('button')
+  confirm.className = 'od-cbtn'
   confirm.value = 'continue'
   confirm.textContent = 'Queue on this device'
   const cancel = document.createElement('button')
+  cancel.className = 'od-cbtn'
   cancel.value = 'cancel'
   cancel.textContent = 'Cancel'
   form.append(select, confirm, cancel)

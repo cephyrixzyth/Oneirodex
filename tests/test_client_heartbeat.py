@@ -54,10 +54,19 @@ def test_user_client_connected_false_without_devices(db_session, user):
     assert user_client_connected(None) is False
 
 
+def test_a_thin_heartbeat_does_not_advertise_a_companion(db_session, user):
+    from oneirodex.utils.client_presence import companion_targets, record_client_heartbeat
+
+    record_client_heartbeat(user.id, 'thin-seat', device_kind='thin')
+    assert user_client_connected(user.id) is False
+    assert companion_targets(user.id) == []
+
+
 def test_user_client_connected_true_within_ttl(db_session, user):
     device = ClientDevice(
         user_id=user.id,
         device_id='desktop-1',
+        command_eligible=True,
         last_seen_at=datetime.now(timezone.utc),
     )
     db_session.add(device)
@@ -70,6 +79,7 @@ def test_user_client_connected_false_after_ttl(db_session, user):
     device = ClientDevice(
         user_id=user.id,
         device_id='desktop-stale',
+        command_eligible=True,
         last_seen_at=stale,
     )
     db_session.add(device)
@@ -89,6 +99,7 @@ def test_web_lifecycle_fields_uses_user_id_lookup(db_session, user):
     device = ClientDevice(
         user_id=user.id,
         device_id='lookup-device',
+        command_eligible=True,
         last_seen_at=datetime.now(timezone.utc),
     )
     db_session.add(device)
@@ -157,6 +168,7 @@ def test_browse_games_sets_client_connected_with_recent_heartbeat(client, app, d
         ClientDevice(
             user_id=user.id,
             device_id='browse-device',
+            command_eligible=True,
             last_seen_at=datetime.now(timezone.utc),
         )
     )

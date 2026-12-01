@@ -337,6 +337,18 @@ def start_file_cleanup_worker(app, *, interval_seconds: int = 60):
         from oneirodex.runtime_native.db_session import native_db
 
         with app.app_context():
+            from oneirodex.utils.security import get_allowed_base_directories
+            from oneirodex.utils.services.game_disk_delete import reconcile_game_disk_deletions
+
+            try:
+                pending = reconcile_game_disk_deletions(
+                    native_db.session, allowed_bases=get_allowed_base_directories(app),
+                )
+                if pending:
+                    app.logger.warning('Game disk deletion recovery remains pending (%s jobs)', pending)
+            except Exception as exc:
+                native_db.session.rollback()
+                app.logger.warning('Game disk deletion recovery failed (%s)', type(exc).__name__)
             try:
                 remaining = process_pending_file_jobs(native_db.session)
                 if remaining:

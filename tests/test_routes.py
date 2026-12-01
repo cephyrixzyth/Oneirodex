@@ -825,25 +825,23 @@ class TestErrorHandling:
                                               json={'folder_path': '/test/file.txt'})
                         assert response.status_code == 403
 
-    @patch('flask_login.current_user')  
-    def test_delete_full_game_folder_not_found(self, mock_current_user, client, app, db_session, admin_user, test_game):
-        """A game missing from disk must still be removable from the library."""
-        mock_current_user.is_authenticated = True
-        mock_current_user.role = 'admin'
-
+    def test_missing_game_path_requires_explicit_catalog_removal(
+        self, client, db_session, admin_user, test_game, tmp_path,
+    ):
+        """A missing recorded path still permits an explicit catalog-only removal."""
         game_uuid = test_game.uuid
+        test_game.full_disk_path = str(tmp_path / 'unavailable-storage' / 'missing-game')
+        db_session.commit()
 
-        with patch('oneirodex.utils.scanning.is_scan_job_running', return_value=False):
-            with patch('os.path.isdir', return_value=False):
-                with client.session_transaction() as sess:
-                    sess['_user_id'] = str(admin_user.id)
+        with client.session_transaction() as sess:
+            sess['_user_id'] = str(admin_user.id)
 
-                response = client.post('/delete_full_game',
-                                      json={'game_uuid': game_uuid})
-                assert response.status_code == 200
+        response = client.post('/delete_full_game', json={'game_uuid': game_uuid})
+        assert response.status_code == 503
+        assert 'Remove from library' in response.get_json()['message']
+        assert db_session.query(Game).filter_by(uuid=game_uuid).first() is not None
 
-                data = json.loads(response.data)
-                assert data['success'] == True
-
-                # The stranded database entry is gone.
-                assert db_session.query(Game).filter_by(uuid=game_uuid).first() is None
+        catalog_only = client.post(f'/delete_game/{game_uuid}')
+        assert catalog_only.status_code == 200
+        assert catalog_only.get_json()['success'] is True
+        assert db_session.query(Game).filter_by(uuid=game_uuid).first() is None

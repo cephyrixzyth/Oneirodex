@@ -216,6 +216,7 @@ def resolve_folder_identity(game, library, forms: dict, *, match_policy: dict | 
             sources=stage_d_source_ids(),
             meta_app_id=meta_app_id,
             meta_search=is_pc_family_library(library.platform),
+            raise_on_unavailable=True,
         )
     except Exception as exc:  # noqa: BLE001 — a store miss must not break the scan
         logger.warning('Match check store lookup failed for %r: %s', game.name, exc)

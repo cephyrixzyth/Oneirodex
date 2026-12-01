@@ -515,6 +515,7 @@ def resolve_stage_d_store_candidate(
     sources=None,
     meta_app_id: str | None = None,
     meta_search: bool = False,
+    raise_on_unavailable: bool = False,
 ) -> dict | None:
     """
     Stage D confidence gate: App ID, exact store title, then one clear
@@ -630,7 +631,8 @@ def resolve_stage_d_store_candidate(
     # store last, scored the same way (exact title, one clear spelling variant)
     # plus a guarded "store title + a word the store page backs up" rule.
     if meta_search:
-        candidate = resolve_meta_store_search_candidate(queries)
+        options = {'raise_on_unavailable': True} if raise_on_unavailable else {}
+        candidate = resolve_meta_store_search_candidate(queries, **options)
         if candidate is not None:
             return candidate
 
@@ -781,7 +783,7 @@ def meta_tail_corroborated(tail: list[str], details: dict | None) -> bool:
     return True
 
 
-def resolve_meta_store_search_candidate(queries) -> dict | None:
+def resolve_meta_store_search_candidate(queries, *, raise_on_unavailable: bool = False) -> dict | None:
     """Stage D candidate from a Meta Quest store title search, or None.
 
     Searches with the folder title minus any "VR" token (at most two distinct
@@ -796,7 +798,7 @@ def resolve_meta_store_search_candidate(queries) -> dict | None:
     except Exception:
         pass
     from oneirodex.utils.meta_store import fetch_meta_store_app
-    from oneirodex.utils.meta_store_search import search_meta_store
+    from oneirodex.utils.meta_store_search import MetaSearchUnavailable, search_meta_store
 
     terms: list[str] = []
     for query in queries or ():
@@ -805,21 +807,35 @@ def resolve_meta_store_search_candidate(queries) -> dict | None:
             terms.append(term)
         if len(terms) >= 2:
             break
+    unavailable = None
+    options = {'raise_on_unavailable': True} if raise_on_unavailable else {}
     for term in terms:
+        incomplete = False
         try:
-            hits = search_meta_store(term)
+            hits = search_meta_store(term, **options)
+        except MetaSearchUnavailable as exc:
+            unavailable = exc
+            hits = exc.partial_hits
+            incomplete = True
         except Exception:  # noqa: BLE001 — a search miss must not break a scan
+            if raise_on_unavailable:
+                raise
             hits = []
         matched = match_meta_store_hits(queries, hits)
         if matched is None:
             continue
         hit, mode, tail = matched
+        if incomplete and mode != 'exact_title':
+            continue
         details = hit.get('details') or fetch_meta_store_app(hit.get('id'))
         if not details:
+            unavailable = MetaSearchUnavailable('Meta title details unavailable')
             continue
         if mode == 'title_prefix' and not meta_tail_corroborated(tail, details):
             continue
         return candidate_from_meta_store(details, match_mode=f'meta_search_{mode}')
+    if raise_on_unavailable and unavailable is not None:
+        raise unavailable
     return None
 
 

@@ -1,5 +1,5 @@
-import { vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { onTestFinished, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GameActionBar } from './GameActionBar'
 import * as clientCommands from '../api/clientCommands'
@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.mocked(showToast).mockReset()
 })
 
-test('Download queues via API; Install explains when companion offline', async () => {
+test('Download queues via API and an offline companion requires an explicit choice', async () => {
   const user = userEvent.setup()
   vi.mocked(downloadsApi.initiateGameDownload).mockResolvedValue({
     download_id: 1,
@@ -52,6 +52,25 @@ test('Download queues via API; Install explains when companion offline', async (
   })
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
+  const { queueClientCommand } =
+    await vi.importActual<typeof clientCommands>('../api/clientCommands')
+  vi.mocked(clientCommands.queueClientCommand).mockImplementation(queueClientCommand)
+  vi.mocked(getJson).mockResolvedValue({
+    devices: [{ device_id: 'offline-fixture', device_name: 'Fixture companion', online: false }],
+  })
+  vi.mocked(postJson).mockResolvedValue({})
+  const dialogPrototype = HTMLDialogElement.prototype
+  if (!dialogPrototype.showModal) {
+    Object.defineProperty(dialogPrototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true
+      },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(dialogPrototype, 'showModal')
+    })
+  }
 
   render(
     <GameActionBar
@@ -68,9 +87,24 @@ test('Download queues via API; Install explains when companion offline', async (
     expect(downloadsApi.initiateGameDownload).toHaveBeenCalledWith('abc')
   })
   expect(assign).toHaveBeenCalledWith('/downloads')
-  await user.click(screen.getByRole('button', { name: /^Install$/i }))
-  expect(await screen.findByRole('status')).toHaveTextContent(/companion/i)
-  expect(clientCommands.queueClientCommand).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Queue companion download' }))
+  const dialog = (await screen.findByText('Choose a companion')).closest('dialog')!
+  expect(dialog).toHaveTextContent('Fixture companion')
+  expect(dialog).toHaveTextContent('Offline')
+  expect(postJson).not.toHaveBeenCalled()
+  dialog.returnValue = 'continue'
+  fireEvent(dialog, new Event('close'))
+  await waitFor(() => {
+    expect(postJson).toHaveBeenCalledWith(
+      '/api/client/commands',
+      {
+        game_uuid: 'abc',
+        action: 'download',
+        target_device_id: 'offline-fixture',
+      },
+      { label: 'client/commands' },
+    )
+  })
   vi.unstubAllGlobals()
 })
 
@@ -253,6 +287,27 @@ test('Companion queue is a segment button that opens the queue as its own row', 
   expect(container.querySelector('.od-action-bar__queue')).toBeNull()
 })
 
+test('an open Companion queue refreshes after a remote acknowledgement', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.mocked(clientCommands.fetchCompanionQueue)
+      .mockResolvedValueOnce([{ id: 'one', action: 'install', status: 'in_flight' }])
+      .mockResolvedValue([])
+    render(<GameActionBar gameUuid="abc" clientConnected thinSeat={false} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Companion queue/ }))
+    })
+    expect(screen.getByText(/install · in flight/)).toBeInTheDocument()
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    expect(screen.getByText('No outstanding commands for this game.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Companion queue/ }))
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    expect(clientCommands.fetchCompanionQueue).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('an open Companion queue shows a newly submitted install command', async () => {
   const user = userEvent.setup()
   const { queueClientCommand } =
@@ -260,7 +315,9 @@ test('an open Companion queue shows a newly submitted install command', async ()
   vi.mocked(clientCommands.fetchCompanionQueue)
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([{ id: 'install-1', action: 'install', status: 'pending' }])
-  vi.mocked(getJson).mockResolvedValue({ devices: [] })
+  vi.mocked(getJson).mockResolvedValue({
+    devices: [{ device_id: 'fixture-companion', online: true }],
+  })
   vi.mocked(postJson).mockResolvedValue({ ok: true })
   vi.mocked(clientCommands.queueClientCommand).mockImplementation(queueClientCommand)
   render(
