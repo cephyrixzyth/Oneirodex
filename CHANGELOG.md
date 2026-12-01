@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-01
+
 ### Changed
 
 - **Delete from server is crash-safe.** Files move into a hidden `.oneirodex-delete-*` folder next to the game, the library entry is removed, then the files are purged. If anything fails in between, the files are put back; interrupted deletions are finished or recovered by the background worker. A deletion that still can't finish after a day stops blocking the game and leaves its files in place, with both paths in the log. Works on NFS, SMB and Unraid user shares; symlinked games and mounts that force ownership or permissions get a plain refusal instead.
@@ -18,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The open Companion queue refreshes after a download, install, update, or uninstall command is queued.
 - Delete from server explains when the games mount is read-only or the service account lacks write permission.
 - Match re-checks treat a Meta store or Brave Search outage as unchecked instead of "no match", and a paused source lets one probe through after its cooldown.
+- Meta store searches keep a normal browser User-Agent (with Oneirodex and its version at the end) so Meta does not turn them away.
+- Companions that were already paired can receive queued commands without re-pairing.
 
 ## [1.5.1] — 2026-11-28
 
