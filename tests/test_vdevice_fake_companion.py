@@ -88,6 +88,9 @@ def test_install_command_reaches_the_companion_once_and_is_acked(web, app, world
 def test_targeted_desktop_install_accepts_only_the_claiming_device_receipt(web, app, world):
     target = FakeCompanion(app, world['token'], 'den')
     other = FakeCompanion(app, world['token'], 'office')
+    registered = target.heartbeat(command_protocol=2)
+    assert registered.status_code == 200
+    assert registered.get_json()['commands'] == []
     queued = web.post('/api/client/commands', json={
         'game_uuid': world['game'].uuid, 'action': 'install', 'target_device_id': target.device_id,
     })

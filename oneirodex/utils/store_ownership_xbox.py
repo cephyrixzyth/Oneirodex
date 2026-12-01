@@ -1,4 +1,4 @@
-"""Xbox ownership register via the unofficial ``xbox-webapi`` client
+"""Xbox ownership register via the unofficial ``python-xbox`` client
 (INSP-42, v11 H4a). **Register-only, opt-in, unofficial.**
 
 Same precedent as Epic and Amazon: a household places its own token file,
@@ -9,7 +9,7 @@ installs or touches DRM.
 * **Opt-in.** Live sync runs only when ``ENABLE_UNOFFICIAL_STORE_SYNC`` names
   ``xbox``; otherwise the store is a CSV snapshot like Nintendo. The default
   is off (decision gate G5).
-* **Optional extra.** ``xbox-webapi`` is imported lazily; when it is missing
+* **Optional extra.** ``python-xbox`` is imported lazily; when it is missing
   the plugin reads *available* and sync says which package to install. CSV
   import never needs it.
 * **Tokens are the operator's.** The credential is the JSON the client's own
@@ -43,13 +43,13 @@ from oneirodex.utils.store_ownership_common import (
 from oneirodex.utils.store_sync_errors import StoreSyncError, StoreSyncPermissionError, rejected_reason
 
 STORE = 'xbox'
-PACKAGE = 'xbox-webapi'
+PACKAGE = 'python-xbox'
 INSTALL_HINT = f'Xbox live sync needs the optional {PACKAGE} package (pip install {PACKAGE}). CSV import works without it.'
 
 
 def client_available() -> bool:
     try:
-        import xbox.webapi  # noqa: F401
+        import pythonxbox  # noqa: F401
     except Exception:  # noqa: BLE001
         return False
     return True
@@ -124,10 +124,10 @@ async def _title_history_async(tokens: dict) -> tuple[list[tuple[str, str | None
     Register-only: the title hub endpoint lists what the account has played or
     owns; no content endpoint is ever called.
     """
-    from httpx import AsyncClient  # xbox-webapi's transport
-    from xbox.webapi.api.client import XboxLiveClient
-    from xbox.webapi.authentication.manager import AuthenticationManager
-    from xbox.webapi.authentication.models import OAuth2TokenResponse
+    from httpx import AsyncClient  # python-xbox's transport
+    from pythonxbox.api.client import XboxLiveClient
+    from pythonxbox.authentication.manager import AuthenticationManager
+    from pythonxbox.authentication.models import OAuth2TokenResponse
 
     client_id = (os.getenv('XBOX_CLIENT_ID') or tokens.get('client_id') or '').strip()
     client_secret = (os.getenv('XBOX_CLIENT_SECRET') or tokens.get('client_secret') or '').strip()
@@ -200,7 +200,7 @@ def sync_xbox_owned_games(user_id: int) -> dict[str, Any]:
     tokens = _tokens_for(account)
     if not tokens:
         raise StoreSyncError(
-            'Xbox live sync needs the xbox-webapi token JSON (from xbox-authenticate). CSV import works without it.',
+            'Xbox live sync needs the python-xbox token JSON (from xbox-authenticate). CSV import works without it.',
             'credential_missing',
         )
     try:
@@ -208,7 +208,7 @@ def sync_xbox_owned_games(user_id: int) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 -- fail closed with a sentence
         text = str(exc)
         if '401' in text or 'Unauthorized' in text or 'invalid_grant' in text:
-            raise StoreSyncError('Xbox rejected the saved token (unofficial xbox-webapi client). Paste a fresh token JSON; CSV import still works.', rejected_reason(tokens.get('origin'))) from exc
+            raise StoreSyncError('Xbox rejected the saved token (unofficial python-xbox client). Paste a fresh token JSON; CSV import still works.', rejected_reason(tokens.get('origin'))) from exc
         raise StoreSyncError(f'Xbox sync failed: {type(exc).__name__}', 'upstream_unavailable') from exc
     if refreshed:
         from oneirodex.utils.store_credentials import write_store_credential

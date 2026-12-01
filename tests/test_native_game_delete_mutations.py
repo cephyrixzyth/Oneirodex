@@ -6,6 +6,7 @@ import hashlib
 import os
 import shutil
 import stat
+from threading import Event
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -70,6 +71,11 @@ class FakeGameDeleteData:
     def remove_path(self, path):
         self.calls.append(('remove_path', path))
         self.exists = False
+
+    def delete_disk_game(self, game_uuid, path, *, app, allowed_bases):
+        self.remove_path(path)
+        self.delete_game(game_uuid, config=app.config)
+        return False
 
     def game_path_stat(self, _path):
         return SimpleNamespace(st_mode=stat.S_IFREG) if self.exists else None
@@ -193,6 +199,32 @@ def test_native_unmatched_folder_delete_rejects_non_json_media_type(native_clien
     assert not any(call[0] in ('remove_path', 'remove_entry') for call in data.calls)
 
 
+def test_unmatched_folder_delete_reads_bounded_json_only_after_authorization(native_client):
+    runtime, data, csrf, cookie = native_client
+    received = []
+
+    async def stream():
+        for index in range(3):
+            received.append(index)
+            yield b' ' * (32 * 1024) + b' '
+
+    async def exercise():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runtime), base_url='http://testserver',
+        ) as client:
+            headers = {'Content-Type': 'application/json', 'Cookie': f'session={cookie}'}
+            denied = await client.post('/delete_folder', headers=headers, content=stream())
+            assert denied.status_code == 400
+            assert received == []
+            headers['X-CSRFToken'] = csrf
+            oversized = await client.post('/delete_folder', headers=headers, content=stream())
+            assert oversized.status_code == 413
+            assert received == [0, 1]
+
+    asyncio.run(exercise())
+    assert data.calls == []
+
+
 def test_native_unmatched_folder_delete_checks_permissions_before_staging(native_client):
     runtime, data, csrf, cookie = native_client
     data.ensure_path_removable = lambda _path: (_ for _ in ()).throw(
@@ -313,8 +345,6 @@ def test_native_full_game_delete_explains_unwritable_storage(native_client, erro
         'The server cannot write to the games folder. Check that the games mount is read/write '
         'and the Oneirodex service account has permission to delete files.'
     )
-    if stat.S_ISDIR(mode):
-        message += ' Some files may already have been removed.'
     assert response.json()['message'] == message
     assert data.exists
     assert not any(call[0] == 'game-1' for call in data.calls)
@@ -322,8 +352,8 @@ def test_native_full_game_delete_explains_unwritable_storage(native_client, erro
 
 @pytest.mark.parametrize('error_number, status', [
     (errno.EACCES, 403),
-    (errno.ENOENT, 200),
-    (errno.ENOTDIR, 200),
+    (errno.ENOENT, 503),
+    (errno.ENOTDIR, 503),
 ])
 def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
     native_client, monkeypatch, error_number, status,
@@ -346,13 +376,25 @@ def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
 
     assert response.status_code == status
     assert not any(call[0] == 'remove_path' for call in data.calls)
+    assert not any(call[0] == 'game-1' for call in data.calls)
     if status == 403:
         assert response.json()['message'].startswith('The server cannot write to the games folder.')
         assert '/safe/games/Game' not in response.text
-        assert not any(call[0] == 'game-1' for call in data.calls)
     else:
-        assert response.json()['message'] == 'Game was not present on disk; removed from the library.'
-        assert any(call[0] == 'game-1' for call in data.calls)
+        assert 'use Remove from library in this menu' in response.json()['message']
+
+
+def test_native_full_game_delete_can_remove_catalog_only_title(native_client):
+    runtime, data, csrf, cookie = native_client
+    data.game_row.full_disk_path = None
+
+    response = _request_json(
+        runtime, '/delete_full_game', {'game_uuid': 'game-1'}, csrf=csrf, cookie=cookie,
+    )
+
+    assert response.status_code == 200
+    assert response.json()['message'] == 'Game was not present on disk; removed from the library.'
+    assert any(call[0] == 'game-1' for call in data.calls)
 
 
 def test_native_full_game_delete_checks_path_before_fake_disk_and_db_effects(native_client):
@@ -375,6 +417,44 @@ def test_native_full_game_delete_checks_path_before_fake_disk_and_db_effects(nat
     )
     assert denied.status_code == 403
     assert not any(call[0] == 'remove_path' for call in data.calls)
+
+
+def test_full_game_deletion_allows_an_unrelated_asgi_read(native_client):
+    runtime, data, csrf, cookie = native_client
+    entered = Event()
+    release = Event()
+    waited = []
+    delete = data.delete_disk_game
+
+    def slow_delete(*args, **kwargs):
+        entered.set()
+        waited.append(release.wait(2))
+        return delete(*args, **kwargs)
+
+    data.delete_disk_game = slow_delete
+
+    @runtime.get('/fixture-health')
+    async def health():
+        return {'ready': True}
+
+    async def exercise():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runtime), base_url='http://testserver',
+        ) as client:
+            deletion = asyncio.create_task(client.post(
+                '/delete_full_game', json={'game_uuid': 'game-1'},
+                headers={'X-CSRFToken': csrf, 'Cookie': f'session={cookie}'},
+            ))
+            try:
+                assert await asyncio.to_thread(entered.wait, 3)
+                assert (await client.get('/fixture-health')).json() == {'ready': True}
+            finally:
+                release.set()
+                response = await deletion
+            assert response.status_code == 200
+
+    asyncio.run(exercise())
+    assert waited == [True]
 
 
 @pytest.mark.parametrize(

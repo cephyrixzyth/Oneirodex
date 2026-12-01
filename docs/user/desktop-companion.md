@@ -2,6 +2,8 @@
 
 > **Doc status:** Active
 
+The Game Details and Updates pages can queue commands for a full companion that has connected before. Choose the device in the picker. Its command waits until it reconnects. Use **Downloads → Companion queue** to cancel a pending command for a device you no longer use. Commands already claimed by a companion show their current status. The queue on Game Details refreshes while it is open.
+
 Optional **Tauri** client under `clients/desktop/` for Install / Update / Uninstall / Play on your PC. The web UI still downloads archives to the browser; the companion extracts and launches locally.
 
 ## Connect

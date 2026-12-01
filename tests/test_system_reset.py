@@ -40,7 +40,7 @@ def test_every_table_has_exactly_one_reset_or_preservation_policy():
             seen.add(name)
 
     assert not duplicated, f'tables listed in two scopes: {sorted(set(duplicated))}'
-    assert PRESERVED_RESET_TABLES == {'user_deletion_file_jobs'}
+    assert PRESERVED_RESET_TABLES == {'user_deletion_file_jobs', 'game_disk_deletions'}
     assert seen.isdisjoint(PRESERVED_RESET_TABLES)
     covered = seen | PRESERVED_RESET_TABLES
     assert not (all_tables - covered), (
@@ -75,11 +75,12 @@ def test_room_game_progress_is_reset_with_users_only():
         assert 'room_game_progress' not in (plan['tables'] + plan['cascaded'])
 
 
-def test_reset_refuses_a_cascade_into_committed_file_cleanup(monkeypatch):
+@pytest.mark.parametrize('journal', ['user_deletion_file_jobs', 'game_disk_deletions'])
+def test_reset_refuses_a_cascade_into_file_recovery(monkeypatch, journal):
     from oneirodex.utils import system_reset
 
     monkeypatch.setattr(system_reset, '_cascade_closure', lambda tables: [
-        *tables, 'user_deletion_file_jobs',
+        *tables, journal,
     ])
     with pytest.raises(ValueError, match='preserved'):
         plan_reset(['users'])

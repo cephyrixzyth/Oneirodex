@@ -73,6 +73,9 @@ class FakeData:
     def can_access_game(self, _user, _game):
         return True
 
+    def queue_game_names(self, _user, game_uuids):
+        return {uuid: 'Fixture Game' for uuid in game_uuids if uuid == 'game-1'}
+
     def find_version(self, _game, kind, version_uuid):
         return SimpleNamespace(extra_kind='translation_patch') if (
             kind == 'extra' and version_uuid == 'patch-1'
@@ -147,6 +150,27 @@ def browser_headers():
         'Cookie': 'session=' + dump_session_cookie(session, SECRET),
         'X-CSRFToken': csrf,
     }
+
+
+def test_queue_lists_owner_work_without_leasing_and_cancels_pending(tmp_path, monkeypatch):
+    from oneirodex.utils import client_commands
+
+    monkeypatch.setattr(client_commands, '_library_root', lambda: str(tmp_path))
+    own = client_commands.enqueue_client_command(27, 'game-1', 'install')
+    other = client_commands.enqueue_client_command(28, 'game-1', 'install')
+    headers = {'Authorization': f'Bearer {RAW_TOKEN}'}
+    client = make_client()
+
+    listing = client.get('/api/client/queue', headers=headers)
+    assert listing.status_code == 200
+    rows = listing.json()['commands']
+    assert [row['id'] for row in rows] == [own['id']]
+    assert rows[0]['status'] == 'pending'
+    assert rows[0]['game_name'] == 'Fixture Game'
+    assert 'game_uuid' not in rows[0] and 'lease_id' not in rows[0]
+    assert client.delete(f"/api/client/queue/{other['id']}", headers=headers).status_code == 404
+    assert client.delete(f"/api/client/queue/{own['id']}", headers=headers).status_code == 200
+    assert client_commands.list_command_status(27) == []
 
 
 def test_capabilities_requires_login_and_uses_first_device_kind_value():

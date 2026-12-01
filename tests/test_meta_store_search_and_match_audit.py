@@ -17,7 +17,10 @@ from uuid import uuid4
 
 import pytest
 
-from oneirodex.utils.meta_store import parse_meta_store_page
+from oneirodex.product import PRODUCT_NAME
+from oneirodex.runtime_info import app_version
+from oneirodex.utils import http_retry, http_safe, meta_store_search
+from oneirodex.utils.meta_store import fetch_meta_store_app, parse_meta_store_page
 from oneirodex.utils.meta_store_search import (
     parse_brave_results,
     parse_site_search_response,
@@ -42,6 +45,37 @@ def _fresh_search_state():
 
 FIXTURE = Path(__file__).parent / 'fixtures' / 'meta_store_golden_gloves.html'
 GOLDEN_GLOVES_ID = '5682829115084320'
+
+
+def test_meta_public_requests_use_the_versioned_product_identity(monkeypatch):
+    pages = {
+        meta_store_search.TOKEN_PAGE_URL: '"LSD",[],{"token":"fixture"}',
+        SEARCH_HITS[0]['url']: FIXTURE.read_text(encoding='utf-8'),
+    }
+    user_agents = {}
+
+    def get(url, **kwargs):
+        user_agents[url] = kwargs['headers']['User-Agent']
+        return SimpleNamespace(text=pages[url])
+
+    def post(method, url, **kwargs):
+        assert method == 'POST'
+        user_agents[url] = kwargs['headers']['User-Agent']
+        return SimpleNamespace(status_code=200, text=_site_response([
+            {'id': GOLDEN_GLOVES_ID, 'type': 'OCULUS_APP', 'title': 'Golden Gloves'},
+        ]))
+
+    monkeypatch.setenv('META_STORE_SITE_SEARCH', '1')
+    monkeypatch.setattr(meta_store_search, '_token', {'value': None, 'at': 0.0})
+    monkeypatch.setattr(http_retry, 'request_with_backoff', get)
+    monkeypatch.setattr(http_retry, 'throttle', lambda _host: None)
+    monkeypatch.setattr(http_safe, 'safe_request', post)
+    assert fetch_meta_store_app(GOLDEN_GLOVES_ID)['name'] == 'Golden Gloves'
+    assert search_meta_site('Golden Gloves')[0]['id'] == GOLDEN_GLOVES_ID
+    assert set(user_agents) == {*pages, meta_store_search.GRAPHQL_URL}
+    for agent in user_agents.values():
+        assert agent.startswith('Mozilla/5.0 ')
+        assert agent.endswith(f' {PRODUCT_NAME}/{app_version}')
 
 
 def _golden_gloves_details():
@@ -140,6 +174,102 @@ def test_failed_search_is_not_cached(app):
     assert site.call_count == 2
 
 
+def test_unavailable_meta_search_is_distinct_from_a_miss(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'meta_site_search_enabled', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: None)
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'synthetic-key')
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+    with pytest.raises(RuntimeError):
+        mss.search_meta_store('Golden Gloves', raise_on_unavailable=True)
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: [])
+    assert mss.search_meta_store('Golden Gloves', raise_on_unavailable=True) == []
+
+
+def test_legacy_search_does_not_cache_empty_site_answer_when_brave_is_unavailable(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: [])
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'fixture-key')
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+    assert search_meta_store('Golden Gloves') == []
+    with pytest.raises(mss.MetaSearchUnavailable):
+        search_meta_store('Golden Gloves', raise_on_unavailable=True)
+
+
+def test_partial_brave_details_are_not_a_complete_search_answer(app, monkeypatch):
+    from oneirodex.utils import http_retry, meta_store_search as mss
+
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: [])
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'fixture-key')
+    hits = SEARCH_HITS[:2]
+    response = SimpleNamespace(json=lambda: {'web': {'results': hits}})
+    monkeypatch.setattr(http_retry, 'request_with_backoff', lambda *args, **kwargs: response)
+    details = {hits[1]['id']: {'name': hits[1]['name']}}
+    monkeypatch.setattr(mss, 'fetch_meta_store_app', details.get)
+
+    assert [hit['id'] for hit in search_meta_store('Golden Gloves')] == [hits[1]['id']]
+    with pytest.raises(mss.MetaSearchUnavailable):
+        search_meta_store('Golden Gloves', raise_on_unavailable=True)
+
+    details[hits[0]['id']] = {'name': hits[0]['name']}
+    assert [hit['id'] for hit in search_meta_store('Golden Gloves', raise_on_unavailable=True)] == [
+        hit['id'] for hit in hits
+    ]
+
+
+def test_strict_candidate_can_use_an_exact_hit_from_an_incomplete_lookup(app, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    hit = dict(SEARCH_HITS[0], details=_golden_gloves_details())
+
+    def partial(*_args, **_kwargs):
+        raise mss.MetaSearchUnavailable('Fixture unavailable', partial_hits=[hit])
+
+    monkeypatch.setattr(mss, 'search_meta_store', partial)
+    result = resolve_meta_store_search_candidate(['Golden Gloves'], raise_on_unavailable=True)
+    assert result['name'] == 'Golden Gloves'
+    with pytest.raises(mss.MetaSearchUnavailable):
+        resolve_meta_store_search_candidate(['Another Fixture'], raise_on_unavailable=True)
+
+
+def test_meta_site_recovery_allows_one_probe(app, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from oneirodex.utils import meta_store_search as mss
+
+    clock = [1000.0]
+    monkeypatch.setattr(mss.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(mss, '_site_token', lambda refresh=False: None)
+    for _ in range(mss.BREAKER_FAILURES):
+        assert mss.search_meta_site('before') is None
+    clock[0] += mss.BREAKER_COOLDOWN_SEC + 1
+    entered = Event()
+    release = Event()
+
+    def post(query, *_):
+        if query == 'first':
+            entered.set()
+            assert release.wait(3)
+        return SEARCH_HITS
+
+    monkeypatch.setattr(mss, '_site_token', lambda refresh=False: 'synthetic')
+    monkeypatch.setattr(mss, '_post_site_search', post)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(mss.search_meta_site, 'first')
+        try:
+            assert entered.wait(3)
+            assert mss.search_meta_site('second') is None
+        finally:
+            release.set()
+        assert first.result() == SEARCH_HITS
+    assert mss.search_meta_site('after') == SEARCH_HITS
+
+
 def test_meta_site_search_pauses_after_repeated_failures(app, monkeypatch):
     """A changed Meta endpoint must not cost every folder of every scan."""
     from oneirodex.utils import meta_store_search as mss
@@ -175,7 +305,7 @@ def test_meta_site_search_success_resets_the_breaker(app, monkeypatch):
     assert search_meta_site('x') is None
     # ...then one that works clears the count.
     assert search_meta_site('x') == SEARCH_HITS
-    assert not mss._breaker_open('meta_site')
+    assert mss._breakers['meta_site']['failures'] == 0
 
 
 # --- scoring Meta hits like the other stores ---------------------------------
@@ -409,6 +539,28 @@ def test_store_lookup_error_does_not_mark_games_checked(app, db_session, pc_libr
                   side_effect=RuntimeError('store down')):
         assert audit_library_matches([game], pc_library) == []
     assert game.match_checked_at is None
+
+
+def test_meta_outage_retries_the_game_on_the_next_scan(app, db_session, pc_library, monkeypatch):
+    from oneirodex.utils import meta_store_search as mss
+
+    game = _game(db_session, pc_library, name='Star Trek: Armada', igdb_id=1102,
+                 path='/pc/_g/Star Trek Deep Space Nine Dominion Wars')
+    monkeypatch.setattr('oneirodex.utils.services.scan_identify.search_igdb_for_game', lambda *a, **k: [])
+    monkeypatch.setattr('oneirodex.utils.metadata_providers.stage_d_source_ids', lambda: [])
+    monkeypatch.setattr('oneirodex.utils.metadata_providers.meta_store_enabled', lambda: True)
+    monkeypatch.setattr(mss, '_live_search_allowed', lambda: True)
+    monkeypatch.setattr(mss, 'meta_site_search_enabled', lambda: True)
+    monkeypatch.setattr(mss, 'brave_search_api_key', lambda: 'synthetic-key')
+    monkeypatch.setattr(mss, 'search_meta_site', lambda *_: None)
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: None)
+
+    assert audit_library_matches([game], pc_library) == []
+    assert game.match_checked_at is None
+
+    monkeypatch.setattr(mss, 'search_meta_via_brave', lambda *_: [])
+    assert audit_library_matches([game], pc_library) == []
+    assert game.match_checked_at is not None
 
 
 @pytest.mark.integration

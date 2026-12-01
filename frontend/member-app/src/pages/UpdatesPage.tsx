@@ -357,6 +357,9 @@ export function UpdatesPage() {
               {items.map((game: any) => {
                 const pack = game.latest_update || game.latest_extra
                 const applyKey = pack ? `${game.uuid}:${pack.uuid}` : null
+                const companionLabel = game.client_connected
+                  ? 'Apply with companion'
+                  : 'Queue for companion'
                 return (
                   <li key={game.uuid} className="od-updates__inbox-item">
                     <div className="od-updates__inbox-main">
@@ -424,7 +427,7 @@ export function UpdatesPage() {
                           Download {pack.kind}
                         </Button>
                       ) : null}
-                      {pack && game.client_connected && seatCanUseCompanion() ? (
+                      {pack && seatCanUseCompanion() ? (
                         <Button
                           type="button"
                           disabled={!canDownload || busyKey === applyKey}
@@ -441,7 +444,7 @@ export function UpdatesPage() {
                             void applyPack(game, pack)
                           }}
                         >
-                          {busyKey === applyKey ? 'Queuing…' : 'Apply with companion'}
+                          {busyKey === applyKey ? 'Queuing…' : companionLabel}
                         </Button>
                       ) : null}
                       {pack?.download_url && !canDownload ? (
