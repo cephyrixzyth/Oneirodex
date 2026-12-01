@@ -279,3 +279,113 @@ def test_scan_admitted_after_early_guard_blocks_staging(app, db_session, game_on
     assert data.game(game_uuid) is not None
     assert media.read_bytes() == b'fixture game bytes'
     assert db_session.get(GameDiskDeletion, game_uuid) is None
+
+
+def test_delete_falls_back_when_storage_lacks_noreplace_rename(
+    app, db_session, game_on_disk, monkeypatch,
+):
+    # NFS, SMB and FUSE shares without rename2 (Unraid /mnt/user) say EINVAL.
+    import errno
+
+    game_uuid, media = game_on_disk
+
+    def unsupported(*args, **kwargs):
+        raise OSError(errno.EINVAL, 'Invalid argument')
+
+    monkeypatch.setattr(game_disk_delete, '_rename_noreplace_syscall', unsupported)
+
+    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
+
+    assert response.status_code == 200
+    assert not media.parent.exists()
+    assert GameDeleteMutationData().game(game_uuid) is None
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+    assert not [p for p in media.parent.parent.iterdir() if p.name.startswith('.oneirodex-delete-')]
+
+
+def test_fallback_rename_never_replaces_an_existing_entry(tmp_path, monkeypatch):
+    import errno
+
+    def unsupported(*args, **kwargs):
+        raise OSError(errno.ENOSYS, 'Function not implemented')
+
+    monkeypatch.setattr(game_disk_delete, '_rename_noreplace_syscall', unsupported)
+    (tmp_path / 'source').write_text('moved')
+    (tmp_path / 'destination').write_text('kept')
+
+    with pytest.raises(FileExistsError):
+        game_disk_delete._rename_without_replace(
+            tmp_path / 'source', tmp_path / 'destination', source_fd=None, destination_fd=None,
+        )
+    assert (tmp_path / 'destination').read_text() == 'kept'
+
+
+def test_symlinked_game_is_refused_with_a_clear_message(app, db_session, game_on_disk):
+    game_uuid, media = game_on_disk
+    link = media.parent.parent / 'linked-game'
+    link.symlink_to(media.parent, target_is_directory=True)
+    game = db_session.query(Game).filter_by(uuid=game_uuid).one()
+    game.full_disk_path = str(link)
+    db_session.commit()
+
+    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
+
+    assert response.status_code == 409
+    assert b'symlink' in response.body
+    assert media.read_bytes() == b'fixture game bytes'
+    assert GameDeleteMutationData().game(game_uuid) is not None
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+
+
+def test_mount_with_forced_modes_fails_cleanly_without_blocking_the_game(
+    app, db_session, game_on_disk, monkeypatch,
+):
+    # SMB/CIFS file_mode=0777 or uid= mounts can't keep the quarantine private.
+    game_uuid, media = game_on_disk
+    real_fstat = game_disk_delete.os.fstat
+
+    def forced_modes(fd):
+        info = real_fstat(fd)
+        values = list(info)
+        values[0] = (info.st_mode & ~0o777) | 0o777
+        return game_disk_delete.os.stat_result(values)
+
+    monkeypatch.setattr(game_disk_delete.os, 'fstat', forced_modes)
+
+    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
+
+    assert response.status_code == 503
+    assert b'Remove from library' in response.body
+    assert media.read_bytes() == b'fixture game bytes'
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+    assert not [p for p in media.parent.parent.iterdir() if p.name.startswith('.oneirodex-delete-')]
+    monkeypatch.undo()
+    assert _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid}).status_code == 200
+
+
+def test_worker_abandons_a_journal_that_never_finishes(db_session, game_on_disk):
+    from datetime import timedelta
+
+    game_uuid, media = game_on_disk
+    root = media.parent.parent
+    storage = root / 'storage'
+    storage.mkdir()
+    original = storage / media.parent.name
+    media.parent.rename(original)
+    job = _stage_fixture(db_session, game_uuid, original, phase='committed')
+    staged = Path(job.staged_path)
+    offline = root / 'offline-storage'
+    storage.rename(offline)
+    storage.mkdir()  # a different folder now answers at the old name
+
+    assert game_disk_delete.reconcile_game_disk_deletions(db_session, allowed_bases=[root]) == 1
+    assert db_session.get(GameDiskDeletion, game_uuid) is not None
+
+    job = db_session.get(GameDiskDeletion, game_uuid)
+    job.created_at = datetime.now(timezone.utc) - game_disk_delete.ABANDON_AFTER - timedelta(minutes=1)
+    db_session.commit()
+
+    assert game_disk_delete.reconcile_game_disk_deletions(db_session, allowed_bases=[root]) == 0
+    assert db_session.get(GameDiskDeletion, game_uuid) is None
+    # Abandoning never deletes: the quarantined files are left for the admin.
+    assert (offline / staged.relative_to(storage) / media.name).read_bytes() == b'fixture game bytes'

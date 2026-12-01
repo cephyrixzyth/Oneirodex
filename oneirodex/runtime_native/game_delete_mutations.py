@@ -424,7 +424,10 @@ def _delete(app, data, game_uuid):
     except NotFound:
         return _error('Game not found.', 'not_found', 404)
     except GameDeletionConflict:
-        return _error('A disk deletion is already in progress for this game.', 'conflict', 409)
+        return _error(
+            'A Delete from server for this game is still finishing or waiting for storage recovery. Try again later.',
+            'conflict', 409,
+        )
     except Exception:
         return _error("Couldn't remove that game. Nothing was changed.", 'internal', 500)
     from oneirodex.utils.api_contract import api_ok_payload
@@ -541,7 +544,8 @@ def _delete_full_game(app, data, payload, *, too_large=False):
     from oneirodex.schemas.admin_game_delete import DeleteFullGameBody
     from oneirodex.utils.validation import format_validation_errors
     from oneirodex.utils.services.game_disk_delete import (
-        GameDeletionConflict, GameDeletionRecoveryPending, GameDeletionScanRunning,
+        GameDeletionConflict, GameDeletionLinked, GameDeletionRecoveryPending,
+        GameDeletionScanRunning, GameDeletionUnsupported,
     )
 
     if too_large:
@@ -600,10 +604,18 @@ def _delete_full_game(app, data, payload, *, too_large=False):
         if disk_entry is None:
             if full_path:
                 return _error(
-                    'The game files could not be located. Check the games mount or use Remove from library.',
+                    "The game's files aren't on the server right now, so nothing was deleted. "
+                    'If the games share is mounted, use Remove from library in this menu instead.',
                     'unavailable', 503,
                 )
             data.delete_game(parsed.game_uuid, config=app.config)
+    except GameDeletionLinked:
+        data.rollback()
+        return _error(
+            'This game is a link (symlink or junction) to files elsewhere. Oneirodex does not delete '
+            'through links. Use Remove from library, then delete the files on the server.',
+            'conflict', 409,
+        )
     except GameDeletionConflict:
         data.rollback()
         return _error('The game or its storage changed. Reload the game and try again.', 'conflict', 409)
@@ -612,8 +624,19 @@ def _delete_full_game(app, data, payload, *, too_large=False):
             'A scan is running. Deleting games is available again as soon as it finishes.',
             'forbidden', 403,
         )
+    except GameDeletionUnsupported:
+        data.rollback()
+        return _error(
+            'The games mount forces file ownership or permissions, so Oneirodex cannot delete safely '
+            'there. Nothing was deleted. Use Remove from library, then delete the files on the server.',
+            'unavailable', 503,
+        )
     except GameDeletionRecoveryPending:
-        return _error('Game deletion is waiting for storage recovery.', 'unavailable', 503)
+        return _error(
+            'Game deletion is waiting for storage recovery. Oneirodex retries every minute and gives '
+            'up after a day, leaving the files in place.',
+            'unavailable', 503,
+        )
     except Exception:
         rollback = getattr(data, 'rollback', None)
         if callable(rollback):

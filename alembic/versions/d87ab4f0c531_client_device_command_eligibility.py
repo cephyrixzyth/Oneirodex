@@ -16,6 +16,11 @@ def upgrade():
         'client_devices',
         sa.Column('command_eligible', sa.Boolean(), nullable=False, server_default=sa.false()),
     )
+    # Full companions could receive commands before this column existed. Keep
+    # them selectable while offline; their next heartbeat recomputes the flag.
+    op.execute(
+        "UPDATE client_devices SET command_eligible = TRUE WHERE device_kind = 'companion'"
+    )
 
 
 def downgrade():
