@@ -381,7 +381,7 @@ def test_native_full_game_delete_distinguishes_missing_from_inaccessible_path(
         assert response.json()['message'].startswith('The server cannot write to the games folder.')
         assert '/safe/games/Game' not in response.text
     else:
-        assert 'Check the games mount or use Remove from library' in response.json()['message']
+        assert 'use Remove from library in this menu' in response.json()['message']
 
 
 def test_native_full_game_delete_can_remove_catalog_only_title(native_client):
