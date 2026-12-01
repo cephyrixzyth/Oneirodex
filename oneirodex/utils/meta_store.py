@@ -59,7 +59,13 @@ _HINT_FILE_SUFFIXES = ('.url', '.webloc', '.txt', '.desktop')
 _HINT_FILE_MAX_BYTES = 64 * 1024
 _HINT_DIR_MAX_ENTRIES = 200
 
-_USER_AGENT = f'{PRODUCT_NAME}/{app_version}'
+# Meta's store pages and site search answer browsers; a bare product agent
+# risks a different page or a block, which would leave every PC/VR match check
+# unchecked. Keep a browser agent and name Oneirodex at its end.
+_USER_AGENT = (
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+    f'Chrome/124.0 Safari/537.36 {PRODUCT_NAME}/{app_version}'
+)
 
 
 def parse_meta_app_id(text: str | None) -> str | None:

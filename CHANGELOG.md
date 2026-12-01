@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Delete from server is crash-safe.** Files move into a hidden `.oneirodex-delete-*` folder next to the game, the library entry is removed, then the files are purged. If anything fails in between, the files are put back; interrupted deletions are finished or recovered by the background worker. A deletion that still can't finish after a day stops blocking the game and leaves its files in place, with both paths in the log. Works on NFS, SMB and Unraid user shares; symlinked games and mounts that force ownership or permissions get a plain refusal instead.
+- **Queue companion commands for offline devices.** Install, update and uninstall can be queued for a companion that is offline and run when it reconnects. The Downloads page has a Companion queue that lists every pending command with the device name and lets you cancel one before the companion picks it up.
+- Xbox ownership sync now uses the maintained `python-xbox` package instead of `xbox-webapi` (same token JSON and `xbox-authenticate` command).
+
 ### Fixed
 
 - The open Companion queue refreshes after a download, install, update, or uninstall command is queued.
 - Delete from server explains when the games mount is read-only or the service account lacks write permission.
+- Match re-checks treat a Meta store or Brave Search outage as unchecked instead of "no match", and a paused source lets one probe through after its cooldown.
 
 ## [1.5.1] — 2026-11-28
 
