@@ -1,9 +1,23 @@
 from pathlib import Path
+import subprocess
 
-from scripts.check_release_license_files import REQUIRED_FILES, check_release_license_files
+from scripts.check_release_license_files import (
+    PINNED_LICENSE_SHA256,
+    REQUIRED_FILES,
+    check_release_license_files,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_pinned_licenses_have_lf_checkout_attributes():
+    attributes = subprocess.check_output(
+        ["git", "check-attr", "eol", "--", *PINNED_LICENSE_SHA256],
+        cwd=ROOT,
+        text=True,
+    ).splitlines()
+    assert attributes == [f"{path}: eol: lf" for path in PINNED_LICENSE_SHA256]
 
 
 def test_release_license_inventory_passes_for_checkout():

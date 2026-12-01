@@ -70,31 +70,47 @@ _result_lock = threading.Lock()
 _results: dict = {}
 
 
-def _breaker_open(name: str) -> bool:
-    with _breaker_lock:
-        state = _breakers.get(name)
-        if not state or state['failures'] < BREAKER_FAILURES:
-            return False
-        if time.monotonic() - state['at'] >= BREAKER_COOLDOWN_SEC:
-            # Half-open: let one call through; a failure re-opens it.
-            state['failures'] = BREAKER_FAILURES - 1
-            return False
-        return True
+class MetaSearchUnavailable(RuntimeError):
+    """An enabled source could not complete the lookup."""
+
+    def __init__(self, message, *, partial_hits=()):
+        super().__init__(message)
+        self.partial_hits = partial_hits
 
 
-def _breaker_record(name: str, ok: bool) -> None:
+class _IncompleteHits(list):
+    """Brave found title pages but some could not be read."""
+
+
+def _run_search(name, fetch):
     with _breaker_lock:
-        if ok:
-            _breakers.pop(name, None)
-            return
-        state = _breakers.setdefault(name, {'failures': 0, 'at': 0.0})
-        state['failures'] += 1
-        state['at'] = time.monotonic()
-        if state['failures'] == BREAKER_FAILURES:
-            logger.warning(
-                'Meta store search: %s failed %d times in a row; pausing it for %d minutes',
-                name, BREAKER_FAILURES, BREAKER_COOLDOWN_SEC // 60,
-            )
+        state = _breakers.setdefault(name, {'failures': 0, 'at': 0.0, 'probing': False})
+        if state['failures'] >= BREAKER_FAILURES:
+            if state['probing'] or time.monotonic() - state['at'] < BREAKER_COOLDOWN_SEC:
+                return None
+            state['probing'] = True
+
+    hits = None
+    try:
+        hits = fetch()
+        return hits
+    finally:
+        with _breaker_lock:
+            if _breakers.get(name) is state:
+                if hits is not None:
+                    state.update(failures=0, at=0.0, probing=False)
+                else:
+                    failures = state['failures'] + 1
+                    if failures >= BREAKER_FAILURES:
+                        _breakers[name] = {
+                            'failures': failures, 'at': time.monotonic(), 'probing': False,
+                        }
+                        logger.warning(
+                            'Meta store search: %s unavailable, pausing it for %d minutes',
+                            name, BREAKER_COOLDOWN_SEC // 60,
+                        )
+                    else:
+                        state['failures'] = failures
 
 
 def reset_search_state() -> None:
@@ -269,11 +285,14 @@ def _post_site_search(query: str, limit: int, token: str) -> list[dict] | None:
 
 def search_meta_site(query: str, limit: int = 10) -> list[dict] | None:
     """Meta's own store search. None when it could not be asked or read."""
-    if not meta_site_search_enabled() or _breaker_open('meta_site'):
+    if not meta_site_search_enabled():
         return None
+    return _run_search('meta_site', lambda: _search_meta_site(query, limit))
+
+
+def _search_meta_site(query, limit):
     token = _site_token()
     if not token:
-        _breaker_record('meta_site', ok=False)
         return None
     hits = _post_site_search(query, limit, token)
     if hits is None:
@@ -281,7 +300,6 @@ def search_meta_site(query: str, limit: int = 10) -> list[dict] | None:
         token = _site_token(refresh=True)
         if token:
             hits = _post_site_search(query, limit, token)
-    _breaker_record('meta_site', ok=hits is not None)
     if hits is None:
         logger.warning('Meta store search unavailable; falling back if a web search key is set')
     return hits
@@ -306,8 +324,12 @@ def parse_brave_results(payload: dict | None) -> list[str]:
 def search_meta_via_brave(query: str, limit: int = 10) -> list[dict] | None:
     """``site:meta.com/experiences`` web search, then each top page's real title."""
     api_key = brave_search_api_key()
-    if not api_key or _breaker_open('brave'):
+    if not api_key:
         return None
+    return _run_search('brave', lambda: _search_meta_via_brave(query, limit, api_key))
+
+
+def _search_meta_via_brave(query, limit, api_key):
     from oneirodex.utils.http_retry import request_with_backoff
 
     resp = request_with_backoff(
@@ -319,16 +341,14 @@ def search_meta_via_brave(query: str, limit: int = 10) -> list[dict] | None:
         headers={'Accept': 'application/json', 'X-Subscription-Token': api_key},
     )
     if resp is None:
-        _breaker_record('brave', ok=False)
         return None
     try:
         payload = resp.json()
     except ValueError:
-        _breaker_record('brave', ok=False)
         return None
-    _breaker_record('brave', ok=True)
     hits: list[dict] = []
-    for app_id in parse_brave_results(payload)[:_BRAVE_PAGES_TO_READ]:
+    app_ids = parse_brave_results(payload)[:_BRAVE_PAGES_TO_READ]
+    for app_id in app_ids:
         details = fetch_meta_store_app(app_id)
         if not details:
             continue
@@ -341,6 +361,8 @@ def search_meta_via_brave(query: str, limit: int = 10) -> list[dict] | None:
             'cover_url': details.get('cover_url'),
             'details': details,
         })
+    if len(hits) < len(app_ids):
+        return _IncompleteHits(hits)
     return hits
 
 
@@ -353,7 +375,9 @@ def _live_search_allowed() -> bool:
     return _catalog_http_allowed()
 
 
-def search_meta_store(query: str | None, limit: int = 10) -> list[dict]:
+def search_meta_store(
+    query: str | None, limit: int = 10, *, raise_on_unavailable: bool = False,
+) -> list[dict]:
     """Meta Quest store apps for a title: Meta's search first, then Brave."""
     text = (query or '').strip()
     if not text:
@@ -368,9 +392,18 @@ def search_meta_store(query: str | None, limit: int = 10) -> list[dict]:
     if not hits:
         fallback = search_meta_via_brave(text, limit)
         if fallback is not None:
+            if isinstance(fallback, _IncompleteHits):
+                if raise_on_unavailable:
+                    raise MetaSearchUnavailable('Brave title details unavailable', partial_hits=fallback)
+                return fallback
             hits = fallback
+        elif brave_search_api_key():
+            if raise_on_unavailable:
+                raise MetaSearchUnavailable('Brave lookup unavailable')
+            return hits or []
     if hits is None:
-        # Neither backend answered: don't cache, the next ask may work.
+        if raise_on_unavailable and meta_site_search_enabled():
+            raise MetaSearchUnavailable('Meta lookup unavailable')
         return []
     _cache_results(key, hits)
     return hits

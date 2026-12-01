@@ -39,6 +39,8 @@ def should_skip_scan_dir(name, skip_dir_patterns=None, skip_dir_regexes=None):
     """True when folder basename matches a skip-dir glob or regex (case-insensitive)."""
     if not name:
         return False
+    if name.casefold().startswith('.oneirodex-delete-'):
+        return True
     if skip_dir_patterns is None:
         from oneirodex.utils.helpers.scan_filters import DEFAULT_SKIP_DIR_GLOBS
         skip_dir_patterns = DEFAULT_SKIP_DIR_GLOBS

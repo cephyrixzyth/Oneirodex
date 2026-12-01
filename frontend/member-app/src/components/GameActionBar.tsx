@@ -96,42 +96,46 @@ export function GameActionBar({
     return () => controller.abort()
   }, [remotePlayProp])
 
-  const companionInstallReady = canDownload && clientConnected && lifecycleState === 'downloaded'
-  const companionDownloadReady =
-    canDownload && clientConnected && lifecycleState === 'not_downloaded'
-  const companionUpdateReady =
-    canDownload && clientConnected && lifecycleState === 'update_available'
+  const companionInstallReady = canDownload && lifecycleState === 'downloaded'
+  const companionDownloadReady = canDownload && lifecycleState === 'not_downloaded'
   const companionUninstallReady =
-    canDownload && clientConnected && lifecycleState !== 'not_downloaded' && busyAction == null
+    canDownload && lifecycleState !== 'not_downloaded' && busyAction == null
 
-  const installTitle = !clientConnected
-    ? 'Open the Oneirodex companion while browsing to install'
-    : lifecycleState === 'installed' || lifecycleState === 'update_available'
+  const installTitle =
+    lifecycleState === 'installed' || lifecycleState === 'update_available'
       ? 'Already installed on this device'
-      : lifecycleState === 'downloaded'
-        ? 'Install with Oneirodex companion'
-        : 'Queue companion download, then install'
+      : !clientConnected
+        ? 'Choose a companion and queue for when it reconnects'
+        : lifecycleState === 'downloaded'
+          ? 'Install with Oneirodex companion'
+          : 'Queue companion download, then install'
   const updateTitle =
     lifecycleState === 'update_available'
       ? clientConnected
         ? 'Apply update with Oneirodex companion'
-        : 'Companion needed to apply — link opens version list'
+        : 'Choose a companion and queue the update for when it reconnects'
       : 'No update flagged for this title'
-  const uninstallTitle = !clientConnected
-    ? 'Open the Oneirodex companion to uninstall locally'
-    : lifecycleState === 'not_downloaded'
+  const uninstallTitle =
+    lifecycleState === 'not_downloaded'
       ? 'Nothing local to uninstall yet'
-      : 'Remove local install only (server library kept)'
+      : clientConnected
+        ? 'Remove local install only (server library kept)'
+        : 'Choose a companion and queue the uninstall for when it reconnects'
 
   useEffect(() => {
     if (!queueOpen) return
-    let latestRequest = 0
+    let activeRequest: AbortController | undefined
+    let hasRows = false
+    setQueueText('Loading companion queue…')
     function refreshQueue() {
-      const request = ++latestRequest
-      setQueueText('Loading companion queue…')
-      fetchCompanionQueue(gameUuid)
+      if (document.visibilityState === 'hidden') return
+      activeRequest?.abort()
+      const request = new AbortController()
+      activeRequest = request
+      fetchCompanionQueue(gameUuid, request.signal)
         .then((rows) => {
-          if (request !== latestRequest) return
+          if (request.signal.aborted) return
+          hasRows = true
           setQueueText(
             rows.length
               ? rows
@@ -152,7 +156,9 @@ export function GameActionBar({
           )
         })
         .catch(() => {
-          if (request === latestRequest) setQueueText('The companion queue is unavailable.')
+          if (!request.signal.aborted && !hasRows) {
+            setQueueText('The companion queue is unavailable.')
+          }
         })
     }
 
@@ -161,9 +167,13 @@ export function GameActionBar({
     }
 
     window.addEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
+    document.addEventListener('visibilitychange', refreshQueue)
+    const timer = window.setInterval(refreshQueue, 10_000)
     refreshQueue()
     return () => {
-      latestRequest++
+      activeRequest?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshQueue)
       window.removeEventListener(COMPANION_QUEUE_CHANGED_EVENT, onQueueChanged)
     }
   }, [gameUuid, queueOpen])
@@ -204,10 +214,6 @@ export function GameActionBar({
   function onInstallClick() {
     if (!canDownload) return
     if (busyAction) return
-    if (!clientConnected) {
-      explain('Start the Oneirodex companion and keep it signed in, then try again.')
-      return
-    }
     if (lifecycleState === 'downloaded') {
       void sendCommand('install')
       return
@@ -220,36 +226,13 @@ export function GameActionBar({
   }
 
   function onUpdateClick(event: any) {
-    if (!canDownload) {
-      event?.preventDefault?.()
-      return
-    }
-    if (busyAction) {
-      event?.preventDefault?.()
-      return
-    }
-    if (companionUpdateReady) {
-      event?.preventDefault?.()
-      void sendCommand('update')
-      return
-    }
-    if (!clientConnected && lifecycleState === 'update_available') {
-      // Allow navigation to version list.
-      return
-    }
-    if (lifecycleState !== 'update_available') {
-      event?.preventDefault?.()
-      explain('No update is available for this title right now.')
-    }
+    event.preventDefault()
+    if (canDownload && !busyAction) explain('No update is available for this title right now.')
   }
 
   function onUninstallClick() {
     if (!canDownload) return
     if (busyAction) return
-    if (!clientConnected) {
-      explain('Start the Oneirodex companion to uninstall the local copy.')
-      return
-    }
     if (lifecycleState === 'not_downloaded') {
       explain('Nothing is downloaded or installed on this device yet.')
       return
@@ -305,8 +288,12 @@ export function GameActionBar({
     busyAction === 'install' || busyAction === 'download'
       ? 'Queuing…'
       : companionDownloadReady
-        ? 'Get with companion'
-        : 'Install'
+        ? clientConnected
+          ? 'Get with companion'
+          : 'Queue companion download'
+        : companionInstallReady && !clientConnected
+          ? 'Queue install'
+          : 'Install'
 
   // TC-3 honesty. A thin seat holds a token with no write:download and ships no
   // install ACL, so Download / Install / Update / Uninstall can never complete
@@ -365,7 +352,7 @@ export function GameActionBar({
           title={
             clientConnected
               ? 'Companion client is online'
-              : 'Companion client offline — install/update/uninstall need it'
+              : 'Commands for offline companions run when they reconnect'
           }
         >
           {clientConnected ? 'Companion online' : 'Companion offline'}
@@ -404,7 +391,7 @@ export function GameActionBar({
       >
         {installLabel}
       </button>
-      {clientConnected && lifecycleState === 'update_available' ? (
+      {lifecycleState === 'update_available' ? (
         <button
           type="button"
           className="od-action-bar__btn"
@@ -417,7 +404,7 @@ export function GameActionBar({
             void sendCommand('update')
           }}
         >
-          {busyAction === 'update' ? 'Queuing…' : 'Update'}
+          {busyAction === 'update' ? 'Queuing…' : clientConnected ? 'Update' : 'Queue update'}
         </button>
       ) : (
         <a
@@ -443,7 +430,11 @@ export function GameActionBar({
         data-action="uninstall"
         onClick={onUninstallClick}
       >
-        {busyAction === 'uninstall' ? 'Queuing…' : 'Uninstall'}
+        {busyAction === 'uninstall'
+          ? 'Queuing…'
+          : companionUninstallReady && !clientConnected
+            ? 'Queue uninstall'
+            : 'Uninstall'}
       </button>
       {assistPack ? (
         <button

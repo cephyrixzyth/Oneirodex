@@ -27,6 +27,9 @@ import logging
 import os
 import re
 
+from oneirodex.product import PRODUCT_NAME
+from oneirodex.runtime_info import app_version
+
 logger = logging.getLogger(__name__)
 
 STORE_PAGE_URL = 'https://www.meta.com/experiences/{app_id}/'
@@ -56,9 +59,12 @@ _HINT_FILE_SUFFIXES = ('.url', '.webloc', '.txt', '.desktop')
 _HINT_FILE_MAX_BYTES = 64 * 1024
 _HINT_DIR_MAX_ENTRIES = 200
 
+# Meta's store pages and site search answer browsers; a bare product agent
+# risks a different page or a block, which would leave every PC/VR match check
+# unchecked. Keep a browser agent and name Oneirodex at its end.
 _USER_AGENT = (
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
-    'Chrome/124.0 Safari/537.36 Oneirodex/1.0'
+    f'Chrome/124.0 Safari/537.36 {PRODUCT_NAME}/{app_version}'
 )
 
 
