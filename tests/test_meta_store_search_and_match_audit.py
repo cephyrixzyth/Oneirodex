@@ -72,9 +72,10 @@ def test_meta_public_requests_use_the_versioned_product_identity(monkeypatch):
     monkeypatch.setattr(http_safe, 'safe_request', post)
     assert fetch_meta_store_app(GOLDEN_GLOVES_ID)['name'] == 'Golden Gloves'
     assert search_meta_site('Golden Gloves')[0]['id'] == GOLDEN_GLOVES_ID
-    assert user_agents == dict.fromkeys(
-        [*pages, meta_store_search.GRAPHQL_URL], f'{PRODUCT_NAME}/{app_version}',
-    )
+    assert set(user_agents) == {*pages, meta_store_search.GRAPHQL_URL}
+    for agent in user_agents.values():
+        assert agent.startswith('Mozilla/5.0 ')
+        assert agent.endswith(f' {PRODUCT_NAME}/{app_version}')
 
 
 def _golden_gloves_details():

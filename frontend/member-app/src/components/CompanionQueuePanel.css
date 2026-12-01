@@ -1,0 +1,68 @@
+/* Downloads page companion queue.
+ *
+ * Bundled with the component: theme CSS only reaches a running install after
+ * an admin presses Reset Themes (see utils/theme_freshness.py). */
+.od-companion-queue {
+  margin-bottom: var(--od-space-3);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface);
+}
+
+.od-companion-queue__summary {
+  padding: var(--od-space-2) var(--od-space-3);
+  font-size: var(--od-font-md);
+  font-weight: 600;
+  color: var(--od-text);
+  cursor: pointer;
+}
+
+.od-companion-queue__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--od-space-2);
+  padding: 0 var(--od-space-3) var(--od-space-3);
+}
+
+.od-companion-queue__list {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-companion-queue__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--od-space-3);
+  padding: var(--od-space-2) 0;
+  border-top: 1px solid var(--od-border);
+}
+
+.od-companion-queue__title {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--od-font-sm);
+  color: var(--od-text);
+}
+
+.od-companion-queue__meta {
+  grid-column: 1;
+  font-size: var(--od-font-xs);
+  color: var(--od-text-muted);
+}
+
+.od-companion-queue__cancel {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.od-companion-queue__empty {
+  margin: 0;
+  font-size: var(--od-font-sm);
+  color: var(--od-text-muted);
+}

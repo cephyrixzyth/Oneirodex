@@ -1,8 +1,9 @@
 """Stage game files until the catalog commit decides their fate."""
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import ctypes
 import errno
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -15,6 +16,8 @@ from sqlalchemy.exc import IntegrityError
 
 from oneirodex.models import Game, GameDiskDeletion, ScanJob
 from oneirodex.utils.security import is_safe_path_strict
+
+logger = logging.getLogger(__name__)
 
 
 class GameDeletionConflict(Exception):
@@ -29,7 +32,38 @@ class GameDeletionScanRunning(Exception):
     pass
 
 
+class GameDeletionLinked(GameDeletionConflict):
+    """The library entry is a symlink or junction; links are never followed."""
+
+
+class GameDeletionUnsupported(GameDeletionRecoveryPending):
+    """The games mount cannot stage a deletion safely (ownership or modes forced)."""
+
+
+# A journal row that still cannot finish after this long stops blocking its
+# game: the row is dropped, the files stay where they are and are logged.
+ABANDON_AFTER = timedelta(hours=24)
+
+# rename(2) flags are not universal: NFS, SMB/CIFS and FUSE filesystems
+# without rename2 support (Unraid's /mnt/user shares) answer EINVAL/ENOSYS.
+_NOREPLACE_UNSUPPORTED = {errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}
+
+
 def _rename_without_replace(source, destination, *, source_fd, destination_fd):
+    try:
+        _rename_noreplace_syscall(source, destination, source_fd=source_fd, destination_fd=destination_fd)
+    except OSError as exc:
+        if exc.errno not in _NOREPLACE_UNSUPPORTED:
+            raise
+        # The filesystem has no no-replace rename. Check, then rename: every
+        # destination here is either a fresh random quarantine name inside a
+        # private folder, or the original name being restored.
+        if _lstat(destination, destination_fd) is not None:
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(destination)) from exc
+        os.rename(source, destination, src_dir_fd=source_fd, dst_dir_fd=destination_fd)
+
+
+def _rename_noreplace_syscall(source, destination, *, source_fd, destination_fd):
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform == 'darwin':
         result = libc.renameatx_np(source_fd, os.fsencode(source), destination_fd, os.fsencode(destination), 4)
@@ -216,7 +250,9 @@ def _open_stage(directory, parent_fd):
     try:
         info = os.fstat(fd)
         if info.st_uid != os.geteuid() or info.st_mode & 0o777 != 0o700:
-            raise GameDeletionRecoveryPending()
+            # Mounts that force owner or modes (SMB/CIFS uid=/file_mode=, NFS
+            # squash) cannot keep the quarantine folder private.
+            raise GameDeletionUnsupported()
         yield Path(), fd
     finally:
         os.close(fd)
@@ -277,6 +313,19 @@ def _recover_entry(session, job, original, parent_fd, staged, stage_fd, entry):
         raise GameDeletionRecoveryPending()
 
 
+def _discard_empty_stage(original, staged, allowed_bases):
+    """Remove a quarantine folder nothing was moved into. rmdir refuses a
+    non-empty folder, so a move that did land is never lost here."""
+    try:
+        with _open_parent(original, allowed_bases) as (parent, parent_fd, _identity_now):
+            os.rmdir(parent / staged.parent.name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return True
+    except (OSError, GameDeletionRecoveryPending):
+        return False
+    return True
+
+
 def _lock_job(session, game_uuid, operation_id):
     return session.scalar(
         select(GameDiskDeletion)
@@ -294,6 +343,11 @@ def delete_game_from_disk(session, game_uuid, path, *, allowed_bases, delete_cat
     with _open_parent(original, allowed_bases) as (parent, parent_fd, parent_identity):
         entry = _lstat(parent / original.name, parent_fd)
         entry_identity = _identity(entry)
+        if entry is not None and (
+            stat.S_ISLNK(entry.st_mode)
+            or getattr(entry, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise GameDeletionLinked()
         if (
             not parent_identity or not entry_identity
             or not (stat.S_ISREG(entry.st_mode) or stat.S_ISDIR(entry.st_mode))
@@ -349,7 +403,10 @@ def delete_game_from_disk(session, game_uuid, path, *, allowed_bases, delete_cat
         try:
             job = _lock_job(session, game_uuid, operation_id)
             committed = job is not None and job.phase == 'committed'
-            if job is not None and not stage_created and not committed:
+            if job is not None and not committed and (
+                not stage_created
+                or (not staged_on_disk and _discard_empty_stage(original, staged, allowed_bases))
+            ):
                 session.delete(job)
                 session.commit()
             elif job is not None:
@@ -394,10 +451,29 @@ def reconcile_game_disk_deletions(session, *, allowed_bases, limit=25):
         if job is None:
             break
         attempted.add(job.game_uuid)
+        game_uuid, operation_id = job.game_uuid, job.operation_id
         try:
             _finish(session, job, allowed_bases)
-        except (OSError, GameDeletionRecoveryPending, GameDeletionScanRunning):
-            pending += 1
-            job.last_attempt_at = datetime.now(timezone.utc)
+        except (OSError, GameDeletionRecoveryPending, GameDeletionScanRunning) as exc:
+            session.rollback()
+            job = _lock_job(session, game_uuid, operation_id)
+            if job is None:
+                continue
+            now = datetime.now(timezone.utc)
+            created = job.created_at
+            if created is not None and created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            if created is not None and now - created >= ABANDON_AFTER:
+                logger.warning(
+                    'Game disk deletion for %s abandoned after %s (%s, phase %s). '
+                    'Files were left in place: original %s, quarantine %s. '
+                    'Delete them by hand if the game is gone.',
+                    job.game_uuid, ABANDON_AFTER, type(exc).__name__, job.phase,
+                    job.original_path, job.staged_path,
+                )
+                session.delete(job)
+            else:
+                pending += 1
+                job.last_attempt_at = now
             session.commit()
     return pending

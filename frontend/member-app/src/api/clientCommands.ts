@@ -2,7 +2,7 @@ import { deleteJson, getJson, postJson } from './client'
 
 export const COMPANION_QUEUE_CHANGED_EVENT = 'od:companion-queue-changed'
 
-type CompanionTarget = { device_id: string; device_name?: string; online?: boolean }
+export type CompanionTarget = { device_id: string; device_name?: string; online?: boolean }
 
 export type CommandStatus = {
   id: string
@@ -30,11 +30,16 @@ export async function cancelCompanionCommand(commandId: string) {
   })
 }
 
-async function selectCompanion(): Promise<string | undefined> {
+export async function fetchCompanionDevices(signal?: AbortSignal): Promise<CompanionTarget[]> {
   const result = await getJson('/api/client/capabilities?include_devices=1', {
     label: 'companion devices',
+    signal,
   })
-  const devices: CompanionTarget[] = Array.isArray(result?.devices) ? result.devices : []
+  return Array.isArray(result?.devices) ? result.devices : []
+}
+
+async function selectCompanion(): Promise<string | undefined> {
+  const devices = await fetchCompanionDevices()
   if (devices.length === 0)
     throw new Error('Connect a full Oneirodex companion to queue a command.')
   if (devices.length === 1 && devices[0]?.online !== false) return devices[0]?.device_id
