@@ -11,4 +11,4 @@ Original synthetic catalog, captured from the actual running app in disposable C
 
 The separate seeded-result test is labelled in the receipt; it is not the published played-result image. Software rendering does not establish hardware frame rates or headset comfort. Human visual/gameplay acceptance remains open.
 
-Source, measurements and SHA-256 hashes: [CI receipt](../../dev/parity-evidence/aurora-moonfall-ci-2026-11-22.json). Interpretation and remaining acceptance: [benchmark evidence](../../dev/parity-evidence/aurora-moonfall-benchmark-2026-11-22.md). The existing released README hero/library/system/chat media remains unchanged; these captures document the unreleased room benchmark.
+Source, measurements and SHA-256 hashes: CI receipt. Interpretation and remaining acceptance: benchmark evidence. The existing released README hero/library/system/chat media remains unchanged; these captures document the unreleased room benchmark.

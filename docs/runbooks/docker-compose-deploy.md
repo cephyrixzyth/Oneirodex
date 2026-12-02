@@ -211,7 +211,7 @@ backups that still need them. The command does not contact providers or load
 for an external database or use the embedded database environment described
 by the script.
 
-[R2039 evidence](../dev/parity-evidence/save-rotation-safety-r2039.json) covers
+R2039 evidence covers
 synthetic shared-path, writer-overlap and abrupt process-exit recovery checks.
 It does not qualify your operator backup media or a fully online migration.
 

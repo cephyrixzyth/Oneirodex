@@ -18,7 +18,9 @@ and name the operator's own hosts and containers. They live in ``docs/_private/`
 
 The owner extended the ruling on 2026-12-02: skills, agent plans
 (``docs/superpowers/``), agent-only docs and the ``.cursor/`` bootstrap are
-AI-agent work too and stay local. Nothing is exempt.
+AI-agent work too and stay local, as does the AI review-program evidence
+(``docs/dev/parity-evidence/``, ``docs/dev/behavior-parity-review.md``).
+Nothing is exempt.
 """
 
 from __future__ import annotations
@@ -44,6 +46,8 @@ FORBIDDEN = (
     'docs/dev/agent-skills.md',
     'docs/dev/issue-assess-agent.md',
     'scripts/ship_commit.py',
+    'docs/dev/parity-evidence/',
+    'docs/dev/behavior-parity-review.md',
 )
 
 EXEMPT: frozenset[str] = frozenset()
