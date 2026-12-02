@@ -3262,24 +3262,24 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   min-width: 1.15rem;
   margin-inline-start: 0.4rem;
   padding: 0 0.35rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  border-radius: var(--od-radius-pill);
+  font-size: var(--od-font-xs);
   font-weight: 700;
   line-height: 1.15rem;
   text-align: center;
-  color: #111;
+  color: var(--od-accent-contrast);
 }
 
 .od-library-tab-badge--warn {
-  background: #f5a623;
+  background: var(--od-warning);
 }
 
 .od-library-tab-badge--info {
-  background: #5aa9ff;
+  background: var(--od-info);
 }
 
 .od-cbtn.od-library-view {
-  font-size: 0.82rem;
+  font-size: var(--od-font-xs);
   opacity: 0.85;
 }
 
@@ -3300,7 +3300,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   flex-direction: column;
   padding: 0.25rem;
   border: 1px solid var(--od-border);
-  border-radius: var(--od-radius-md, 0.45rem);
+  border-radius: var(--od-radius-md);
   background: var(--od-surface-2, var(--od-surface));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
@@ -3310,11 +3310,11 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   width: 100%;
   padding: 0.45rem 0.7rem;
   border: 0;
-  border-radius: var(--od-radius-sm, 0.3rem);
+  border-radius: var(--od-radius-sm);
   background: none;
   color: var(--od-text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--od-font-sm);
   text-align: start;
   cursor: pointer;
 }
