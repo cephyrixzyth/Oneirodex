@@ -57,12 +57,9 @@
   "scripts/generate_system_marks.py": 3,
   "scripts/import_bios.py": 10,
   "scripts/monitor_memory.py": 15,
-  "scripts/p3b_apply_renames.py": 6,
-  "scripts/p3b_camelcase_gt_prefix.py": 6,
   "scripts/print_lint.py": 11,
   "scripts/render-brand-assets.py": 4,
   "scripts/seed_capture_games.py": 4,
   "scripts/ship_commit.py": 3,
-  "scripts/sync_prompt_trees.py": 5,
   "scripts/update_game_paths.py": 53
 }
