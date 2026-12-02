@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-Admin settings use **grouped rows** at `/admin/settings` (one sheet, section headings, whole row → destination; `?section=` redirects). In the rail, Settings unfolds into four icon sub-sections whose pages are buttons in the top bar — see [navigation.md](navigation.md). Chrome is the React admin top bar (`frontend/admin-app`); settings pages use the shared React shell and guarded APIs. Live React bodies include Dashboard, Libraries/Scans hubs, Themes, Plugins, Announcements, **Support inbox**, and the **Integrations hub** (the same grouped rows as Settings: Metadata & art · Stores & ownership · Messaging & identity · Acquisition, with deep links into service settings). The `/admin/integrations` route serves the React overview; Flask owns the route, session and compatibility APIs.
+Admin settings use **grouped rows** at `/admin/settings` (one sheet, section headings, whole row → destination; `?section=` redirects). In the rail, Settings unfolds into four icon sub-sections whose pages are buttons in the top bar — see [navigation.md](navigation.md). Chrome is the React admin top bar (`frontend/admin-app`); settings pages use the shared React shell and guarded APIs. Live React bodies include Dashboard, Libraries/Scans hubs, Themes, Plugins, Announcements, **Support inbox**, and the **Integrations hub** (the same grouped rows as Settings: Metadata & art · Stores & ownership · Messaging & identity · Acquisition, with deep links into service settings). The `/admin/integrations` route serves the React overview; FastAPI serves the route, session and compatibility APIs.
 
 **Integrations inventory API:** `GET /api/admin/integrations/inventory` (admin) returns `{integrations[{id,name,category,status,configured,enabled,admin_href,settings_href,notes}], count, hub_href}` covering IGDB, SteamGridDB, Giant Bomb, HLTB, RetroAchievements, Meta/Quest, SMTP, OIDC, Support, community chat, LiveKit, Arr connectors, and ownership register links — so the hub is not IGDB-only. The React Integrations page renders a **Provider inventory** grouped by category (with status + notes) under the grouped rows. RetroAchievements connects under **Integrations → Metadata & art → Artwork & secondary**; the inventory deep-link uses the supported `#artwork` tab. The React overview preserves the owned `#artwork`, `#meta_quest`, `#community`, and `#indexers` fragment destinations; React fragment links route to the matching integration panel, including provider inventory, ownership, community, email and IGDB settings.
 
@@ -98,7 +98,7 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 ## AI
 
 - Env: `ENABLE_AI_ASSIST`, `ENABLE_AI_AUTO_APPLY`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`.
-- Admin AI page (`/admin/ai`): React page; enable + Ollama URL/model (`PUT /api/ai/config`), explicit local connection test, match suggestions and doctor notes. Applying a title to an existing game requires explicit confirmation and is disabled unless `ENABLE_AI_AUTO_APPLY=true`; suggestions never change titles by themselves. Flask retains the route and API compatibility boundary.
+- Admin AI page (`/admin/ai`): React page; enable + Ollama URL/model (`PUT /api/ai/config`), explicit local connection test, match suggestions and doctor notes. Applying a title to an existing game requires explicit confirmation and is disabled unless `ENABLE_AI_AUTO_APPLY=true`; suggestions never change titles by themselves.
 - Ollama-only by default; never required for core library use.
 
 ## Arr module
@@ -318,11 +318,11 @@ Related: [libraries-and-scans.md](libraries-and-scans.md) · [docker-compose-dep
 
 ## Newsletter
 
-`/admin/newsletter` uses the shared React page, and numeric `/admin/newsletter/<id>` links open message history details directly. Sending requires both `enableNewsletterFeature` in Server Settings and an enabled SMTP server with a sender. History remains readable while either prerequisite is off. Recipients are existing member email addresses; send requests are confirmed, validate recipients and content, persist a pending record before delivery, and record a truthful sent or failed result. Message content is displayed as escaped plain text. Delivery errors in historical detail are summarized without exposing raw transport text. Flask retains the validated legacy POST contract for compatibility.
+`/admin/newsletter` uses the shared React page, and numeric `/admin/newsletter/<id>` links open message history details directly. Sending requires both `enableNewsletterFeature` in Server Settings and an enabled SMTP server with a sender. History remains readable while either prerequisite is off. Recipients are existing member email addresses; send requests are confirmed, validate recipients and content, persist a pending record before delivery, and record a truthful sent or failed result. Message content is displayed as escaped plain text. Delivery errors in historical detail are summarized without exposing raw transport text. The validated legacy POST contract is kept for compatibility.
 
 ## React admin page behavior
 
-These behaviors are available through the React admin pages. Flask continues to own route and session compatibility; Jinja templates have been retired.
+These behaviors are available through the React admin pages. FastAPI serves the routes and sessions; Jinja templates have been retired.
 
 ### SMTP
 
@@ -370,4 +370,4 @@ Admin React pages retain a compact visible heading. Settings and Integration sec
 
 `/admin/new_server_settings` uses a shared React form with all 28 server, scanning, local metadata and interface controls. Save submits only edited fields through `GET`/`PUT /api/admin/server-settings`, preserving unrelated settings. The API returns only this form's public values and scrubs historical URL credentials.
 
-Updates and extras folders may use relative nested paths; absolute paths and parent traversal are rejected. The metadata filename remains a single `.json` filename. Configured scan/image limits remain subject to runtime worker caps. Saving preferences does not start scans, contact metadata providers, write metadata files or delete game files. Failed saves preserve the draft; failed loads offer Retry. Flask retains the form POST compatibility handler.
+Updates and extras folders may use relative nested paths; absolute paths and parent traversal are rejected. The metadata filename remains a single `.json` filename. Configured scan/image limits remain subject to runtime worker caps. Saving preferences does not start scans, contact metadata providers, write metadata files or delete game files. Failed saves preserve the draft; failed loads offer Retry. The form POST compatibility handler is kept.

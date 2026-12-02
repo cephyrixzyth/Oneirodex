@@ -30,7 +30,7 @@ straight on your shelf.
 **This needs HTTPS.** Installing requires a service worker, browsers only allow
 those on a secure origin, and a LAN address over plain HTTP is not one. If the
 install row never appears, that is almost always why — see
-the HTTPS section of [unraid-deploy.md](../runbooks/unraid-deploy.md#https-smtp-passkeys-hellfirenas) if you have
+the HTTPS section of [unraid-deploy.md](../runbooks/unraid-deploy.md#https-smtp-passkeys) if you have
 not set up TLS yet.
 
 **What an installed copy keeps on the device:** the app's own code, fonts and
