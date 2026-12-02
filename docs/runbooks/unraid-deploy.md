@@ -156,9 +156,9 @@ key.
 
 App libraries in Admin should point at paths under `/storage/...` (inside the container).
 
-## HTTPS, SMTP, passkeys (example-nas)
+## HTTPS, SMTP, passkeys
 
-The app container publishes **HTTP `:5006` only**. There is no Swag / NPM / Caddy sidecar on this host. Unraid’s own TLS bundle (`/boot/config/ssl/certs/example-nas_unraid_bundle.pem`) is for the **management GUI**, not Oneirodex.
+The app container publishes **HTTP `:5006` only**. There is no Swag / NPM / Caddy sidecar on this host. Unraid’s own TLS bundle (`/boot/config/ssl/certs/<server>_unraid_bundle.pem`) is for the **management GUI**, not Oneirodex.
 
 To put the app on HTTPS:
 
@@ -224,7 +224,7 @@ Admin short form: [libraries-and-scans.md](../admin/libraries-and-scans.md#conso
 
 ## Image
 
-Local build tag follows the root `VERSION` file (`oneirodex:1.3.2` at this revision). Hub image: `cephyrixzyth/oneirodex` — set `APP_IMAGE`. The image includes `bash` for `entrypoint.sh`. Live stacks still named `oneirodex-app` pin `APP_CONTAINER_NAME` until the scan FIFO is idle.
+Local build tag follows the root `VERSION` file (for example `oneirodex:1.6.0`). Hub image: `cephyrixzyth/oneirodex` — set `APP_IMAGE`. The image includes `bash` for `entrypoint.sh`. Live stacks still named `oneirodex-app` pin `APP_CONTAINER_NAME` until the scan FIFO is idle.
 
 ## Compose Manager paths
 
