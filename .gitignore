@@ -76,10 +76,7 @@ clients/desktop/src-tauri/target/
 
 # Development / scratch (do not ignore real project docs or CI)
 # Agent kit + strategy/wave docs stay on the workstation / NAS only — not GitHub.
-.cursor/*
-!.cursor/environment.json
-!.cursor/install.sh
-!.cursor/start.sh
+.cursor/
 .claude/
 .agents/
 # Agent-harness files are NOT tracked, whatever agent or model is in use.
@@ -88,8 +85,6 @@ clients/desktop/src-tauri/target/
 # ruled 2026-09-17 that none of it belongs on GitHub. Project conventions that
 # a contributor needs (ratchets, test DB, route rules) live in CONTRIBUTING.md.
 # tests/test_repo_hygiene.py fails CI if any of these paths become tracked.
-# The three .cursor/ files exempted above are environment provisioning (a
-# Postgres install + a generated key), not agent instructions.
 /AGENTS.md
 /CLAUDE.md
 /docs/strategy/
@@ -212,3 +207,10 @@ dist-installers/
 
 # TypeScript build output (tsc; consumers build from src via workspaces)
 frontend/api-client/dist/
+
+# Skills, agent plans and other AI-agent work stay local (owner, 2026-12-02).
+docs/superpowers/
+docs/dev/agent-locks.md
+docs/dev/agent-skills.md
+docs/dev/issue-assess-agent.md
+scripts/ship_commit.py

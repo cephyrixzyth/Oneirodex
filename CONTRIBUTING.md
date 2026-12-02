@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-Public product name is **Oneirodex**. Defaults that are already decided live in [docs/dev/agent-locks.md](docs/dev/agent-locks.md) — do not re-ask them.
+Public product name is **Oneirodex**.
 
 ## Repo layout
 
@@ -78,5 +78,5 @@ No Class A / warez-adjacent brand names in diffs, docs, UI copy, or commit messa
 - The Unraid deploy serves theme CSS/JS from the library **volume**, not the image: a theme change needs `compose up -d --build` **and** Reset Themes before it is visible ([themes-reset.md](docs/admin/themes-reset.md)).
 - npm workspaces cannot install on an SMB checkout (junctions are refused); frontend work needs local NTFS ([ADR 0008](docs/adr/0008-npm-workspaces-single-lockfile.md)).
 - Windows code signing is out of scope ([desktop-code-signing.md](docs/runbooks/desktop-code-signing.md)).
-- Agent-harness files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.cursor/`) are deliberately untracked and `tests/test_repo_hygiene.py` fails CI if they become tracked. Put contributor-facing conventions here, not there.
+- Agent-harness files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.agents/`, `.cursor/`, skills, agent plans and agent-only docs) are deliberately untracked and `tests/test_repo_hygiene.py` fails CI if they become tracked. Put contributor-facing conventions here, not there.
 

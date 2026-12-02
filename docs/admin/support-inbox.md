@@ -42,7 +42,7 @@ The follow-up attempt migration preserves old reports without inventing send his
 1. Open **`/admin/support`** (Users hub → Support inbox), or follow the in-app notification.
 2. Review severity / area / GitHub link.
 3. Mark **Resolve** when done.
-4. Triage in Cursor with `@issue-assess`, implement with `@issue-fix` — [issue-assess-agent.md](../dev/issue-assess-agent.md).
+4. Triage the linked GitHub issue and fix it through a normal pull request.
 
 ## Env
 
