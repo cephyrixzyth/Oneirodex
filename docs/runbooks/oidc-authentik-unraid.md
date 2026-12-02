@@ -174,7 +174,7 @@ Both must be on:
 
 Use this when Authentik is reachable only on the LAN, e.g. `http://192.0.2.10:9000`.
 
-example-nas (this checkout): Dockerman `authentik` + `authentik-worker` (`ghcr.io/goauthentik/server`, network `authentik-net`, ports **9000** / **9443**). Application slug **`oneirodex`**, confidential client id **`oneirodex`**. Groups `oneirodex-admin` / `oneirodex-librarian` / `oneirodex-child` (and `oneirodex-*` aliases) map to product roles via the default `OIDC_ROLE_MAP`. Redirect must be exactly `http://192.0.2.10:5006/login/oidc/callback`.
+Example Unraid host: Dockerman `authentik` + `authentik-worker` (`ghcr.io/goauthentik/server`, network `authentik-net`, ports **9000** / **9443**). Application slug **`oneirodex`**, confidential client id **`oneirodex`**. Groups `oneirodex-admin` / `oneirodex-librarian` / `oneirodex-child` (and `oneirodex-*` aliases) map to product roles via the default `OIDC_ROLE_MAP`. Redirect must be exactly `http://192.0.2.10:5006/login/oidc/callback`.
 
 ```env
 OIDC_ENABLED=true

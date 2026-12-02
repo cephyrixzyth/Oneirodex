@@ -52,7 +52,7 @@ docker compose build --no-cache && docker compose up -d
 
 Default Docker uses **`UVICORN_WORKERS=1`**. A long-lived sync SSE on `/api/activity/stream` used to run through WsgiToAsgi and **starve** Discover, Library APIs, and admin pages on that same worker. Symptoms: shell/nav works, CSS/JS 200, `/api/activity/stream` 200, then **no** `/api/discover/sections` (or admin never finishes).
 
-**Fix (current code):** ASGI serves `/api/activity/stream` and `/api/events/stream` natively (non-blocking); Flask WSGI handlers return **503** if reached. The Friends companion only opens activity SSE when the dock is open. Rebuild/restart the app container after pull:
+**Fix (current code):** ASGI serves `/api/activity/stream` and `/api/events/stream` natively (non-blocking). The Friends companion only opens activity SSE when the dock is open. Rebuild/restart the app container after pull:
 
 ```bash
 docker compose build app && docker compose up -d app
@@ -81,7 +81,7 @@ sent and need no configuration. CSP **enforces** by default (`CSP_ENFORCE=true`)
 | Symptom | Check |
 |---|---|
 | Console full of “Content Security Policy … would block” | A leftover inline handler or `eval`. Classic pages use `data-gt-*` + `od_dom_actions.js`. Set `CSP_ENFORCE=false` only to report without blocking |
-| Set `CSP_ENFORCE=true` and browser play broke | Unexpected: WebRetro is `/static/*` with **no CSP**. Check that you did not put a CSP on the native static handler. Flask `script-src` is `'self'` only |
+| Set `CSP_ENFORCE=true` and browser play broke | Unexpected: WebRetro is `/static/*` with **no CSP**. Check that you did not put a CSP on the native static handler. App pages use `script-src 'self'` |
 | Classic button does nothing after upgrade | `onclick=` was removed. Confirm `od_dom_actions.js` loads from `base.html` / `base_admin.html` |
 | Site pinned to HTTPS and now unreachable by IP | HSTS. It is only sent when `SESSION_COOKIE_SECURE=true`; set `HSTS_SECONDS=0` and clear the browser's HSTS entry |
 | Large firmware upload rejected with 413 | Global ceiling is `MAX_UPLOAD_MB` (default 128). Raise it *and* `EMULATOR_BIOS_MAX_BYTES` together — the per-route firmware limit is the tighter of the two |
@@ -164,7 +164,7 @@ Expected when the member leaves GitHub sync unchecked (`github_sync=local_only`)
 | Unmatched Compare has no **Pop out** | Theme-volume `admin_manage_scanjobs.js` / `.css` are stale. **Reset Themes**, then reload Unmatched. |
 | Admin pages still look 1100px / nested glass after densify deploy | Theme volume copies lag. **Admin → Themes → Reset Themes**, hard-refresh. See [themes-reset.md](themes-reset.md) P1 densified-admin row. |
 | Images stuck "Pending" forever, or covers missing after scan/identify despite `IMAGE_SAVE_PATH` being writable | Fixed: the eager cover/screenshot download run during scan/identify was discarding its result (and, for covers, downloading twice) instead of recording success/failure. Every download path now sets `is_downloaded`/`last_error` on the `Image` row — check Admin → Scan management → **Image Queue**, filter **Failed Only**, hover the red badge for the reason, then **Retry failed**. |
-| Dashboard says `IMAGE_SAVE_PATH missing` on an Unraid install while image downloads work | Runtime path health now reads Flask's active configuration after the library volume paths are relocated. If the warning remains, inspect the image volume's mounted path and write permission in Admin → Ops; do not create a second image directory to silence it. |
+| Dashboard says `IMAGE_SAVE_PATH missing` on an Unraid install while image downloads work | Runtime path health reads the active configuration after the library volume paths are relocated. If the warning remains, inspect the image volume's mounted path and write permission in Admin → Ops; do not create a second image directory to silence it. |
 | Matched game shows branded **No cover art** placeholder but screenshots/IGDB summary are present | Cover ref shape bug: expanded IGDB `cover` objects (`{id, url}`) were passed into `where id={dict}` and the cover row was never stored, while screenshot id lists still worked. Identify/match now normalizes int-or-dict refs, reuses embedded URLs, and keeps `download_url` for remote display until the local file lands. If `IMAGE_SAVE_PATH` is not writable, `last_error` records that and the remote URL still resolves. Retry from Image Queue or re-run identify image refresh. |
 | Cover tile is a blank / near-solid hole even though Image Queue says Downloaded | IGDB (and other CDNs) sometimes 200 a 1×1 or a wash. Download now inspects covers and replaces those with titled studio art. Re-download from Image Queue or **Refresh covers** on the selection. Screenshots are not rewritten. |
 | Art studio generate/apply returns a blank error or "Unexpected error" | Check the JSON `error` message in the red banner — disk permission/space problems on `IMAGE_SAVE_PATH` or the generated-pack folder are now returned as text instead of a bare 500 page. |
