@@ -1,5 +1,7 @@
 # Contributing
 
+> **Doc status:** Active
+
 Public product name is **Oneirodex**. Defaults that are already decided live in [docs/dev/agent-locks.md](docs/dev/agent-locks.md) — do not re-ask them.
 
 ## Repo layout
