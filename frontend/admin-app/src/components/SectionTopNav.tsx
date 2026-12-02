@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { AdminPageActions } from './AdminPageActions'
-import { findSubSection } from './navConfig'
+import { LIBRARY_TABS, findSubSection, libraryTabFor } from './navConfig'
+import { useLibrarySummary } from './libraries/useLibrarySummary'
 import { RailIcon } from './railIcons'
 import { AdminLink } from './AdminLink'
 
@@ -47,54 +48,58 @@ export function SectionTopNav() {
       observer?.disconnect()
     }
   }, [activeLink, pathname, hash])
-  const scanView =
-    pathname === '/admin/scan-controls'
-      ? 'auto'
-      : pathname === '/admin/scan-jobs'
-        ? 'jobs'
-        : pathname.startsWith('/scan_management')
-          ? (() => {
-              const tab = new URLSearchParams(search).get('active_tab') || 'auto'
-              // Library tools is its own rail page, not one of the scan views:
-              // showing the scan switcher there lit up "Scanning" on Libraries.
-              if (tab === 'tools') return ''
-              if (tab === 'jobs') return 'jobs'
-              if (tab === 'unmatched') return 'unmatched'
-              if (tab === 'manual' || hash === '#manual-identify') return 'manual'
-              return 'auto'
-            })()
-          : ''
-  if (['auto', 'manual', 'jobs', 'unmatched'].includes(scanView)) {
-    const scanPages = [
-      {
-        id: 'auto',
-        href: '/scan_management?active_tab=auto#automatic-scan',
-        label: 'Scanning',
-      },
-      {
-        id: 'manual',
-        href: '/scan_management?active_tab=auto#manual-identify',
-        label: 'Manual identify',
-      },
-      { id: 'jobs', href: '/scan_management?active_tab=jobs', label: 'Scan jobs' },
-      { id: 'unmatched', href: '/scan_management?active_tab=unmatched', label: 'Unmatched' },
-    ]
+  const library = libraryTabFor(pathname, search, hash)
+  const summary = useLibrarySummary(Boolean(library))
+  if (library) {
+    const current = LIBRARY_TABS.find((tab) => tab.id === library.tab)
+    const badge = (id: string) => {
+      if (id === 'review' && summary.review > 0)
+        return (
+          <span className="od-library-tab-badge od-library-tab-badge--warn">{summary.review}</span>
+        )
+      if (id === 'activity' && summary.active > 0)
+        return (
+          <span className="od-library-tab-badge od-library-tab-badge--info">{summary.active}</span>
+        )
+      return null
+    }
     return (
-      <AdminPageActions label="Scan pages">
-        {scanPages.map((item) => (
-          <AdminLink
-            key={item.id}
-            ref={item.id === scanView ? setActiveLink : undefined}
-            className={`od-cbtn od-cbtn--section${scanView === item.id ? ' is-active' : ''}`}
-            to={item.href}
-            aria-current={
-              scanView === item.id ? (item.id === 'manual' ? 'location' : 'page') : undefined
-            }
-          >
-            {item.label}
-          </AdminLink>
-        ))}
-      </AdminPageActions>
+      <>
+        <AdminPageActions label="Library pages">
+          {LIBRARY_TABS.map((tab) => {
+            const active = tab.id === library.tab
+            return (
+              <AdminLink
+                key={tab.id}
+                ref={active ? setActiveLink : undefined}
+                className={`od-cbtn od-cbtn--section${active ? ' is-active' : ''}`}
+                to={tab.href}
+                aria-current={active ? 'page' : undefined}
+              >
+                {tab.label}
+                {badge(tab.id)}
+              </AdminLink>
+            )
+          })}
+        </AdminPageActions>
+        {current?.views ? (
+          <AdminPageActions label={`${current.label} views`}>
+            {current.views.map((view) => {
+              const active = view.id === library.view
+              return (
+                <AdminLink
+                  key={view.id}
+                  className={`od-cbtn od-library-view${active ? ' is-active' : ''}`}
+                  to={view.href}
+                  aria-current={active ? 'location' : undefined}
+                >
+                  {view.label}
+                </AdminLink>
+              )
+            })}
+          </AdminPageActions>
+        ) : null}
+      </>
     )
   }
   // The Integrations overview already lists every destination as grouped rows.

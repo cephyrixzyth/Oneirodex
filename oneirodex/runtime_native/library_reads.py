@@ -231,7 +231,9 @@ class LibraryReadData:
         from sqlalchemy import func, select
 
         from oneirodex.runtime_native.db_session import native_db as db
-        from oneirodex.models import Game, IgdbPlatformRelease, Library, ReferenceSet, UnmatchedFolder
+        from oneirodex.models import (
+            Game, IgdbPlatformRelease, Library, ReferenceSet, ScanJob, UnmatchedFolder,
+        )
         from oneirodex.utils.library_acl import filter_libraries
         from oneirodex.utils.library_watch import (
             is_library_watch_enabled, library_watch_effective,
@@ -260,6 +262,7 @@ class LibraryReadData:
         release_totals = platform_release_totals(
             db.session, IgdbPlatformRelease, ReferenceSet
         )
+        last_scans = self._last_scans(db, ScanJob, [library.uuid for library in libraries])
 
         def image_url(raw):
             text = (raw or '').strip()
@@ -287,7 +290,67 @@ class LibraryReadData:
             'watch_enabled': getattr(library, 'watch_enabled', None),
             'watch_effective': library_watch_effective(library),
             'watch_global_enabled': is_library_watch_enabled(),
+            'last_scan': last_scans.get(library.uuid),
         } for library in libraries]
+
+    @staticmethod
+    def _last_scans(db, ScanJob, library_uuids) -> dict:
+        """Newest scan state per library for the admin Libraries table.
+
+        A queued or running job wins over a finished one, so the row shows what
+        is happening now; otherwise the job that ran last. ``next_run`` is the
+        soonest enabled schedule for that library.
+        """
+        from sqlalchemy import select
+
+        if not library_uuids:
+            return {}
+        rows = db.session.execute(
+            select(
+                ScanJob.library_uuid, ScanJob.status, ScanJob.last_run, ScanJob.next_run,
+                ScanJob.is_enabled, ScanJob.total_folders, ScanJob.folders_success,
+                ScanJob.folders_failed, ScanJob.error_message,
+            ).where(ScanJob.library_uuid.in_(library_uuids))
+        ).all()
+        active = {'Queued', 'Running', 'Stopping'}
+        out: dict = {}
+
+        def rank(row):
+            stamp = row.last_run.timestamp() if row.last_run else 0.0
+            return (1 if row.status in active else 0, stamp)
+
+        for row in rows:
+            entry = out.setdefault(row.library_uuid, {'row': None, 'next_run': None})
+            if row.status != 'Scheduled' or row.last_run:
+                if entry['row'] is None or rank(row) > rank(entry['row']):
+                    entry['row'] = row
+            if row.next_run and row.is_enabled is not False:
+                if entry['next_run'] is None or row.next_run < entry['next_run']:
+                    entry['next_run'] = row.next_run
+
+        def iso(value):
+            return value.isoformat() if value else None
+
+        result = {}
+        for uuid, entry in out.items():
+            row = entry['row']
+            if row is None and entry['next_run'] is None:
+                continue
+            result[uuid] = {
+                'status': row.status if row is not None else 'Scheduled',
+                'at': iso(row.last_run) if row is not None else None,
+                'next_run': iso(entry['next_run']),
+                'total': int(row.total_folders or 0) if row is not None else 0,
+                'done': (
+                    int(row.folders_success or 0) + int(row.folders_failed or 0)
+                    if row is not None else 0
+                ),
+                'error': (
+                    (row.error_message or '')[:200]
+                    if row is not None and row.status == 'Failed' else ''
+                ),
+            }
+        return result
 
 
 def create_library_reads_router(

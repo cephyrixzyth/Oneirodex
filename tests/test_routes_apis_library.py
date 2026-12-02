@@ -227,6 +227,34 @@ class TestGetLibraries:
         assert 'platform_total' in library
         assert 'unmatched_count' in library
 
+    def test_get_libraries_reports_last_scan_state(self, client, regular_user, sample_library, db_session):
+        """A running job wins over a newer finished one; schedules surface next_run."""
+        from datetime import datetime, timedelta, timezone
+        from oneirodex.models import ScanJob
+
+        now = datetime.now(timezone.utc)
+        db_session.add_all([
+            ScanJob(library_uuid=sample_library.uuid, status='Completed', last_run=now,
+                    total_folders=4, folders_success=4, folders_failed=0),
+            ScanJob(library_uuid=sample_library.uuid, status='Running',
+                    last_run=now - timedelta(minutes=5), total_folders=10,
+                    folders_success=5, folders_failed=1),
+            ScanJob(library_uuid=sample_library.uuid, status='Scheduled',
+                    next_run=now + timedelta(hours=3), is_enabled=True),
+        ])
+        db_session.commit()
+        with client.session_transaction() as sess:
+            sess['_user_id'] = str(regular_user.id)
+            sess['_fresh'] = True
+
+        data = client.get('/api/get_libraries').get_json()
+        library = next(lib for lib in data if lib['uuid'] == sample_library.uuid)
+        scan = library['last_scan']
+        assert scan['status'] == 'Running'
+        assert (scan['total'], scan['done']) == (10, 6)
+        assert scan['next_run'] is not None
+        assert scan['error'] == ''
+
     def test_get_libraries_platform_total_from_dat(
         self, client, regular_user, db_session
     ):

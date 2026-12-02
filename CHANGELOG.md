@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Libraries and scans are one admin page.** The rail has a single Libraries row; its Libraries, Activity, Review and Rules views are tabs in the top bar, with Review and Rules sub-views beside them. Review shows how many folders are waiting and Activity how many scans are running.
+- The Libraries table shows each library's review count, last scan and one status (scanning, failed, to review, up to date), with a banner while a scan runs. Scan opens a side drawer with that library's scan options and schedule; Edit, Group, Delete and Rescan with last settings moved into a ⋯ menu. Adding libraries (one, from a folder, or by CSV/JSON) is an **+ Add library** menu, and tidy folder names, rename and update checks are under **Library tools**.
+- Manual identify, Unmatched, Suggested fixes and the artwork queue live under Review. Art studio is listed only under Settings → Presentation. Old Scanning, Library tools and scan-controls links redirect to the new page.
+
 ## [1.6.0] — 2026-12-01
 
 ### Changed

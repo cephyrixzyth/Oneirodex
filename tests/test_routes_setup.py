@@ -326,7 +326,7 @@ class TestSetupFirstLibrary:
         assert library is not None
         with client.session_transaction() as session:
             assert session['_flashes'][-1] == (
-                'warning', 'Your first library is ready. Start its first scan from Libraries & scans.',
+                'warning', 'Your first library is ready. Start its first scan from Libraries.',
             )
 
 

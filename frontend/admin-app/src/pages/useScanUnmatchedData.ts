@@ -28,7 +28,14 @@ export function useScanUnmatchedData() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [status, setStatus] = useState('all')
-  const [libraryUuid, setLibraryUuid] = useState('')
+  const [libraryUuid, setLibraryUuid] = useState(() => {
+    // The Library table's review count links here with ?library_uuid=…
+    try {
+      return new URLSearchParams(window.location.search).get('library_uuid') || ''
+    } catch {
+      return ''
+    }
+  })
   const [platform, setPlatform] = useState('')
   const [region, setRegion] = useState('')
   const [query, setQuery] = useState('')

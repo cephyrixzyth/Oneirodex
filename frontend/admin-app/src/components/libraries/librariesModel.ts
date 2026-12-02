@@ -18,7 +18,18 @@ export interface LibraryRow {
   group_name?: string
   image_url?: string
   last_scan_folder?: string
+  last_scan?: LibraryScanState | null
   [key: string]: unknown
+}
+
+/** Newest scan state for a library (GET /api/get_libraries `last_scan`). */
+export interface LibraryScanState {
+  status: string
+  at: string | null
+  next_run: string | null
+  total: number
+  done: number
+  error: string
 }
 
 export interface PlatformSummary {

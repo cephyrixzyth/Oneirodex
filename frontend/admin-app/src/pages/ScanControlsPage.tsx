@@ -6,48 +6,22 @@ import { AdminLink } from '../components/AdminLink'
 import { Page } from '../components/Page'
 import { ScanConflictModal } from '../components/ScanConflictModal'
 import { ServerFolderBrowser } from '../components/ServerFolderBrowser'
-import { ScanOptionsFields } from './ScanOptionsFields'
+import { ScanForm } from './ScanForm'
 import './ScanControlsPage.css'
-import { useScanControls, type Schedule } from './useScanControls'
+import { useScanControls } from './useScanControls'
 
 export function ScanControlsPage() {
   const { hash, search } = useLocation()
   const activeTab = new URLSearchParams(search).get('active_tab')
+  const controls = useScanControls()
+  const manualOnly = activeTab === 'manual' || hash === '#manual-identify'
   const {
     libraries,
-    roots,
     libraryUuid,
-    setLibraryUuid,
     rootId,
     setRootId,
     folder,
     setFolder,
-    scanMode,
-    setScanMode,
-    removeMissing,
-    setRemoveMissing,
-    downloadImages,
-    setDownloadImages,
-    updateExtras,
-    setUpdateExtras,
-    fetchHltb,
-    setFetchHltb,
-    forceHltb,
-    setForceHltb,
-    recheckMatches,
-    setRecheckMatches,
-    retryUnmatched,
-    setRetryUnmatched,
-    proposeOnly,
-    setProposeOnly,
-    schedule,
-    setSchedule,
-    interval,
-    setInterval,
-    unit,
-    setUnit,
-    cron,
-    setCron,
     manualRows,
     manualBusy,
     manualError,
@@ -76,18 +50,14 @@ export function ScanControlsPage() {
     setBrowseOpen,
     conflictOpen,
     scanning,
-    scanError,
-    clearScanError,
     onConflictChoose,
     onConflictClose,
-    submit,
     invalidateManualPreview,
     listManualCandidates,
     chooseManualConflict,
     searchExistingGames,
     linkExistingGame,
-    activeRoot,
-  } = useScanControls()
+  } = controls
   useEffect(() => {
     // Wait for the scan controls data to settle before scrolling. The admin
     // shell is its own scroll container; while the loading state is active its
@@ -111,9 +81,12 @@ export function ScanControlsPage() {
   return (
     <Page
       className="od-scan-controls-page"
-      title="Scan management"
-      documentTitle={activeTab === 'jobs' ? 'Scan Jobs' : 'Scans'}
-      lede="Start or schedule a scan, manually identify folders or files, and review scan history."
+      title={manualOnly ? 'Manual identify' : 'Scan'}
+      lede={
+        manualOnly
+          ? 'List folders or game files a scan could not match and identify them by hand.'
+          : 'Start or schedule a scan.'
+      }
     >
       <PageStatus
         loading={loading}
@@ -139,182 +112,21 @@ export function ScanControlsPage() {
           </AdminLink>
         </section>
       ) : null}
-      <form id="automatic-scan" className="od-admin-panel od-scan-controls" onSubmit={submit}>
-        <h2>Automatic scan</h2>
-        <p className="od-admin-lede">
-          Choose a library and location, then start or schedule a scan.
-        </p>
-        {scanError ? <PageStatus error={scanError} /> : null}
-        <label className="od-admin-field">
-          Library
-          <select
-            className="od-admin-input"
-            value={libraryUuid}
-            onChange={(event) => {
-              invalidateManualPreview()
-              setLibraryUuid(event.target.value)
-            }}
-            required
-            disabled={loading || Boolean(loadError) || scanning}
-          >
-            {libraries.map((library) => (
-              <option key={library.uuid} value={library.uuid}>
-                {library.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="od-admin-field">
-          Game layout
-          <select
-            className="od-admin-input"
-            value={scanMode}
-            onChange={(event) => {
-              invalidateManualPreview()
-              setScanMode(event.target.value as typeof scanMode)
-            }}
-            disabled={scanning}
-          >
-            <option value="auto">Auto detect folders or files</option>
-            <option value="folders">Game folders</option>
-            <option value="files">Game files</option>
-          </select>
-        </label>
-        <div className="od-scan-controls__root">
-          <label className="od-admin-field">
-            Scan location
-            <select
-              className="od-admin-input"
-              value={rootId}
-              onChange={(event) => {
-                invalidateManualPreview()
-                setRootId(event.target.value)
-              }}
-              required
-              disabled={loading || scanning}
-            >
-              {roots.map((root) => (
-                <option key={root.id} value={root.id} disabled={!root.exists || !root.read}>
-                  {root.label}
-                  {!root.exists || !root.read ? ' · unavailable' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {activeRoot && (!activeRoot.exists || !activeRoot.read) ? (
-            <p className="od-admin-hint od-scan-controls__root-status">
-              {!activeRoot.exists ? 'Not mounted right now' : 'This location is not readable'}:{' '}
-              {activeRoot.path}
-            </p>
-          ) : null}
-        </div>
-        <div className="od-admin-field od-scan-controls__folder">
-          <label htmlFor="od-scan-folder">Folder inside scan location</label>
-          <div className="od-scan-controls__folder-row">
-            <input
-              id="od-scan-folder"
-              className="od-admin-input"
-              value={folder}
-              onChange={(event) => {
-                invalidateManualPreview()
-                setFolder(event.target.value)
-              }}
-              placeholder="Leave blank to scan the location root"
-              disabled={scanning}
-            />
-            <Button
-              type="button"
-              className="od-btn--secondary"
-              onClick={() => setBrowseOpen(true)}
-              disabled={!activeRoot?.exists || !activeRoot.read || scanning}
-            >
-              Browse folders
-            </Button>
-          </div>
-        </div>
-        <ScanOptionsFields
-          disabled={scanning}
-          {...{ retryUnmatched, setRetryUnmatched, recheckMatches, setRecheckMatches }}
-          {...{ proposeOnly, setProposeOnly, removeMissing, setRemoveMissing }}
-          {...{ downloadImages, setDownloadImages, updateExtras, setUpdateExtras }}
-          {...{ fetchHltb, setFetchHltb, forceHltb, setForceHltb }}
-        />
-        <div className="od-scan-controls__schedule">
-          <label className="od-admin-field">
-            Repeat schedule
-            <select
-              className="od-admin-input"
-              value={schedule}
-              onChange={(event) => {
-                clearScanError()
-                setSchedule(event.target.value as Schedule)
-              }}
-              disabled={scanning}
-            >
-              <option value="">Once (no repeat)</option>
-              <option value="8_hours">Every 8 hours</option>
-              <option value="24_hours">Every 24 hours</option>
-              <option value="48_hours">Every 48 hours</option>
-              <option value="interval">Every N minutes or hours</option>
-              <option value="cron">Cron expression (UTC)</option>
-            </select>
-          </label>
-          {schedule === 'interval' ? (
-            <div className="od-scan-controls__interval">
-              <label className="od-admin-field">
-                Interval
-                <input
-                  className="od-admin-input"
-                  type="number"
-                  min={1}
-                  max={10080}
-                  value={interval}
-                  onChange={(event) => setInterval(Number(event.target.value))}
-                  disabled={scanning}
-                />
-              </label>
-              <label className="od-admin-field">
-                Unit
-                <select
-                  className="od-admin-input"
-                  value={unit}
-                  onChange={(event) => setUnit(event.target.value as typeof unit)}
-                  disabled={scanning}
-                >
-                  <option value="hours">Hours</option>
-                  <option value="minutes">Minutes</option>
-                </select>
-              </label>
-            </div>
-          ) : null}
-          {schedule === 'cron' ? (
-            <label className="od-admin-field">
-              Cron expression (UTC)
-              <input
-                className="od-admin-input"
-                value={cron}
-                onChange={(event) => {
-                  clearScanError()
-                  setCron(event.target.value)
-                }}
-                maxLength={64}
-                placeholder="0 */6 * * *"
-                required
-                disabled={scanning}
-              />
-            </label>
-          ) : null}
-        </div>
-        <div className="od-scan-controls__actions">
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={loading || Boolean(loadError) || !libraryUuid || !rootId || scanning}
-          >
-            {scanning ? 'Starting scan…' : schedule ? 'Start and schedule scan' : 'Start scan'}
-          </Button>
-        </div>
-      </form>
+      {manualOnly ? (
+        <ScanForm controls={controls} mode="target" id="manual-target">
+          <h2>What to identify</h2>
+          <p className="od-admin-lede">
+            Pick a library and folder, then list the games in it to identify by hand.
+          </p>
+        </ScanForm>
+      ) : (
+        <ScanForm controls={controls} id="automatic-scan">
+          <h2>Automatic scan</h2>
+          <p className="od-admin-lede">
+            Choose a library and location, then start or schedule a scan.
+          </p>
+        </ScanForm>
+      )}
       <section
         id="manual-identify"
         className="od-admin-panel od-scan-controls__manual"
