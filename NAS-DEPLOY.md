@@ -1,5 +1,7 @@
 # Unraid Compose — checkout deployment
 
+> **Doc status:** Reference — production installs use the Community Apps template; see [docs/runbooks/unraid-community-apps.md](docs/runbooks/unraid-community-apps.md).
+
 Use a dedicated checkout for your Unraid stack. All share names and paths below are examples; substitute your own operator configuration. Keep actual host paths and credentials out of public documentation.
 
 | Role | Path |
