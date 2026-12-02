@@ -27,7 +27,6 @@ Root [README.md](../README.md) includes badges, feature tour, screenshots (`docs
 | Operators / achievements | [runbooks/retroachievements.md](runbooks/retroachievements.md) — match ROMs to community achievement sets (opt-in key); nothing played in the browser unlocks |
 | Maintainers / theme art | [dev/theme-art-direction.md](dev/theme-art-direction.md) — what a theme is beyond a hue: room art, the accent sentinel, and how a generated backdrop lands |
 | Maintainers / UI foundations | [dev/ui-style-guide.md](dev/ui-style-guide.md) — working rules for shared web UI, icons, filters, forms, tables, actions, and responsive review |
-| Maintainers / parity and security evidence | [dev/behavior-parity-review.md](dev/behavior-parity-review.md) — route coverage, verified remediation, and open acceptance gates |
 | Operators / WebRetro cores | [runbooks/webretro-cores.md](runbooks/webretro-cores.md) · [admin/webretro-core-clauses.md](admin/webretro-core-clauses.md) (non-commercial clauses — not counsel) |
 | Operators / emulator BIOS | [runbooks/emulator-bios.md](runbooks/emulator-bios.md) — operator-supplied firmware; Admin scan/install, filenames only |
 | Operators / ROM reference sets | [runbooks/reference-sets.md](runbooks/reference-sets.md) |
@@ -57,8 +56,7 @@ Root [README.md](../README.md) includes badges, feature tour, screenshots (`docs
 User/admin guides describe implemented behavior; proposals and dated reports are not release verification. Local staging evidence is separate from production acceptance. Household PostgreSQL remains the supported server configuration; a serverless desktop migration is still a design/proof phase.
 
 The November 6, 2026 independent assessment describes its pinned source snapshot.
-Use the [current review dispositions](dev/behavior-parity-review.md#claims-checked-against-the-current-checkout)
-and the linked user/admin/runbook pages for subsequent corrections and remaining
+Use the linked user/admin/runbook pages for subsequent corrections and remaining
 qualification limits. Its feature catalog and phase plans retain their original
 evaluation and proposed-work status; importing documentation does not complete
 their acceptance cases. The complete assessment, research and reconciliation
@@ -93,7 +91,7 @@ Every doc carries `> **Doc status:** Active | Reference | Archive` under its tit
 
 Archive docs live in the area's `archive/` folder, each with a `README.md` listing what is there and why. To archive a doc: `git mv` it into `archive/`, set its status line, add a row to `archive/README.md`, and fix inbound links.
 
-Archives: [dev/archive](dev/archive/README.md) · [superpowers/archive](superpowers/archive/README.md)
+Archives: [dev/archive](dev/archive/README.md)
 
 Docker and cloud demo operations: [Docker Compose deploy](runbooks/docker-compose-deploy.md)
 

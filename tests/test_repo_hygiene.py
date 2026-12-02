@@ -16,10 +16,11 @@ They describe how an agent is run -- plan files, memories, queue mechanics --
 and name the operator's own hosts and containers. They live in ``docs/_private/``
 (ignored) like the 2026-09-01 brief before them.
 
-Exempt: ``.cursor/environment.json`` / ``install.sh`` / ``start.sh`` -- Cursor's
-cloud-agent *environment* bootstrap (a Postgres install and a generated key),
-which contain no agent instructions and which the cloud agent cannot clone
-without. Add to the exemption only with the same justification.
+The owner extended the ruling on 2026-12-02: skills, agent plans
+(``docs/superpowers/``), agent-only docs and the ``.cursor/`` bootstrap are
+AI-agent work too and stay local, as does the AI review-program evidence
+(``docs/dev/parity-evidence/``, ``docs/dev/behavior-parity-review.md``).
+Nothing is exempt.
 """
 
 from __future__ import annotations
@@ -40,13 +41,16 @@ FORBIDDEN = (
     '.cursor/',
     'docs/HANDOFF.md',
     'docs/_private/',
+    'docs/superpowers/',
+    'docs/dev/agent-locks.md',
+    'docs/dev/agent-skills.md',
+    'docs/dev/issue-assess-agent.md',
+    'scripts/ship_commit.py',
+    'docs/dev/parity-evidence/',
+    'docs/dev/behavior-parity-review.md',
 )
 
-EXEMPT = frozenset({
-    '.cursor/environment.json',
-    '.cursor/install.sh',
-    '.cursor/start.sh',
-})
+EXEMPT: frozenset[str] = frozenset()
 
 
 def _tracked_paths() -> list[str]:
@@ -71,7 +75,7 @@ def test_agent_harness_files_are_not_tracked():
 def test_gitignore_still_names_the_policy():
     """The ignore lines are the first line of defence; the test is the second."""
     text = (ROOT / '.gitignore').read_text(encoding='utf-8')
-    for line in ('/AGENTS.md', '/CLAUDE.md', '.claude/', '.agents/', 'docs/_private/'):
+    for line in ('/AGENTS.md', '/CLAUDE.md', '.claude/', '.agents/', '.cursor/', 'docs/_private/', 'docs/superpowers/'):
         assert line in text, f'{line!r} missing from .gitignore'
 
 

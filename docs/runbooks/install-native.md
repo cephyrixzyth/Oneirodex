@@ -93,7 +93,7 @@ refreshes metadata under the save owner lock and retains ciphertext when commit
 or cleanup safety is uncertain. Report-only mode does not modify saves or acquire
 write row locks. Follow the save-key rotation procedure in the
 [Compose guide](docker-compose-deploy.md) and retain the protected old keys.
-[R2039](../dev/parity-evidence/save-rotation-safety-r2039.json) records bounded
+R2039 records bounded
 synthetic recovery checks; actual operator backup acceptance remains separate.
 
 After updating the schema with the new release, stop every old app writer and

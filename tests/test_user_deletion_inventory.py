@@ -114,8 +114,7 @@ def test_user_fk_inventory_and_no_action_dispositions_match_database(db_session)
 def test_deletion_manifest_matches_user_foreign_key_inventory(db_session):
     manifest_path = (
         Path(__file__).resolve().parents[1]
-        / 'docs' / 'dev' / 'parity-evidence'
-        / 'account-deletion-relation-manifest-r1994.json'
+        / 'tests' / 'fixtures' / 'account-deletion-relation-manifest.json'
     )
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     relations = {item['foreign_key']: item for item in manifest['relations']}
@@ -184,8 +183,7 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
 
     manifest_path = (
         Path(__file__).resolve().parents[1]
-        / 'docs' / 'dev' / 'parity-evidence'
-        / 'account-deletion-relation-manifest-r1994.json'
+        / 'tests' / 'fixtures' / 'account-deletion-relation-manifest.json'
     )
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     suffix = uuid4().hex[:10]

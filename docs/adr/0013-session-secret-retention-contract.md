@@ -192,5 +192,5 @@ documentation before it can be marked complete.
 - [Privacy and data handling](../admin/privacy-data-handling.md)
 - [Standalone-to-server move](../runbooks/standalone-move.md)
 - Independent-review tasks P2-01, P2-05–P2-10 and P2-18 in the supplied
-  2026-11-06 review plan; implementation evidence is tracked in
-  `docs/dev/behavior-parity-review.md`.
+  2026-11-06 review plan; implementation evidence is kept with the
+  maintainers' private review records.
