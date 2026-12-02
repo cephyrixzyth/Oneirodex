@@ -25,8 +25,8 @@ const RENAME_PATTERNS = [
   '{title} ({year}) [Repack]',
 ]
 
-export function RenameGamePanel() {
-  const [open, setOpen] = useState(false)
+export function RenameGamePanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<GameHit[]>([])
   const [selected, setSelected] = useState<GameHit | null>(null)

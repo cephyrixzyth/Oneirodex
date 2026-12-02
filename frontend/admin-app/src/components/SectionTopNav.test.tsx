@@ -64,45 +64,30 @@ test('pages outside Settings and Integrations get no section bar', () => {
 })
 
 test.each([
-  ['/scan_management?active_tab=auto', 'Scanning'],
-  ['/scan_management?active_tab=manual', 'Manual identify'],
-  ['/scan_management?active_tab=auto#manual-identify', 'Manual identify'],
-  ['/scan_management?active_tab=jobs', 'Scan jobs'],
-  ['/scan_management?active_tab=unmatched', 'Unmatched'],
-])(
-  'scan view %s has one in-app switcher with the current view or section active',
-  (path, active) => {
-    at(path)
-    const links = screen.getAllByRole('link')
-    expect(links.map((link) => link.textContent?.trim())).toEqual([
-      'Scanning',
-      'Manual identify',
-      'Scan jobs',
-      'Unmatched',
-    ])
-    expect(screen.getByRole('link', { name: active })).toHaveAttribute(
-      'aria-current',
-      active === 'Manual identify' ? 'location' : 'page',
-    )
-    expect(links.every((link) => link.getAttribute('href'))).toBe(true)
-    expect(screen.getByRole('link', { name: 'Manual identify' })).toHaveAttribute(
-      'href',
-      '/scan_management?active_tab=auto#manual-identify',
-    )
-    expect(screen.getByRole('link', { name: 'Scanning' })).toHaveAttribute(
-      'href',
-      '/scan_management?active_tab=auto#automatic-scan',
-    )
-    expect(screen.getByRole('link', { name: 'Scan jobs' })).toHaveAttribute(
-      'href',
-      '/scan_management?active_tab=jobs',
-    )
-    expect(screen.getByRole('link', { name: 'Unmatched' })).toHaveAttribute(
-      'href',
-      '/scan_management?active_tab=unmatched',
-    )
-  },
-)
+  ['/libraries', 'Libraries', null],
+  ['/scan_management?active_tab=jobs', 'Activity', null],
+  ['/scan_management?active_tab=unmatched', 'Review', 'Unmatched'],
+  ['/scan_management?active_tab=manual', 'Review', 'Manual identify'],
+  ['/admin/images', 'Review', 'Artwork queue'],
+  ['/admin/edit_filters', 'Rules', 'Scan filters'],
+  ['/admin/extensions', 'Rules', 'Extensions'],
+])('Library page %s shows the four tabs with %s active', (path, tab, view) => {
+  at(path)
+  const links = screen.getAllByRole('link')
+  const tabs = links.slice(0, 4)
+  expect(tabs.map((link) => link.textContent?.trim())).toEqual([
+    'Libraries',
+    'Activity',
+    'Review',
+    'Rules',
+  ])
+  expect(tabs.find((link) => link.getAttribute('aria-current') === 'page')?.textContent).toBe(tab)
+  if (view) {
+    expect(screen.getByRole('link', { name: view })).toHaveAttribute('aria-current', 'location')
+  } else {
+    expect(links).toHaveLength(4)
+  }
+})
 
 test('every destination has exactly one home across Settings and Integrations', () => {
   const seen = new Map<string, string>()

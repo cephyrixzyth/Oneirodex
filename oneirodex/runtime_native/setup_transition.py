@@ -279,12 +279,12 @@ class SetupTransitionData:
         log_system_event(
             'Setup completed', event_type='setup', event_level='information', audit_user='system',
         )
-        message = 'Setup is ready. You can add a library at any time from Libraries & scans.'
+        message = 'Setup is ready. You can add a library at any time from Libraries.'
         if library_created:
             message = (
                 'Your first library is ready and its initial scan has started or queued.'
                 if scan_status in ('started', 'queued')
-                else 'Your first library is ready. Start its first scan from Libraries & scans.'
+                else 'Your first library is ready. Start its first scan from Libraries.'
             )
         return {'complete': True, 'message': message, 'next_url': '/libraries'}
 

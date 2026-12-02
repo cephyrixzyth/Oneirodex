@@ -9936,7 +9936,7 @@ def test_lazy_asgi_setup_transition_enforces_csrf_step_order_and_admin_session(m
 def test_lazy_asgi_setup_step_flashes_scan_queue_fallback(monkeypatch):
     from pathlib import Path
 
-    message = 'Your first library is ready. Start its first scan from Libraries & scans.'
+    message = 'Your first library is ready. Start its first scan from Libraries.'
     data = SimpleNamespace(
         current_step=lambda: 6,
         transition=lambda *args, **kwargs: (

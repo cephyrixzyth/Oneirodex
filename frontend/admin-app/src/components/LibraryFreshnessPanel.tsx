@@ -7,8 +7,8 @@ type LibraryOption = { uuid?: string; name?: string }
 type UpdatedRow = { uuid?: string; name?: string; status?: string }
 type ErrorRow = { uuid?: string; name?: string; error?: string }
 
-export function LibraryFreshnessPanel() {
-  const [open, setOpen] = useState(false)
+export function LibraryFreshnessPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen)
   const [libraries, setLibraries] = useState<LibraryOption[]>([])
   const [libraryUuid, setLibraryUuid] = useState('')
   const [limit, setLimit] = useState('25')

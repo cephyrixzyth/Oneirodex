@@ -23,14 +23,45 @@ import { BatchLibraryEditModal, type LibraryEditTarget } from './BatchLibraryEdi
 import { DeleteLibrariesModal } from './DeleteLibrariesModal'
 import { ProposeLeafLibraries } from './ProposeLeafLibraries'
 import { ImportLeafLibraries } from './ImportLeafLibraries'
+import { ScanDrawer } from './libraries/ScanDrawer'
+import { MenuButton } from './libraries/MenuButton'
+import { isScanActive, libraryStatus, timeAgo } from './libraries/libraryStatus'
+import { AdminLink } from './AdminLink'
 import './LibrariesPanel.css'
+
+type AddMode = 'one' | 'propose' | 'import' | null
+
+function initialAddMode(): AddMode {
+  try {
+    const hash = window.location.hash
+    if (hash === '#propose-leaf') return 'propose'
+    if (hash === '#import-leaf') return 'import'
+    if (hash === '#add-library') return 'one'
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
+/** `?scan=<library uuid>` (or `?scan=pick`) opens the scan drawer on load. */
+function initialScanParam(): string {
+  try {
+    return new URLSearchParams(window.location.search).get('scan') || ''
+  } catch {
+    return ''
+  }
+}
 
 export function LibrariesPanel({
   panelEl: _panelEl = null,
   managementActions,
+  children,
 }: {
   panelEl?: Element | null
+  /** Buttons beside Add library in the toolbar (Library tools, Scan all). */
   managementActions?: ReactNode
+  /** Shown between the toolbar and the table (an open library tool). */
+  children?: ReactNode
 }) {
   const [rows, setRows] = useState<LibraryRow[] | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -40,7 +71,9 @@ export function LibrariesPanel({
   const [groupBusy, setGroupBusy] = useState(false)
   const [editTargets, setEditTargets] = useState<LibraryEditTarget[] | null>(null)
   const [deleteTargets, setDeleteTargets] = useState<LibraryEditTarget[] | null>(null)
-  const [addManyMode, setAddManyMode] = useState<'propose' | 'import' | null>(null)
+  const [addMode, setAddMode] = useState<AddMode>(initialAddMode)
+  const [scanParam, setScanParam] = useState(initialScanParam)
+  const [drawer, setDrawer] = useState<{ library: LibraryRow | null } | null>(null)
   const { conflictOpen, busyKey, startScan, onConflictChoose, onConflictClose } = useLibraryScan()
 
   const reload = useCallback(() => {
@@ -79,6 +112,13 @@ export function LibrariesPanel({
     })
     return undefined
   }, [rows, reload])
+
+  useEffect(() => {
+    if (!scanParam || !rows) return
+    const library = rows.find((lib) => lib.uuid === scanParam) || null
+    setDrawer({ library })
+    setScanParam('')
+  }, [rows, scanParam])
 
   const toggleOne = useCallback((uuid: string, on: boolean) => {
     setSelected((prev) => {
@@ -220,48 +260,34 @@ export function LibrariesPanel({
       >
         <button
           type="button"
-          className="od-cbtn"
+          className="od-cbtn od-libraries-actions__scan"
           aria-label={`Scan ${lib.name}`}
           disabled={busyKey === lib.uuid}
-          title={
-            lib.last_scan_folder
-              ? `Scan ${lib.last_scan_folder}`
-              : 'No last scan folder — run Auto scan once first.'
-          }
-          onClick={() =>
-            void startScan({
-              key: lib.uuid,
-              libraryUuid: lib.uuid,
-              label: lib.name,
-            })
-          }
+          onClick={() => setDrawer({ library: lib })}
         >
           {busyKey === lib.uuid ? '…' : 'Scan'}
         </button>
-        <button
-          type="button"
-          className="od-cbtn"
-          aria-label={`Edit ${lib.name} library`}
-          onClick={() => openEdit([{ uuid: lib.uuid, name: lib.name }])}
+        <MenuButton
+          label={`More actions for ${lib.name}`}
+          className="od-cbtn od-libraries-actions__more"
+          items={[
+            {
+              label: 'Rescan with last settings',
+              disabled: !lib.last_scan_folder,
+              onSelect: () =>
+                void startScan({ key: lib.uuid, libraryUuid: lib.uuid, label: lib.name }),
+            },
+            { label: 'Edit', onSelect: () => openEdit([{ uuid: lib.uuid, name: lib.name }]) },
+            { label: 'Group', onSelect: () => setGroupTargets([lib]) },
+            {
+              label: 'Delete',
+              danger: true,
+              onSelect: () => askDelete([{ uuid: lib.uuid, name: lib.name }]),
+            },
+          ]}
         >
-          Edit
-        </button>
-        <button
-          type="button"
-          className="od-cbtn od-cbtn--danger"
-          aria-label={`Delete ${lib.name} library`}
-          onClick={() => askDelete([{ uuid: lib.uuid, name: lib.name }])}
-        >
-          Delete
-        </button>
-        <button
-          type="button"
-          className="od-cbtn"
-          aria-label={`Group ${lib.name} library`}
-          onClick={() => setGroupTargets([lib])}
-        >
-          Group
-        </button>
+          ⋯
+        </MenuButton>
       </div>
     ),
     [askDelete, busyKey, openEdit, startScan],
@@ -356,8 +382,55 @@ export function LibrariesPanel({
         },
       },
       {
+        key: 'unmatched_count',
+        label: 'Review',
+        value: (lib) => Number(lib.unmatched_count) || 0,
+        render: (lib) => {
+          const n = Number(lib.unmatched_count) || 0
+          if (!n) return <span className="od-libraries-muted">—</span>
+          return (
+            <AdminLink
+              className="od-libraries-review"
+              to={`/scan_management?active_tab=unmatched&library_uuid=${encodeURIComponent(lib.uuid)}`}
+              title={`${n} folders in ${lib.name} need review`}
+            >
+              {n}
+            </AdminLink>
+          )
+        },
+      },
+      {
+        key: 'last_scan',
+        label: 'Last scan',
+        value: (lib) => (lib.last_scan?.at ? Date.parse(lib.last_scan.at) || 0 : 0),
+        render: (lib) => {
+          const at = timeAgo(lib.last_scan?.at)
+          return (
+            <span className="od-libraries-muted" title={lib.last_scan?.at || undefined}>
+              {at || 'Never'}
+            </span>
+          )
+        },
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        value: (lib) => libraryStatus(lib).label,
+        render: (lib) => {
+          const { tone, label } = libraryStatus(lib)
+          return (
+            <span
+              className={`od-libraries-status od-libraries-status--${tone}`}
+              title={lib.last_scan?.error || undefined}
+            >
+              {label}
+            </span>
+          )
+        },
+      },
+      {
         key: 'actions',
-        label: 'Actions',
+        label: '',
         sortable: false,
         filterable: false,
         render: actionButtons,
@@ -382,14 +455,78 @@ export function LibrariesPanel({
   }
 
   const n = selectedList.length
+  const activeRows = rows.filter(isScanActive)
   const libraryCount = rows.length
 
   return (
     <div className="od-libraries-react">
-      <CreateLibraryForm onCreated={() => void reload()} />
-      {managementActions ? (
-        <div className="od-admin-panel__toolbar">{managementActions}</div>
+      {activeRows.length ? (
+        <div className="od-libraries-running">
+          <span className="od-libraries-status od-libraries-status--run">
+            {activeRows.length === 1
+              ? `${libraryStatus(activeRows[0]).label}: ${activeRows[0].name}`
+              : `${activeRows.length} scans in progress`}
+          </span>
+          {activeRows.length === 1 && activeRows[0].last_scan?.total ? (
+            <span className="od-libraries-muted">
+              {activeRows[0].last_scan.done} of {activeRows[0].last_scan.total} folders
+            </span>
+          ) : null}
+          <AdminLink className="od-cbtn" to="/scan_management?active_tab=jobs">
+            View in Activity
+          </AdminLink>
+        </div>
       ) : null}
+      <div className="od-libraries-bar">
+        {managementActions}
+        <button type="button" className="od-cbtn" onClick={() => setDrawer({ library: null })}>
+          Scan…
+        </button>
+        <MenuButton
+          label="Add library"
+          className="od-btn od-btn--accent od-libraries-bar__add"
+          items={[
+            { label: 'Add one library', onSelect: () => setAddMode('one') },
+            {
+              label: 'Add many — scan a folder for libraries',
+              onSelect: () => setAddMode('propose'),
+            },
+            { label: 'Add many — import CSV / JSON', onSelect: () => setAddMode('import') },
+          ]}
+        >
+          + Add library ▾
+        </MenuButton>
+      </div>
+      {addMode ? (
+        <section
+          className="od-admin-panel od-libraries-add"
+          id={
+            addMode === 'propose'
+              ? 'propose-leaf'
+              : addMode === 'import'
+                ? 'import-leaf'
+                : 'add-library'
+          }
+          aria-label={addMode === 'one' ? 'Add one library' : 'Add many libraries'}
+        >
+          <div className="od-libraries-add__close">
+            <button type="button" className="od-cbtn" onClick={() => setAddMode(null)}>
+              Close
+            </button>
+          </div>
+          {addMode === 'one' ? (
+            <CreateLibraryForm
+              onCreated={() => {
+                setAddMode(null)
+                void reload()
+              }}
+            />
+          ) : null}
+          {addMode === 'propose' ? <ProposeLeafLibraries /> : null}
+          {addMode === 'import' ? <ImportLeafLibraries /> : null}
+        </section>
+      ) : null}
+      {children}
       <LibrariesTrailSummary
         libraryCount={libraryCount}
         totalGames={totalGames}
@@ -443,51 +580,17 @@ export function LibrariesPanel({
         columnFilters
         showCount={false}
         dense
-        emptyMessage="No libraries yet. Create one below to start scanning."
+        emptyMessage="No libraries yet. Use + Add library to create one."
         initialSort={{ key: 'name', dir: 'asc' }}
       />
 
-      <section
-        className="od-admin-panel od-libraries-add-many"
-        aria-labelledby="od-libraries-add-many-title"
-      >
-        <div className="od-libraries-add-many__header">
-          <div>
-            <h2 id="od-libraries-add-many-title" className="od-admin-panel-title">
-              Add many libraries
-            </h2>
-            <p className="od-admin-lede">
-              Preview and review candidates first. Libraries are created only after explicit
-              confirmation.
-            </p>
-          </div>
-          <div
-            className="od-libraries-add-many__actions"
-            role="group"
-            aria-label="Add many workflows"
-          >
-            <Button
-              type="button"
-              className={addManyMode === 'propose' ? 'od-btn--accent' : 'od-btn--secondary'}
-              aria-pressed={addManyMode === 'propose'}
-              onClick={() => setAddManyMode((mode) => (mode === 'propose' ? null : 'propose'))}
-            >
-              Propose from folder
-            </Button>
-            <Button
-              type="button"
-              className={addManyMode === 'import' ? 'od-btn--accent' : 'od-btn--secondary'}
-              aria-pressed={addManyMode === 'import'}
-              onClick={() => setAddManyMode((mode) => (mode === 'import' ? null : 'import'))}
-            >
-              Import CSV/JSON
-            </Button>
-          </div>
-        </div>
-        {addManyMode === 'propose' ? <ProposeLeafLibraries /> : null}
-        {addManyMode === 'import' ? <ImportLeafLibraries /> : null}
-      </section>
-
+      {drawer ? (
+        <ScanDrawer
+          library={drawer.library}
+          onClose={() => setDrawer(null)}
+          onStarted={() => void reload()}
+        />
+      ) : null}
       <ScanConflictModal
         open={conflictOpen}
         busy={Boolean(busyKey)}

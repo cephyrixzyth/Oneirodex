@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { postJsonResult } from '../api/adminApi'
 import {
   buildScanQueueRequestFields,
@@ -42,7 +42,18 @@ const SCAN_STATUS_URL = '/api/scan_jobs_status'
  * passes the finished job's own folder and settings so "Scan again" repeats
  * *that* scan rather than whatever the library was last pointed at.
  */
-export function useLibraryScan({ persistentErrors = false }: { persistentErrors?: boolean } = {}) {
+export function useLibraryScan({
+  persistentErrors = false,
+  onStarted,
+}: {
+  persistentErrors?: boolean
+  /** Called after a scan was accepted (started, queued or scheduled). */
+  onStarted?: () => void
+} = {}) {
+  const onStartedRef = useRef(onStarted)
+  useEffect(() => {
+    onStartedRef.current = onStarted
+  }, [onStarted])
   const [conflictOpen, setConflictOpen] = useState(false)
   const [busyKey, setBusyKey] = useState('')
   const [scanError, setScanError] = useState('')
@@ -78,6 +89,7 @@ export function useLibraryScan({ persistentErrors = false }: { persistentErrors?
         }
         setConflictOpen(false)
         pendingTarget.current = null
+        if (ok && toast.variant !== 'error') onStartedRef.current?.()
         return { ok, status, data, deferred: false }
       } catch (err) {
         const message = errorText(err) || 'Scan failed to start.'
