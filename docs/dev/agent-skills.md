@@ -11,7 +11,7 @@ Token-efficient workflows for maintainers.
 | **Project instructions** | Local root `AGENTS.md` | Local `CLAUDE.md` imports `AGENTS.md` | Always on |
 | **Locks** — product + engineering defaults | [agent-locks.md](agent-locks.md) | same | Always apply; never re-ask |
 
-**Edit `.agents/skills/` and `.codex/agents/` only.** Skills need no sync step because Claude Code reads the same tree through the junction; after editing an agent TOML, rerun `.agents/sync_claude_agents.py`. The older `.cursor/` tree and `scripts/sync_prompt_trees.py` are no longer the source of truth.
+**Edit `.agents/skills/` and `.codex/agents/` only.** Skills need no sync step because Claude Code reads the same tree through the junction; after editing an agent TOML, rerun `.agents/sync_claude_agents.py`. The older `.cursor/` tree is no longer the source of truth.
 
 The local cross-runtime team contract, connections, routing and task ledger live under `.agents/coordination/rebuild/`. These are private harness artifacts, not product APIs or native Paperclip configuration. A prepared adapter is not a connected worker.
 
