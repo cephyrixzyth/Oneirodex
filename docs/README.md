@@ -93,7 +93,7 @@ Every doc carries `> **Doc status:** Active | Reference | Archive` under its tit
 
 Archive docs live in the area's `archive/` folder, each with a `README.md` listing what is there and why. To archive a doc: `git mv` it into `archive/`, set its status line, add a row to `archive/README.md`, and fix inbound links.
 
-Archives: [dev/archive](dev/archive/README.md) · [superpowers/archive](superpowers/archive/README.md)
+Archives: [dev/archive](dev/archive/README.md)
 
 Docker and cloud demo operations: [Docker Compose deploy](runbooks/docker-compose-deploy.md)
 

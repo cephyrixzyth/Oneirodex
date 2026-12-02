@@ -112,7 +112,7 @@ function main() {
   const { regressions, improvements } = compareToBaseline(counts, baseline)
   if (regressions.length) {
     console.error(
-      `component-size-lint: components over ${THRESHOLD} lines (or above their baseline) — split by responsibility, see docs/superpowers/plans/2026-09-18-v11-cycle.md H-D.2:`,
+      `component-size-lint: components over ${THRESHOLD} lines (or above their baseline) — split by responsibility:`,
     )
     for (const r of regressions) console.error(`  ${r.file}: ${r.count} (allowed ${r.allowed})`)
     process.exit(1)
