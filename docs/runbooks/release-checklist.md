@@ -92,4 +92,4 @@ and startup initialization checks pass.
 - [ ] Push Docker image tags `:X.Y.Z` and `:latest` (when publishing images). The Docker workflow requires the version tag to match `VERSION` and its commit to be reachable from the default branch.
 - [ ] Unraid / docs note if env vars changed
 
-The bounded Linux/tmpfs check passed at `44da3162` in [R2058](../dev/parity-evidence/desktop-real-enospc-r2058.json), including actual partial-write ENOSPC, old-install preservation, staging cleanup, retry and fixture unmount/removal. This is not installed-app or other filesystem/platform qualification.
+The bounded Linux/tmpfs check passed at `44da3162` in R2058, including actual partial-write ENOSPC, old-install preservation, staging cleanup, retry and fixture unmount/removal. This is not installed-app or other filesystem/platform qualification.

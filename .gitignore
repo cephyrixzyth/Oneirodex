@@ -214,3 +214,6 @@ docs/dev/agent-locks.md
 docs/dev/agent-skills.md
 docs/dev/issue-assess-agent.md
 scripts/ship_commit.py
+# AI review-program evidence stays local too (owner, 2026-12-02).
+docs/dev/parity-evidence/
+docs/dev/behavior-parity-review.md

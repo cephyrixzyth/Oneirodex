@@ -21,7 +21,7 @@ class RoomGameModelTests(unittest.TestCase):
         self.assertFalse(table.c.updated_at.nullable)
 
     def test_deletion_inventory_declares_the_new_private_relation(self):
-        manifest = json.loads((Path(__file__).resolve().parents[2] / 'docs/dev/parity-evidence/account-deletion-relation-manifest-r1994.json').read_text())
+        manifest = json.loads((Path(__file__).resolve().parents[2] / 'tests/fixtures/account-deletion-relation-manifest.json').read_text())
         relation = next((r for r in manifest['relations'] if r['foreign_key'] == 'room_game_progress.user_id'), None)
         self.assertIsNotNone(relation)
         self.assertEqual(relation['on_delete'], 'CASCADE')

@@ -4,7 +4,7 @@
 
 Session test fixtures that call `active_login_sessions` must issue against its current clock; fixed issuance dates eventually cross the seven-day inactivity limit. R2077 reproduces that fixture failure and passes all four session tests after correcting the issuance clock, preserving the separate explicit age/idle boundary assertions. A temporary owned, loopback-only, tmpfs database peer may be used when the existing review container cannot bind; verify its isolation and removal, and leave retained review volumes and host port settings unchanged.
 
-The R2038 fixture follow-up preserves client disposal for every real app, including exceptional teardown and retained tracebacks. Configuration-only database-guard probes inject `db=None` and have no clients to dispose. Those stubs skip resource cleanup; URL validation and real database teardown stay enforced. The previous full/CI baselines each exposed three stub-close failures; 29 focused guard/resource checks now pass. The subsequent fixed `01d3f463` baseline finished **8,513 passed, 101 skipped**, with source and owned-database absence verified; its CI core finished **7,876 passed, 14 skipped, 548 deselected**. Overall CI failed the separate member TypeScript step. [R2040 evidence](../dev/parity-evidence/bootstrap-full-types-r2040.json) preserves these exact-source results and the focused type correction. The full Python baseline does not qualify later migration edits.
+The R2038 fixture follow-up preserves client disposal for every real app, including exceptional teardown and retained tracebacks. Configuration-only database-guard probes inject `db=None` and have no clients to dispose. Those stubs skip resource cleanup; URL validation and real database teardown stay enforced. The previous full/CI baselines each exposed three stub-close failures; 29 focused guard/resource checks now pass. The subsequent fixed `01d3f463` baseline finished **8,513 passed, 101 skipped**, with source and owned-database absence verified; its CI core finished **7,876 passed, 14 skipped, 548 deselected**. Overall CI failed the separate member TypeScript step. R2040 evidence preserves these exact-source results and the focused type correction. The full Python baseline does not qualify later migration edits.
 
 Native Windows, with Docker Desktop running.
 
@@ -216,7 +216,7 @@ client binding, bearer precedence, and revocation without weakening production
 authentication. SQLite does not qualify PostgreSQL foreign keys, locking or
 migrations; use `tests/test_persistent_sessions.py` with the isolated PostgreSQL
 database for that integration boundary. Current baseline outcomes and remaining
-limits are recorded in the [maintained review](../dev/behavior-parity-review.md).
+limits are recorded in the maintained review.
 
 
 ## Shared review fixtures
@@ -244,7 +244,7 @@ python -m pytest -o addopts= tests/test_safety_fixture_guards.py tests/test_hous
 The guard-only module can also run with `--noconftest`. The seeded checks use real
 native ACL/auth/save adapters and PostgreSQL/file persistence; they cover selected
 child save and denial paths, not concurrent locking, provider failures or browser
-service-worker behavior. See [R2010](../dev/parity-evidence/shared-review-fixtures-r2010.json).
+service-worker behavior. See R2010.
 
 
 `tests/fixtures/native_auth.py` is the smaller opt-in dispatch fixture: importing
@@ -285,14 +285,14 @@ from `tests/fixtures/native_auth.py` and issue identities through
 before reaching a mutation adapter; a valid member identity reaches the role
 check and is denied there. Those SQLite checks cover the authentication/adapter
 boundary, not real filesystem deletion, PostgreSQL concurrency or full-app
-acceptance. The [fixture qualification record](../dev/parity-evidence/encryption-library-fixture-qualification-20261109.json)
+acceptance. The fixture qualification record
 keeps the focused outcomes separate from the incomplete broader baseline.
 
-Native admin fake-adapter modules can use `login_identity_for(user_id)` from the same fixture module when their synthetic user exposes its matching 16-character fingerprint. This helper issues a real persisted random-secret identity. In mixed modules, tests that request `db_session` retain that real transaction; the login fixture uses its small SQLite store only for fake-only checks. [R2015](../dev/parity-evidence/native-admin-auth-fixtures-r2015.json) qualifies 117 native-admin cases, including real PostgreSQL account creation, plus 103 existing direct fixture consumers. These counts remain separate from full-suite and installed-runtime acceptance.
+Native admin fake-adapter modules can use `login_identity_for(user_id)` from the same fixture module when their synthetic user exposes its matching 16-character fingerprint. This helper issues a real persisted random-secret identity. In mixed modules, tests that request `db_session` retain that real transaction; the login fixture uses its small SQLite store only for fake-only checks. R2015 qualifies 117 native-admin cases, including real PostgreSQL account creation, plus 103 existing direct fixture consumers. These counts remain separate from full-suite and installed-runtime acceptance.
 
-A fixture that already owns a native SQLite engine must create the persistent-login table and issue its logins inside that engine scope; do not replace its Flask extension with the minimal login-store facade. CSRF variants should reuse an issued identity. Database-failure tests must issue logins before installing failure hooks and assert that the intended adapter was reached. [R2016](../dev/parity-evidence/native-member-auth-fixtures-r2016.json) records the 324-case qualification and cleanup.
+A fixture that already owns a native SQLite engine must create the persistent-login table and issue its logins inside that engine scope; do not replace its Flask extension with the minimal login-store facade. CSRF variants should reuse an issued identity. Database-failure tests must issue logins before installing failure hooks and assert that the intended adapter was reached. R2016 records the 324-case qualification and cleanup.
 
-Framework-blocked startup probes need their own complete preconditions: an owned native engine with the synthetic user, setup singleton and persistent-login rows. OIDC fixtures should let the normal callback issue a stored identity for a mapped test user; independent logins share the user/fingerprint, not the random session secret. Intercept caller-owned HTTP sessions when testing redirect policy; keep safe-request validator wiring explicit in retry-only unit tests. [R2017](../dev/parity-evidence/native-runtime-boundary-r2017.json) records the 120-case native/compatibility qualification and remaining limits.
+Framework-blocked startup probes need their own complete preconditions: an owned native engine with the synthetic user, setup singleton and persistent-login rows. OIDC fixtures should let the normal callback issue a stored identity for a mapped test user; independent logins share the user/fingerprint, not the random session secret. Intercept caller-owned HTTP sessions when testing redirect policy; keep safe-request validator wiring explicit in retry-only unit tests. R2017 records the 120-case native/compatibility qualification and remaining limits.
 
 Test keyrings must use mode 0600 on POSIX. Patch the consuming module database dependency in DB-free tests rather than assigning the native facade session property. Snapshot tests using create_all need explicit session-local migration metadata. Release licence files use canonical LF bytes and exact digest pins across platforms.
 
