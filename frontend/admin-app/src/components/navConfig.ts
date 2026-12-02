@@ -1,10 +1,9 @@
 /** Primary admin top nav. */
 export const ADMIN_NAV = [
   { id: 'dashboard', path: '/admin/dashboard', label: 'Dashboard' },
-  // Libraries and scans are one tabbed page (UX-C2) — two top-nav buttons
-  // pointing into the same page was the leftover from before they merged.
-  // LHN is the landing only; tab strip stays in the top bar (contextbar).
-  { id: 'libraries', path: '/libraries', label: 'Libraries & scans' },
+  // Libraries and scans are one Library page: the rail row is the landing and
+  // the Libraries / Activity / Review / Rules tabs live in the top bar.
+  { id: 'libraries', path: '/libraries', label: 'Libraries' },
   // Landing is the Settings hub — module forms live on that page, not as a
   // second copy of every row in the rail (confirmed admin IA).
   { id: 'settings', path: '/admin/settings', label: 'Settings' },
@@ -362,8 +361,8 @@ export function resolveNavSection(pathname: string): string | null {
  */
 export const RAIL_SECTION_MODE = {
   dashboard: 'landing',
-  // Libraries siblings are separate pages again — show them under the fold.
-  libraries: 'hub',
+  // One Library page: its views are top-bar tabs, so the rail row does not fold.
+  libraries: 'landing',
   // Unfold into icon sub-sections; their children are top-bar buttons.
   settings: 'groups',
   integrations: 'groups',
@@ -390,16 +389,17 @@ export function railDestinations(sectionId: string) {
 
 export const HUB_LINKS = {
   // Scan views share the THN page switcher so the rail stays focused on one Scan destination.
+  // The Library page's tabs (LIBRARY_TABS) plus their sub-views. Kept complete
+  // for section ownership and the command palette; the rail shows only the
+  // landing row.
   libraries: [
     { href: '/libraries', label: 'Libraries' },
-    // Auto, Manual and Jobs share one THN switcher.
-    { href: '/scan_management?active_tab=auto', label: 'Scan' },
-    { href: '/scan_management?active_tab=tools', label: 'Library tools' },
-    { href: '/scan_management?active_tab=unmatched', label: 'Unmatched' },
+    { href: '/scan_management?active_tab=jobs', label: 'Activity' },
+    { href: '/scan_management?active_tab=unmatched', label: 'Review' },
+    { href: '/scan_management?active_tab=manual', label: 'Manual identify' },
+    { href: '/admin/images', label: 'Artwork queue' },
     { href: '/admin/edit_filters', label: 'Scan filters' },
     { href: '/admin/extensions', label: 'Extensions' },
-    { href: '/admin/images', label: 'Image queue' },
-    { href: '/admin/art_studio', label: 'Art & images' },
     // Page actions — filtered out of the rail by PAGE_ACTION_HREFS.
     { href: '/admin/library/add', label: 'Add one library' },
     { href: '/libraries#propose-leaf', label: 'Add many — scan a folder for libraries' },
@@ -455,6 +455,10 @@ const HUB_ICONS: Record<string, string> = {
   Libraries: 'libraries',
   Scan: 'scan',
   'Scan Jobs': 'activity',
+  Activity: 'activity',
+  Review: 'unmatched',
+  'Manual identify': 'unmatched',
+  'Artwork queue': 'art',
   'Library tools': 'tools',
   Unmatched: 'unmatched',
   Filters: 'filter',
@@ -480,4 +484,74 @@ const HUB_ICONS: Record<string, string> = {
 
 export function hubIcon(label: string): string {
   return HUB_ICONS[label] || 'systems'
+}
+
+/**
+ * The Library page's top-bar tabs. Each tab owns the pathnames (and
+ * `active_tab` values) that render inside it; sub-views show as a second
+ * button group beside the tabs.
+ */
+export type LibraryTabId = 'libraries' | 'activity' | 'review' | 'rules'
+
+export const LIBRARY_TABS: Array<{
+  id: LibraryTabId
+  label: string
+  href: string
+  views?: Array<{ id: string; label: string; href: string }>
+}> = [
+  { id: 'libraries', label: 'Libraries', href: '/libraries' },
+  { id: 'activity', label: 'Activity', href: '/scan_management?active_tab=jobs' },
+  {
+    id: 'review',
+    label: 'Review',
+    href: '/scan_management?active_tab=unmatched',
+    views: [
+      { id: 'unmatched', label: 'Unmatched', href: '/scan_management?active_tab=unmatched' },
+      { id: 'manual', label: 'Manual identify', href: '/scan_management?active_tab=manual' },
+      { id: 'images', label: 'Artwork queue', href: '/admin/images' },
+    ],
+  },
+  {
+    id: 'rules',
+    label: 'Rules',
+    href: '/admin/edit_filters',
+    views: [
+      { id: 'filters', label: 'Scan filters', href: '/admin/edit_filters' },
+      { id: 'extensions', label: 'Extensions', href: '/admin/extensions' },
+    ],
+  },
+]
+
+/** Which Library tab (and sub-view) a location renders in, or null outside the page. */
+export function libraryTabFor(
+  pathname: string,
+  search = '',
+  hash = '',
+): { tab: LibraryTabId; view: string } | null {
+  const path = (pathname || '/').replace(/\/+$/, '') || '/'
+  if (path === '/admin/images') return { tab: 'review', view: 'images' }
+  if (path === '/admin/edit_filters' || path.startsWith('/admin/filters'))
+    return { tab: 'rules', view: 'filters' }
+  if (path === '/admin/extensions') return { tab: 'rules', view: 'extensions' }
+  if (path === '/admin/scan-jobs') return { tab: 'activity', view: '' }
+  if (path === '/admin/unmatched') return { tab: 'review', view: 'unmatched' }
+  if (path.startsWith('/scan_management')) {
+    const tab = new URLSearchParams(search).get('active_tab') || 'auto'
+    if (tab === 'jobs') return { tab: 'activity', view: '' }
+    if (tab === 'unmatched') return { tab: 'review', view: 'unmatched' }
+    if (tab === 'manual' || hash === '#manual-identify') return { tab: 'review', view: 'manual' }
+    if (tab === 'image_queue') return { tab: 'review', view: 'images' }
+    if (tab === 'scan_filters') return { tab: 'rules', view: 'filters' }
+    if (tab === 'file_extensions') return { tab: 'rules', view: 'extensions' }
+    return { tab: 'libraries', view: '' }
+  }
+  if (
+    path === '/libraries' ||
+    path.startsWith('/libraries/') ||
+    path === '/admin/library' ||
+    path.startsWith('/admin/library/') ||
+    path === '/admin/scan-controls'
+  )
+    return { tab: 'libraries', view: '' }
+  return null
 }

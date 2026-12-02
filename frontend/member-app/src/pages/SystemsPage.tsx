@@ -71,25 +71,38 @@ function themeMarkCandidates(activeTheme: string) {
 /** Prefer canonical art, reuse compatible legacy art, then draw the SVG motif. */
 function SystemMark({ platformValue, family }: LooseProps) {
   const platformId = String(platformValue || '').toLowerCase()
-  const theme = activeThemeSlug()
-  const themes = themeMarkCandidates(theme)
-  const themeKey = themes.join('|')
-  const [sourceIndex, setSourceIndex] = useState(0)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    setSourceIndex(0)
-    setFailed(false)
-  }, [platformId, themeKey])
-  const sourceTheme = encodeURIComponent(themes[sourceIndex] || theme)
-  const src =
-    platformId && !failed
-      ? `/static/library/system-marks/${sourceTheme}/${encodeURIComponent(platformId)}.webp`
-      : null
+  const themes = themeMarkCandidates(activeThemeSlug())
+  if (!platformId) return <SystemGlyph platformValue={platformValue} family={family} />
+  // Keyed so a new platform or theme starts again from the first candidate.
+  // Resetting with an effect instead raced the image's own error event: a
+  // late reset could undo the step to the next fallback.
+  return (
+    <SystemMarkImage
+      key={`${platformId}|${themes.join('|')}`}
+      platformId={platformId}
+      themes={themes}
+      platformValue={platformValue}
+      family={family}
+    />
+  )
+}
 
-  if (!src || failed) {
+function SystemMarkImage({
+  platformId,
+  themes,
+  platformValue,
+  family,
+}: {
+  platformId: string
+  themes: string[]
+  platformValue: unknown
+  family: unknown
+}) {
+  const [sourceIndex, setSourceIndex] = useState(0)
+  if (sourceIndex >= themes.length) {
     return <SystemGlyph platformValue={platformValue} family={family} />
   }
-
+  const src = `/static/library/system-marks/${encodeURIComponent(themes[sourceIndex])}/${encodeURIComponent(platformId)}.webp`
   return (
     <img
       className="od-systems-tile__mark-img"
@@ -98,10 +111,7 @@ function SystemMark({ platformValue, family }: LooseProps) {
       width={88}
       height={88}
       decoding="async"
-      onError={() => {
-        if (sourceIndex < themes.length - 1) setSourceIndex((index) => index + 1)
-        else setFailed(true)
-      }}
+      onError={() => setSourceIndex((index) => index + 1)}
     />
   )
 }

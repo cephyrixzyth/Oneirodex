@@ -12,8 +12,8 @@ type DoctorRow = {
   rename_plan?: RenamePlan[]
 }
 
-export function LibraryDoctorPanel() {
-  const [open, setOpen] = useState(false)
+export function LibraryDoctorPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen)
   const [roots, setRoots] = useState('')
   const [template, setTemplate] = useState('{title}')
   const [limit, setLimit] = useState('')

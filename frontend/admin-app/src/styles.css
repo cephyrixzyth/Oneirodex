@@ -3255,3 +3255,87 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   padding-block: 0;
   border-block-end: 0;
 }
+
+/* ---- Library page tabs and action menus ---- */
+.od-library-tab-badge {
+  display: inline-block;
+  min-width: 1.15rem;
+  margin-inline-start: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: var(--od-radius-pill);
+  font-size: var(--od-font-xs);
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+  color: var(--od-accent-contrast);
+}
+
+.od-library-tab-badge--warn {
+  background: var(--od-warning);
+}
+
+.od-library-tab-badge--info {
+  background: var(--od-info);
+}
+
+.od-cbtn.od-library-view {
+  font-size: var(--od-font-xs);
+  opacity: 0.85;
+}
+
+.od-cbtn.od-library-view.is-active {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--od-accent) 55%, var(--od-border));
+  color: var(--od-accent);
+}
+
+.od-menu-button {
+  display: inline-flex;
+}
+
+.od-menu-button__menu {
+  z-index: 1400;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2, var(--od-surface));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.od-menu-button__item {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: var(--od-radius-sm);
+  background: none;
+  color: var(--od-text);
+  font: inherit;
+  font-size: var(--od-font-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.od-menu-button__item:hover,
+.od-menu-button__item:focus-visible {
+  background: color-mix(in srgb, var(--od-accent) 14%, transparent);
+  outline: none;
+}
+
+.od-menu-button__item.is-danger {
+  color: var(--od-danger);
+}
+
+.od-menu-button__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Sub-views (Review: Unmatched / Manual identify / Artwork queue) sit after a rule. */
+.od-cbtn-group[aria-label$=' views'] {
+  padding-inline-start: 0.6rem;
+  border-inline-start: 1px solid var(--od-border);
+}

@@ -15,8 +15,8 @@ type ProposalRow = {
   proposal?: { guessed_name?: string; candidates?: ProposalCandidate[] }
 }
 
-export function LibraryProposalsPanel() {
-  const [open, setOpen] = useState(false)
+export function LibraryProposalsPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen)
   const [rows, setRows] = useState<ProposalRow[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [loading, setLoading] = useState(false)

@@ -98,18 +98,25 @@ import { railDestinations } from './navConfig'
  * remount.
  */
 
+/** The old Scanning page is now the scan drawer on the Library table. */
+function ScanDrawerRedirect() {
+  const { search } = useLocation()
+  const library = new URLSearchParams(search).get('library_uuid')
+  return <Navigate replace to={`/libraries?scan=${encodeURIComponent(library || 'pick')}`} />
+}
+
 function ScanManagementRoute() {
   const location = useLocation()
-  const { search } = location
+  const { search, hash } = location
   const tab = new URLSearchParams(search).get('active_tab') || 'auto'
   if (tab === 'jobs') return <ScansPage />
-  if (['auto', 'manual'].includes(tab)) return <ScanControlsPage />
-  if (tab === 'tools' || tab === 'libraries') return <NativeLibrariesPage />
+  if (tab === 'manual' || hash === '#manual-identify') return <ScanControlsPage />
+  if (tab === 'tools' || tab === 'libraries') return <Navigate replace to="/libraries" />
   if (tab === 'unmatched') return <ScanUnmatchedPage />
   if (tab === 'scan_filters') return <ScanFiltersPage />
   if (tab === 'file_extensions') return <ExtensionsPage />
   if (tab === 'image_queue') return <ImagesPage />
-  return <ScanControlsPage />
+  return <ScanDrawerRedirect />
 }
 
 function UnmatchedCompatibilityRoute() {
@@ -188,7 +195,7 @@ export function AdminRoutes() {
         path="/admin/scan-jobs"
         element={<Navigate replace to="/scan_management?active_tab=jobs" />}
       />
-      <Route path="/admin/scan-controls" element={<ScanControlsPage />} />
+      <Route path="/admin/scan-controls" element={<ScanDrawerRedirect />} />
       <Route path="/add_game_manual" element={<ManualIdentifyPage />} />
       <Route path="/game_edit/:gameUuid" element={<ManualIdentifyPage />} />
       <Route path="/edit_game_images/:gameUuid" element={<EditGameImagesPage />} />

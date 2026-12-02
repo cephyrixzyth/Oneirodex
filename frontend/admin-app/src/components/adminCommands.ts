@@ -30,7 +30,7 @@ export interface AdminCommand {
 /** Where a link came from, used as the group heading in the palette. */
 const SECTION_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
-  libraries: 'Libraries & scans',
+  libraries: 'Libraries',
   settings: 'Settings',
   content: 'Content',
   users: 'Users',

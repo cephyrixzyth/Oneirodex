@@ -38,7 +38,7 @@ def test_setup_finalizer_runs_seeders_without_pushing_flask_context(monkeypatch)
 
     assert result == {
         'complete': True,
-        'message': 'Setup is ready. You can add a library at any time from Libraries & scans.',
+        'message': 'Setup is ready. You can add a library at any time from Libraries.',
         'next_url': '/libraries',
     }
     assert calls[0] == ('library', app.config, app)
@@ -225,7 +225,7 @@ def test_setup_library_completes_and_preserves_library_across_scan_outcomes(
         'message': (
             'Your first library is ready and its initial scan has started or queued.'
             if scan_status else
-            'Your first library is ready. Start its first scan from Libraries & scans.'
+            'Your first library is ready. Start its first scan from Libraries.'
         ),
         'next_url': '/libraries',
     }

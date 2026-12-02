@@ -106,7 +106,7 @@ test('automatic scan workspace includes manual identification alongside scan con
     url === '/api/get_libraries' ? [] : { roots: [] },
   )
   renderPage()
-  expect(await screen.findByRole('heading', { name: 'Scan management' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Scan', level: 1 })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Automatic scan' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Manual identify' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Scan jobs' })).not.toBeInTheDocument()
@@ -134,7 +134,9 @@ test('manual deep link scrolls after scan controls finish loading', async () => 
 
   try {
     renderPage('/scan_management?active_tab=manual')
-    expect(await screen.findByRole('heading', { name: 'Manual identify' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Manual identify', level: 2 }),
+    ).toBeInTheDocument()
     expect(scrollIntoView).not.toHaveBeenCalled()
 
     await act(async () => {
@@ -219,9 +221,9 @@ test('keeps scan start errors visible in the automatic scan form', async () => {
 })
 
 test.each([
-  ['/scan_management?active_tab=auto', 'Scans · Oneirodex Admin'],
-  ['/scan_management?active_tab=manual', 'Scans · Oneirodex Admin'],
-])('uses the legacy browser title for %s', async (path, title) => {
+  ['/admin/scan-controls', 'Scan · Oneirodex Admin'],
+  ['/scan_management?active_tab=manual', 'Manual identify · Oneirodex Admin'],
+])('uses the page name as the browser title for %s', async (path, title) => {
   vi.mocked(getJson).mockImplementation(async (url) =>
     url === '/api/get_libraries' ? [] : { roots: [] },
   )
@@ -463,7 +465,7 @@ test('restores the selected library from scan-management deep links', async () =
   await waitFor(() => expect(library).toHaveValue('lib-2'))
 })
 
-test('manual deep link keeps both scan workflows and shared setup visible', async () => {
+test('manual identify shows only what to identify, not the scan options', async () => {
   vi.mocked(getJson).mockImplementation(async (url) =>
     url === '/api/get_libraries'
       ? [{ uuid: 'lib-1', name: 'Nintendo', last_scan_folder: '' }]
@@ -483,15 +485,17 @@ test('manual deep link keeps both scan workflows and shared setup visible', asyn
 
   renderPage('/scan_management?active_tab=manual')
 
-  expect(await screen.findByRole('heading', { name: 'Scan management' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Manual identify' })).toBeInTheDocument()
-  expect(screen.getByRole('group', { name: 'Matching' })).toBeInTheDocument()
-  expect(screen.getByRole('group', { name: 'Library upkeep' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('heading', { name: 'Manual identify', level: 1 }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'What to identify' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Manual identify', level: 2 })).toBeInTheDocument()
+  expect(await screen.findByLabelText('Library')).toBeInTheDocument()
+  expect(screen.getByLabelText('Folder inside scan location')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'List games to identify' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Remove games whose files are missing')).toBeInTheDocument()
-  expect(screen.getByLabelText('Download missing images')).toBeInTheDocument()
-  expect(screen.getByLabelText('Repeat schedule')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Start scan' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Matching' })).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Repeat schedule')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Start scan' })).not.toBeInTheDocument()
 })
 
 test('confirms linking a listed folder to an existing game before posting', async () => {

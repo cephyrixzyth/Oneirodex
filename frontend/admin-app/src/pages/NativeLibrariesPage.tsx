@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Button } from '@oneirodex/ui'
+import { MenuButton } from '../components/libraries/MenuButton'
 import { LibrariesPanel } from '../components/LibrariesPanel'
-import { LibraryProposalsPanel } from '../components/LibraryProposalsPanel'
 import { LibraryDoctorPanel } from '../components/LibraryDoctorPanel'
 import { RenameGamePanel } from '../components/RenameGamePanel'
 import { LibraryFreshnessPanel } from '../components/LibraryFreshnessPanel'
@@ -26,36 +27,59 @@ export function NativeLibraryAddPage() {
   )
 }
 
+type LibraryTool = 'names' | 'rename' | 'updates'
+
+const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string }> = [
+  { id: 'names', label: 'Tidy folder names' },
+  { id: 'rename', label: 'Rename one game' },
+  { id: 'updates', label: 'Check for updates' },
+]
+
 export function NativeLibrariesPage() {
   const { conflictOpen, refreshing, startRefreshAll, onConflictChoose, onConflictClose } =
     useLibraryRefreshAll()
+  const [tool, setTool] = useState<LibraryTool | null>(null)
 
   return (
-    <Page title="Libraries" lede="Create, organize, scan and maintain game libraries.">
+    <Page title="Libraries">
       <LibrariesPanel
         managementActions={
           <>
-            <AdminLink className="od-cbtn" to="/admin/scan-controls">
-              Start or schedule a scan
-            </AdminLink>
+            <MenuButton
+              label="Library tools"
+              align="start"
+              items={LIBRARY_TOOLS.map((item) => ({
+                label: item.label,
+                onSelect: () => setTool(item.id),
+              }))}
+            >
+              Library tools ▾
+            </MenuButton>
             <Button
               type="button"
-              className="od-btn--accent"
+              className="od-btn--secondary"
               onClick={() => void startRefreshAll()}
               disabled={refreshing}
+              title="Rescan every library with its last scan settings"
             >
-              {refreshing ? 'Refreshing…' : 'Refresh all libraries'}
+              {refreshing ? 'Starting…' : 'Scan all'}
             </Button>
-            <AdminLink className="od-cbtn" to="/scan_management?active_tab=jobs">
-              Scan jobs
-            </AdminLink>
           </>
         }
-      />
-      <LibraryDoctorPanel />
-      <RenameGamePanel />
-      <LibraryFreshnessPanel />
-      <LibraryProposalsPanel />
+      >
+        {tool ? (
+          <div className="od-libraries-tool">
+            <div className="od-libraries-add__close">
+              <button type="button" className="od-cbtn" onClick={() => setTool(null)}>
+                Close tool
+              </button>
+            </div>
+            {tool === 'names' ? <LibraryDoctorPanel defaultOpen /> : null}
+            {tool === 'rename' ? <RenameGamePanel defaultOpen /> : null}
+            {tool === 'updates' ? <LibraryFreshnessPanel defaultOpen /> : null}
+          </div>
+        ) : null}
+      </LibrariesPanel>
       <ScanConflictModal
         open={conflictOpen}
         busy={refreshing}
