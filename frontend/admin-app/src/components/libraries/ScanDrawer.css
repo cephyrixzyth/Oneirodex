@@ -31,13 +31,13 @@
 
 .od-scan-drawer__title {
   margin: 0;
-  font-size: var(--od-font-lg, 1.1rem);
+  font-size: var(--od-font-lg);
 }
 
 .od-scan-drawer__meta {
   margin: 0.2rem 0 0;
   color: var(--od-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--od-font-sm);
   overflow-wrap: anywhere;
 }
 
@@ -45,11 +45,11 @@
   width: 2.2rem;
   height: 2.2rem;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   border: 1px solid var(--od-border);
   background: transparent;
   color: var(--od-text);
-  font-size: 1.3rem;
+  font-size: var(--od-font-xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -82,5 +82,5 @@
 }
 
 .od-scan-drawer__manual {
-  font-size: 0.9rem;
+  font-size: var(--od-font-sm);
 }
