@@ -18,30 +18,19 @@ import {
 import type { LibraryRow, PlatformSummary } from './libraries/librariesModel'
 import { LibrariesTrailSummary, kickCatalogRefresh } from './libraries/LibrariesTrailSummary'
 import { GroupDialog } from './libraries/GroupDialog'
-import { CreateLibraryForm } from './CreateLibraryForm'
 import { BatchLibraryEditModal, type LibraryEditTarget } from './BatchLibraryEditModal'
 import { DeleteLibrariesModal } from './DeleteLibrariesModal'
-import { ProposeLeafLibraries } from './ProposeLeafLibraries'
-import { ImportLeafLibraries } from './ImportLeafLibraries'
 import { ScanDrawer } from './libraries/ScanDrawer'
 import { MenuButton } from './libraries/MenuButton'
-import { isScanActive, libraryStatus, timeAgo } from './libraries/libraryStatus'
+import { libraryStatus, timeAgo } from './libraries/libraryStatus'
+import {
+  AddLibraryPanel,
+  RunningScansBanner,
+  initialAddMode,
+  type AddMode,
+} from './libraries/LibrariesToolbar'
 import { AdminLink } from './AdminLink'
 import './LibrariesPanel.css'
-
-type AddMode = 'one' | 'propose' | 'import' | null
-
-function initialAddMode(): AddMode {
-  try {
-    const hash = window.location.hash
-    if (hash === '#propose-leaf') return 'propose'
-    if (hash === '#import-leaf') return 'import'
-    if (hash === '#add-library') return 'one'
-  } catch {
-    /* ignore */
-  }
-  return null
-}
 
 /** `?scan=<library uuid>` (or `?scan=pick`) opens the scan drawer on load. */
 function initialScanParam(): string {
@@ -455,28 +444,11 @@ export function LibrariesPanel({
   }
 
   const n = selectedList.length
-  const activeRows = rows.filter(isScanActive)
   const libraryCount = rows.length
 
   return (
     <div className="od-libraries-react">
-      {activeRows.length ? (
-        <div className="od-libraries-running">
-          <span className="od-libraries-status od-libraries-status--run">
-            {activeRows.length === 1
-              ? `${libraryStatus(activeRows[0]).label}: ${activeRows[0].name}`
-              : `${activeRows.length} scans in progress`}
-          </span>
-          {activeRows.length === 1 && activeRows[0].last_scan?.total ? (
-            <span className="od-libraries-muted">
-              {activeRows[0].last_scan.done} of {activeRows[0].last_scan.total} folders
-            </span>
-          ) : null}
-          <AdminLink className="od-cbtn" to="/scan_management?active_tab=jobs">
-            View in Activity
-          </AdminLink>
-        </div>
-      ) : null}
+      <RunningScansBanner rows={rows} />
       <div className="od-libraries-bar">
         {managementActions}
         <button type="button" className="od-cbtn" onClick={() => setDrawer({ library: null })}>
@@ -498,33 +470,14 @@ export function LibrariesPanel({
         </MenuButton>
       </div>
       {addMode ? (
-        <section
-          className="od-admin-panel od-libraries-add"
-          id={
-            addMode === 'propose'
-              ? 'propose-leaf'
-              : addMode === 'import'
-                ? 'import-leaf'
-                : 'add-library'
-          }
-          aria-label={addMode === 'one' ? 'Add one library' : 'Add many libraries'}
-        >
-          <div className="od-libraries-add__close">
-            <button type="button" className="od-cbtn" onClick={() => setAddMode(null)}>
-              Close
-            </button>
-          </div>
-          {addMode === 'one' ? (
-            <CreateLibraryForm
-              onCreated={() => {
-                setAddMode(null)
-                void reload()
-              }}
-            />
-          ) : null}
-          {addMode === 'propose' ? <ProposeLeafLibraries /> : null}
-          {addMode === 'import' ? <ImportLeafLibraries /> : null}
-        </section>
+        <AddLibraryPanel
+          mode={addMode}
+          onClose={() => setAddMode(null)}
+          onCreated={() => {
+            setAddMode(null)
+            void reload()
+          }}
+        />
       ) : null}
       {children}
       <LibrariesTrailSummary
