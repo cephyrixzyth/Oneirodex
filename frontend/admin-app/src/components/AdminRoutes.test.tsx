@@ -59,7 +59,8 @@ const CASES = [
   ['/admin/quality_profiles', 'Quality Profiles'],
   ['/admin/announcements', 'Announcements'],
   ['/admin/integrations', 'Integrations'],
-  ['/admin/scan-controls', 'Scan management'],
+  // The old Scanning page is the scan drawer on the Libraries table now.
+  ['/admin/scan-controls', 'Libraries'],
   ['/add_game_manual', 'Identify game'],
   ['/game_edit/123e4567-e89b-12d3-a456-426614174000', 'Edit game entry'],
   ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
@@ -76,9 +77,10 @@ const CASES = [
   ['/admin/library/edit/123e4567-e89b-12d3-a456-426614174000', 'Edit library'],
   ['/libraries/legacy', 'Libraries & scans'],
   ['/admin/library/tools', 'Libraries & scans'],
-  ['/scan_management?active_tab=auto', 'Scan management'],
-  ['/scan_management?active_tab=manual', 'Scan management'],
-  ['/scan_manual_folder', 'Scan management'],
+  ['/scan_management?active_tab=auto', 'Libraries'],
+  ['/scan_management?active_tab=tools', 'Libraries'],
+  ['/scan_management?active_tab=manual', 'Manual identify'],
+  ['/scan_manual_folder', 'Manual identify'],
   ['/scan_management?active_tab=unmatched', 'Unmatched folders'],
   ['/scan_management?active_tab=scan_filters', 'Game scanning filters'],
   ['/scan_management?active_tab=file_extensions', 'File Extensions'],
@@ -95,35 +97,24 @@ describe('AdminRoutes path -> page', () => {
     expect(screen.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
   })
 
-  test('automatic scan workspace includes manual identification and excludes scan history', () => {
-    mountAt('/scan_management?active_tab=auto')
-    expect(screen.getByRole('heading', { name: 'Scan management', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Automatic scan', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Manual identify', level: 2 })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Scan jobs' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Recent scan jobs' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Start scan' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'List games to identify' })).toBeInTheDocument()
-    expect(screen.queryByText('Dupe glance')).toBeNull()
+  test('the old Scanning page opens the scan drawer on the Libraries table', () => {
+    render(
+      <MemoryRouter initialEntries={['/scan_management?active_tab=auto&library_uuid=lib-1']}>
+        <AdminRoutes />
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/libraries?scan=lib-1')
   })
 
-  test('manual identify deep link scrolls within the unified scan workspace', () => {
+  test('manual identify is its own Review view without the scan options', () => {
     mountAt('/scan_management?active_tab=manual')
-    expect(screen.getByRole('heading', { name: 'Scan management', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Manual identify', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Manual identify', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Automatic scan', level: 2 })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Scan jobs' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'List games to identify' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Start scan' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Repeat schedule')).toBeInTheDocument()
-  })
-
-  test('legacy manual scan URL opens the unified scan workspace at manual identify', () => {
-    mountAt('/scan_manual_folder')
-    expect(screen.getByRole('heading', { name: 'Scan management', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Manual identify', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Automatic scan', level: 2 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Start scan' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Automatic scan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start scan' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Repeat schedule')).not.toBeInTheDocument()
   })
 
   test('legacy scan jobs deep link opens the dedicated full-history page', async () => {

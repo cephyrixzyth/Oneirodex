@@ -179,12 +179,9 @@ test('renders admin brand and primary nav', () => {
     expect(screen.getByRole('link', { name: title })).toBeInTheDocument()
   }
 
-  // Libraries & scans is a hub of sibling pages again.
-  const librariesToggle = screen.getByRole('button', { name: 'Libraries & scans' })
-  expect(librariesToggle).toHaveClass('od-rail__group-toggle')
-  fireEvent.click(librariesToggle)
+  // Libraries is one landing row; its tabs live in the top bar.
   expect(nav.querySelector('a[href="/libraries"]')).toHaveTextContent('Libraries')
-  expect(nav.querySelector('a[href="/scan_management?active_tab=auto"]')).toHaveTextContent('Scan')
+  expect(nav.querySelector('a[href="/scan_management?active_tab=auto"]')).toBeNull()
   expect(nav.querySelector('a[href="/scan_management?active_tab=manual"]')).toBeNull()
 })
 

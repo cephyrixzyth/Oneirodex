@@ -17,10 +17,17 @@ type Root = {
 type GameHit = { uuid: string; name: string; full_disk_path?: string | null }
 export type Schedule = '' | '8_hours' | '24_hours' | '48_hours' | 'interval' | 'cron'
 
-export function useScanControls() {
+export function useScanControls({
+  libraryUuid: fixedLibraryUuid = '',
+  onStarted,
+}: {
+  /** Preselect this library instead of the `library_uuid` query parameter. */
+  libraryUuid?: string
+  onStarted?: () => void
+} = {}) {
   const { search } = useLocation()
   const query = new URLSearchParams(search)
-  const preferredLibraryUuid = query.get('library_uuid') || ''
+  const preferredLibraryUuid = fixedLibraryUuid || query.get('library_uuid') || ''
   const [libraries, setLibraries] = useState<Library[]>([])
   const [roots, setRoots] = useState<Root[]>([])
   const [libraryUuid, setLibraryUuid] = useState('')
@@ -65,7 +72,7 @@ export function useScanControls() {
     startScan,
     onConflictChoose,
     onConflictClose,
-  } = useLibraryScan({ persistentErrors: true })
+  } = useLibraryScan({ persistentErrors: true, onStarted })
 
   useEffect(() => {
     let cancelled = false

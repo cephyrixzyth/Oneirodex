@@ -404,3 +404,95 @@
   justify-content: flex-end;
   gap: 0.45rem;
 }
+
+/* ---- Library page (one page for libraries and scans) ---- */
+.od-libraries-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--od-space-2, 0.5rem);
+  margin-block-end: var(--od-space-3, 0.75rem);
+}
+
+.od-libraries-running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-3, 0.75rem);
+  padding: 0.6rem 0.9rem;
+  margin-block-end: var(--od-space-3, 0.75rem);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg);
+  background: var(--od-surface);
+}
+
+.od-libraries-running .od-cbtn {
+  margin-inline-start: auto;
+}
+
+.od-libraries-muted {
+  color: var(--od-text-muted);
+}
+
+.od-libraries-review {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--od-warning) 45%, transparent);
+  border-radius: var(--od-radius-pill);
+  color: var(--od-warning);
+  font-size: var(--od-font-xs);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.od-libraries-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.od-libraries-status::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: var(--od-radius-circle);
+  background: var(--od-text-muted);
+}
+
+.od-libraries-status--ok::before {
+  background: var(--od-accent);
+}
+
+.od-libraries-status--run::before {
+  background: var(--od-info);
+}
+
+.od-libraries-status--warn::before {
+  background: var(--od-warning);
+}
+
+.od-libraries-status--err::before {
+  background: var(--od-danger);
+}
+
+.od-libraries-actions__more {
+  min-width: 2.2rem;
+  justify-content: center;
+}
+
+.od-libraries-add,
+.od-libraries-tool {
+  position: relative;
+  margin-block-end: var(--od-space-3, 0.75rem);
+}
+
+.od-libraries-add__close {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--od-space-2, 0.5rem);
+}

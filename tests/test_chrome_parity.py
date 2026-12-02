@@ -104,9 +104,10 @@ def test_library_and_scan_destinations_are_separate_react_routes():
         assert path in routes
     assert 'function ScanManagementRoute()' in routes
     assert "if (tab === 'jobs') return <ScansPage />" in routes
-    assert "if (['auto', 'manual'].includes(tab)) return <ScanControlsPage />" in routes
-    assert "if (tab === 'tools' || tab === 'libraries') return <NativeLibrariesPage />" in routes
-    assert 'return <ScanControlsPage />' in routes
+    # Manual identify keeps its own page; a plain scan opens the drawer on Libraries.
+    assert "if (tab === 'manual' || hash === '#manual-identify') return <ScanControlsPage />" in routes
+    assert "if (tab === 'tools' || tab === 'libraries') return <Navigate replace to=\"/libraries\" />" in routes
+    assert 'return <ScanDrawerRedirect />' in routes
 
 
 def test_manual_scan_and_jobs_render_as_single_page_sections():
@@ -125,13 +126,15 @@ def test_manual_scan_and_jobs_render_as_single_page_sections():
 def test_library_tools_and_refresh_all_are_owned_by_react_components():
     panel = _read(LIBRARIES_PANEL)
     page = _read(NATIVE_LIBRARIES)
-    for workflow in ('Add many libraries', 'Import CSV/JSON'):
+    toolbar = _read(ROOT / 'frontend' / 'admin-app' / 'src' / 'components' / 'libraries' / 'LibrariesToolbar.tsx')
+    for workflow in ('Add many — scan a folder for libraries', 'Add many — import CSV / JSON'):
         assert workflow in panel
+    assert 'Add many libraries' in toolbar
     for workflow in ('Rename one game', 'Tidy folder names'):
         assert workflow in _read(ROOT / 'frontend' / 'admin-app' / 'src' / 'components' / ('RenameGamePanel.tsx' if workflow == 'Rename one game' else 'LibraryDoctorPanel.tsx'))
     assert '<LibrariesPanel' in page
     assert 'managementActions={' in page
-    assert 'Refresh all libraries' in page
+    assert "'Scan all'" in page
     assert 'useLibraryRefreshAll' in page
 
 
@@ -180,10 +183,10 @@ def test_scan_management_legacy_urls_dispatch_to_react_pages():
     routes = _read(ADMIN_ROUTES)
     assert "const tab = new URLSearchParams(search).get('active_tab') || 'auto'" in routes
     assert "if (tab === 'jobs') return <ScansPage />" in routes
-    assert "if (['auto', 'manual'].includes(tab)) return <ScanControlsPage />" in routes
+    assert "if (tab === 'manual' || hash === '#manual-identify') return <ScanControlsPage />" in routes
     for tab in ('tools', 'libraries', 'unmatched', 'scan_filters', 'file_extensions', 'image_queue'):
         assert f"tab === '{tab}'" in routes
-    assert 'return <ScanControlsPage />' in routes
+    assert 'return <ScanDrawerRedirect />' in routes
 
 
 def test_context_bar_declares_view_and_action_regions():

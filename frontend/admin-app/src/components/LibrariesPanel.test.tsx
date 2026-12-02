@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { getJson, postJsonResult } from '../api/adminApi'
 import { LibrariesPanel } from './LibrariesPanel'
 
@@ -84,6 +85,19 @@ beforeEach(() => {
   }
 })
 
+/** Open a row's ⋯ menu and pick an item. */
+function rowAction(libraryName: string, item: string) {
+  const row = screen.getByText(libraryName).closest('tr')
+  expect(row).toBeTruthy()
+  fireEvent.click(within(row!).getByRole('button', { name: `More actions for ${libraryName}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: item }))
+}
+
+function addLibrary(item: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Add library' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: item }))
+}
+
 test('hides selected copy until a row is checked', async () => {
   render(<LibrariesPanel />)
   await screen.findByText('_pc')
@@ -136,56 +150,110 @@ test('keeps the native library error visible and retries the roster request', as
   expect(callsAfterRetry).toBeGreaterThan(callsBeforeRetry)
 })
 
-test('the real Jinja libraries panel exposes the add-and-first-scan form', async () => {
+test('Add library ▾ opens the add-and-first-scan form above the table', async () => {
   render(<LibrariesPanel />)
-  expect(await screen.findByRole('heading', { name: 'Add one library' })).toBeInTheDocument()
+  await screen.findByText('_pc')
+  expect(screen.queryByRole('heading', { name: 'Add one library' })).toBeNull()
+  addLibrary('Add one library')
+  const heading = await screen.findByRole('heading', { name: 'Add one library' })
   expect(
     await screen.findByRole('option', { name: 'Nintendo Entertainment System (NES)' }),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Create library' })).toBeDisabled()
+  const table = screen.getByText('_pc').closest('table')!
+  expect(heading.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('heading', { name: 'Add one library' })).toBeNull()
 })
 
-test('keeps the create form before management actions, roster, and bulk tools', async () => {
-  render(
-    <LibrariesPanel managementActions={<button type="button">Refresh all libraries</button>} />,
-  )
-  const createHeading = await screen.findByRole('heading', { name: 'Add one library' })
-  const managementAction = screen.getByRole('button', { name: 'Refresh all libraries' })
+test('puts management actions in the toolbar before the roster, with no add forms open', async () => {
+  render(<LibrariesPanel managementActions={<button type="button">Scan all</button>} />)
   const libraryName = await screen.findByText('_pc')
+  const managementAction = screen.getByRole('button', { name: 'Scan all' })
   const libraryTable = libraryName.closest('table')
-  const bulkHeading = screen.getByRole('heading', { name: 'Add many libraries' })
-
   expect(libraryTable).not.toBeNull()
-  expect(
-    createHeading.compareDocumentPosition(managementAction) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
   expect(
     managementAction.compareDocumentPosition(libraryTable!) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
-  expect(
-    libraryTable!.compareDocumentPosition(bulkHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Add many libraries' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Add one library' })).toBeNull()
 })
 
 test('native libraries expose folder proposal and CSV/JSON import with previews before confirmation', async () => {
   render(<LibrariesPanel />)
   await screen.findByText('_pc')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Propose from folder' }))
+  addLibrary('Add many — scan a folder for libraries')
   expect(await screen.findByRole('heading', { name: 'Propose leaf libraries' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Propose' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: /Confirm create/ })).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Import CSV/JSON' }))
+  addLibrary('Add many — import CSV / JSON')
   expect(
     await screen.findByRole('heading', { name: 'Import leaf libraries (CSV / JSON)' }),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: /Confirm create/ })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Import CSV/JSON' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
+  expect(screen.queryByRole('heading', { name: 'Propose leaf libraries' })).toBeNull()
+})
+
+test('rows show review count, last scan and one status', async () => {
+  const recent = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+  vi.mocked(getJson).mockResolvedValue([
+    {
+      ...ROWS[0],
+      last_scan: { status: 'Completed', at: recent, next_run: null, total: 4, done: 4, error: '' },
+    },
+    {
+      ...ROWS[1],
+      last_scan: {
+        status: 'Failed',
+        at: recent,
+        next_run: null,
+        total: 4,
+        done: 1,
+        error: 'Path not found',
+      },
+    },
+    {
+      ...ROWS[2],
+      last_scan: { status: 'Running', at: recent, next_run: null, total: 10, done: 4, error: '' },
+    },
+  ])
+  render(<LibrariesPanel />)
+  await screen.findByText('_pc')
+  const pc = screen.getByText('_pc').closest('tr')!
+  expect(within(pc).getByText('12 to review')).toBeInTheDocument()
+  expect(within(pc).getByText('2h ago')).toBeInTheDocument()
+  expect(within(pc).getByRole('link', { name: '12' })).toHaveAttribute(
+    'href',
+    '/scan_management?active_tab=unmatched&library_uuid=a',
   )
+  const nes = screen.getByText('NES').closest('tr')!
+  expect(within(nes).getByText('Last scan failed')).toHaveAttribute('title', 'Path not found')
+  const snes = screen.getByText('SNES').closest('tr')!
+  expect(within(snes).getByText('Scanning 40%')).toBeInTheDocument()
+  // One scan running: the banner names it and links to Activity.
+  expect(screen.getByText('Scanning 40%: SNES')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'View in Activity' })).toHaveAttribute(
+    'href',
+    '/scan_management?active_tab=jobs',
+  )
+})
+
+test('row Scan opens the scan drawer for that library', async () => {
+  render(
+    <MemoryRouter>
+      <LibrariesPanel />
+    </MemoryRouter>,
+  )
+  await screen.findByText('_pc')
+  const row = screen.getByText('_pc').closest('tr')!
+  fireEvent.click(within(row).getByRole('button', { name: 'Scan _pc' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Scan _pc' })
+  expect(within(dialog).queryByLabelText('Library')).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close scan options' }))
+  expect(screen.queryByRole('dialog', { name: 'Scan _pc' })).toBeNull()
 })
 
 test('libraries count lives in the topbar trail and opens a platform filter menu', async () => {
@@ -270,8 +338,7 @@ test('group column is omitted when nothing is grouped', async () => {
 test('row Group opens a dialog and posts group_name', async () => {
   render(<LibrariesPanel />)
   await screen.findByText('_pc')
-  const row = screen.getByRole('row', { name: /_pc/i })
-  fireEvent.click(within(row).getByRole('button', { name: 'Group _pc library' }))
+  rowAction('_pc', 'Group')
   fireEvent.change(screen.getByPlaceholderText('e.g. Arcade cabinets'), {
     target: { value: 'PC' },
   })
@@ -311,9 +378,7 @@ test('row Edit opens the shared React modal and applies selected fields through 
   })
   render(<LibrariesPanel />)
   await screen.findByText('_pc')
-  const row = screen.getByText('_pc').closest('tr')
-  expect(row).toBeTruthy()
-  fireEvent.click(within(row!).getByRole('button', { name: 'Edit _pc library' }))
+  rowAction('_pc', 'Edit')
   const dialog = await screen.findByRole('dialog', { name: 'Edit library' })
   expect(dialog).toBeInTheDocument()
   fireEvent.change(within(dialog).getByLabelText('Scan depth'), { target: { value: '2' } })
@@ -334,9 +399,7 @@ test('row Edit opens the shared React modal and applies selected fields through 
 test('row Delete requires the exact library name and posts through the React confirmation dialog', async () => {
   render(<LibrariesPanel />)
   await screen.findByText('_pc')
-  const row = screen.getByText('_pc').closest('tr')
-  expect(row).toBeTruthy()
-  fireEvent.click(within(row!).getByRole('button', { name: 'Delete _pc library' }))
+  rowAction('_pc', 'Delete')
   const dialog = await screen.findByRole('dialog', { name: 'Delete library' })
   expect(
     within(dialog).getByText(

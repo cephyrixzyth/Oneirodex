@@ -198,7 +198,7 @@ test('rail lists every admin section', () => {
   renderRail()
 
   // Landing-only sections are destination links; hub sections fold open
-  // (member LHN). Settings / Integrations stay landing-only; Libraries is a hub.
+  // (member LHN). Settings / Integrations unfold into groups; Libraries is landing-only.
   for (const link of ADMIN_NAV) {
     const mode = (RAIL_SECTION_MODE as Record<string, string>)[link.id] || 'hub'
     if (mode === 'landing') {
@@ -242,45 +242,23 @@ test('rail settings unfolds into four icon sub-sections; children are not in the
   expect(container.querySelector('a[href="/admin/art_studio"]')).toBeNull()
 })
 
-test('rail libraries is a hub of sibling pages', () => {
-  const { container } = renderRail({ at: '/libraries' })
-
-  expect(screen.getByRole('button', { name: 'Libraries & scans' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  expect(container.querySelector('a[href="/libraries"]')).toBeTruthy()
-  expect(container.querySelector('a[href="/scan_management?active_tab=auto"]')).toHaveTextContent(
-    'Scan',
-  )
-  expect(container.querySelector('a[href="/scan_management?active_tab=manual"]')).toBeNull()
-  expect(container.querySelector('a[href="/scan_management?active_tab=tools"]')).toBeTruthy()
-  expect(container.querySelector('a[href="/admin/images"]')).toBeTruthy()
-})
-
-test('rail highlights only the Scan row for auto or manual tabs', () => {
-  const { container } = renderRail({ at: '/scan_management?active_tab=tools' })
-  const active = Array.from(container.querySelectorAll('.od-rail__link--sub.is-active')).map(
-    (el) => el.textContent,
-  )
-  expect(active).toEqual(['Library tools'])
-})
-
-test('rail Scan is active for both auto and manual', () => {
-  const auto = renderRail({ at: '/scan_management?active_tab=auto' })
-  expect(
-    Array.from(auto.container.querySelectorAll('.od-rail__link--sub.is-active')).map(
-      (el) => el.textContent,
-    ),
-  ).toEqual(['Scan'])
-  auto.unmount()
-
-  const manual = renderRail({ at: '/scan_management?active_tab=manual' })
-  expect(
-    Array.from(manual.container.querySelectorAll('.od-rail__link--sub.is-active')).map(
-      (el) => el.textContent,
-    ),
-  ).toEqual(['Scan'])
+test('rail Libraries is one landing row that stays active on every Library tab', () => {
+  for (const at of [
+    '/libraries',
+    '/scan_management?active_tab=jobs',
+    '/scan_management?active_tab=unmatched',
+    '/admin/images',
+    '/admin/edit_filters',
+  ]) {
+    const { container, unmount } = renderRail({ at })
+    const link = container.querySelector('a[href="/libraries"]')
+    expect(link, at).toHaveTextContent('Libraries')
+    expect(link, at).toHaveClass('is-active')
+    // The tabs live in the top bar, never as rail rows.
+    expect(container.querySelector('a[href="/scan_management?active_tab=jobs"]')).toBeNull()
+    expect(container.querySelector('a[href="/admin/images"]')).toBeNull()
+    unmount()
+  }
 })
 
 test('rail integrations is built like settings: icon sub-sections', () => {

@@ -2,6 +2,7 @@ import { Button, PageStatus } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import { AdminPageActions } from '../components/AdminPageActions'
 import { OpenPathModal } from '../components/OpenPathModal'
+import { LibraryProposalsPanel } from '../components/LibraryProposalsPanel'
 import { Page } from '../components/Page'
 import { ScanUnmatchedFilters } from './ScanUnmatchedFilters'
 import './ScanUnmatchedPage.css'
@@ -212,6 +213,7 @@ export function ScanUnmatchedPage() {
         label="Unmatched folder"
         onClose={() => setPathModal('')}
       />
+      <LibraryProposalsPanel />
     </Page>
   )
 }

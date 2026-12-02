@@ -4,10 +4,12 @@ import {
   ADMIN_NAV,
   HUB_LINKS,
   INTEGRATION_SECTIONS,
+  LIBRARY_TABS,
   RAIL_SECTION_MODE,
   SETTINGS_GROUPS,
   railDestinations,
   railSubSections,
+  libraryTabFor,
   resolveNavSection,
 } from './navConfig'
 
@@ -100,7 +102,9 @@ describe('integrations deep links', () => {
 describe('section ownership', () => {
   test.each([
     ['/admin/extensions', 'libraries'],
-    ['/admin/art_studio', 'libraries'],
+    ['/admin/images', 'libraries'],
+    // Art studio has one home: Settings → Presentation.
+    ['/admin/art_studio', 'settings'],
     ['/admin/edit_filters', 'libraries'],
     ['/scan_management', 'libraries'],
     ['/admin/scan-jobs', 'libraries'],
@@ -117,15 +121,16 @@ describe('section ownership', () => {
     expect(resolveNavSection('/admin/integrations#oidc')).toBe('integrations')
   })
 
-  test('library tools hub link points at the scan-management tools page', () => {
+  test('the Library catalogue lists its tabs once and no retired pages', () => {
     const hrefs = HUB_LINKS.libraries.map((item) => item.href)
-    expect(hrefs).toContain('/scan_management?active_tab=tools')
+    expect(hrefs).not.toContain('/scan_management?active_tab=tools')
+    expect(hrefs).not.toContain('/admin/art_studio')
     expect(hrefs).not.toContain('/admin/scan-jobs')
-    expect(railDestinations('libraries').map((item) => item.label)).not.toContain('Scan jobs')
     expect(hrefs.filter((href) => href === '/admin/edit_filters')).toHaveLength(1)
     expect(hrefs).not.toContain('/scan_management?active_tab=scan_filters')
     expect(HUB_LINKS.libraries.map((item) => item.label)).not.toContain('Release filters')
     expect(hrefs).not.toContain('/admin/library_tools')
+    for (const tab of LIBRARY_TABS) expect(hrefs).toContain(tab.href)
   })
 
   test('every resolved section is a real nav id', () => {
@@ -139,11 +144,11 @@ describe('section ownership', () => {
 })
 
 describe('rail destinations vs hub catalogue', () => {
-  test('settings and integrations unfold into sub-sections; libraries is a hub', () => {
-    expect(RAIL_SECTION_MODE.libraries).toBe('hub')
+  test('settings and integrations unfold into sub-sections; Library is one landing row', () => {
+    expect(RAIL_SECTION_MODE.libraries).toBe('landing')
     expect(RAIL_SECTION_MODE.settings).toBe('groups')
     expect(RAIL_SECTION_MODE.integrations).toBe('groups')
-    expect(railDestinations('libraries').length).toBeGreaterThan(0)
+    expect(railDestinations('libraries')).toEqual([])
     expect(railDestinations('settings')).toEqual([])
     expect(railDestinations('integrations')).toEqual([])
     expect(railSubSections('settings')).toHaveLength(4)
@@ -155,7 +160,7 @@ describe('rail destinations vs hub catalogue', () => {
     const hrefs = HUB_LINKS.libraries.map((item) => item.href)
     expect(hrefs).toContain('/libraries')
     expect(hrefs).toContain('/admin/extensions')
-    expect(hrefs).toContain('/scan_management?active_tab=tools')
+    expect(hrefs).toContain('/admin/images')
     expect(hrefs).not.toContain('/admin/scan-jobs')
   })
 
@@ -168,5 +173,25 @@ describe('rail destinations vs hub catalogue', () => {
   test('settings landing points at the hub, not a single module form', () => {
     const settings = ADMIN_NAV.find((item) => item.id === 'settings')
     expect(settings!.path).toBe('/admin/settings')
+  })
+})
+
+describe('Library tabs', () => {
+  test.each([
+    ['/libraries', '', 'libraries', ''],
+    ['/admin/library/edit/abc', '', 'libraries', ''],
+    ['/scan_management', '?active_tab=jobs', 'activity', ''],
+    ['/scan_management', '?active_tab=unmatched', 'review', 'unmatched'],
+    ['/scan_management', '?active_tab=manual', 'review', 'manual'],
+    ['/admin/images', '', 'review', 'images'],
+    ['/admin/edit_filters', '', 'rules', 'filters'],
+    ['/admin/extensions', '', 'rules', 'extensions'],
+  ])('%s%s opens the %s tab', (pathname, search, tab, view) => {
+    expect(libraryTabFor(pathname, search)).toEqual({ tab, view })
+  })
+
+  test('pages outside the Library have no tab', () => {
+    expect(libraryTabFor('/admin/art_studio')).toBeNull()
+    expect(libraryTabFor('/admin/settings')).toBeNull()
   })
 })

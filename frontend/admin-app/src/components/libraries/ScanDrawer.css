@@ -1,0 +1,86 @@
+.od-scan-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(5, 7, 10, 0.55);
+}
+
+.od-scan-drawer__panel {
+  width: min(30rem, 100%);
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1.2rem 1.5rem;
+  background: var(--od-surface);
+  border-left: 1px solid color-mix(in srgb, var(--od-accent) 35%, var(--od-border));
+  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.45);
+  color: var(--od-text);
+  outline: none;
+}
+
+.od-scan-drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.od-scan-drawer__title {
+  margin: 0;
+  font-size: var(--od-font-lg);
+}
+
+.od-scan-drawer__meta {
+  margin: 0.2rem 0 0;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  overflow-wrap: anywhere;
+}
+
+.od-scan-drawer__close {
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: none;
+  border-radius: var(--od-radius-pill);
+  border: 1px solid var(--od-border);
+  background: transparent;
+  color: var(--od-text);
+  font-size: var(--od-font-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The drawer is one column: stack the two-up grids of the full-page form. */
+.od-scan-controls.od-scan-drawer__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.od-scan-drawer__form .od-admin-field,
+.od-scan-drawer__form .od-admin-field select.od-admin-input,
+.od-scan-drawer__form .od-scan-controls__root,
+.od-scan-drawer__form .od-scan-controls__folder {
+  width: 100%;
+}
+
+.od-scan-drawer__form .od-scan-controls__folder-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.od-scan-drawer__form .od-scan-controls__folder-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.od-scan-drawer__manual {
+  font-size: var(--od-font-sm);
+}
