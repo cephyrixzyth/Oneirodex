@@ -752,11 +752,13 @@
     border-width: 3px;
 }
 
+/* A spinner that does not spin reads as a hung page, so it keeps turning
+   under reduced motion (essential motion; see od-loading-motifs.css). The
+   od-tokens.css guard would otherwise clamp it to one 0.01ms pass. */
 @media (prefers-reduced-motion: reduce) {
     .od-spinner {
-        animation: none;
-        border-top-color: color-mix(in srgb, currentColor 55%, transparent);
-        opacity: 0.85;
+        animation-duration: 0.7s !important;
+        animation-iteration-count: infinite !important;
     }
 }
 

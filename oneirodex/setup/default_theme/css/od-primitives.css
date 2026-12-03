@@ -632,9 +632,12 @@
   color: var(--od-text);
 }
 
+/* Keeps turning under reduced motion: a still spinner reads as a hung page
+   (essential motion; see od-loading-motifs.css). */
 @media (prefers-reduced-motion: reduce) {
   .od-page-status__spinner {
-    animation: none;
+    animation-duration: 0.8s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
