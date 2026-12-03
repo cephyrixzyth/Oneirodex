@@ -125,7 +125,11 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # longer freeze, and out-rank the od-tokens.css global guard. A volume still
 # carrying the old copies shows a still loader on any OS with animations off,
 # so Reset Themes is required.
-GENERATOR_VERSION = 48
+# 49 = theme completeness pass: tile badges (NEW, update, missing, owned...)
+# and the legacy freshness / metadata badges take their fills from the theme
+# tokens instead of fixed blues and greys, and base.css drops its last fixed
+# navy body wash and dropdown fill. Reset Themes so volumes pick them up.
+GENERATOR_VERSION = 49
 
 # Hand-drawn per-theme art, written by scripts/generate_theme_art.py. A preset
 # takes its own folder's files over the recoloured defaults.
