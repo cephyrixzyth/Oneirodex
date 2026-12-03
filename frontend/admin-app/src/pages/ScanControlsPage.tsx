@@ -152,8 +152,8 @@ export function ScanControlsPage() {
               <p className="od-admin-hint">
                 Manual identification needs write access to the selected game folders when local
                 metadata files are enabled. Grant Oneirodex write access or turn off “Write metadata
-                file on manual ID” in Server Settings.{' '}
-                <AdminLink to="/admin/new_server_settings">Open Server Settings</AdminLink>
+                file on manual ID” in{' '}
+                <AdminLink to="/admin/scan_match">Libraries › Rules</AdminLink>.
               </p>
             ) : null}
           </>

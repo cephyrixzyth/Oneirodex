@@ -49,21 +49,29 @@ const state = {
   last_error: null,
 }
 
-test('seven independent preferences save without process toggles or solver calls', async () => {
-  vi.mocked(getJson).mockResolvedValue(state)
+test('Modules shows only the malware switch and saves over fresh values', async () => {
+  let featureReads = 0
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (url === '/api/admin/features/settings' && featureReads++ >= 2)
+      // Attract mode was switched on its own page since this page loaded.
+      return { ...state, preferences: { ...preferences, attract_mode_enabled: true } }
+    return state
+  })
   vi.mocked(putJson).mockResolvedValue({
-    preferences: { ...preferences, enable_game_updates: false },
+    preferences: { ...preferences, attract_mode_enabled: true, enable_malware_scan: false },
   })
   render(<FeaturesPage />)
-  const checkbox = await screen.findByLabelText('Game updates folders')
-  expect(screen.getAllByRole('checkbox')).toHaveLength(9)
+  const checkbox = await screen.findByLabelText('Malware scanner preference')
+  for (const moved of ['Game updates folders', 'Attract mode', 'Arr module preference'])
+    expect(screen.queryByLabelText(moved)).toBeNull()
   expect(screen.getByRole('region', { name: 'Process feature settings table' })).toBeInTheDocument()
   fireEvent.click(checkbox)
   fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }))
-  expect(await screen.findByText('Feature preferences saved.')).toBeInTheDocument()
+  expect(await screen.findByText('Module preferences saved.')).toBeInTheDocument()
   expect(putJson).toHaveBeenCalledWith('/api/admin/features/settings', {
     ...preferences,
-    enable_game_updates: false,
+    attract_mode_enabled: true,
+    enable_malware_scan: false,
   })
   expect(postJson).not.toHaveBeenCalled()
 })
@@ -123,18 +131,22 @@ test('dirty solver cannot test; save never probes and test requires explicit act
   expect(postJson).toHaveBeenCalledWith('/api/admin/features/challenge/test')
 })
 
-test('load failure retries; failed save retains draft and blocked controls recover', async () => {
-  let featureLoad = 0
+test('load failure retries; failed save retains draft and controls recover', async () => {
+  let fail = true
   vi.mocked(getJson).mockImplementation((url) => {
-    if (url === '/api/admin/features/settings' && featureLoad++ === 0)
+    if (url === '/api/admin/features/settings' && fail)
       return Promise.reject(new Error('Settings unavailable'))
     return Promise.resolve(state)
   })
   vi.mocked(putJson).mockRejectedValue(new Error('Save unavailable'))
   render(<FeaturesPage />)
-  expect(await screen.findByRole('alert')).toHaveTextContent('Settings unavailable')
+  await waitFor(() =>
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Settings unavailable'),
+  )
+  fail = false
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading settings' }))
-  const checkbox = await screen.findByLabelText('Game updates folders')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading Module preferences' }))
+  const checkbox = await screen.findByLabelText('Malware scanner preference')
   fireEvent.click(checkbox)
   fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Save unavailable')
@@ -142,7 +154,7 @@ test('load failure retries; failed save retains draft and blocked controls recov
   expect(screen.getByRole('button', { name: 'Save preferences' })).toBeEnabled()
 })
 
-test('pending mutation blocks other saves/tests and repeated submit', async () => {
+test('a pending preference save ignores a repeated submit', async () => {
   vi.mocked(getJson).mockResolvedValue(state)
   let finish!: (value: any) => void
   vi.mocked(putJson).mockReturnValue(
@@ -151,12 +163,13 @@ test('pending mutation blocks other saves/tests and repeated submit', async () =
     }),
   )
   render(<FeaturesPage />)
-  const button = await screen.findByRole('button', { name: 'Save preferences' })
+  fireEvent.click(await screen.findByLabelText('Malware scanner preference'))
+  const button = screen.getByRole('button', { name: 'Save preferences' })
   fireEvent.click(button)
   fireEvent.click(button)
+  await waitFor(() => expect(putJson).toHaveBeenCalledTimes(1))
+  expect(screen.getByLabelText('Malware scanner preference')).toBeDisabled()
+  finish({ preferences: { ...preferences, enable_malware_scan: false } })
+  await waitFor(() => expect(screen.getByLabelText('Malware scanner preference')).toBeEnabled())
   expect(putJson).toHaveBeenCalledTimes(1)
-  expect(screen.getByRole('button', { name: 'Save solver settings' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Test solver' })).toBeDisabled()
-  finish({ preferences })
-  await waitFor(() => expect(button).toBeEnabled())
 })

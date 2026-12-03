@@ -1,5 +1,4 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { DashboardPage } from '../pages/DashboardPage'
 import { ImagesPage } from '../pages/ImagesPage'
 import { IntegrationsPage } from '../pages/IntegrationsPage'
 import { LibrariesPage } from '../pages/LibrariesPage'
@@ -81,8 +80,8 @@ function UnmatchedCompatibilityRoute() {
 export function AdminRoutes() {
   return (
     <Routes>
-      <Route path="/admin" element={<DashboardPage />} />
-      <Route path="/admin/dashboard" element={<DashboardPage />} />
+      <Route path="/admin" element={<OpsPage />} />
+      <Route path="/admin/dashboard" element={<OpsPage />} />
 
       <Route path="/admin/support" element={<SupportInboxPage />} />
       <Route path="/admin/help" element={<AdminHelpPage />} />

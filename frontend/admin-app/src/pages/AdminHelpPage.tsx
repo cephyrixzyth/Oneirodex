@@ -23,14 +23,14 @@ const ADMIN_HELP_LINKS = [
     href: '/admin/themes',
   },
   {
-    title: 'Integrations',
-    description: 'Configure metadata providers, email, identity and connected services.',
-    href: '/admin/integrations',
+    title: 'Connections',
+    description: 'Configure metadata providers, stores, downloads, email and single sign-on.',
+    href: '/admin/igdb_settings',
   },
   {
     title: 'Operations and troubleshooting',
     description: 'Inspect logs, service health and common recovery steps.',
-    href: '/admin/ops',
+    href: '/admin/dashboard#full-log',
   },
 ]
 

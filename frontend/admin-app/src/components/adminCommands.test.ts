@@ -73,7 +73,7 @@ describe('filterAdminCommands', () => {
 
   it.each([
     ['themes', /theme/i],
-    ['logs', /ops|log/i],
+    ['logs', /health/i],
     ['invites', /invite/i],
     ['moonlight', /remote play/i],
     ['prowlarr', /arr|acquire/i],

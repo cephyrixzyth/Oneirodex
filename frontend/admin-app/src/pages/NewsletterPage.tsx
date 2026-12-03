@@ -209,12 +209,7 @@ export function NewsletterPage() {
           {!data.can_send ? (
             <PageStatus announcement="status" className={'od-admin-panel'}>
               <strong>Newsletter sending is not ready.</strong>
-              {!data.newsletter_enabled ? (
-                <p>
-                  Enable newsletters in{' '}
-                  <AdminLink to="/admin/new_server_settings">Server settings</AdminLink>.
-                </p>
-              ) : null}
+              {!data.newsletter_enabled ? <p>Turn on “Enable newsletter feature” above.</p> : null}
               {!data.smtp_ready ? (
                 <p>
                   Configure an enabled server and sender in{' '}

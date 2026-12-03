@@ -3007,72 +3007,6 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   letter-spacing: -0.035em;
   line-height: 1.08;
 }
-.od-directory {
-  margin: 0 0 1.25rem;
-  padding: clamp(0.875rem, 2vw, 1.75rem);
-  border-radius: var(--od-radius, 0.75rem);
-  border: 1px solid var(--od-border);
-  background: var(--od-surface);
-}
-.od-directory__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  justify-content: space-between;
-  margin-block-end: 1rem;
-}
-.od-directory__header h2 {
-  margin: 0;
-}
-.od-directory__header input {
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  inline-size: min(100%, 22rem);
-  min-block-size: 44px;
-}
-.od-directory__sections,
-.od-directory__links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.od-directory li {
-  min-inline-size: 0;
-}
-.od-directory li a {
-  display: flex;
-  min-block-size: 48px;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--od-border);
-  border-radius: var(--od-radius-lg, 10px);
-  color: var(--od-text);
-  background: var(--od-bg);
-  text-decoration: none;
-}
-.od-directory li a:hover,
-.od-directory li a:focus-visible {
-  border-color: var(--od-accent);
-}
-.od-directory li svg {
-  width: 1.3rem;
-  height: 1.3rem;
-  flex: none;
-  color: var(--od-accent);
-}
-.od-directory__links li a {
-  flex-direction: column;
-  align-items: start;
-  gap: 0.1rem;
-}
-.od-directory__links small {
-  color: var(--od-text-muted);
-}
 .od-art-studio-head {
   position: relative;
   overflow: hidden;
@@ -3139,29 +3073,6 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 .od-admin-main .od-table tbody tr:focus-within {
   background: var(--od-bg);
 }
-.od-directory__group {
-  margin-block-start: 0.4rem;
-  padding-inline-start: 0.4rem;
-}
-.od-directory__group summary {
-  cursor: pointer;
-  padding: 0.4rem;
-  color: var(--od-text);
-}
-.od-directory__group :is(ul, li) {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.od-directory .od-directory__group a {
-  background: transparent;
-  border: 0;
-  min-block-size: 2.5rem;
-  block-size: auto;
-  padding: 0.4rem 0.75rem;
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-}
 @media (max-width: 42rem) {
   .od-admin-main {
     padding-inline: clamp(0.5rem, 2.4vw, 1rem);
@@ -3171,7 +3082,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   }
 }
 @media (pointer: coarse) {
-  .od-admin-main :is(.od-btn, .od-cbtn, summary, .od-directory__group a) {
+  .od-admin-main :is(.od-btn, .od-cbtn, summary) {
     min-block-size: 44px;
   }
 }
@@ -3339,4 +3250,19 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 /* Counts on the Libraries rail rows (folders to review, scans running). */
 .od-rail__link .od-rail__badge {
   margin-inline-start: auto;
+}
+
+/* Server-wide switches shown on the page that owns them (ServerSettingsPanel). */
+.od-server-settings-panel .od-admin-fieldset {
+  min-width: 0;
+  margin: 0 0 var(--od-space-3);
+  padding: 0;
+  border: 0;
+}
+.od-server-settings-panel .od-admin-fieldset legend {
+  padding: 0;
+  margin-block-end: var(--od-space-2);
+  color: var(--od-text);
+  font-size: var(--od-font-lg);
+  font-weight: 700;
 }

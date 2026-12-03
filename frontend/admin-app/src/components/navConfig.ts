@@ -50,8 +50,12 @@ export interface HubLink {
 
 export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
   dashboard: [
-    { href: '/admin/dashboard', label: 'Health', icon: 'dashboard', match: ['/admin'] },
-    { href: '/admin/ops', label: 'Ops', icon: 'activity', match: ['/admin/ops/*'] },
+    {
+      href: '/admin/dashboard',
+      label: 'Health',
+      icon: 'dashboard',
+      match: ['/admin', '/admin/ops', '/admin/ops/*'],
+    },
     { href: '/admin/statistics', label: 'Stats', icon: 'chart' },
     { href: '/admin/help', label: 'Help', icon: 'help' },
   ],

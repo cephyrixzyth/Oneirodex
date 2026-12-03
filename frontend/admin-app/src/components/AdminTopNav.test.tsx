@@ -211,7 +211,7 @@ test('rail opens only the section you are in, and marks the page', () => {
     'aria-expanded',
     'false',
   )
-  expect(screen.getByRole('link', { name: 'Ops' })).toHaveClass('is-active')
+  expect(screen.getByRole('link', { name: 'Health' })).toHaveClass('is-active')
   for (const page of HUB_LINKS.dashboard) {
     expect(container.querySelector(`a[href="${page.href}"]`)).toBeTruthy()
   }

@@ -225,7 +225,7 @@ test('Ops status stays neutral until its first summary loads', async () => {
 
   render(<OpsPage />)
 
-  expect(document.title).toBe('Ops · Oneirodex Admin')
+  expect(document.title).toBe('Health · Oneirodex Admin')
   const status = screen.getByLabelText('System status')
   expect(status).toHaveTextContent('Checking health…')
   expect(status).toHaveAttribute('aria-busy', 'true')

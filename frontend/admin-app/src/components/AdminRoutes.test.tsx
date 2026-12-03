@@ -44,14 +44,14 @@ function LocationProbe() {
 }
 
 const CASES = [
-  ['/admin', 'Dashboard'],
-  ['/admin/dashboard', 'Dashboard'],
+  ['/admin', 'Health'],
+  ['/admin/dashboard', 'Health'],
   ['/admin/support', 'Support inbox'],
   ['/admin/help', 'Admin help'],
   ['/admin/invites', 'Access'],
   ['/admin/whitelist', 'Access'],
   ['/admin/manage_invites', 'Access'],
-  ['/admin/settings', 'Server settings'],
+  ['/admin/settings', 'Server'],
   ['/admin/storage', 'Downloads'],
   ['/admin/smtp_settings', 'Mail & SSO'],
   ['/admin/integrations/oidc', 'Mail & SSO'],
@@ -76,8 +76,8 @@ const CASES = [
   ['/admin/art_studio', 'Look'],
   ['/admin/images', 'Art & images'],
   ['/admin/extensions', 'Rules'],
-  ['/admin/ops', 'Ops'],
-  ['/admin/ops/history', 'Ops'],
+  ['/admin/ops', 'Health'],
+  ['/admin/ops/history', 'Health'],
   // libraries family — preserve the legacy direct-add entry point
   ['/libraries', 'Libraries'],
   ['/admin/library/add', 'Create library'],
