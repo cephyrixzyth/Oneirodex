@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Admin regrouped into seven sections.** The rail now lists Dashboard, Libraries, Members, Experience, Play, Connections and System. Each folds out its pages like Users always did, and the whole rail still collapses to icons. The top bar shows only the page title and its actions, and no page has tabs inside it any more.
+- **Related pages are combined.** Pages that belonged together now stack as titled panels on one page: Rules (scan filters, file extensions, scan/match policy, ROM reference sets), Access (invites, quotas, whitelist), Community, Look (themes and Art studio), Messages (announcements and newsletter), Metadata, Downloads (Arr, quality profiles, storage), Mail & SSO, and Plugins & AI. Every old URL still works and scrolls to its panel.
+- **RetroAchievements has its own page** under Play › Achievements, joining the credentials and ROM matching that used to be split across Emulators and Integrations. The Integrations hub is retired; its links open the page that now owns each provider.
+
 ## [1.6.1] — 2026-12-03
 
 ### Changed

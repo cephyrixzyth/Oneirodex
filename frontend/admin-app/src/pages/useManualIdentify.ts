@@ -1,5 +1,5 @@
 import { confirmAction } from '@oneirodex/ui'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getJson, postJson, putJson } from '../api/adminApi'
 import { Candidate, Options, providerName } from './manualIdentifyTypes'
@@ -96,7 +96,6 @@ export function useManualIdentify() {
   const [linkBusy, setLinkBusy] = useState(false)
   const [linkError, setLinkError] = useState('')
   const [linkSearched, setLinkSearched] = useState(false)
-  const [activeTab, setActiveTab] = useState('about')
   const [customIdMode, setCustomIdMode] = useState(false)
   const nameInputRef = useRef<HTMLInputElement>(null)
 
@@ -339,24 +338,6 @@ export function useManualIdentify() {
     Number(form.igdb_id) > 0 &&
     String(form.full_disk_path).trim().length > 0 &&
     String(form.name).trim().length > 0
-  const tabs = [
-    ['about', 'About'],
-    ['release', 'Release'],
-    ['links', 'Links & media'],
-    ['taxonomy', 'Taxonomy'],
-  ] as const
-  function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const index = tabs.findIndex(([id]) => id === activeTab)
-    let next = -1
-    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
-    if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
-    if (event.key === 'Home') next = 0
-    if (event.key === 'End') next = tabs.length - 1
-    if (next < 0) return
-    event.preventDefault()
-    setActiveTab(tabs[next][0])
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
-  }
   async function loadIgdbId() {
     const id = Number(form.igdb_id)
     if (!Number.isInteger(id) || id < 1 || searchBusy || customIdMode) return
@@ -461,8 +442,6 @@ export function useManualIdentify() {
     setLinkError,
     linkSearched,
     setLinkSearched,
-    activeTab,
-    setActiveTab,
     customIdMode,
     nameInputRef,
     setField,
@@ -474,8 +453,6 @@ export function useManualIdentify() {
     fromUnmatched,
     hasScanContext,
     identifyFieldsValid,
-    tabs,
-    onTabKeyDown,
     loadIgdbId,
     addNonCatalogGame,
     searchExistingGames,

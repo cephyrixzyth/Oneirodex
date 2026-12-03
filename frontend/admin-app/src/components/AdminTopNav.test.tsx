@@ -4,9 +4,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { AdminSideRail } from './AdminSideRail'
 import { AdminTopNav } from './AdminTopNav'
-import { ADMIN_NAV, HUB_LINKS, RAIL_SECTION_MODE } from './navConfig'
+import { ADMIN_NAV, HUB_LINKS } from './navConfig'
 
-const COLLAPSED_SECTIONS_KEY = 'od.admin.rail.collapsedSections'
+const COLLAPSED_SECTIONS_KEY = 'od.admin.rail.collapsedSections.v2'
 
 function resetCollapsedSections() {
   try {
@@ -194,92 +194,62 @@ test('top bar exposes the rail toggle and wires it up', async () => {
   expect(onToggleRail).toHaveBeenCalledTimes(1)
 })
 
-test('rail lists every admin section', () => {
+test('every rail section folds like Users: a caret heading over its pages', () => {
   renderRail()
-
-  // Landing-only sections are destination links; hub sections fold open
-  // (member LHN). Settings / Integrations unfold into groups; Libraries is landing-only.
-  for (const link of ADMIN_NAV) {
-    const mode = (RAIL_SECTION_MODE as Record<string, string>)[link.id] || 'hub'
-    if (mode === 'landing') {
-      expect(screen.getByRole('link', { name: link.label })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: link.label })).toBeNull()
-    } else {
-      expect(screen.getByRole('button', { name: link.label })).toBeInTheDocument()
-    }
+  for (const section of ADMIN_NAV) {
+    const heading = screen.getByRole('button', { name: section.label })
+    expect(heading).toHaveClass('od-rail__group-toggle')
+    expect(heading.querySelector('.od-rail__icon')).toBeNull()
   }
 })
 
-test('rail marks the active section and expands its hub subsections', () => {
+test('rail opens only the section you are in, and marks the page', () => {
   const { container } = renderRail({ at: '/admin/ops' })
 
-  const section = screen.getByRole('button', { name: 'System' })
-  expect(section).toHaveClass('od-rail__group-toggle')
-  expect(section).not.toHaveClass('od-rail__link')
-  expect(section).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByRole('link', { name: 'Ops glance' })).toHaveClass('is-active')
-  for (const child of HUB_LINKS.system) {
-    expect(container.querySelector(`a[href="${child.href}"]`)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'Libraries' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  expect(screen.getByRole('link', { name: 'Ops' })).toHaveClass('is-active')
+  for (const page of HUB_LINKS.dashboard) {
+    expect(container.querySelector(`a[href="${page.href}"]`)).toBeTruthy()
   }
-  // Member fold: caret on the group heading, not a destination-styled row.
-  expect(container.querySelector('.od-rail__section-fold')).toBeNull()
-  expect(section.querySelector('.od-rail__icon')).toBeNull()
+  expect(container.querySelector('a[href="/admin/users"]')).toBeNull()
 })
 
-test('rail settings unfolds into four icon sub-sections; children are not in the rail', () => {
-  const { container } = renderRail({ at: '/admin/themes' })
-
-  expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
-  const titles = ['Library & matching', 'Play & emulation', 'Presentation', 'Extend']
-  for (const title of titles) {
-    const link = screen.getByRole('link', { name: title })
-    expect(link.querySelector('.od-rail__icon svg')).not.toBeNull()
-  }
-  // Themes lives in Presentation, so that row is the active one.
-  expect(screen.getByRole('link', { name: 'Presentation' })).toHaveClass('is-active')
-  // Children are top-bar buttons, never rail rows.
-  expect(container.querySelector('a[href="/admin/scan_match"]')).toBeNull()
-  expect(container.querySelector('a[href="/admin/art_studio"]')).toBeNull()
+test('a folded section can be opened and folded again', () => {
+  const { container } = renderRail({ at: '/admin/ops' })
+  const members = screen.getByRole('button', { name: 'Members' })
+  fireEvent.click(members)
+  expect(members).toHaveAttribute('aria-expanded', 'true')
+  expect(container.querySelector('a[href="/admin/users"]')).toBeTruthy()
+  fireEvent.click(members)
+  expect(members).toHaveAttribute('aria-expanded', 'false')
+  expect(container.querySelector('a[href="/admin/users"]')).toBeNull()
 })
 
-test('rail Libraries is one landing row that stays active on every Library tab', () => {
-  for (const at of [
-    '/libraries',
-    '/scan_management?active_tab=jobs',
-    '/scan_management?active_tab=unmatched',
-    '/admin/images',
-    '/admin/edit_filters',
+test('an old URL lights the row that now holds it', () => {
+  for (const [at, row] of [
+    ['/admin/extensions', 'Rules'],
+    ['/scan_management?active_tab=manual', 'Unmatched'],
+    ['/admin/whitelist', 'Access'],
+    ['/admin/art_studio', 'Look'],
+    ['/admin/smtp_settings', 'Mail & SSO'],
   ]) {
-    const { container, unmount } = renderRail({ at })
-    const link = container.querySelector('a[href="/libraries"]')
-    expect(link, at).toHaveTextContent('Libraries')
-    expect(link, at).toHaveClass('is-active')
-    // The tabs live in the top bar, never as rail rows.
-    expect(container.querySelector('a[href="/scan_management?active_tab=jobs"]')).toBeNull()
-    expect(container.querySelector('a[href="/admin/images"]')).toBeNull()
+    const { unmount } = renderRail({ at })
+    expect(screen.getByRole('link', { name: row }), at).toHaveClass('is-active')
     unmount()
   }
 })
 
-test('rail integrations is built like settings: icon sub-sections', () => {
-  const { container } = renderRail({ at: '/admin/smtp_settings' })
-
-  expect(screen.getByRole('button', { name: 'Integrations' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  for (const title of [
-    'Metadata & art',
-    'Stores & ownership',
-    'Messaging & identity',
-    'Acquisition',
-  ]) {
-    expect(
-      screen.getByRole('link', { name: title }).querySelector('.od-rail__icon svg'),
-    ).not.toBeNull()
+test('the collapsed rail shows one icon link per section', () => {
+  const { container } = renderRail({ at: '/admin/users', railState: 'collapsed' })
+  expect(container.querySelectorAll('.od-rail__group-toggle')).toHaveLength(0)
+  for (const section of ADMIN_NAV) {
+    expect(container.querySelector(`a[href="${section.path}"]`), section.id).toBeTruthy()
   }
-  expect(screen.getByRole('link', { name: 'Messaging & identity' })).toHaveClass('is-active')
-  expect(container.querySelector('a[href="/admin/chat_emoji"]')).toBeNull()
+  expect(container.querySelector('a[href="/admin/users"]')).toHaveClass('is-active')
 })
 
 test('rail sub-links carry an icon like the member rail', () => {

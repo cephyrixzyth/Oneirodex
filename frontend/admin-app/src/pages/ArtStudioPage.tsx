@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Button, PageStatus } from '@oneirodex/ui'
-import { ImagesPage } from './ImagesPage'
 import { StockPicker } from '../components/StockPicker'
 import { SystemMarksPanel } from '../components/SystemMarksPanel'
 import { getJson, postJson } from '../api/adminApi'
@@ -12,7 +12,6 @@ import {
   FALLBACK_ASSETS,
   PREVIEW_DEBOUNCE_MS,
   PREVIEW_VARIANTS,
-  type ArtStudioTab,
   type MissingCoverGame,
   type PreviewVariant,
 } from './artStudio/artStudioModel'
@@ -20,27 +19,47 @@ import { ArtStudioBatch } from './artStudio/ArtStudioBatch'
 import { ArtStudioControls } from './artStudio/ArtStudioControls'
 import { ArtStudioFallbacks } from './artStudio/ArtStudioFallbacks'
 import { ArtStudioStage } from './artStudio/ArtStudioStage'
-import { ArtStudioTabs } from './artStudio/ArtStudioTabs'
 import { Page } from '../components/Page'
 
-function initialTab(): ArtStudioTab {
-  if (typeof window === 'undefined') return 'studio'
-  const hash = (window.location.hash || '').replace('#', '')
-  if (hash === 'images' || hash === 'queue' || hash === 'picker') return 'images'
-  if (hash === 'stock' || hash === 'backup') return 'stock'
-  if (hash === 'marks' || hash === 'system-marks') return 'marks'
-  return 'studio'
+/**
+ * Old tab fragments. The studio, stock and marks sections now stack on one page,
+ * so a fragment scrolls to its section; the old Images tab duplicated
+ * Libraries › Artwork, so it goes there.
+ */
+const FRAGMENT_SECTIONS: Record<string, string> = {
+  studio: 'studio',
+  stock: 'stock',
+  backup: 'stock',
+  marks: 'marks',
+  'system-marks': 'marks',
 }
+const ARTWORK_QUEUE_FRAGMENTS = new Set(['images', 'queue', 'picker'])
 
-function tabHash(tab: ArtStudioTab) {
-  if (tab === 'images') return '#images'
-  if (tab === 'stock') return '#stock'
-  if (tab === 'marks') return '#marks'
-  return '#studio'
+function useArtStudioFragments() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    function land() {
+      const hash = (window.location.hash || '').replace('#', '')
+      if (ARTWORK_QUEUE_FRAGMENTS.has(hash)) {
+        navigate('/admin/images', { replace: true })
+        return
+      }
+      const target = FRAGMENT_SECTIONS[hash] && document.getElementById(FRAGMENT_SECTIONS[hash])
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'start' })
+      }
+    }
+    const frame = window.requestAnimationFrame(land)
+    window.addEventListener('hashchange', land)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('hashchange', land)
+    }
+  }, [navigate])
 }
 
 export function ArtStudioPage() {
-  const [tab, setTab] = useState<ArtStudioTab>(initialTab)
+  useArtStudioFragments()
   const [title, setTitle] = useState('')
   const [system, setSystem] = useState('')
   const [variantKey, setVariantKey] = useState('md')
@@ -79,22 +98,9 @@ export function ArtStudioPage() {
   const hasTitle = Boolean(title.trim())
   const previewBusy = busy === 'preview' || busy === 'preview-system' || busy === 'preview-live'
 
-  const selectTab = (next: ArtStudioTab) => {
-    setTab(next)
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', tabHash(next))
-    }
-  }
-
   const onStockApplied = useCallback(() => {
     setFallbackBust(Date.now())
     setMessage('Library default covers updated from stock pack. Hard-refresh member browsers.')
-  }, [])
-
-  useEffect(() => {
-    const onHash = () => setTab(initialTab())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   const fetchPreviews = useCallback(
@@ -409,8 +415,8 @@ export function ArtStudioPage() {
       title="Art studio"
       lede={
         <>
-          Create local artwork without cloud AI. Type a title to preview a cover, or use{' '}
-          <strong>Pick &amp; queue</strong> for provider artwork.
+          Create local artwork without cloud AI. Type a title to preview a cover. Provider
+          artwork is picked in Libraries › Artwork.
         </>
       }
     >
@@ -433,51 +439,8 @@ export function ArtStudioPage() {
         ) : null}
       </header>
 
-      <ArtStudioTabs selectTab={selectTab} tab={tab} />
-
-      <div
-        id="art-panel-images"
-        role="tabpanel"
-        aria-labelledby="art-tab-images"
-        hidden={tab !== 'images'}
-      >
-        {tab === 'images' ? <ImagesPage embedded /> : null}
-      </div>
-
-      <div
-        id="art-panel-marks"
-        role="tabpanel"
-        aria-labelledby="art-tab-marks"
-        hidden={tab !== 'marks'}
-      >
-        {tab === 'marks' ? (
-          <div className="od-art-stock-tab">
-            <SystemMarksPanel />
-          </div>
-        ) : null}
-      </div>
-
-      <div
-        id="art-panel-stock"
-        role="tabpanel"
-        aria-labelledby="art-tab-stock"
-        hidden={tab !== 'stock'}
-      >
-        {tab === 'stock' ? (
-          <div className="od-art-stock-tab">
-            <StockPicker onApplied={onStockApplied} showLibraryUuid />
-            <ArtStudioFallbacks fallbackBust={fallbackBust} />
-          </div>
-        ) : null}
-      </div>
-
-      <div
-        id="art-panel-studio"
-        role="tabpanel"
-        aria-labelledby="art-tab-studio"
-        hidden={tab !== 'studio'}
-      >
-        {tab === 'studio' ? (
+      <div id="studio">
+        {
           <>
             <PageStatus error={error} />
             {message ? (
@@ -539,13 +502,9 @@ export function ArtStudioPage() {
                   <p className="od-admin-lede">
                     Site-wide fallbacks when a title has no downloaded art. Generate a pack above,
                     then set as fallback — or open{' '}
-                    <button
-                      type="button"
-                      className="od-art-inline-link"
-                      onClick={() => selectTab('stock')}
-                    >
+                    <a className="od-art-inline-link" href="#stock">
                       Backup &amp; stock
-                    </button>{' '}
+                    </a>{' '}
                     for platform packs and stock motifs.
                   </p>
                 </div>
@@ -589,8 +548,27 @@ export function ArtStudioPage() {
               toggleBatch={toggleBatch}
             />
           </>
-        ) : null}
+        }
       </div>
+
+      <section id="stock" className="od-art-section" aria-labelledby="art-stock-title">
+        <h2 id="art-stock-title" className="od-admin-panel-title">
+          Backup &amp; stock
+        </h2>
+        <div className="od-art-stock-tab">
+          <StockPicker onApplied={onStockApplied} showLibraryUuid />
+          <ArtStudioFallbacks fallbackBust={fallbackBust} />
+        </div>
+      </section>
+
+      <section id="marks" className="od-art-section" aria-labelledby="art-marks-title">
+        <h2 id="art-marks-title" className="od-admin-panel-title">
+          System marks
+        </h2>
+        <div className="od-art-stock-tab">
+          <SystemMarksPanel />
+        </div>
+      </section>
     </Page>
   )
 }
