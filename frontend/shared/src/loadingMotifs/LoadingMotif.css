@@ -61,7 +61,8 @@
   fill: currentColor;
   stroke: none;
   opacity: 0;
-  animation: od-motif-press 1s steps(1, end) infinite;
+  --od-motif-dur: 1s;
+  animation: od-motif-press var(--od-motif-dur) steps(1, end) infinite;
 }
 
 .od-loading-motif__dpad-press--r {
@@ -89,7 +90,8 @@
 
 .od-loading-motif__platter {
   transform-origin: 24px 24px;
-  animation: od-motif-spin 1.1s linear infinite;
+  --od-motif-dur: 1.1s;
+  animation: od-motif-spin var(--od-motif-dur) linear infinite;
 }
 
 .od-loading-motif__disc-edge {
@@ -109,7 +111,8 @@
   fill: currentColor;
   stroke: none;
   transform-origin: 24px 41px;
-  animation: od-motif-head 1.6s ease-in-out infinite;
+  --od-motif-dur: 1.6s;
+  animation: od-motif-head var(--od-motif-dur) ease-in-out infinite;
 }
 
 @keyframes od-motif-spin {
@@ -136,7 +139,8 @@
 
 .od-loading-motif__stick {
   transform-origin: 24px 24px;
-  animation: od-motif-tilt 1.2s ease-in-out infinite;
+  --od-motif-dur: 1.2s;
+  animation: od-motif-tilt var(--od-motif-dur) ease-in-out infinite;
 }
 
 .od-loading-motif__stick-cap {
@@ -175,13 +179,15 @@
   fill: currentColor;
   stroke: none;
   opacity: 0.7;
-  animation: od-motif-scan 1.1s linear infinite;
+  --od-motif-dur: 1.1s;
+  animation: od-motif-scan var(--od-motif-dur) linear infinite;
 }
 
 .od-loading-motif__led {
   fill: currentColor;
   stroke: none;
-  animation: od-motif-led 1.1s ease-in-out infinite;
+  --od-motif-dur: 1.1s;
+  animation: od-motif-led var(--od-motif-dur) ease-in-out infinite;
 }
 
 @keyframes od-motif-scan {
@@ -215,7 +221,8 @@
 }
 
 .od-loading-motif__cart {
-  animation: od-motif-insert 1.4s ease-in-out infinite;
+  --od-motif-dur: 1.4s;
+  animation: od-motif-insert var(--od-motif-dur) ease-in-out infinite;
 }
 
 .od-loading-motif__cart-body {
@@ -258,7 +265,8 @@
   fill: currentColor;
   stroke: none;
   opacity: 0.55;
-  animation: od-motif-raster 1.2s linear infinite;
+  --od-motif-dur: 1.2s;
+  animation: od-motif-raster var(--od-motif-dur) linear infinite;
 }
 
 @keyframes od-motif-raster {
@@ -275,12 +283,25 @@
   }
 }
 
-/* Motion-safe: hold a legible frame rather than freezing mid-transform. */
+/* Loaders keep moving under prefers-reduced-motion (WCAG 2.3.3 "essential").
+ *
+ * The global guard in od-tokens.css sets every animation to 0.01ms and one
+ * iteration under reduced motion, and the blocks that used to live here set
+ * `animation: none` on top. On any machine with OS animations switched off
+ * (Windows "Animation effects", macOS "Reduce motion", most RDP/VM sessions)
+ * every loader was therefore a still image — indistinguishable from a hung
+ * page, which is the one thing a loading indicator exists to rule out.
+ *
+ * A 44px progress glyph is essential motion, the same call the OS makes for
+ * its own spinners. Each animated part names its cycle in `--od-motif-dur`, so
+ * this one rule restores duration and looping without touching delays (the
+ * d-pad and face-button stagger) or the keyframes. The class-qualified
+ * selector out-ranks the guard's bare `*`, and both are !important, so it wins
+ * whichever stylesheet loads last. */
 @media (prefers-reduced-motion: reduce) {
-  .od-loading-motif,
-  .od-loading-motif * {
-    animation: none !important;
-    transform: none !important;
+  .od-loading-motif svg * {
+    animation-duration: var(--od-motif-dur, 0s) !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
@@ -309,7 +330,8 @@
   fill: currentColor;
   stroke: none;
   opacity: 0.25;
-  animation: od-sysmotif-press 1.1s ease-in-out infinite;
+  --od-motif-dur: 1.1s;
+  animation: od-sysmotif-press var(--od-motif-dur) ease-in-out infinite;
 }
 
 @keyframes od-sysmotif-press {
@@ -334,7 +356,8 @@
   fill: currentColor;
   stroke: none;
   opacity: 0.55;
-  animation: od-sysmotif-scan 1.2s linear infinite;
+  --od-motif-dur: 1.2s;
+  animation: od-sysmotif-scan var(--od-motif-dur) linear infinite;
 }
 
 @keyframes od-sysmotif-scan {
@@ -354,7 +377,8 @@
 .od-sysmotif__led {
   fill: currentColor;
   stroke: none;
-  animation: od-sysmotif-led 1.1s ease-in-out infinite;
+  --od-motif-dur: 1.1s;
+  animation: od-sysmotif-led var(--od-motif-dur) ease-in-out infinite;
 }
 
 @keyframes od-sysmotif-led {
@@ -370,7 +394,8 @@
 /* Disc systems: platter spins, head sweeps. */
 .od-sysmotif__platter {
   transform-origin: 24px 22px;
-  animation: od-sysmotif-spin 1.15s linear infinite;
+  --od-motif-dur: 1.15s;
+  animation: od-sysmotif-spin var(--od-motif-dur) linear infinite;
 }
 
 .od-sysmotif__glint {
@@ -387,7 +412,8 @@
   fill: currentColor;
   stroke: none;
   transform-origin: 24px 40px;
-  animation: od-sysmotif-head 1.7s ease-in-out infinite;
+  --od-motif-dur: 1.7s;
+  animation: od-sysmotif-head var(--od-motif-dur) ease-in-out infinite;
 }
 
 @keyframes od-sysmotif-spin {
@@ -408,7 +434,8 @@
 
 /* Cartridge slots home and lifts again. */
 .od-sysmotif__cart {
-  animation: od-sysmotif-insert 1.4s ease-in-out infinite;
+  --od-motif-dur: 1.4s;
+  animation: od-sysmotif-insert var(--od-motif-dur) ease-in-out infinite;
 }
 
 .od-sysmotif__label {
@@ -427,15 +454,5 @@
   }
   100% {
     transform: translateY(-4px);
-  }
-}
-
-/* Same contract for the per-system motifs: the silhouette stops moving,
-   the progress label stays visible. */
-@media (prefers-reduced-motion: reduce) {
-  .od-loading-motif [class^='od-sysmotif__'] {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1;
   }
 }

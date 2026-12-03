@@ -731,3 +731,62 @@ def _stage_test_path(path):
     staged = f'{path}.delete-{uuid4().hex}'
     os.replace(path, staged)
     return staged
+
+
+def test_duplicate_folder_delete_keeps_library_copy(native_client):
+    runtime, data, csrf, cookie = native_client
+    response = _request_json(
+        runtime, '/delete_folder',
+        {'folder_path': '/safe/games/Game (copy)', 'keep_game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 200
+    assert any(call[0] == 'remove_path' and call[1].endswith('Game (copy)') for call in data.calls)
+
+
+@pytest.mark.parametrize(('folder', 'kept', 'needle'), [
+    ('/safe/games/Game', '/safe/games/Game', 'share files'),
+    ('/safe/games', '/safe/games/Game', 'share files'),
+    ('/safe/games/Game/disc2', '/safe/games/Game', 'share files'),
+    ('/safe/games/Game (copy)', None, 'only copy'),
+])
+def test_duplicate_folder_delete_refuses_when_kept_copy_at_risk(native_client, folder, kept, needle):
+    runtime, data, csrf, cookie = native_client
+    if kept is None:
+        data.missing = True
+    else:
+        data.game_row = SimpleNamespace(full_disk_path=kept)
+    response = _request_json(
+        runtime, '/delete_folder', {'folder_path': folder, 'keep_game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 409
+    assert needle in response.json()['message']
+    assert not any(call[0] in ('remove_path', 'remove_entry') for call in data.calls)
+
+
+def test_duplicate_folder_delete_refuses_when_kept_files_missing(native_client):
+    runtime, data, csrf, cookie = native_client
+
+    def exists(path):
+        return os.path.basename(path) != 'Game'
+
+    data.path_exists = exists
+    response = _request_json(
+        runtime, '/delete_folder',
+        {'folder_path': '/safe/games/Game (copy)', 'keep_game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 409
+    assert 'missing' in response.json()['message']
+    assert not any(call[0] == 'remove_path' for call in data.calls)
+
+
+def test_duplicate_folder_delete_requires_a_game_uuid_string(native_client):
+    runtime, data, csrf, cookie = native_client
+    response = _request_json(
+        runtime, '/delete_folder', {'folder_path': '/safe/games/Game (copy)', 'keep_game_uuid': ''},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 409
+    assert not any(call[0] == 'remove_path' for call in data.calls)
