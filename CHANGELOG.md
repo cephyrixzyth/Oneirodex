@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Every admin setting is findable again after the regroup.** Find tools now lists each server switch and household preference by its own label (for example "Show version" or "Enable play status tracking") and opens the page that owns it, and it still finds pages by their pre-regroup names, such as LiveKit voice, Ops glance, Indexers or Server settings.
+- **The challenge solver sits with the indexers.** Its settings moved from System › Modules to Connections › Downloads, under the Arr module and indexers it serves.
+- **Old Meta / Quest links open the Meta Quest store switch** under Connections › Metadata, instead of the Store connections page, which has no Meta settings.
+
 ## [1.6.2] — 2026-12-03
 
 1.6.1 was not published as an image, so this is the first release image with the 1.6.1 changes listed below.

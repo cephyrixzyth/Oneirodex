@@ -1,4 +1,6 @@
-import { ADMIN_NAV, HUB_LINKS } from './navConfig'
+import { ADMIN_NAV, HUB_LINKS, findHubLink } from './navConfig'
+import { SERVER_SETTING_GROUPS, SERVER_SETTING_HOMES } from './ServerSettingsPanel'
+import { FEATURE_PREFERENCES, FEATURE_PREFERENCE_HOMES } from './FeaturePreferencesPanel'
 
 /**
  * One flat, searchable index of every admin destination (GT-A7).
@@ -44,7 +46,6 @@ const KEYWORDS: Record<string, string> = {
   '/admin/reference_sets': 'dat no-intro redump rom completeness',
   '/admin/emulator_profiles': 'webretro bios cores saves nostalgist nes',
   '/admin/remote_play': 'sunshine wolf moonlight streaming',
-  '/admin/arr': 'prowlarr jackett qbittorrent torrent indexer acquire',
   '/admin/plugins': 'export esde pegasus connector',
   '/admin/attract_mode_settings': 'idle screensaver trailer',
   '/admin/discovery_sections': 'shelves storefront curated',
@@ -52,6 +53,53 @@ const KEYWORDS: Record<string, string> = {
   '/admin/support': 'issues reports inbox tickets',
   '/scan_management': 'scan jobs scanning folders',
   '/admin/storage': 'hardlink disk volume',
+  '/admin/arr':
+    'prowlarr jackett qbittorrent torrent indexer indexers torznab acquire flaresolverr cloudflare challenge solver',
+  '/admin/chat_emoji': 'voice livekit lobby rooms community chat stoat matrix',
+  '/admin/features':
+    'modules process flags env malware clamav ambient lighting hyperion home assistant',
+  '/admin/achievements': 'retroachievements cheevos',
+  '/admin/ownership': 'stores steam gog epic psn xbox ownership sync',
+  '/admin/art_studio': 'cover placeholder generate artwork stock system marks',
+  '/admin/images': 'image queue missing covers artwork picker',
+}
+
+/**
+ * Names admin pages had before the regroup (admin regroup V1, 2026-12), each
+ * pointing at where that page lives now. Operators search by the name they
+ * remember; without these, "LiveKit voice" or "Ops glance" finds nothing.
+ */
+export const FORMER_PAGE_NAMES: Array<{ label: string; href: string }> = [
+  { label: 'Ops glance', href: '/admin/dashboard' },
+  { label: 'Statistics', href: '/admin/statistics' },
+  { label: 'Admin help', href: '/admin/help' },
+  { label: 'Downloads admin', href: '/admin/manage-downloads' },
+  { label: 'Scan', href: '/libraries?scan=pick' },
+  { label: 'Library tools', href: '/libraries' },
+  { label: 'Scan jobs', href: '/scan_management?active_tab=jobs' },
+  { label: 'Image queue', href: '/admin/images' },
+  { label: 'Art & images', href: '/admin/art_studio' },
+  { label: 'Server settings', href: '/admin/new_server_settings' },
+  { label: 'Features', href: '/admin/features' },
+  { label: 'Detail layout', href: '/admin/detail_layout' },
+  { label: 'Discovery sections', href: '/admin/discovery_sections' },
+  { label: 'Attract mode', href: '/admin/attract_mode_settings' },
+  { label: 'Support inbox', href: '/admin/support' },
+  { label: 'Store connections', href: '/admin/ownership' },
+  { label: 'Meta / Quest', href: '/admin/igdb_settings#artwork' },
+  { label: 'LiveKit voice', href: '/admin/chat_emoji#community' },
+  { label: 'Arr module', href: '/admin/arr' },
+  { label: 'Indexers', href: '/admin/arr' },
+  { label: 'RetroAchievements', href: '/admin/achievements' },
+]
+
+/** "Connections · Metadata" for a href, from the rail row that owns it. */
+function sectionFor(href: string): string {
+  const [path, query = ''] = href.split('#')[0].split('?')
+  const hit = findHubLink(path, query ? `?${query}` : '')
+  if (!hit) return 'Admin'
+  const section = ADMIN_NAV.find((item) => item.id === hit.sectionId)
+  return `${section?.label || 'Admin'} · ${hit.link.label}`
 }
 
 /** Normalise a href for dedupe: same page, different anchor, is one entry. */
@@ -103,6 +151,24 @@ export function buildAdminCommands(): AdminCommand[] {
         push({ href: panel.href, label: panel.label, section: `${section.label} · ${page.label}` })
       }
     }
+  }
+
+  // Every server switch and household preference by its own label, on the
+  // page that owns it — the switches moved off one long settings form, so
+  // search is how an operator finds where "Show version" went.
+  for (const group of SERVER_SETTING_GROUPS) {
+    const href = SERVER_SETTING_HOMES[group.id]
+    for (const field of group.fields) {
+      push({ href, label: field.label, section: sectionFor(href), blurb: 'Setting' })
+    }
+  }
+  for (const [key, label] of Object.entries(FEATURE_PREFERENCES)) {
+    const href = FEATURE_PREFERENCE_HOMES[key as keyof typeof FEATURE_PREFERENCES]
+    push({ href, label, section: sectionFor(href), blurb: 'Setting' })
+  }
+
+  for (const { label, href } of FORMER_PAGE_NAMES) {
+    push({ href, label, section: sectionFor(href), blurb: `Former page, now ${sectionFor(href)}` })
   }
 
   return commands
