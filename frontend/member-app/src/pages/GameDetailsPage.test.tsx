@@ -352,7 +352,7 @@ test('admin path rows show the full library folder string', async () => {
   expect(pathValue?.textContent).toBe(fullPath)
 })
 
-test('admin ☰ menu exposes Edit Details / Edit Images', async () => {
+test('admin ☰ menu exposes Edit details / Edit images', async () => {
   const user = userEvent.setup()
   stubFetch((url: any) => {
     if (String(url).includes('/details')) {
@@ -392,29 +392,27 @@ test('admin ☰ menu exposes Edit Details / Edit Images', async () => {
   // The shared outside-click closer (od_dom_actions.js) shuts any open
   // aria-haspopup trigger that is not inside a known menu root — including on
   // the very click that opened it. The wrapper must mark itself as one.
-  expect(adminBtn.closest('[data-od-menu-root]')).toBe(
-    container.querySelector('.od-details-page__admin-menu'),
-  )
+  expect(adminBtn.closest('[data-od-menu-root]')).toBeTruthy()
+  expect(adminBtn.closest('.od-details-page__admin-menu')).toBeTruthy()
   expect(
     container.querySelector('.od-details-page__hero-main .od-details-page__admin-menu'),
   ).toBeNull()
   await user.click(adminBtn)
-  expect(
-    within(coverWrap! as HTMLElement).getByRole('menuitem', { name: 'Edit Details' }),
-  ).toHaveFocus()
-  expect(
-    within(coverWrap! as HTMLElement).getByRole('menuitem', { name: 'Edit Details' }),
-  ).toHaveAttribute('href', `/game_edit/${detailsPayload.uuid}`)
-  expect(
-    within(coverWrap! as HTMLElement).getByRole('menuitem', { name: 'Edit Images' }),
-  ).toHaveAttribute('href', `/edit_game_images/${detailsPayload.uuid}`)
+  // The menu is portalled to <body> so the cover cannot clip it.
+  expect(screen.getByRole('menuitem', { name: 'Move to library' })).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: 'Edit details' })).toHaveAttribute(
+    'href',
+    `/game_edit/${detailsPayload.uuid}`,
+  )
+  expect(screen.getByRole('menuitem', { name: 'Edit images' })).toHaveAttribute(
+    'href',
+    `/edit_game_images/${detailsPayload.uuid}`,
+  )
   await user.keyboard('{ArrowDown}')
-  expect(
-    within(coverWrap! as HTMLElement).getByRole('menuitem', { name: 'Edit Images' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: 'Edit details' })).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(adminBtn).toHaveFocus()
-  expect(within(coverWrap! as HTMLElement).queryByRole('menu')).toBeNull()
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(screen.getByText('/games/Celeste')).toBeInTheDocument()
   expect(screen.getByText('/mnt/user/games/Celeste')).toBeInTheDocument()
   expect(screen.getByLabelText('Admin paths')).toBeInTheDocument()

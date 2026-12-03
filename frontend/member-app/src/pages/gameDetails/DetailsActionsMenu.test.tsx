@@ -63,10 +63,10 @@ test('admin menu carries the tile menu actions, including delete from server', a
   renderMenu()
   await user.click(screen.getByRole('button', { name: 'More actions' }))
   for (const name of [
-    'Edit Details',
-    'Edit Images',
-    'Refresh Images',
-    'Move Library',
+    'Edit details',
+    'Edit images',
+    'Refresh images',
+    'Move to library',
     'Remove from library',
     'Delete from server',
     'Report an issue',
@@ -121,7 +121,7 @@ test('move library lists other libraries and refreshes after a move', async () =
   sendResult.mockResolvedValue({ ok: true, status: 200, data: { success: true } })
   renderMenu({ onGameChanged })
   await user.click(screen.getByRole('button', { name: 'More actions' }))
-  await user.click(screen.getByRole('menuitem', { name: /^Move Library/ }))
+  await user.click(screen.getByRole('menuitem', { name: /^Move to library/ }))
   expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument()
   expect(screen.queryByRole('menuitem', { name: 'Current' })).toBeNull()
   await user.click(screen.getByRole('menuitem', { name: 'Archive' }))

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { DashboardBoard } from './DashboardBoard'
 import { defaultDashboardLayout } from './dashboardLayout'
@@ -35,25 +34,22 @@ describe('DashboardBoard controls', () => {
     const trigger = screen.getByRole('button', { name: /Add widget/ })
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-controls')
-    fireEvent.click(screen.getByRole('button', { name: 'CPU' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CPU' }))
     expect(screen.getByText('cpu tile')).toBeInTheDocument()
     expect(trigger).not.toHaveAttribute('aria-controls')
   })
 
-  test('Add widget uses native Tab order and Escape restores focus', async () => {
+  test('Add widget focuses its first row and Escape restores focus', async () => {
     board()
-    const user = userEvent.setup()
     const trigger = screen.getByRole('button', { name: /Add widget/ })
     expect(trigger).not.toHaveAttribute('aria-controls')
     fireEvent.click(trigger)
     expect(trigger.getAttribute('aria-controls')).toBe(
-      screen.getByRole('group', { name: 'Widgets to add' }).id,
+      screen.getByRole('menu', { name: /Add widget/ }).id,
     )
-    trigger.focus()
-    await user.tab()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'CPU' }))
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'CPU' }))
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('group', { name: 'Widgets to add' })).toBeNull()
+    expect(screen.queryByRole('menu', { name: /Add widget/ })).toBeNull()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(document.activeElement).toBe(trigger)
   })
@@ -67,7 +63,7 @@ describe('DashboardBoard controls', () => {
     document.body.append(outside)
     outside.focus()
     fireEvent.pointerDown(outside)
-    expect(screen.queryByRole('group', { name: 'Widgets to add' })).toBeNull()
+    expect(screen.queryByRole('menu', { name: /Add widget/ })).toBeNull()
     expect(document.activeElement).toBe(outside)
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     outside.remove()

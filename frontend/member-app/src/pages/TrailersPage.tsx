@@ -11,7 +11,7 @@ import { LoadingOverlay } from '../components/LoadingOverlay'
 import { showToast } from '../utils/toast'
 import '../components/libraryFilters.css'
 import './TrailersPage.css'
-import { Button, useShellConfig } from '@oneirodex/ui'
+import { ActionMenu, Button, useShellConfig } from '@oneirodex/ui'
 import {
   ATTRACT_RETURN_KEY,
   DEFAULT_SETTINGS,
@@ -288,27 +288,33 @@ export function TrailersPage() {
               <button type="button" className="od-cbtn" onClick={requestTrailer}>
                 Another one
               </button>
-              <Popover label="More" align="end">
-                <div className="od-trailers__overflow">
-                  <button
-                    type="button"
-                    className="menu-button"
-                    onClick={() => setSettingsOpen(true)}
-                  >
-                    Settings
-                  </button>
-                  {attractMode ? (
-                    <>
-                      <button type="button" className="menu-button" onClick={openBigPicture}>
-                        Big Picture
-                      </button>
-                      <button type="button" className="menu-button" onClick={exitAttractMode}>
-                        Exit Attract Mode
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </Popover>
+              <ActionMenu
+                label="More"
+                triggerClassName="od-cbtn"
+                sections={[
+                  [
+                    {
+                      key: 'settings',
+                      label: 'Settings',
+                      icon: 'settings',
+                      onSelect: () => setSettingsOpen(true),
+                    },
+                  ],
+                  attractMode
+                    ? [
+                        { key: 'big', label: 'Big Picture', icon: 'tv', onSelect: openBigPicture },
+                        {
+                          key: 'exit',
+                          label: 'Exit Attract Mode',
+                          icon: 'stop',
+                          onSelect: exitAttractMode,
+                        },
+                      ]
+                    : [],
+                ]}
+              >
+                More ▾
+              </ActionMenu>
             </div>
           }
         />

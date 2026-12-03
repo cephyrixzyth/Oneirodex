@@ -1,0 +1,323 @@
+/*
+ * ActionMenu: the one context menu style ("compact command list").
+ *
+ * Tokens fall back to the default theme's values so the menu reads the same in
+ * a themed shell and in a bare test page. Bundled with the component rather
+ * than in the theme tree, because theme CSS only reaches installs after a
+ * Reset Themes.
+ */
+.od-action-menu {
+  --od-am-bg: color-mix(in srgb, var(--od-surface-2, #1c2230) 78%, var(--od-bg, #0b0d10));
+  --od-am-border: var(--od-border, rgba(255, 255, 255, 0.12));
+  --od-am-text: var(--od-text, #f2f4f8);
+  --od-am-muted: color-mix(in srgb, var(--od-text, #f2f4f8) 52%, transparent);
+  --od-am-accent: var(--od-accent, #2fd67b);
+  --od-am-danger: var(--od-danger, #ff6b6b);
+  --od-am-hover: color-mix(in srgb, var(--od-am-accent) 14%, transparent);
+
+  z-index: 1300;
+  box-sizing: border-box;
+  min-width: 13.5rem;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--od-am-border);
+  border-radius: 10px;
+  background: var(--od-am-bg);
+  color: var(--od-am-text);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: start;
+  animation: od-action-menu-in 120ms ease-out;
+}
+
+.od-action-menu--sub {
+  min-width: 11rem;
+  z-index: 1301;
+}
+
+@keyframes od-action-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-action-menu {
+    animation: none;
+  }
+}
+
+.od-action-menu__section {
+  display: flex;
+  flex-direction: column;
+}
+
+.od-action-menu__sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--od-am-text) 8%, transparent);
+}
+
+.od-action-menu .od-action-menu__item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--od-am-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 90ms ease;
+}
+
+.od-action-menu .od-action-menu__item:hover,
+.od-action-menu .od-action-menu__item:focus-visible,
+.od-action-menu .od-action-menu__item:focus,
+.od-action-menu .od-action-menu__item.is-open {
+  outline: none;
+  background: var(--od-am-hover);
+  color: var(--od-am-text);
+}
+
+.od-action-menu .od-action-menu__item:focus-visible {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--od-am-accent) 55%, transparent);
+}
+
+.od-action-menu .od-action-menu__item[aria-disabled='true'] {
+  cursor: default;
+  color: var(--od-am-muted);
+  background: none;
+}
+
+.od-action-menu__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--od-am-muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+span.od-action-menu__icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.od-action-menu__item:hover .od-action-menu__icon,
+.od-action-menu__item:focus .od-action-menu__icon,
+.od-action-menu__item.is-open .od-action-menu__icon {
+  color: var(--od-am-accent);
+}
+
+.od-action-menu .od-action-menu__item.is-danger,
+.od-action-menu .od-action-menu__item.is-danger .od-action-menu__icon {
+  color: color-mix(in srgb, var(--od-am-danger) 85%, white);
+}
+
+.od-action-menu .od-action-menu__item.is-danger:hover,
+.od-action-menu .od-action-menu__item.is-danger:focus {
+  background: color-mix(in srgb, var(--od-am-danger) 16%, transparent);
+}
+
+.od-action-menu__text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.od-action-menu__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-action-menu__desc {
+  color: var(--od-am-muted);
+  font-size: 0.72rem;
+}
+
+.od-action-menu__hint {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--od-am-text) 12%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: var(--od-am-muted);
+  font: inherit;
+  font-size: 0.66rem;
+}
+
+.od-action-menu__badge {
+  flex: none;
+  min-width: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--od-warning, #f5a623) 18%, transparent);
+  color: var(--od-warning, #f5a623);
+  font-size: 0.7rem;
+  line-height: 18px;
+  text-align: center;
+}
+
+.od-action-menu__ext {
+  flex: none;
+  color: var(--od-am-muted);
+  font-size: 0.72rem;
+}
+
+.od-action-menu__chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--od-am-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Panels that are not ActionMenu instances but borrow its look (the tile's
+   "why can't this play" explainer) outrank the legacy .popup-menu surface. */
+.popup-menu.od-action-menu {
+  gap: 0;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--od-am-bg);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+/* An embedded control (e.g. a game's install / play bar) sits on the menu
+   surface with the row inset, not as a row. */
+.od-action-menu__custom {
+  padding: 4px 4px 2px;
+}
+
+/* Default trigger: a quiet square icon button. Call sites pass their own
+   class when the trigger must match surrounding chrome. */
+.od-action-menu-root {
+  display: inline-flex;
+  position: relative;
+}
+
+.od-action-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--od-border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: transparent;
+  color: var(--od-text, #f2f4f8);
+  cursor: pointer;
+}
+
+.od-action-menu-trigger:hover,
+.od-action-menu-trigger[aria-expanded='true'] {
+  border-color: var(--od-accent, #2fd67b);
+  background: color-mix(in srgb, var(--od-accent, #2fd67b) 14%, transparent);
+}
+
+/*
+ * Menus that are not ActionMenu instances (navigation dropdowns in the top
+ * bars, the dashboard's Add widget list) share the same surface and rows
+ * through `.od-menu-surface`. Restated here, at higher specificity than the
+ * per-app rules, so every menu in both apps reads as one family.
+ */
+:root .od-menu-surface {
+  padding: 5px;
+  border: 1px solid var(--od-border, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--od-surface-2, #1c2230) 78%, var(--od-bg, #0b0d10));
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+  font-size: 0.8125rem;
+}
+
+:root
+  .od-menu-surface
+  :is([role='menuitem'], .od-menu-item, a, button):not(.od-menu-surface__plain) {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--od-text, #f2f4f8);
+  font-size: inherit;
+}
+
+:root
+  .od-menu-surface
+  :is([role='menuitem'], .od-menu-item, a, button):not(.od-menu-surface__plain):is(
+    :hover,
+    :focus-visible
+  ) {
+  outline: none;
+  background: color-mix(in srgb, var(--od-accent, #2fd67b) 14%, transparent);
+  color: var(--od-text, #f2f4f8);
+}
+
+/* The tile menu's install / play bar: same compact rhythm as the rows. */
+.od-action-menu .od-action-menu__custom .od-action-bar__btn {
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+/* Account dropdowns (a disclosure of links, not a role="menu"): the same row
+   rhythm plus the icon column. */
+:root .od-topnav__dropdown-panel.od-menu-surface {
+  min-width: 13.5rem;
+}
+
+:root .od-topnav__dropdown-panel.od-menu-surface :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+:root .od-topnav__dropdown-panel.od-menu-surface :is(a, button) .od-action-menu__icon {
+  color: color-mix(in srgb, var(--od-text, #f2f4f8) 52%, transparent);
+}
+
+:root
+  .od-topnav__dropdown-panel.od-menu-surface
+  :is(a, button):is(:hover, :focus-visible)
+  .od-action-menu__icon {
+  color: var(--od-accent, #2fd67b);
+}
+
+:root .od-topnav__dropdown-panel.od-menu-surface kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--od-text, #f2f4f8) 12%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: color-mix(in srgb, var(--od-text, #f2f4f8) 52%, transparent);
+  font: inherit;
+  font-size: 0.66rem;
+}
