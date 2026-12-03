@@ -1,4 +1,6 @@
+import { confirmAction } from '@oneirodex/ui'
 import { csrfHeaders, getJson, postJson } from '../api/adminApi'
+import { deleteDuplicateFolder, folderDeleteBlocker } from './duplicateResolve'
 import { type UnmatchedRow, entryLabel } from './scanUnmatchedTypes'
 import type { useScanUnmatchedData } from './useScanUnmatchedData'
 export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatchedData>) {
@@ -352,6 +354,66 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     }
   }
 
+  /**
+   * Bulk "Delete duplicates from disk": deletes the selected Duplicate folders
+   * one at a time, each in favour of its library copy. Rows whose library copy
+   * is unknown or shares files with the folder are skipped, and the server
+   * re-checks every row before it deletes anything.
+   */
+  async function deleteSelectedDuplicates() {
+    const rows = [...selectedIds]
+      .map((id) => selectedRows.current.get(id))
+      .filter((row): row is UnmatchedRow => Boolean(row) && row?.status === 'Duplicate')
+    if (!rows.length) {
+      setActionStatus('Select duplicate rows to delete.')
+      return
+    }
+    const deletable = rows.filter((row) => !folderDeleteBlocker(row))
+    const skipped = rows.length - deletable.length
+    if (!deletable.length) {
+      setActionStatus(
+        'None of the selected duplicates can be deleted safely: their library copy is unknown or shares the same files.',
+      )
+      return
+    }
+    const ok = await confirmAction({
+      title: `Delete ${deletable.length} duplicate ${deletable.length === 1 ? 'folder' : 'folders'} from disk?`,
+      body: [
+        'The library copy of each game is kept. Only the duplicate folders are deleted, and this cannot be undone.',
+        ...(skipped
+          ? [
+              `${skipped} selected ${entryLabel(skipped)} will be skipped because the library copy is unknown or shares the same files.`,
+            ]
+          : []),
+      ],
+      confirmLabel: `Delete ${deletable.length} ${deletable.length === 1 ? 'folder' : 'folders'}`,
+      tone: 'danger',
+    })
+    if (!ok) return
+    setLoading(true)
+    setError(null)
+    setActionStatus('')
+    let deleted = 0
+    const failures: string[] = []
+    for (const row of deletable) {
+      try {
+        await deleteDuplicateFolder(row)
+        deleted += 1
+      } catch (reason) {
+        const failure = reason as { message?: string }
+        failures.push(`${row.folder_path}: ${failure?.message || 'failed'}`)
+      }
+    }
+    const parts = [`Deleted ${deleted} of ${deletable.length} duplicate folders.`]
+    if (skipped) parts.push(`Skipped ${skipped}.`)
+    if (failures.length) parts.push(`Failed ${failures.length}: ${failures.slice(0, 3).join('; ')}`)
+    setActionStatus(parts.join(' '))
+    setSelectedIds(new Set())
+    selectedRows.current.clear()
+    setReloadKey((value) => value + 1)
+    setLoading(false)
+  }
+
   function toggleSort(key: typeof data.sort.key) {
     setSort((current) => ({ key, dir: current.key === key ? (current.dir === 1 ? -1 : 1) : 1 }))
   }
@@ -367,6 +429,7 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     placeUpdate,
     saveBadMatch,
     deleteFolderFromDisk,
+    deleteSelectedDuplicates,
     toggleSort,
   }
 }

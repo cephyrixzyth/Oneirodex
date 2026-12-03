@@ -1040,7 +1040,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   padding: var(--od-space-2);
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md);
-  background: var(--od-surface-1);
+  background: var(--od-surface);
 }
 
 .od-emu-row label {
@@ -3172,47 +3172,6 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   display: inline-flex;
 }
 
-.od-menu-button__menu {
-  z-index: 1400;
-  min-width: 12rem;
-  display: flex;
-  flex-direction: column;
-  padding: 0.25rem;
-  border: 1px solid var(--od-border);
-  border-radius: var(--od-radius-md);
-  background: var(--od-surface-2, var(--od-surface));
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-}
-
-.od-menu-button__item {
-  display: block;
-  width: 100%;
-  padding: 0.45rem 0.7rem;
-  border: 0;
-  border-radius: var(--od-radius-sm);
-  background: none;
-  color: var(--od-text);
-  font: inherit;
-  font-size: var(--od-font-sm);
-  text-align: start;
-  cursor: pointer;
-}
-
-.od-menu-button__item:hover,
-.od-menu-button__item:focus-visible {
-  background: color-mix(in srgb, var(--od-accent) 14%, transparent);
-  outline: none;
-}
-
-.od-menu-button__item.is-danger {
-  color: var(--od-danger);
-}
-
-.od-menu-button__item:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 /* Sub-views (Review: Unmatched / Manual identify / Artwork queue) sit after a rule. */
 .od-cbtn-group[aria-label$=' views'] {
   padding-inline-start: 0.6rem;
@@ -3240,6 +3199,129 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 .od-admin-page__stacked-title {
   margin: 0;
   font-size: var(--od-font-lg);
+}
+
+/* Fold-away panels (scroll fix, variation 1): every panel of a combined
+   page folds to one header line with its current state; one open at a time. */
+.od-stacked-page--folded .od-fold {
+  background: var(--od-surface);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  scroll-margin-top: calc(var(--od-topbar-h) + var(--od-space-4));
+}
+
+.od-stacked-page--folded .od-fold + .od-fold {
+  margin-top: var(--od-space-3);
+}
+
+.od-fold__heading {
+  margin: 0;
+  font-size: var(--od-font-md);
+}
+
+.od-fold__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-3);
+  width: 100%;
+  padding: var(--od-space-3) var(--od-space-4);
+  border: 0;
+  background: none;
+  color: var(--od-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.od-fold__toggle:hover {
+  background: var(--od-surface-2);
+}
+
+.od-fold__toggle:focus-visible {
+  outline: 2px solid var(--od-accent);
+  outline-offset: -2px;
+}
+
+.od-fold__caret {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--od-text-muted);
+  border-bottom: 2px solid var(--od-text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.od-fold.is-open .od-fold__caret {
+  transform: rotate(45deg);
+}
+
+.od-fold__label {
+  flex: none;
+}
+
+.od-fold__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+  min-width: 0;
+}
+
+.od-fold__chip {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-pill);
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.od-fold__chip--good {
+  color: var(--od-success);
+  border-color: color-mix(in srgb, var(--od-success) 45%, transparent);
+}
+
+.od-fold__chip--warn {
+  color: var(--od-warning);
+  border-color: color-mix(in srgb, var(--od-warning) 45%, transparent);
+}
+
+.od-fold__chip--info {
+  color: var(--od-accent);
+  border-color: color-mix(in srgb, var(--od-accent) 45%, transparent);
+}
+
+.od-fold__blurb {
+  margin-left: auto;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  font-weight: 400;
+  text-align: right;
+}
+
+.od-fold__body {
+  padding: var(--od-space-3) var(--od-space-4) var(--od-space-4);
+  border-top: 1px solid var(--od-border);
+}
+
+/* Panels inside a fold drop their own card frame; the fold is the card. */
+.od-fold__body .od-admin-page--stacked > .od-admin-panel:first-of-type {
+  margin-top: var(--od-space-3);
+}
+
+@media (max-width: 720px) {
+  .od-fold__toggle {
+    flex-wrap: wrap;
+  }
+
+  .od-fold__blurb {
+    flex-basis: 100%;
+    margin-left: 1.5rem;
+    text-align: left;
+  }
 }
 
 .od-art-section {

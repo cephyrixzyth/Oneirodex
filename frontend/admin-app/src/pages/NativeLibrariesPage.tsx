@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, type ActionMenuIconName } from '@oneirodex/ui'
 import { MenuButton } from '../components/libraries/MenuButton'
 import { LibrariesPanel } from '../components/LibrariesPanel'
 import { LibraryDoctorPanel } from '../components/LibraryDoctorPanel'
@@ -29,10 +29,10 @@ export function NativeLibraryAddPage() {
 
 type LibraryTool = 'names' | 'rename' | 'updates'
 
-const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string }> = [
-  { id: 'names', label: 'Tidy folder names' },
-  { id: 'rename', label: 'Rename one game' },
-  { id: 'updates', label: 'Check for updates' },
+const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string; icon: ActionMenuIconName }> = [
+  { id: 'names', label: 'Tidy folder names', icon: 'broom' },
+  { id: 'rename', label: 'Rename one game', icon: 'edit' },
+  { id: 'updates', label: 'Check for updates', icon: 'refresh' },
 ]
 
 export function NativeLibrariesPage() {
@@ -50,6 +50,7 @@ export function NativeLibrariesPage() {
               align="start"
               items={LIBRARY_TOOLS.map((item) => ({
                 label: item.label,
+                icon: item.icon,
                 onSelect: () => setTool(item.id),
               }))}
             >

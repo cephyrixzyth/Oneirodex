@@ -1,5 +1,5 @@
 import { BATCH_PLAY_STATUS_OPTIONS } from '../api/batchActions'
-import { Popover } from '../chrome/ContextBar'
+import { ActionMenu } from '@oneirodex/ui'
 import './LibrarySelectionBar.css'
 
 /**
@@ -110,74 +110,57 @@ export function LibrarySelectionBar({
           </button>
         ) : null}
         {typeof onPlayStatus === 'function' ? (
-          <Popover
+          <ActionMenu
             label={t('Play status')}
-            align="end"
-            chromeless
+            triggerClassName="od-cbtn"
             disabled={playStatusDisabled}
-            title={playStatusTitle}
+            triggerProps={{ title: playStatusTitle }}
+            sections={[
+              BATCH_PLAY_STATUS_OPTIONS.slice(0, -1).map((option) => ({
+                key: option.value || 'clear',
+                label: t(option.label),
+                icon: 'tag' as const,
+                onSelect: () => onPlayStatus(option.value),
+              })),
+              BATCH_PLAY_STATUS_OPTIONS.slice(-1).map((option) => ({
+                key: option.value || 'clear',
+                label: t(option.label),
+                icon: 'remove' as const,
+                onSelect: () => onPlayStatus(option.value),
+              })),
+            ]}
           >
-            {({ close }: LooseProps) => (
-              <div
-                className="od-library-selection__menu od-pop__menu"
-                role="group"
-                aria-label={t('Play status')}
-              >
-                {BATCH_PLAY_STATUS_OPTIONS.map((option) => (
-                  <button
-                    key={option.value || 'clear'}
-                    type="button"
-                    className="od-cbtn"
-                    disabled={playStatusDisabled}
-                    title={playStatusTitle}
-                    onClick={() => {
-                      onPlayStatus(option.value)
-                      close()
-                    }}
-                  >
-                    {t(option.label)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </Popover>
+            {t('Play status')} ▾
+          </ActionMenu>
         ) : null}
-        <Popover label={t('More')} align="end" chromeless>
-          {({ close }: LooseProps) => (
-            <div
-              className="od-library-selection__menu od-pop__menu"
-              role="group"
-              aria-label={t('More selection actions')}
-            >
-              <button
-                type="button"
-                className="od-cbtn"
-                disabled={busy}
-                title={t('Refresh store freshness for selected titles')}
-                onClick={() => {
-                  onRefreshFreshness?.()
-                  close()
-                }}
-              >
-                {t('Refresh freshness')}
-              </button>
-              {typeof onRefreshImages === 'function' ? (
-                <button
-                  type="button"
-                  className="od-cbtn"
-                  disabled={refreshImagesDisabled}
-                  title={refreshImagesTitle}
-                  onClick={() => {
-                    onRefreshImages()
-                    close()
-                  }}
-                >
-                  {t('Refresh covers')}
-                </button>
-              ) : null}
-            </div>
-          )}
-        </Popover>
+        <ActionMenu
+          label={t('More')}
+          triggerClassName="od-cbtn"
+          sections={[
+            [
+              {
+                key: 'freshness',
+                label: t('Refresh freshness'),
+                icon: 'refresh',
+                disabled: busy,
+                title: t('Refresh store freshness for selected titles'),
+                onSelect: () => onRefreshFreshness?.(),
+              },
+              typeof onRefreshImages === 'function'
+                ? {
+                    key: 'covers',
+                    label: t('Refresh covers'),
+                    icon: 'image',
+                    disabled: refreshImagesDisabled,
+                    title: refreshImagesTitle,
+                    onSelect: () => onRefreshImages(),
+                  }
+                : null,
+            ],
+          ]}
+        >
+          {t('More')} ▾
+        </ActionMenu>
       </div>
     </div>
   )

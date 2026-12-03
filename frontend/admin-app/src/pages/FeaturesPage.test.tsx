@@ -109,28 +109,6 @@ test('ambient lighting saves write-only credentials without testing the connecto
   expect(screen.getByLabelText('Hyperion token')).toHaveValue('')
 })
 
-test('dirty solver cannot test; save never probes and test requires explicit action', async () => {
-  vi.mocked(getJson).mockResolvedValue(state)
-  vi.mocked(putJson).mockResolvedValue({ challenge: { ...challenge, max_tier: 6 } })
-  vi.mocked(postJson).mockResolvedValue({ result: { probe_ok: true } })
-  render(<FeaturesPage />)
-  const tier = await screen.findByLabelText('Maximum solver tier')
-  fireEvent.change(tier, { target: { value: '6' } })
-  expect(screen.getByRole('button', { name: 'Test solver' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Save solver settings' }))
-  expect(await screen.findByText(/Solver settings saved/)).toBeInTheDocument()
-  expect(putJson).toHaveBeenCalledWith('/api/admin/features/challenge', {
-    enabled: true,
-    url: challenge.url,
-    provider: 'trawl',
-    max_tier: 6,
-  })
-  expect(postJson).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Test solver' }))
-  expect(await screen.findByText('Solver connection successful.')).toBeInTheDocument()
-  expect(postJson).toHaveBeenCalledWith('/api/admin/features/challenge/test')
-})
-
 test('load failure retries; failed save retains draft and controls recover', async () => {
   let fail = true
   vi.mocked(getJson).mockImplementation((url) => {
@@ -172,4 +150,11 @@ test('a pending preference save ignores a repeated submit', async () => {
   finish({ preferences: { ...preferences, enable_malware_scan: false } })
   await waitFor(() => expect(screen.getByLabelText('Malware scanner preference')).toBeEnabled())
   expect(putJson).toHaveBeenCalledTimes(1)
+})
+
+test('the challenge solver lives with the indexers now, not on Modules', async () => {
+  vi.mocked(getJson).mockResolvedValue(state)
+  render(<FeaturesPage />)
+  await screen.findByLabelText('Malware scanner preference')
+  expect(screen.queryByLabelText('Maximum solver tier')).toBeNull()
 })

@@ -1,0 +1,166 @@
+.od-dupe-resolve {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1rem;
+  background: rgb(5 7 10 / 82%);
+  backdrop-filter: blur(8px);
+}
+
+.od-dupe-resolve__panel {
+  display: grid;
+  gap: 1rem;
+  width: min(44rem, 100%);
+  padding: 1.1rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-2xl);
+  background: var(--od-surface);
+  color: var(--od-text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 45%);
+}
+
+.od-dupe-resolve__header h2 {
+  margin: 0;
+  font-size: var(--od-font-lg);
+}
+
+.od-dupe-resolve__header p {
+  margin-block: 0.35rem 0;
+}
+
+.od-dupe-resolve__copies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+
+.od-dupe-resolve__copy {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg, 0.6rem);
+  background: var(--od-surface-2, var(--od-surface));
+  transition:
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.od-dupe-resolve__copy.is-kept {
+  border-color: var(--od-accent);
+}
+
+.od-dupe-resolve__copy.is-dropped {
+  opacity: 0.72;
+}
+
+.od-dupe-resolve__copy header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.od-dupe-resolve__copy-heading {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm, 0.85rem);
+}
+
+.od-dupe-resolve__badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--od-radius-pill);
+  font-size: var(--od-font-xs, 0.75rem);
+  font-weight: 600;
+  background: var(--od-surface);
+  border: 1px solid var(--od-border);
+}
+
+.od-dupe-resolve__copy.is-kept .od-dupe-resolve__badge {
+  border-color: var(--od-accent);
+  color: var(--od-accent);
+}
+
+.od-dupe-resolve__name {
+  overflow-wrap: anywhere;
+}
+
+.od-dupe-resolve__path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs, 0.75rem);
+}
+
+.od-dupe-resolve__copy dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--od-font-sm, 0.85rem);
+}
+
+.od-dupe-resolve__copy dt {
+  color: var(--od-text-muted);
+}
+
+.od-dupe-resolve__copy dd {
+  margin: 0;
+}
+
+.od-dupe-resolve__choices {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.od-dupe-resolve__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg, 0.6rem);
+  cursor: pointer;
+}
+
+.od-dupe-resolve__choice:has(input:checked) {
+  border-color: var(--od-accent);
+}
+
+.od-dupe-resolve__choice.is-destructive:has(input:checked) {
+  border-color: var(--od-danger);
+}
+
+.od-dupe-resolve__choice.is-blocked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.od-dupe-resolve__choice input {
+  margin-block-start: 0.2rem;
+}
+
+.od-dupe-resolve__choice span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.od-dupe-resolve__choice small {
+  color: var(--od-text-muted);
+}
+
+.od-dupe-resolve__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

@@ -1,13 +1,12 @@
-import { MatchReview } from './MatchReview'
+import { UnmatchedRowMenu } from './UnmatchedRowMenu'
 import { Button } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
-import { AdminLink } from '../components/AdminLink'
 import {
   detectLeafType,
   detectPlatformMismatch,
   isGarbageScaffolding,
 } from '../components/unmatchedTriage'
-import type { ScanUnmatchedModel } from './scanUnmatchedTypes'
+import type { ScanUnmatchedModel, UnmatchedRow } from './scanUnmatchedTypes'
 
 type Props = Pick<
   ScanUnmatchedModel,
@@ -35,7 +34,7 @@ type Props = Pick<
   | 'saveBadMatch'
   | 'deleteFolderFromDisk'
   | 'toggleSort'
->
+> & { onResolveDuplicate: (row: UnmatchedRow) => void }
 export function ScanUnmatchedTable({
   badMatchReasons,
   loading,
@@ -61,6 +60,7 @@ export function ScanUnmatchedTable({
   saveBadMatch,
   deleteFolderFromDisk,
   toggleSort,
+  onResolveDuplicate,
 }: Props) {
   return (
     <div
@@ -241,174 +241,32 @@ export function ScanUnmatchedTable({
               <td>{row.platform_name || '—'}</td>
               <td>{row.rom_region || '—'}</td>
               <td>
-                <details
-                  className="od-scan-unmatched__row-menu"
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Escape' || !event.currentTarget.open) return
-                    event.preventDefault()
-                    event.currentTarget.open = false
-                    event.currentTarget.querySelector('summary')?.focus()
+                <UnmatchedRowMenu
+                  row={row}
+                  busy={busyId === row.id}
+                  badMatchReasons={badMatchReasons}
+                  onReview={() => setReloadKey((n) => n + 1)}
+                  onOpenPath={() => setPathModal(String(row.folder_path || ''))}
+                  onMarkKind={(value, label) => void markKind(row, value, label)}
+                  onPlaceUpdate={() => void placeUpdate(row)}
+                  onRetry={() => void retryMatch(row)}
+                  onBadMatch={(reason) => void saveBadMatch(row, reason)}
+                  onToggleIgnore={() => void toggleIgnore(row, null)}
+                  onDuplicate={(action) => void runRowAction(row, action)}
+                  onResolveDuplicate={() => onResolveDuplicate(row)}
+                  onClear={() => {
+                    if (!window.confirm('Remove this entry from the unmatched list?')) return
+                    void postJson('/api/unmatched_folders/batch/clear', {
+                      ids: [String(row.id)],
+                    })
+                      .then(() => {
+                        setActionStatus('Entry removed successfully.')
+                        setReloadKey((value) => value + 1)
+                      })
+                      .catch(setError)
                   }}
-                >
-                  <summary className="od-btn od-scan-unmatched__row-menu-summary">Actions</summary>
-                  <div
-                    className="od-scan-unmatched__row-actions"
-                    role="toolbar"
-                    aria-label={`Actions for ${row.folder_path || row.id}`}
-                  >
-                    <MatchReview row={row} onChange={() => setReloadKey((n) => n + 1)} />
-                    <Button
-                      type="button"
-                      onClick={() => setPathModal(String(row.folder_path || ''))}
-                    >
-                      Open path
-                    </Button>
-                    <AdminLink
-                      className="od-btn"
-                      to={`/add_game_manual?${new URLSearchParams({
-                        full_disk_path: String(row.folder_path || ''),
-                        library_uuid: String(row.library_uuid || ''),
-                        name: String(
-                          row.search_name ||
-                            row.suggested_search_name ||
-                            row.folder_name ||
-                            String(row.folder_path || '')
-                              .split(/[\\/]/)
-                              .pop() ||
-                            '',
-                        ),
-                        from_unmatched: 'true',
-                      })}`}
-                    >
-                      Fix search
-                    </AdminLink>
-                    {row.status === 'Unmatched' ||
-                    row.status === 'Pending' ||
-                    row.status === 'Duplicate' ? (
-                      <>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void markKind(row, 'experience', 'Soft title')}
-                        >
-                          Mark Soft
-                        </Button>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void markKind(row, 'emulator', 'Emulator')}
-                        >
-                          Mark Emu
-                        </Button>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void markKind(row, 'tool', 'Utility')}
-                        >
-                          Mark Util
-                        </Button>
-                      </>
-                    ) : null}
-                    {row.status === 'Unmatched' ? (
-                      row.is_bare_update_package ? (
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void placeUpdate(row)}
-                        >
-                          Place update
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void retryMatch(row)}
-                        >
-                          Retry match
-                        </Button>
-                      )
-                    ) : null}
-                    {badMatchReasons.length ? (
-                      <label className="od-scan-unmatched__badmatch">
-                        Bad match
-                        <select
-                          aria-label={`Flag bad match for ${row.folder_path || row.id}`}
-                          disabled={busyId === row.id}
-                          value={row.bad_match_reason || ''}
-                          onChange={(event) => void saveBadMatch(row, event.target.value)}
-                        >
-                          <option value="">Not flagged</option>
-                          {badMatchReasons.map((reason) => (
-                            <option key={reason.id} value={reason.id}>
-                              {reason.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
-                    {row.status !== 'Duplicate' ? (
-                      <Button
-                        type="button"
-                        disabled={busyId === row.id}
-                        onClick={(event) =>
-                          void toggleIgnore(row, event.currentTarget.closest('details'))
-                        }
-                      >
-                        {row.status === 'Ignore' ? 'Unignore' : 'Ignore'}
-                      </Button>
-                    ) : null}
-                    {row.status === 'Duplicate' ? (
-                      <>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void runRowAction(row, 'merge')}
-                        >
-                          Merge
-                        </Button>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void runRowAction(row, 'keep')}
-                        >
-                          Keep
-                        </Button>
-                        <Button
-                          type="button"
-                          disabled={busyId === row.id}
-                          onClick={() => void runRowAction(row, 'ignore')}
-                        >
-                          Ignore
-                        </Button>
-                      </>
-                    ) : null}
-                    <Button
-                      type="button"
-                      disabled={busyId === row.id}
-                      onClick={() => {
-                        if (!window.confirm('Remove this entry from the unmatched list?')) return
-                        void postJson('/api/unmatched_folders/batch/clear', {
-                          ids: [String(row.id)],
-                        })
-                          .then(() => {
-                            setActionStatus('Entry removed successfully.')
-                            setReloadKey((value) => value + 1)
-                          })
-                          .catch(setError)
-                      }}
-                    >
-                      Clear
-                    </Button>
-                    <Button
-                      type="button"
-                      className="od-btn od-btn--danger"
-                      disabled={busyId === row.id}
-                      onClick={() => void deleteFolderFromDisk(row)}
-                    >
-                      Delete from disk
-                    </Button>
-                  </div>
-                </details>
+                  onDeleteFromDisk={() => void deleteFolderFromDisk(row)}
+                />
               </td>
             </tr>
           ))}
