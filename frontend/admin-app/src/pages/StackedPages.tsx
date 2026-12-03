@@ -49,7 +49,7 @@ function Stacked({
   const link = HUB_LINKS[section].find((item) => item.label === row)
   const panels = (link?.panels || [])
     .filter((panel) => elements[panel.label] !== undefined)
-    .map((panel) => ({ id: panelSlug(panel), element: elements[panel.label] }))
+    .map((panel) => ({ id: panelSlug(panel), label: panel.label, element: elements[panel.label] }))
   return (
     <StackedPage
       title={row}
