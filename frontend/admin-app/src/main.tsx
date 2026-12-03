@@ -5,6 +5,7 @@ import { App } from './App'
 import { AppErrorBoundary, AuthSessionBoundary } from '@oneirodex/ui'
 import { ImportLeafLibraries } from './components/ImportLeafLibraries'
 import { ProposeLeafLibraries } from './components/ProposeLeafLibraries'
+import '@oneirodex/ui/bootstrapThemeBridge.css'
 import './styles.css'
 
 const root = document.getElementById('admin-app-root')

@@ -133,7 +133,7 @@
   margin: 0;
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-pill);
-  background: var(--od-surface-raised, var(--od-surface));
+  background: var(--od-surface);
   cursor: pointer;
   transition:
     background-color var(--od-motion-fast) var(--od-motion-ease),
