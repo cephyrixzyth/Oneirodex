@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Long admin pages fold.** Pages that combine several former pages (Rules, Access, Community, Messages, Metadata, Downloads, Mail & SSO, Plugins & AI) now show each part as a one-line header with its current state, such as "3 filters" or "Mail off". One part is open at a time, the page remembers which one, and old links open their own part. Rules goes from about seven screens of scrolling to one.
+
 ### Fixed
 
 - **Admin Help opens the Help page.** The Help row under Dashboard (and the top bar's Help link) went to a list of quick links to admin sections instead of the guide. It now opens the full Help page, and old `/admin/help` links forward there.
