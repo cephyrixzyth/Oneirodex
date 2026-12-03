@@ -185,6 +185,8 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       icon: 'acquire',
       panels: [
         { href: '/admin/arr', label: 'Arr module and indexers' },
+        // Rendered inside the Arr panel; listed so search and old links find it.
+        { href: '/admin/arr#challenge-solver', label: 'Challenge solver' },
         { href: '/admin/quality_profiles', label: 'Quality profiles' },
         { href: '/admin/storage', label: 'Storage / hardlinks' },
       ],

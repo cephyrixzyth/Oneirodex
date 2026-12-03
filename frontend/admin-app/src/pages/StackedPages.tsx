@@ -1,3 +1,4 @@
+import { ChallengeSolverPanel } from '../components/ChallengeSolverPanel'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { StackedPage } from '../components/Page'
@@ -187,7 +188,12 @@ export function DownloadsPipelinePage() {
       row="Downloads"
       lede="Indexers and download clients, release quality rules, and hardlinks."
       elements={{
-        'Arr module and indexers': <ArrPage />,
+        'Arr module and indexers': (
+          <>
+            <ArrPage />
+            <ChallengeSolverPanel />
+          </>
+        ),
         'Quality profiles': <QualityProfilesPage />,
         'Storage / hardlinks': (
           <>

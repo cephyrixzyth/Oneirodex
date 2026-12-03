@@ -124,7 +124,8 @@ describe('retired Integrations hub links', () => {
   test.each([
     ['', '/admin/igdb_settings'],
     ['#artwork', '/admin/igdb_settings#artwork'],
-    ['#meta_quest', '/admin/ownership'],
+    // The Meta Quest store search switch is on Metadata, not Stores.
+    ['#meta_quest', '/admin/igdb_settings#artwork'],
     ['#indexers', '/admin/arr'],
     ['#community', '/admin/chat_emoji#community'],
     ['#oidc', '/admin/integrations/oidc'],
