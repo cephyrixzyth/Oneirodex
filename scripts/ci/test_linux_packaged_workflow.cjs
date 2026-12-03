@@ -47,7 +47,8 @@ assert(current.jobs.build.steps.indexOf(launcherSeed) < current.jobs.build.steps
 const appImageSmoke = current.jobs.build.steps.find(step => step.name === 'Launch Linux AppImage on the package baseline');
 assert.equal(appImageSmoke?.if, "matrix.label == 'linux'");
 assert.match(appImageSmoke.run, /--appimage-extract-and-run/);
-assert.match(appImageSmoke.run, /xdotool search --sync --onlyvisible/);
+assert.match(appImageSmoke.run, /until xdotool search --onlyvisible[^\n]*; do\s+kill -0 "\$app"\s+sleep /);
+assert.doesNotMatch(appImageSmoke.run, /xdotool search --sync/);
 assert.match(appImageSmoke.run, /timeout --kill-after=\d+s \d+s/);
 assert.match(appImageSmoke.run, /\^\$EXPECTED_WINDOW\$/);
 assert.match(appImageSmoke.run, /kill -0 "\$app"/);
