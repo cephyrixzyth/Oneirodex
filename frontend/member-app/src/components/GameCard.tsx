@@ -77,8 +77,7 @@ export function GameCard({
   const [statusPending, setStatusPending] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  // Removed from the library from this tile's own menu: drop it from the grid.
-  const [removed, setRemoved] = useState(false)
+  const [removed, setRemoved] = useState(false) // removed via this tile's own menu
   // Why a blocked Play cannot run. A native `title` was the only answer
   // before, which never appears on touch and is unreachable by keyboard —
   // so the one control that needs an explanation was the one that could not
@@ -319,9 +318,7 @@ export function GameCard({
   ]
     .filter(Boolean)
     .join(' ')
-
   if (removed) return null
-
   return (
     <div
       className={containerClass}
