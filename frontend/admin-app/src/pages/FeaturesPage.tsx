@@ -4,18 +4,9 @@ import { Page } from '../components/Page'
 import { getJson, putJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { AmbientLightingPanel } from '../components/AmbientLightingPanel'
+import { FeaturePreferencesPanel } from '../components/FeaturePreferencesPanel'
 
 const API = '/api/admin/features/settings'
-const FIELDS = [
-  ['enable_game_updates', 'Game updates folders'],
-  ['enable_game_extras', 'Game extras folders'],
-  ['attract_mode_enabled', 'Attract mode'],
-  ['enable_arr_module', 'Arr module preference'],
-  ['enable_ai_assist', 'AI assist preference'],
-  ['enable_malware_scan', 'Malware scanner preference'],
-  ['allow_children_in_household_lobby', 'Let child accounts join the household voice lobby'],
-] as const
-type Preferences = Record<(typeof FIELDS)[number][0], boolean>
 type Solver = { enabled: boolean; url: string; provider: string; max_tier: number }
 type SolverConfig = { db_enabled?: unknown; url?: unknown; provider?: unknown; max_tier?: unknown }
 type ScannerStatus = {
@@ -41,13 +32,7 @@ function solverDraft(config: SolverConfig): Solver {
     max_tier: config.max_tier,
   }
 }
-function preferences(data: Record<string, unknown>): Preferences {
-  if (!data || FIELDS.some(([key]) => typeof data[key] !== 'boolean'))
-    throw new Error('Feature settings returned an invalid response.')
-  return data as unknown as Preferences
-}
 export function FeaturesPage() {
-  const [draft, setDraft] = useState<Preferences | null>(null)
   const [process, setProcess] = useState<any[]>([])
   const [scanner, setScanner] = useState<ScannerStatus | null>(null)
   const [solver, setSolver] = useState<Solver | null>(null)
@@ -69,11 +54,9 @@ export function FeaturesPage() {
     getJson(API)
       .then((data) => {
         if (cancelled) return
-        const prefs = preferences(data.preferences)
         const challenge = solverDraft(data.challenge)
         if (!Array.isArray(data.process) || !data.scanner?.clamav || !data.scanner?.heuristics)
           throw new Error('Feature status returned an invalid response.')
-        setDraft(prefs)
         setProcess(data.process)
         setScanner(data.scanner)
         setSolver(challenge)
@@ -109,14 +92,6 @@ export function FeaturesPage() {
       setBusy(false)
     }
   }
-  function save(event: FormEvent) {
-    event.preventDefault()
-    void action(async () => {
-      const data = await putJson(API, draft)
-      setDraft(preferences(data.preferences))
-      setMessage('Feature preferences saved.')
-    })
-  }
   function saveSolver(event: FormEvent) {
     event.preventDefault()
     void action(async () => {
@@ -133,7 +108,7 @@ export function FeaturesPage() {
   const disabled = loading || loadFailed || busy
   return (
     <Page
-      title="Features"
+      title="Modules"
       lede="Choose household preferences and review which product modules are available."
     >
       <PageStatus
@@ -149,34 +124,11 @@ export function FeaturesPage() {
           {message}
         </PageStatus>
       ) : null}
-      {draft ? (
-        <form className="od-admin-panel" onSubmit={save}>
-          <fieldset className="od-admin-fieldset" disabled={disabled}>
-            <legend>Household preferences</legend>
-            {FIELDS.map(([key, label]) => (
-              <label key={key} className="od-admin-field">
-                <input
-                  type="checkbox"
-                  checked={draft[key]}
-                  onChange={(event) => {
-                    setDraft({ ...draft, [key]: event.target.checked })
-                    setMessage('')
-                  }}
-                />{' '}
-                {label}
-              </label>
-            ))}
-            <p className="od-admin-hint">
-              Process settings may override module preferences. Child accounts stay out of the
-              household lobby unless explicitly allowed; adult and administrator rooms remain closed
-              to children.
-            </p>
-          </fieldset>
-          <Button type="submit" variant="primary" disabled={disabled}>
-            Save preferences
-          </Button>
-        </form>
-      ) : null}
+      <FeaturePreferencesPanel
+        keys={['enable_malware_scan']}
+        title="Module preferences"
+        hint="Process settings may override module preferences. Each other module is switched on its own page: the Arr module in Connections › Downloads, AI assist in Connections › Plugins & AI, Attract mode in Experience › Attract, updates and extras folders in Libraries › Rules, and the child voice lobby in Members › Community."
+      />
       {process.length ? (
         <section className="od-admin-panel" aria-labelledby="feature-process-title">
           <h2 id="feature-process-title">Process settings</h2>

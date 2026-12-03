@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from 'react'
+import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 import { Button, Modal, PageStatus } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 import { RailIcon } from '../components/railIcons'
@@ -576,6 +577,7 @@ export function DiscoverySectionsPage() {
           </>
         ) : null}
       </Modal>
+      <ServerSettingsPanel groups={['home']} />
     </Page>
   )
 }

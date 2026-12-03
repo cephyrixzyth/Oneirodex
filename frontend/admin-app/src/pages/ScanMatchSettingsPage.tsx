@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 import { Button, PageStatus } from '@oneirodex/ui'
 import {
   PEEL_PROFILES,
@@ -10,8 +11,6 @@ import {
 } from '../api/scanMatchSettingsApi'
 import { errorText } from '../utils/errorText'
 import { Page } from '../components/Page'
-
-import { AdminLink } from '../components/AdminLink'
 
 function FieldNumber({
   id,
@@ -141,9 +140,7 @@ export function ScanMatchSettingsPage() {
 
       {!loading && degradeReason ? (
         <PageStatus announcement="status" className={'od-admin-banner od-admin-banner--warn'}>
-          {degradeReason}{' '}
-          <AdminLink to="/admin/new_server_settings">Open Server Settings</AdminLink> to configure
-          propose-only scanning.
+          {degradeReason}
         </PageStatus>
       ) : null}
 
@@ -275,12 +272,6 @@ export function ScanMatchSettingsPage() {
             <Button type="submit" disabled={!canSave}>
               {busy ? 'Saving…' : 'Save settings'}
             </Button>
-            <AdminLink className="od-btn od-btn--ghost" to="/admin/settings">
-              Settings hub
-            </AdminLink>
-            <AdminLink className="od-btn od-btn--ghost" to="/admin/new_server_settings">
-              Server Settings
-            </AdminLink>
           </div>
           {message ? (
             <PageStatus announcement="status" className="od-admin-lede od-admin-lede--ok">
@@ -292,20 +283,12 @@ export function ScanMatchSettingsPage() {
       ) : null}
 
       {!loading && !exposed.length ? (
-        <div className="od-admin-panel">
+        <>
           <p className="od-admin-lede">
-            Scan/match settings are unavailable. Configure propose-only scanning in{' '}
-            <AdminLink to="/admin/new_server_settings">Server Settings</AdminLink>.
+            Scan/match settings are unavailable, so only the propose-only switch is shown.
           </p>
-          <div className="od-admin-actions-row">
-            <AdminLink className="od-btn" to="/admin/new_server_settings">
-              Open Server Settings
-            </AdminLink>
-            <AdminLink className="od-btn od-btn--ghost" to="/admin/settings">
-              Settings hub
-            </AdminLink>
-          </div>
-        </div>
+          <ServerSettingsPanel groups={['scan-behavior']} />
+        </>
       ) : null}
     </Page>
   )

@@ -22,12 +22,6 @@ type Hit = {
   download_url?: string
   quality?: { score?: number; allowed?: boolean; reasons?: string[] }
 }
-type Proposal = {
-  name?: string
-  source?: string
-  dest?: string
-  preview?: { would_succeed?: boolean; reasons?: string[] }
-}
 type Config = Record<string, string>
 const URL_FIELDS = [
   'prowlarr_url',
@@ -100,11 +94,6 @@ export function useArrController() {
   const [hits, setHits] = useState<Hit[]>([])
   const [searchWarnings, setSearchWarnings] = useState<string[]>([])
   const [excluded, setExcluded] = useState(0)
-  const [hardlinkDest, setHardlinkDest] = useState('')
-  const [proposals, setProposals] = useState<Proposal[]>([])
-  const [applyAllowed, setApplyAllowed] = useState(false)
-  const [pipelineEnabled, setPipelineEnabled] = useState(false)
-  const [helpersEnabled, setHelpersEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -146,9 +135,6 @@ export function useArrController() {
         const next = arrConfig(configData)
         setConnectors(status.connectors)
         setIndexerWarnings(Array.isArray(status.indexer_warnings) ? status.indexer_warnings : [])
-        setPipelineEnabled(Boolean(status.hardlink_pipeline_enabled))
-        setHelpersEnabled(Boolean(status.hardlink_helpers_enabled))
-        setApplyAllowed(Boolean(status.hardlink_apply_allowed))
         setIndexers(indexerData.indexers)
         setPresets(indexerData.presets)
         setConfig(next.draft)
@@ -379,62 +365,6 @@ export function useArrController() {
     }
   }
 
-  async function previewHardlinks() {
-    const dest = hardlinkDest.trim()
-    if (!dest) {
-      setError('Choose an existing library destination directory.')
-      return
-    }
-    if (!begin('Previewing completed downloads…')) return
-    try {
-      const data = await postJson('/api/arr/hardlink/preview', { library_dest_dir: dest })
-      if (!Array.isArray(data.proposals))
-        throw new Error('Hardlink preview returned an invalid proposal list.')
-      setProposals(data.proposals)
-      setApplyAllowed(Boolean(data.apply_allowed))
-      setMessage(
-        `${data.count || data.proposals.length} completed download(s) previewed. No files were changed.`,
-      )
-    } catch (err) {
-      setError(errorText(err) || 'Unable to preview hardlinks.')
-    } finally {
-      end()
-    }
-  }
-
-  async function applyHardlinks() {
-    const safeCount = proposals.filter((item) => item.preview?.would_succeed).length
-    if (!safeCount) {
-      setError('Preview must contain at least one allowed proposal before applying.')
-      return
-    }
-    if (!applyAllowed) {
-      setError('Hardlink apply is disabled by the current environment gates.')
-      return
-    }
-    if (
-      !(await confirmAction({
-        title: `Create ${safeCount} hardlink${safeCount === 1 ? '' : 's'}?`,
-        body: 'This writes links into the selected library folder. Only previewed, successful proposals will be applied; verify every source and destination before continuing.',
-        confirmLabel: 'Apply hardlinks',
-        tone: 'danger',
-      }))
-    )
-      return
-    if (!begin('Applying previewed hardlinks…')) return
-    try {
-      const result = await postJson('/api/arr/hardlink/apply', { proposals, only_ok: true })
-      setProposals([])
-      setMessage(
-        `Hardlink operation finished: ${result.applied?.length || 0} applied, ${result.skipped?.length || 0} skipped.`,
-      )
-    } catch (err) {
-      setError(errorText(err) || 'Unable to apply hardlinks.')
-    } finally {
-      end()
-    }
-  }
-
   const disabled = loading || loadFailed || busy
 
   return {
@@ -468,16 +398,6 @@ export function useArrController() {
     setSearchWarnings,
     excluded,
     setExcluded,
-    hardlinkDest,
-    setHardlinkDest,
-    proposals,
-    setProposals,
-    applyAllowed,
-    setApplyAllowed,
-    pipelineEnabled,
-    setPipelineEnabled,
-    helpersEnabled,
-    setHelpersEnabled,
     loading,
     setLoading,
     loadFailed,
@@ -502,8 +422,6 @@ export function useArrController() {
     removeIndexer,
     search,
     sendToClient,
-    previewHardlinks,
-    applyHardlinks,
     disabled,
     URL_FIELDS,
     SECRET_FIELDS,

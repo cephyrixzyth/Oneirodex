@@ -163,15 +163,19 @@ def test_in_page_views_satisfy_what_bootstrap_actually_binds_to():
 
 
 def test_integrations_react_route_keeps_legacy_deep_link_targets():
-    """The React hub owns legacy fragments plus the controls that were in Jinja."""
-    source = (ROOT / 'frontend' / 'admin-app' / 'src' / 'pages' / 'IntegrationsPage.tsx').read_text(encoding='utf-8')
-    nav = (ROOT / 'frontend' / 'admin-app' / 'src' / 'components' / 'navConfig.ts').read_text(encoding='utf-8')
-    community = (ROOT / 'frontend' / 'admin-app' / 'src' / 'components' / 'CommunityChatSettingsPanel.tsx').read_text(encoding='utf-8')
-    for anchor_id in ('oidc', 'meta_quest', 'indexers'):
-        assert anchor_id in nav
-    assert 'id="community"' in community
-    assert 'MetadataProvidersSettingsPanel' in source
-    assert 'RetroAchievementsSettingsPanel' in source
+    """The Integrations hub is retired; its old fragments land on the new homes,
+    and its panels live on the pages that own them now."""
+    admin = ROOT / 'frontend' / 'admin-app' / 'src'
+    source = (admin / 'pages' / 'IntegrationsPage.tsx').read_text(encoding='utf-8')
+    stacked = (admin / 'pages' / 'StackedPages.tsx').read_text(encoding='utf-8')
+    achievements = (admin / 'pages' / 'AchievementsPage.tsx').read_text(encoding='utf-8')
+    for anchor_id in ('oidc', 'meta_quest', 'indexers', 'community', 'artwork'):
+        assert f'{anchor_id}:' in source
+    assert 'CommunityChatSettingsPanel' in stacked
+    assert 'MetadataProvidersSettingsPanel' in stacked
+    assert 'ProviderInventoryPanel' in stacked
+    assert 'RetroAchievementsSettingsPanel' in achievements
+
 
 def test_image_queue_has_its_own_react_data_loader():
     images = _read(ROOT / 'frontend' / 'admin-app' / 'src' / 'pages' / 'ImagesPage.tsx')

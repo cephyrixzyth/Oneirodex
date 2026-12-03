@@ -46,10 +46,7 @@ test('prerequisites disable compose but history and correct settings links remai
   })
   mount()
   expect(await screen.findByText('Newsletter sending is not ready.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Server settings' })).toHaveAttribute(
-    'href',
-    '/admin/new_server_settings',
-  )
+  expect(screen.getByText(/Turn on “Enable newsletter feature” above/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'SMTP settings' })).toHaveAttribute(
     'href',
     '/admin/smtp_settings',

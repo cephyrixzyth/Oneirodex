@@ -6,7 +6,7 @@ import {
   scoreCommand,
   type AdminCommand,
 } from './adminCommands'
-import { ADMIN_NAV, HUB_LINKS, INTEGRATION_SECTIONS, SETTINGS_GROUPS } from './navConfig'
+import { ADMIN_NAV, HUB_LINKS } from './navConfig'
 
 /**
  * The palette's value depends entirely on being complete (GT-A7).
@@ -26,18 +26,15 @@ describe('buildAdminCommands', () => {
     }
   })
 
-  it('indexes every settings destination', () => {
-    for (const group of SETTINGS_GROUPS) {
-      for (const item of group.items) {
-        expect(hrefs.has(item.to)).toBe(true)
-      }
-    }
-  })
-
-  it('indexes every integration destination', () => {
-    for (const group of INTEGRATION_SECTIONS) {
-      for (const item of group.items) {
-        expect(hrefs.has(item.to)).toBe(true)
+  it('indexes every stacked panel, so a former page is still one search away', () => {
+    for (const links of Object.values(HUB_LINKS)) {
+      for (const link of links) {
+        for (const panel of link.panels || []) {
+          expect(
+            commands.some((c) => c.href === panel.href && c.label === panel.label),
+            panel.label,
+          ).toBe(true)
+        }
       }
     }
   })
@@ -76,7 +73,7 @@ describe('filterAdminCommands', () => {
 
   it.each([
     ['themes', /theme/i],
-    ['logs', /ops|log/i],
+    ['logs', /health/i],
     ['invites', /invite/i],
     ['moonlight', /remote play/i],
     ['prowlarr', /arr|acquire/i],
@@ -89,8 +86,8 @@ describe('filterAdminCommands', () => {
   })
 
   it('ranks an exact label above a substring match', () => {
-    const results = filterAdminCommands(commands, 'users')
-    expect(results[0].label).toBe('Users')
+    const results = filterAdminCommands(commands, 'whitelist')
+    expect(results[0].label).toBe('Whitelist')
   })
 
   it('returns nothing for a query that matches nothing', () => {

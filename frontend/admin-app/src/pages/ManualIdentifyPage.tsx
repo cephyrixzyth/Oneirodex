@@ -31,8 +31,6 @@ export function ManualIdentifyPage() {
     setLinkError,
     linkSearched,
     setLinkSearched,
-    activeTab,
-    setActiveTab,
     customIdMode,
     nameInputRef,
     setField,
@@ -44,8 +42,6 @@ export function ManualIdentifyPage() {
     fromUnmatched,
     hasScanContext,
     identifyFieldsValid,
-    tabs,
-    onTabKeyDown,
     loadIgdbId,
     addNonCatalogGame,
     searchExistingGames,
@@ -256,34 +252,14 @@ export function ManualIdentifyPage() {
         id="od-manual-identify-form"
         onSubmit={submit}
       >
-        <div
-          className="od-manual-identify__tabs"
-          role="tablist"
-          aria-label="Game metadata sections"
-          onKeyDown={onTabKeyDown}
-        >
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`od-identify-tab-${id}`}
-              aria-controls={`od-identify-panel-${id}`}
-              aria-selected={activeTab === id}
-              tabIndex={activeTab === id ? 0 : -1}
-              className={`od-manual-identify__tab${activeTab === id ? ' is-active' : ''}`}
-              onClick={() => setActiveTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <section
           id="od-identify-panel-about"
-          role="tabpanel"
-          aria-labelledby="od-identify-tab-about"
-          hidden={activeTab !== 'about'}
+          className="od-manual-identify__section"
+          aria-labelledby="od-identify-heading-about"
         >
+          <h3 id="od-identify-heading-about" className="od-manual-identify__section-title">
+            About
+          </h3>
           <label className="od-admin-field">
             Summary
             <textarea
@@ -323,10 +299,12 @@ export function ManualIdentifyPage() {
         </section>
         <section
           id="od-identify-panel-release"
-          role="tabpanel"
-          aria-labelledby="od-identify-tab-release"
-          hidden={activeTab !== 'release'}
+          className="od-manual-identify__section"
+          aria-labelledby="od-identify-heading-release"
         >
+          <h3 id="od-identify-heading-release" className="od-manual-identify__section-title">
+            Release
+          </h3>
           <div className="od-manual-identify__grid">
             <label className="od-admin-field">
               First release date
@@ -398,10 +376,12 @@ export function ManualIdentifyPage() {
         </section>
         <section
           id="od-identify-panel-links"
-          role="tabpanel"
-          aria-labelledby="od-identify-tab-links"
-          hidden={activeTab !== 'links'}
+          className="od-manual-identify__section"
+          aria-labelledby="od-identify-heading-links"
         >
+          <h3 id="od-identify-heading-links" className="od-manual-identify__section-title">
+            Links &amp; media
+          </h3>
           <div className="od-manual-identify__grid">
             <label className="od-admin-field">
               Website
@@ -457,10 +437,12 @@ export function ManualIdentifyPage() {
         </section>
         <section
           id="od-identify-panel-taxonomy"
-          role="tabpanel"
-          aria-labelledby="od-identify-tab-taxonomy"
-          hidden={activeTab !== 'taxonomy'}
+          className="od-manual-identify__section"
+          aria-labelledby="od-identify-heading-taxonomy"
         >
+          <h3 id="od-identify-heading-taxonomy" className="od-manual-identify__section-title">
+            Taxonomy
+          </h3>
           {TAXONOMIES.map(([key, label, field]) => (
             <fieldset className="od-manual-identify__taxonomy" key={key}>
               <legend>{label}</legend>

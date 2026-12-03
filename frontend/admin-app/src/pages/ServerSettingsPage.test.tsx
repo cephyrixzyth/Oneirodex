@@ -1,10 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ServerSettingsPage, SERVER_SETTING_GROUPS } from './ServerSettingsPage'
+import { MemoryRouter } from 'react-router-dom'
+import { ServerSettingsPage } from './ServerSettingsPage'
+import {
+  ServerSettingsPanel,
+  SERVER_SETTING_GROUPS,
+  SERVER_SETTING_HOMES,
+} from '../components/ServerSettingsPanel'
+import { findHubLink } from '../components/navConfig'
 import { getJson, putJson } from '../api/adminApi'
 vi.mock('../api/adminApi', () => ({ getJson: vi.fn(), putJson: vi.fn() }))
 afterEach(() => vi.resetAllMocks())
 const fields = SERVER_SETTING_GROUPS.flatMap((group) => group.fields)
+const ALL = SERVER_SETTING_GROUPS.map((group) => group.id)
 const settings = Object.fromEntries(
   fields.map((field) => [
     field.key,
@@ -40,16 +48,12 @@ const state = {
 test('all 28 legacy controls retained with named labels and backend bounds', async () => {
   expect(fields).toHaveLength(28)
   vi.mocked(getJson).mockResolvedValue(state)
-  render(<ServerSettingsPage />)
+  render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   await screen.findByLabelText('Updates folder name')
   for (const field of fields) expect(screen.getByLabelText(field.label)).toBeInTheDocument()
   expect(screen.getAllByRole('checkbox')).toHaveLength(20)
   expect(screen.getByLabelText('Image download threads')).toHaveAttribute('max', '20')
   expect(screen.getByLabelText('Image download batch size')).toHaveAttribute('max', '1000')
-  expect(screen.getByRole('link', { name: 'Scan / match policy' })).toHaveAttribute(
-    'href',
-    '/admin/scan_match',
-  )
   expect(putJson).not.toHaveBeenCalled()
   expect(screen.getAllByRole('button', { name: 'Save settings' })[0]).toBeDisabled()
 })
@@ -60,7 +64,7 @@ test('save sends only changed fields and accepts new public state', async () => 
     ...state,
     settings: { ...settings, updateFolderName: 'patches' },
   })
-  render(<ServerSettingsPage />)
+  render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   const input = await screen.findByLabelText('Updates folder name')
   fireEvent.change(input, { target: { value: 'patches' } })
   fireEvent.click(screen.getAllByRole('button', { name: 'Save settings' })[0])
@@ -77,9 +81,9 @@ test('Retry restores load; failed save retains draft and numeric type', async ()
     .mockRejectedValueOnce(new Error('Settings unavailable'))
     .mockResolvedValueOnce(state)
   vi.mocked(putJson).mockRejectedValue(new Error('Save unavailable'))
-  render(<ServerSettingsPage />)
+  render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Settings unavailable')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading server settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading Server settings' }))
   const threads = await screen.findByLabelText('Game scan threads')
   fireEvent.change(threads, { target: { value: '3' } })
   fireEvent.click(screen.getAllByRole('button', { name: 'Save settings' })[0])
@@ -96,7 +100,7 @@ test('pending save guards every field and repeated submit', async () => {
       finish = resolve
     }),
   )
-  render(<ServerSettingsPage />)
+  render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   const input = await screen.findByLabelText('Updates folder name')
   fireEvent.change(input, { target: { value: 'patches' } })
   fireEvent.submit(input.closest('form')!)
@@ -105,4 +109,24 @@ test('pending save guards every field and repeated submit', async () => {
   expect(screen.getByLabelText('Write metadata file on manual ID')).toBeDisabled()
   finish({ ...state, settings: { ...settings, updateFolderName: 'patches' } })
   await waitFor(() => expect(input).toBeEnabled())
+})
+
+test('every group of the old form has one home, and that home is a rail page', () => {
+  for (const group of SERVER_SETTING_GROUPS) {
+    const home = SERVER_SETTING_HOMES[group.id]
+    expect(home, group.id).toBeTruthy()
+    expect(findHubLink(home), group.id).not.toBeNull()
+  }
+})
+
+test('System › Server keeps only the server switches', async () => {
+  vi.mocked(getJson).mockResolvedValue(state)
+  render(
+    <MemoryRouter>
+      <ServerSettingsPage />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByLabelText('Site URL')).toBeInTheDocument()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.queryByLabelText('Updates folder name')).toBeNull()
 })

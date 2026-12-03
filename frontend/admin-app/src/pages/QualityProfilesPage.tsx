@@ -4,8 +4,6 @@ import { deleteJson, getJson, postJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { Page } from '../components/Page'
 
-import { AdminLink } from '../components/AdminLink'
-
 interface QualityProfile {
   id: string
   name?: string
@@ -255,9 +253,6 @@ export function QualityProfilesPage() {
     return (
       <Page title="Quality Profiles">
         <PageStatus error={error} />
-        <AdminLink className="od-btn" to="/admin/settings">
-          Back to settings
-        </AdminLink>
       </Page>
     )
   }
@@ -394,9 +389,6 @@ export function QualityProfilesPage() {
           <Button type="submit" disabled={!selectedId || busy}>
             Save profile
           </Button>
-          <AdminLink className="od-btn" to="/admin/settings">
-            Back to settings
-          </AdminLink>
         </div>
       </form>
 

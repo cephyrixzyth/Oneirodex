@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -155,6 +156,7 @@ export function DetailLayoutPage() {
           </Button>
         </div>
       </PageStatus>
+      <ServerSettingsPanel groups={['game-page']} />
     </Page>
   )
 }

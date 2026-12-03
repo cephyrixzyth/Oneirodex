@@ -20,7 +20,7 @@ export { formatScanJobCounters }
 
 /**
  * GET /admin/api/ops/summary and /admin/api/ops/system payloads — same loose
- * Backend field map as DashboardPage's OpsSummary; not fully typed, consumers
+ * Backend field map; not fully typed, consumers
  * read defensively with `?.` throughout.
  */
 export type OpsSummary = any
@@ -68,7 +68,7 @@ export function malwareTone(malware: OpsSummary): 'good' | 'warn' | 'bad' | 'na'
 /** Panel id → heading. The ids are the keys of the /admin/api/ops/system
  *  payload, so a panel and its data cannot drift apart. */
 export function OpsPage() {
-  useAdminDocumentTitle('Ops')
+  useAdminDocumentTitle('Health')
   const [snapshot, setSnapshot] = useState<OpsSummary>(null)
   const [error, setError] = useState<unknown>(null)
   /** Initial mount only — never flash content away on background poll. */
@@ -261,9 +261,9 @@ export function OpsPage() {
 
   return (
     <div className="od-admin-page od-ops-page">
-      <h1 className="od-ops-page__sr-title">Ops</h1>
+      <h1 className="od-ops-page__sr-title">Health</h1>
       <AdminPageActions slot="title" label="Page title">
-        <span className="od-topbar__page-title">Ops</span>
+        <span className="od-topbar__page-title">Health</span>
       </AdminPageActions>
 
       <PageStatus

@@ -5,8 +5,6 @@ import { MetricStrip } from '../components/opsWidgets'
 import { PageStatus, Button } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 
-import { AdminLink } from '../components/AdminLink'
-
 interface StorageStatus {
   helpers_enabled: boolean
   allow_apply: boolean
@@ -284,9 +282,6 @@ export function StoragePage() {
           >
             Apply
           </Button>
-          <AdminLink className="od-btn" to="/admin/settings">
-            Back to settings
-          </AdminLink>
         </div>
         <PageStatus error={actionError} />
       </div>

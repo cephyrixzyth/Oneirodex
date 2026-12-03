@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach } from 'vitest'
 import { App, resolveRenderMode } from './App'
@@ -67,7 +67,7 @@ test('an unknown value warns and falls back rather than blanking the page', () =
   warn.mockRestore()
 })
 
-test('integrations hub shows grouped cards', async () => {
+test('the old Integrations hub link opens Connections › Metadata', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = vi.fn(async (url) => {
     if (String(url).includes('/api/admin/integrations/inventory')) {
@@ -112,7 +112,13 @@ test('integrations hub shows grouped cards', async () => {
         }),
       }
     }
-    throw new Error(`unexpected fetch ${url}`)
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({}),
+      text: async () => '',
+    }
   }) as unknown as typeof globalThis.fetch
   try {
     render(
@@ -120,39 +126,19 @@ test('integrations hub shows grouped cards', async () => {
         <App />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Integrations' })).toBeInTheDocument()
-    for (const name of [
-      'Metadata & art',
-      'Stores & ownership',
-      'Messaging & identity',
-      'Acquisition',
-    ]) {
-      expect(screen.getByRole('heading', { name })).toBeInTheDocument()
-    }
-    // "Export packs" left Integrations with GT-B8 — it writes a file for another
-    // emulator frontend to read, which is emulation, not a service we talk to.
-    expect(screen.queryByRole('heading', { name: 'Export packs' })).toBeNull()
-    // Support inbox lives under Users now; Remote play under Settings.
-    expect(screen.queryByRole('link', { name: 'Support inbox' })).toBeNull()
-    expect(screen.getByRole('link', { name: /^IGDB/ })).toHaveAttribute(
-      'href',
-      '/admin/igdb_settings',
-    )
-    // The two raw /api/export links went with the card (GT-B8): they were
-    // downloads sitting in a list of destinations, under names that meant
-    // nothing unless you already ran those launchers.
-    expect(screen.queryByRole('link', { name: /ES-DE/i })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Pegasus/i })).toBeNull()
+    // The hub is retired: the old URL opens Connections › Metadata.
+    expect(await screen.findByRole('heading', { name: 'Metadata', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Metadata' })).toHaveClass('is-active')
+    // Its provider list survived as a panel on that page, with links that go
+    // straight to each provider's new home rather than the old hub anchors.
     expect(await screen.findByRole('heading', { name: 'Provider inventory' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Artwork' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Metadata' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Acquire' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'SteamGridDB' })).toHaveAttribute(
       'href',
-      '/admin/integrations#steamgriddb',
+      '/admin/igdb_settings#artwork',
     )
     const igdbLinks = screen.getAllByRole('link', { name: 'IGDB' })
     expect(igdbLinks.some((el) => el.getAttribute('href') === '/admin/igdb_settings')).toBe(true)
+    expect(screen.getByRole('link', { name: 'Prowlarr' })).toHaveAttribute('href', '/admin/arr')
     expect(screen.getByText(/Cover \/ hero art/i)).toBeInTheDocument()
   } finally {
     globalThis.fetch = originalFetch
@@ -170,19 +156,18 @@ test('renders admin brand and primary nav', () => {
   )
   expect(screen.getByText('Oneirodex Admin')).toBeInTheDocument()
   const nav = screen.getByRole('navigation', { name: 'Admin' })
-  expect(nav.querySelector('a[href="/admin/dashboard"]')).toHaveTextContent('Dashboard')
-  // Settings unfolds into four icon sub-sections; their children live in the top bar.
-  const settingsToggle = screen.getByRole('button', { name: 'Settings' })
-  expect(settingsToggle).toHaveClass('od-rail__group-toggle')
-  fireEvent.click(settingsToggle)
-  for (const title of ['Library & matching', 'Play & emulation', 'Presentation', 'Extend']) {
-    expect(screen.getByRole('link', { name: title })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-expanded', 'true')
+  expect(nav.querySelector('a[href="/admin/dashboard"]')).toHaveTextContent('Health')
+  // Every section folds like Users; only the current one starts open.
+  for (const section of ['Libraries', 'Members', 'Experience', 'Play', 'Connections', 'System']) {
+    expect(screen.getByRole('button', { name: section })).toHaveAttribute('aria-expanded', 'false')
   }
-
-  // Libraries is one landing row; its tabs live in the top bar.
-  expect(nav.querySelector('a[href="/libraries"]')).toHaveTextContent('Libraries')
-  expect(nav.querySelector('a[href="/scan_management?active_tab=auto"]')).toBeNull()
-  expect(nav.querySelector('a[href="/scan_management?active_tab=manual"]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Libraries' }))
+  for (const page of ['Libraries', 'Activity', 'Unmatched', 'Artwork', 'Rules']) {
+    expect(within(nav).getByRole('link', { name: page })).toBeInTheDocument()
+  }
+  // No tabs in the top bar.
+  expect(screen.queryByRole('navigation', { name: /Library pages/i })).toBeNull()
 })
 
 test('users route shows React roster', async () => {
