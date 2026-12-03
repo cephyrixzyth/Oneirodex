@@ -57,7 +57,8 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       match: ['/admin', '/admin/ops', '/admin/ops/*'],
     },
     { href: '/admin/statistics', label: 'Stats', icon: 'chart' },
-    { href: '/admin/help', label: 'Help', icon: 'help' },
+    // Help opens the full guide (/help), not the old quick-links page.
+    { href: '/help', label: 'Help', icon: 'help', match: ['/admin/help'] },
   ],
   libraries: [
     {
