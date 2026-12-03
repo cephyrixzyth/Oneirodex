@@ -264,10 +264,10 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     <meta charset="utf-8">
     <meta name="csrf-token" content="{csrf}">
     <title>Oneirodex</title>
-    <link rel="icon" href="{_e(favicon)}?v=gt20260805" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="{_e(fav32)}?v=gt20260805">
-    <link rel="icon" type="image/png" sizes="48x48" href="{_e(fav48)}?v=gt20260805">
-    <link rel="apple-touch-icon" href="{_e(apple)}?v=gt20260805">
+    <link rel="icon" href="{_e(favicon)}?v=gt20261203" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{_e(fav32)}?v=gt20261203">
+    <link rel="icon" type="image/png" sizes="48x48" href="{_e(fav48)}?v=gt20261203">
+    <link rel="apple-touch-icon" href="{_e(apple)}?v=gt20261203">
     <link rel="manifest" href="{_e(manifest)}">
     <meta name="theme-color" content="#0b0f14">
     <meta name="mobile-web-app-capable" content="yes">
