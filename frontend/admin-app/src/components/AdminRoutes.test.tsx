@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { AdminRoutes } from './AdminRoutes'
+import { helpNavigation } from '../pages/AdminHelpPage'
 
 /**
  * PR-4 (c): the explicit route table must render, for every path, the same page
@@ -16,6 +17,8 @@ afterEach(() => {
 })
 
 function mountAt(path: any) {
+  // /admin/help forwards to the member Help page; jsdom cannot navigate.
+  vi.spyOn(helpNavigation, 'open').mockImplementation(() => {})
   // Pages fire data fetches on mount; a generic empty-OK stub keeps them from
   // throwing while we assert on the synchronous <h1>.
   globalThis.fetch = vi.fn(async () => ({
@@ -73,7 +76,7 @@ const CASES = [
   ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
   ['/admin/unmatched', 'Unmatched folders'],
   ['/admin/themes/readme', 'Creating Your Own Theme'],
-  ['/admin/art_studio', 'Look'],
+  ['/admin/art_studio', 'Art studio'],
   ['/admin/images', 'Art & images'],
   ['/admin/extensions', 'Rules'],
   ['/admin/ops', 'Health'],
@@ -250,9 +253,10 @@ describe('AdminRoutes path -> page', () => {
     expect(await screen.findByText('linked through the legacy URL')).toBeInTheDocument()
   })
 
-  test('Admin Help internal navigation stays in the SPA', () => {
+  test('Admin Help forwards to the Help page instead of listing sections', () => {
     mountAt('/admin/help')
-    fireEvent.click(screen.getByRole('link', { name: /Libraries and scans/i }))
-    expect(screen.getByRole('heading', { name: 'Libraries', level: 1 })).toBeInTheDocument()
+    expect(helpNavigation.open).toHaveBeenCalledWith('/help')
+    expect(screen.getByRole('link', { name: 'open Help' })).toHaveAttribute('href', '/help')
+    expect(screen.queryByRole('link', { name: /Libraries and scans/i })).toBeNull()
   })
 })
