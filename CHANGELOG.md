@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **New logo: Onei.** The app showed three different logos (a moon over a controller in browser tabs and the README, a gamepad on the desktop and mobile apps, and a shelf of cases inside the app). They are all now Onei, the sleeping dream-kaiju: favicons, home-screen and PWA icons (with a proper maskable icon), desktop, Android and iOS icons, the sidebar mark, sign-in and setup, and the "no cover" placeholder art in every theme, which paints Onei in that theme's colours.
+
 ### Fixed
 
 - **Admin Help opens the Help page.** The Help row under Dashboard (and the top bar's Help link) went to a list of quick links to admin sections instead of the guide. It now opens the full Help page, and old `/admin/help` links forward there.

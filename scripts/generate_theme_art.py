@@ -155,16 +155,16 @@ def write_default_room() -> None:
 
 
 def write_app_icons() -> None:
-    icon = placeholders.render_app_icon('default', 512)
-    _write(STATIC / 'icons' / 'oneirodex-mark.svg', icon)
-    for name, size in (('oneirodex-512.png', 512), ('oneirodex-256.png', 256), ('icon-192.png', 192),
-                       ('apple-touch-icon.png', 180), ('favicon-48.png', 48), ('favicon-32.png', 32),
-                       ('favicon.png', 64)):
-        _raster(icon, STATIC / 'icons' / name, size, size, 'png')
-    from PIL import Image
+    """App, tab and installer icons come from the one brand renderer.
 
-    png = Image.open(STATIC / 'icons' / 'favicon-48.png')
-    png.save(STATIC / 'icons' / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+    This used to draw its own icon here and raster it over the same files
+    scripts/render-brand-assets.py writes, so whichever ran last won and the
+    app shipped two different logos. Delegate instead.
+    """
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, str(ROOT / 'scripts' / 'render-brand-assets.py')], check=True)
 
 
 def _raster(svg: str, out: Path, width: int, height: int, fmt: str) -> None:

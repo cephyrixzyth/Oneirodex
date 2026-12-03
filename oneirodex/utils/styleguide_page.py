@@ -142,10 +142,10 @@ def render_styleguide(
     <meta charset="utf-8">
     <meta name="csrf-token" content="{csrf}">
     <title>Styleguide · Oneirodex</title>
-    <link rel="icon" href="{static('icons/favicon.ico')}?v=gt20260805" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="{static('icons/favicon-32.png')}?v=gt20260805">
-    <link rel="icon" type="image/png" sizes="48x48" href="{static('icons/favicon-48.png')}?v=gt20260805">
-    <link rel="apple-touch-icon" href="{static('icons/apple-touch-icon.png')}?v=gt20260805">
+    <link rel="icon" href="{static('icons/favicon.ico')}?v=gt20261203" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{static('icons/favicon-32.png')}?v=gt20261203">
+    <link rel="icon" type="image/png" sizes="48x48" href="{static('icons/favicon-48.png')}?v=gt20261203">
+    <link rel="apple-touch-icon" href="{static('icons/apple-touch-icon.png')}?v=gt20261203">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#0b0f14">
     <meta name="mobile-web-app-capable" content="yes">

@@ -1,1 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><radialGradient id="bg" cx="35%" cy="30%" r="85%"><stop offset="0" stop-color="#0f2a22"/><stop offset="1" stop-color="#140b2e"/></radialGradient></defs><rect width="512" height="512" rx="113" fill="url(#bg)"/><g transform="translate(71.7 71.7) scale(5.7600)"><defs><mask id="m77824" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><circle cx="38" cy="12" r="13" fill="#000"/></mask></defs><circle cx="31" cy="19" r="15" fill="#7a5cff" mask="url(#m77824)"/><circle cx="47" cy="8" r="1.6" fill="#7a5cff"/><circle cx="53" cy="17" r="1.1" fill="#7a5cff"/><rect x="8" y="32" width="48" height="24" rx="12" fill="none" stroke="#3ddc84" stroke-width="4"/><rect x="17" y="42" width="9" height="3" rx="1.5" fill="#3ddc84"/><rect x="20" y="39" width="3" height="9" rx="1.5" fill="#3ddc84"/><circle cx="40" cy="41" r="2.4" fill="#3ddc84"/><circle cx="46" cy="47" r="2.4" fill="#3ddc84"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Oneirodex">
+  <title>Oneirodex</title>
+  <desc>Onei, the dream-kaiju from the server's startup art, asleep on the shelf. Oneiros is a dream; Onei keeps the collection while it sleeps.</desc>
+  <defs>
+    <linearGradient id="odAccent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#12a4a0"/>
+      <stop offset="0.45" stop-color="#2fd67b"/>
+      <stop offset="1" stop-color="#4ef2a1"/>
+    </linearGradient>
+    <linearGradient id="odDream" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#7b5cff"/>
+      <stop offset="1" stop-color="#c3a6ff"/>
+    </linearGradient>
+    <!-- Sleeping eyes and a fanged grin are cut out of the head, so the plate
+         (or whatever is behind the plateless renders) shows through. -->
+    <mask id="odFace" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <path d="M13 53V36C13 24 21 17 32 17C43 17 51 24 51 36V53Z" fill="#fff"/>
+      <path d="M19 34Q23.5 38.5 28 34M36 34Q40.5 38.5 45 34" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M22 44H42L39.5 47.5L37 44.6L34.5 47.5L32 44.6L29.5 47.5L27 44.6L24.5 47.5Z" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g class="plate">
+    <rect width="64" height="64" rx="15" fill="#0b0d10"/>
+    <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25"
+          fill="none" stroke="#2fd67b" stroke-opacity="0.26" stroke-width="1.5"/>
+  </g>
+
+  <!-- Dorsal spikes, in the dream violet. -->
+  <path d="M21 22L22.5 9L29 18.5ZM28.5 18L33 5.5L37.5 18ZM35 18.5L41.5 9L43 22Z"
+        fill="url(#odDream)" stroke="url(#odDream)" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- Head. -->
+  <path d="M13 53V36C13 24 21 17 32 17C43 17 51 24 51 36V53Z" fill="url(#odAccent)" mask="url(#odFace)"/>
+  <!-- The shelf Onei sleeps on. -->
+  <rect x="10" y="51.5" width="44" height="3.6" rx="1.8" fill="#8ff0c4" opacity="0.8"/>
+</svg>
