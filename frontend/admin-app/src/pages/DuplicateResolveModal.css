@@ -73,7 +73,7 @@
 
 .od-dupe-resolve__badge {
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   font-size: var(--od-font-xs, 0.75rem);
   font-weight: 600;
   background: var(--od-surface);
@@ -137,7 +137,7 @@
 }
 
 .od-dupe-resolve__choice.is-destructive:has(input:checked) {
-  border-color: var(--od-danger, #e5484d);
+  border-color: var(--od-danger);
 }
 
 .od-dupe-resolve__choice.is-blocked {
