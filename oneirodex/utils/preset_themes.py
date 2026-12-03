@@ -120,7 +120,12 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # theme preview is dismissed; existing theme volumes need Reset.
 # 47 = per-theme drawn art (setup/theme_art/<slug>): eight characters drawn in
 # each theme's own hand, and the theme's own fallback cover and library hero.
-GENERATOR_VERSION = 47
+# 48 = loaders keep animating under prefers-reduced-motion: od-loading-motifs,
+# components (.od-spinner) and od-primitives (.od-page-status__spinner) no
+# longer freeze, and out-rank the od-tokens.css global guard. A volume still
+# carrying the old copies shows a still loader on any OS with animations off,
+# so Reset Themes is required.
+GENERATOR_VERSION = 48
 
 # Hand-drawn per-theme art, written by scripts/generate_theme_art.py. A preset
 # takes its own folder's files over the recoloured defaults.
