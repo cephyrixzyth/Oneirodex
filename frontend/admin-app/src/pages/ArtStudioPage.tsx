@@ -415,8 +415,8 @@ export function ArtStudioPage() {
       title="Art studio"
       lede={
         <>
-          Create local artwork without cloud AI. Type a title to preview a cover. Provider
-          artwork is picked in Libraries › Artwork.
+          Create local artwork without cloud AI. Type a title to preview a cover. Provider artwork
+          is picked in Libraries › Artwork.
         </>
       }
     >
