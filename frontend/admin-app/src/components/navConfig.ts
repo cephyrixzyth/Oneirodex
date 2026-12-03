@@ -143,11 +143,21 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       href: '/admin/themes',
       label: 'Look',
       icon: 'themes',
-      panels: [
-        { href: '/admin/themes', label: 'Themes' },
-        { href: '/admin/art_studio', label: 'Art studio' },
-      ],
+      panels: [{ href: '/admin/themes', label: 'Themes' }],
       match: ['/admin/themes/*'],
+    },
+    {
+      // Artwork generation (cover studio, stock packs, system marks). Its own
+      // row so it can be found from the rail; it was folded under Look once
+      // and went missing behind the theme list.
+      href: '/admin/art_studio',
+      label: 'Art studio',
+      icon: 'art',
+      panels: [
+        { href: '/admin/art_studio#studio', label: 'Cover generator' },
+        { href: '/admin/art_studio#stock', label: 'Backup & stock covers' },
+        { href: '/admin/art_studio#marks', label: 'System marks' },
+      ],
     },
     { href: '/admin/attract_mode_settings', label: 'Attract', icon: 'attract' },
     {

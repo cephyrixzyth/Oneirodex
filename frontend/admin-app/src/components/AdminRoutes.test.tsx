@@ -73,7 +73,7 @@ const CASES = [
   ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
   ['/admin/unmatched', 'Unmatched folders'],
   ['/admin/themes/readme', 'Creating Your Own Theme'],
-  ['/admin/art_studio', 'Look'],
+  ['/admin/art_studio', 'Art studio'],
   ['/admin/images', 'Art & images'],
   ['/admin/extensions', 'Rules'],
   ['/admin/ops', 'Health'],
