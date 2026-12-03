@@ -447,3 +447,53 @@ test('saves the soft search name when Enter is pressed in its field', async () =
   )
   expect(await screen.findByText(/folder on disk was not renamed/i)).toBeInTheDocument()
 })
+
+test('bulk delete removes only duplicate folders that have a separate library copy', async () => {
+  const rows = [
+    {
+      id: 'dupe-ok',
+      folder_path: '/storage/snes/Quest (copy)',
+      status: 'Duplicate',
+      matched_game_uuid: 'game-1',
+      matched_game: { uuid: 'game-1', name: 'Quest', path: '/storage/snes/Quest' },
+    },
+    {
+      id: 'dupe-nested',
+      folder_path: '/storage/snes/Other/disc 2',
+      status: 'Duplicate',
+      matched_game_uuid: 'game-2',
+      matched_game: { uuid: 'game-2', name: 'Other', path: '/storage/snes/Other' },
+    },
+    { id: 'plain', folder_path: '/storage/snes/Unknown', status: 'Unmatched' },
+  ]
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return []
+    return { items: rows, total: rows.length, count: rows.length }
+  })
+  vi.mocked(postJson).mockResolvedValue({ message: 'Item deleted successfully.' })
+
+  render(
+    <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
+      <ScanUnmatchedPage />
+    </MemoryRouter>,
+  )
+  await screen.findByText('Quest (copy)')
+  for (const row of rows) {
+    fireEvent.click(screen.getByRole('checkbox', { name: `Select folder ${row.folder_path}` }))
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Delete duplicates from disk' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent('Delete 1 duplicate folder from disk?')
+  expect(dialog).toHaveTextContent('1 selected entry will be skipped')
+  expect(postJson).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete 1 folder' }))
+
+  expect(
+    await screen.findByText('Deleted 1 of 1 duplicate folders. Skipped 1.'),
+  ).toBeInTheDocument()
+  expect(postJson).toHaveBeenCalledTimes(1)
+  expect(postJson).toHaveBeenCalledWith('/delete_folder', {
+    folder_path: '/storage/snes/Quest (copy)',
+    keep_game_uuid: 'game-1',
+  })
+})
