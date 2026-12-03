@@ -29,11 +29,15 @@ describe('rail shape', () => {
     ])
   })
 
-  test('every section has between one and five pages', () => {
+  // Five pages per section, except Experience, which carries Art studio as a
+  // sixth row so artwork generation is visible in the rail.
+  const MAX_PAGES: Partial<Record<string, number>> = { experience: 6 }
+
+  test('every section has between one and five pages (Experience six)', () => {
     for (const section of ADMIN_NAV) {
       const pages = railDestinations(section.id)
       expect(pages.length, section.id).toBeGreaterThan(0)
-      expect(pages.length, section.id).toBeLessThanOrEqual(5)
+      expect(pages.length, section.id).toBeLessThanOrEqual(MAX_PAGES[section.id] ?? 5)
     }
   })
 
@@ -81,7 +85,7 @@ describe('every URL lands on exactly one rail row', () => {
     ['/scan_management', '?active_tab=file_extensions', 'libraries', 'Rules'],
     ['/admin/whitelist', '', 'members', 'Access'],
     ['/admin/manage_invites', '', 'members', 'Access'],
-    ['/admin/art_studio', '', 'experience', 'Look'],
+    ['/admin/art_studio', '', 'experience', 'Art studio'],
     ['/admin/themes/readme', '', 'experience', 'Look'],
     ['/admin/newsletter/42', '', 'experience', 'Messages'],
     ['/admin/content/anything', '', 'experience', 'Home'],
