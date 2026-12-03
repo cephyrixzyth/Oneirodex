@@ -102,8 +102,16 @@ export function moveToLibraryRows(
 /** Submenu loader: the member's own editable shelves. */
 export function addToCollectionRows(game: MenuGame): () => Promise<ActionMenuItem[]> {
   return async () => {
-    const data = await fetchCollections({})
-    const rows: Array<Record<string, any>> = Array.isArray(data) ? data : data?.collections || []
+    const data: unknown = await fetchCollections({})
+    const list: unknown = Array.isArray(data)
+      ? data
+      : data && typeof data === 'object'
+        ? (data as { collections?: unknown }).collections
+        : null
+    type ShelfRow = { uuid?: unknown; name?: unknown; is_system?: unknown; can_edit?: unknown }
+    const rows: ShelfRow[] = Array.isArray(list)
+      ? list.filter((row): row is ShelfRow => Boolean(row && typeof row === 'object'))
+      : []
     // System shelves (Favorites and friends) are maintained by the product.
     return rows
       .filter((row) => !row.is_system && row.can_edit !== false)
@@ -114,7 +122,12 @@ export function addToCollectionRows(game: MenuGame): () => Promise<ActionMenuIte
         onSelect: () => {
           addCollectionItem(collection.uuid, game.uuid)
             .then(() => showToast(`${game.name} added to ${collection.name}`, 'success'))
-            .catch((err: any) => showToast(err?.message || 'Could not add to that shelf.', 'error'))
+            .catch((err: unknown) =>
+              showToast(
+                err instanceof Error && err.message ? err.message : 'Could not add to that shelf.',
+                'error',
+              ),
+            )
         },
       }))
   }
