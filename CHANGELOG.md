@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.3] — 2026-12-03
+
 ### Changed
 
+- **One context menu style everywhere.** Every context, row and overflow menu (game tiles, game details, library selection bar, Trailers, admin Libraries, Unmatched folders, dashboard Add widget, account menus) now shares one compact command-list look: icon column, section dividers, destructive actions in red at the end, side submenus, and full keyboard support. Menus no longer get clipped by tiles or scrolling tables.
 - **New logo: Onei.** The app showed three different logos (a moon over a controller in browser tabs and the README, a gamepad on the desktop and mobile apps, and a shelf of cases inside the app). They are all now Onei, the sleeping dream-kaiju: favicons, home-screen and PWA icons (with a proper maskable icon), desktop, Android and iOS icons, the sidebar mark, sign-in and setup, and the "no cover" placeholder art in every theme, which paints Onei in that theme's colours.
 - **Long admin pages fold.** Pages that combine several former pages (Rules, Access, Community, Messages, Metadata, Downloads, Mail & SSO, Plugins & AI) now show each part as a one-line header with its current state, such as "3 filters" or "Mail off". One part is open at a time, the page remembers which one, and old links open their own part. Rules goes from about seven screens of scrolling to one.
 
