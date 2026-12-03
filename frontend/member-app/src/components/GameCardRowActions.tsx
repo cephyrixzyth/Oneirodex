@@ -1,10 +1,11 @@
+import type { ActionMenuItem } from '@oneirodex/ui'
 /** Play and status entries the row layout adds to the card's overflow menu. */
-export function GameCardRowActions({
+/** Row-layout play rows for the tile menu (the row has no room for them). */
+export function gameCardRowItems({
   playHref,
   resuming,
   playBlocked,
   showPlayStatus,
-  closeMenu,
   onExplainBlock,
   onChangeStatus,
 }: {
@@ -12,34 +13,29 @@ export function GameCardRowActions({
   resuming: boolean
   playBlocked: boolean
   showPlayStatus: boolean
-  closeMenu: () => void
   onExplainBlock: () => void
   onChangeStatus: () => void
-}) {
-  const fromMenu = (open: () => void) => () => {
-    closeMenu()
-    open()
+}): ActionMenuItem[] {
+  const rows: ActionMenuItem[] = []
+  if (playHref) {
+    rows.push({
+      key: 'play',
+      label: resuming ? 'Resume in browser' : 'Play in browser',
+      icon: 'play',
+      href: playHref,
+    })
+  } else if (playBlocked) {
+    rows.push({
+      key: 'why',
+      label: 'Why is play unavailable?',
+      icon: 'info',
+      onSelect: onExplainBlock,
+    })
   }
-  return (
-    <>
-      {playHref ? (
-        <a className="menu-button" href={playHref}>
-          {resuming ? 'Resume in browser' : 'Play in browser'}
-        </a>
-      ) : (
-        playBlocked && (
-          <button type="button" className="menu-button" onClick={fromMenu(onExplainBlock)}>
-            Why is play unavailable?
-          </button>
-        )
-      )}
-      {showPlayStatus && (
-        <button type="button" className="menu-button" onClick={fromMenu(onChangeStatus)}>
-          Change play status
-        </button>
-      )}
-    </>
-  )
+  if (showPlayStatus) {
+    rows.push({ key: 'status', label: 'Change play status', icon: 'tag', onSelect: onChangeStatus })
+  }
+  return rows
 }
 
 /** Hint and short label for the first reason browser play is blocked. */

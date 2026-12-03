@@ -306,8 +306,11 @@ test('selection bar Select page, Favorite bulk toast, Esc clears', async () => {
   )
 
   await user.click(screen.getByRole('button', { name: /^More$/i }))
-  expect(screen.getByRole('button', { name: /Refresh freshness/i })).toBeEnabled()
+  expect(screen.getByRole('menuitem', { name: /Refresh freshness/i })).toBeEnabled()
 
+  // The first Esc closes the open menu; the next one clears the selection.
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
   await user.keyboard('{Escape}')
   expect(screen.queryByText('2 selected')).toBeNull()
 })

@@ -61,7 +61,7 @@ test('freshness stays enabled now that bulk route is live', async () => {
   renderBar({ count: 2 })
 
   await user.click(screen.getByRole('button', { name: /^More$/i }))
-  const freshness = screen.getByRole('button', { name: /Refresh freshness/i })
+  const freshness = screen.getByRole('menuitem', { name: /Refresh freshness/i })
   expect(freshness).toBeEnabled()
   expect(freshness).toHaveAttribute('title', expect.stringMatching(/store freshness/i))
 })
@@ -84,7 +84,7 @@ test('disables wishlist play status and refresh covers when routes unavailable',
   expect(status).toHaveAttribute('title', expect.stringMatching(/not available/i))
 
   await user.click(screen.getByRole('button', { name: /^More$/i }))
-  const covers = screen.getByRole('button', { name: /Refresh covers/i })
+  const covers = screen.getByRole('menuitem', { name: /Refresh covers/i })
   expect(covers).toBeDisabled()
   expect(covers).toHaveAttribute('title', expect.stringMatching(/not available/i))
 })

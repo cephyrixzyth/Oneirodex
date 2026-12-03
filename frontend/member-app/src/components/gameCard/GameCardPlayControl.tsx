@@ -2,6 +2,15 @@ import type { CardGame } from './cardTypes'
 import { formatRelativeTime } from '../../utils/formatRelativeTime'
 import { FIRMWARE_ADMIN_HREF, FIRMWARE_HELP_HREF } from '../../utils/playHonesty'
 import { Link } from 'react-router-dom'
+import { actionMenuIconPaths, type ActionMenuIconName } from '@oneirodex/ui'
+
+function RowIcon({ name }: { name: ActionMenuIconName }) {
+  return (
+    <svg className="od-action-menu__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {actionMenuIconPaths[name]}
+    </svg>
+  )
+}
 
 /** Play / Resume in the browser, or the honest reason it cannot. */
 export function GameCardPlayControl({
@@ -76,40 +85,38 @@ export function GameCardPlayControl({
           {playInfoOpen && (
             <div
               id={`playBlock-${game.uuid}`}
-              className="popup-menu popup-menu--play"
+              className="popup-menu popup-menu--play od-action-menu"
               role="dialog"
               aria-label={`Why ${game.name} cannot be played in the browser`}
             >
               <p className="popup-menu__note">{playBlockHint}</p>
               {firmwareBlocked && isAdmin ? (
-                <div className="menu-item">
-                  <a className="menu-button" href={FIRMWARE_ADMIN_HREF}>
-                    Emulator profiles
-                  </a>
-                </div>
+                <a className="od-action-menu__item" href={FIRMWARE_ADMIN_HREF}>
+                  <RowIcon name="settings" />
+                  Emulator profiles
+                </a>
               ) : null}
-              <div className="menu-item">
-                <Link
-                  className="menu-button"
-                  to={FIRMWARE_HELP_HREF}
-                  onClick={() => setPlayInfoOpen(false)}
-                >
-                  Browser play requirements
-                </Link>
-              </div>
-              <div className="menu-item">
-                <Link
-                  className="menu-button"
-                  to={`/report?${new URLSearchParams({
-                    area: 'library',
-                    title: `Cannot play ${game.name} in browser (${playBlockLabel})`,
-                    url: `/game_details/${game.uuid}`,
-                  })}`}
-                  onClick={() => setPlayInfoOpen(false)}
-                >
-                  Report an issue
-                </Link>
-              </div>
+              <Link
+                className="od-action-menu__item"
+                to={FIRMWARE_HELP_HREF}
+                onClick={() => setPlayInfoOpen(false)}
+              >
+                <RowIcon name="info" />
+                Browser play requirements
+              </Link>
+              <div className="od-action-menu__sep" role="separator" />
+              <Link
+                className="od-action-menu__item"
+                to={`/report?${new URLSearchParams({
+                  area: 'library',
+                  title: `Cannot play ${game.name} in browser (${playBlockLabel})`,
+                  url: `/game_details/${game.uuid}`,
+                })}`}
+                onClick={() => setPlayInfoOpen(false)}
+              >
+                <RowIcon name="flag" />
+                Report an issue
+              </Link>
             </div>
           )}
         </>

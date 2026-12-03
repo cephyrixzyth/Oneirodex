@@ -7,6 +7,8 @@ import {
   PreferencesModalHost,
   openPreferencesModal,
   type AccountPanelId,
+  ActionMenuIcon,
+  type ActionMenuIconName,
 } from '@oneirodex/ui'
 import AdminCommandPalette from './AdminCommandPalette'
 import { resolveAdminPage } from './adminSection'
@@ -47,6 +49,14 @@ const ACCOUNT_LINKS: {
   { id: 'tokens', href: '/tokens', label: 'API tokens', modal: 'tokens' },
   { id: 'password', href: '/settings_password', label: 'Change Password', modal: 'password' },
 ]
+
+const ACCOUNT_ICONS: Record<string, ActionMenuIconName> = {
+  profile: 'user',
+  preferences: 'settings',
+  tokens: 'key',
+  password: 'lock',
+  logout: 'logout',
+}
 
 function commandPaletteHint() {
   if (typeof navigator === 'undefined') return 'Ctrl+K'
@@ -210,12 +220,14 @@ export function AdminTopNav({
                     document.dispatchEvent(new CustomEvent('od-admin-palette:open'))
                   }}
                 >
+                  <ActionMenuIcon name="search" />
                   Search everything <kbd>{paletteHint}</kbd>
                 </button>
                 {ACCOUNT_LINKS.map((link) => {
                   if (link.modal) {
                     return (
                       <a key={link.id} href={link.href} onClick={openAccountModal(link.modal)}>
+                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </a>
                     )
@@ -223,12 +235,14 @@ export function AdminTopNav({
                   if (link.preferences) {
                     return (
                       <a key={link.id} href={link.href} onClick={handlePreferencesClick}>
+                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </a>
                     )
                   }
                   return (
                     <a key={link.id} href={link.href} onClick={() => setAccountOpen(false)}>
+                      <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                       {link.label}
                     </a>
                   )
