@@ -170,8 +170,8 @@
 
 /* Quiet MISSING path badge (member SPA — also in default_theme components.css) */
 .od-badge--missing {
-  background: rgba(55, 58, 66, 0.92);
-  color: rgba(232, 228, 220, 0.95);
+  background: color-mix(in srgb, var(--od-surface-2) 92%, transparent);
+  color: var(--od-text-muted);
   letter-spacing: 0.05em;
   font-weight: 650;
 }

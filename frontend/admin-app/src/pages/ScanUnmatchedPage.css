@@ -112,7 +112,7 @@
   padding: 0.45rem 0.65rem;
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md, 0.5rem);
-  background: var(--od-surface-raised, var(--od-surface));
+  background: var(--od-surface);
   color: var(--od-text);
   font: inherit;
   text-transform: none;
@@ -167,7 +167,7 @@
   padding: var(--od-space-2, 0.5rem);
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md, 0.5rem);
-  background: var(--od-surface-raised, var(--od-surface));
+  background: var(--od-surface);
 }
 
 .od-scan-unmatched__batch > span {
@@ -320,7 +320,7 @@
   font-size: var(--od-font-sm);
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-sm, 0.25rem);
-  background: var(--od-surface-raised, var(--od-surface));
+  background: var(--od-surface);
   color: var(--od-text);
   font: inherit;
 }

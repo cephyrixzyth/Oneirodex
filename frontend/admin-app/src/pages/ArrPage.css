@@ -60,7 +60,7 @@
   padding-left: 1.25rem;
 }
 .od-arr__warning {
-  color: var(--od-warning-text, var(--od-text));
+  color: var(--od-warning);
 }
 .od-arr__error {
   color: var(--od-danger);
