@@ -65,7 +65,10 @@ const THEME_MARK_FALLBACKS: Record<string, string[]> = {
 function themeMarkCandidates(activeTheme: string) {
   const canonical = RETIRED_THEME_MARK_CANONICAL[activeTheme] || activeTheme
   const aliases = THEME_MARK_FALLBACKS[canonical] || []
-  return [...new Set([activeTheme, canonical, ...aliases])]
+  // Not every theme has its own generated set (Art studio writes them on
+  // demand), so finish on the shipped default art before the drawn glyph:
+  // a theme without its own marks still shows the console, not an outline.
+  return [...new Set([activeTheme, canonical, ...aliases, 'default'])]
 }
 
 /** Prefer canonical art, reuse compatible legacy art, then draw the SVG motif. */

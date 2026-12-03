@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Every theme now colours the leftovers that stayed default.** NEW, update, missing, owned and other tile badges take the theme's accent and surfaces instead of one fixed blue. Plain links, inline code (folder paths, file names), checkboxes, table rows and pagination follow the theme instead of Bootstrap's blue and pink. The Preferences dialog no longer has a green tint in non-green themes, and its Save button text uses the theme's contrast colour.
+- **Systems shows console art in every theme.** Graphite Studio, Signal Room, Deep Space Media and Tideglass Observatory have no console art set of their own yet, so their tiles fell back to small outline drawings. They now use the default art until Art studio makes a themed set. Tile names are no longer underlined like links.
+
+Admins: run **Reset Default Themes** after updating so the badge colours reach the library volume.
+
 ## [1.6.2] — 2026-12-03
 
 1.6.1 was not published as an image, so this is the first release image with the 1.6.1 changes listed below.

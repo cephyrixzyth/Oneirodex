@@ -1040,7 +1040,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   padding: var(--od-space-2);
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md);
-  background: var(--od-surface-1);
+  background: var(--od-surface);
 }
 
 .od-emu-row label {
