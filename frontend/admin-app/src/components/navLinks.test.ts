@@ -41,6 +41,13 @@ describe('rail shape', () => {
     }
   })
 
+  test('the Help row opens the Help page, not the old admin quick links', () => {
+    const help = railDestinations('dashboard').find((page) => page.label === 'Help')
+    expect(help?.href).toBe('/help')
+    // An old /admin/help bookmark still highlights the Help row.
+    expect(findHubLink('/admin/help')?.link).toBe(help)
+  })
+
   test('a section opens on its first page', () => {
     for (const section of ADMIN_NAV) {
       expect(section.path, section.id).toBe(HUB_LINKS[section.id][0].href.split('?')[0])
