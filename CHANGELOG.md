@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-03
+
 ### Changed
 
 - **Libraries and scans are one admin page.** The rail has a single Libraries row; its Libraries, Activity, Review and Rules views are tabs in the top bar, with Review and Rules sub-views beside them. Review shows how many folders are waiting and Activity how many scans are running.
 - The Libraries table shows each library's review count, last scan and one status (scanning, failed, to review, up to date), with a banner while a scan runs. Scan opens a side drawer with that library's scan options and schedule; Edit, Group, Delete and Rescan with last settings moved into a ⋯ menu. Adding libraries (one, from a folder, or by CSV/JSON) is an **+ Add library** menu, and tidy folder names, rename and update checks are under **Library tools**.
 - Manual identify, Unmatched, Suggested fixes and the artwork queue live under Review. Art studio is listed only under Settings → Presentation. Old Scanning, Library tools and scan-controls links redirect to the new page.
+- Dependency updates: FastAPI 0.165, SQLAlchemy 2.1.9, Pydantic 2.14.4 (pydantic-core 2.50.5), Authlib 1.9.10, email-validator 2.4, python-multipart 0.0.34 and a newer psnawp; TanStack Query 5.108, React Router 7.18.7 and Tauri API 2.13 in the web apps and desktop client, plus patch updates to the desktop client's Rust crates and front-end dev tooling.
 
 ## [1.6.0] — 2026-12-01
 
