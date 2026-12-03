@@ -44,21 +44,28 @@ function LocationProbe() {
 }
 
 const CASES = [
-  ['/admin', 'Dashboard'],
-  ['/admin/dashboard', 'Dashboard'],
+  ['/admin', 'Health'],
+  ['/admin/dashboard', 'Health'],
   ['/admin/support', 'Support inbox'],
   ['/admin/help', 'Admin help'],
-  ['/admin/invites', 'Invites'],
-  ['/admin/whitelist', 'Whitelist'],
-  ['/admin/manage_invites', 'Invites'],
-  ['/admin/settings', 'Settings'],
-  ['/admin/storage', 'Storage / hardlinks'],
-  ['/admin/smtp_settings', 'SMTP Settings'],
-  ['/admin/scan_match', 'Scan / match policy'],
+  ['/admin/invites', 'Access'],
+  ['/admin/whitelist', 'Access'],
+  ['/admin/manage_invites', 'Access'],
+  ['/admin/settings', 'Server'],
+  ['/admin/storage', 'Downloads'],
+  ['/admin/smtp_settings', 'Mail & SSO'],
+  ['/admin/integrations/oidc', 'Mail & SSO'],
+  ['/admin/scan_match', 'Rules'],
+  ['/admin/reference_sets', 'Rules'],
+  ['/admin/edit_filters', 'Rules'],
   ['/admin/remote_play', 'Remote play'],
-  ['/admin/quality_profiles', 'Quality Profiles'],
-  ['/admin/announcements', 'Announcements'],
-  ['/admin/integrations', 'Integrations'],
+  ['/admin/quality_profiles', 'Downloads'],
+  ['/admin/announcements', 'Messages'],
+  ['/admin/newsletter', 'Messages'],
+  ['/admin/integrations', 'Metadata'],
+  ['/admin/igdb_settings', 'Metadata'],
+  ['/admin/chat_emoji', 'Community'],
+  ['/admin/achievements', 'Achievements'],
   // The old Scanning page is the scan drawer on the Libraries table now.
   ['/admin/scan-controls', 'Libraries'],
   ['/add_game_manual', 'Identify game'],
@@ -66,11 +73,11 @@ const CASES = [
   ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
   ['/admin/unmatched', 'Unmatched folders'],
   ['/admin/themes/readme', 'Creating Your Own Theme'],
-  ['/admin/art_studio', 'Art studio'],
+  ['/admin/art_studio', 'Look'],
   ['/admin/images', 'Art & images'],
-  ['/admin/extensions', 'File Extensions'],
-  ['/admin/ops', 'Ops'],
-  ['/admin/ops/history', 'Ops'],
+  ['/admin/extensions', 'Rules'],
+  ['/admin/ops', 'Health'],
+  ['/admin/ops/history', 'Health'],
   // libraries family — preserve the legacy direct-add entry point
   ['/libraries', 'Libraries'],
   ['/admin/library/add', 'Create library'],
@@ -82,10 +89,10 @@ const CASES = [
   ['/scan_management?active_tab=manual', 'Manual identify'],
   ['/scan_manual_folder', 'Manual identify'],
   ['/scan_management?active_tab=unmatched', 'Unmatched folders'],
-  ['/scan_management?active_tab=scan_filters', 'Game scanning filters'],
-  ['/scan_management?active_tab=file_extensions', 'File Extensions'],
-  ['/admin/ai', 'AI assist'],
-  ['/admin/arr', 'Arr module'],
+  ['/scan_management?active_tab=scan_filters', 'Rules'],
+  ['/scan_management?active_tab=file_extensions', 'Rules'],
+  ['/admin/ai', 'Plugins & AI'],
+  ['/admin/arr', 'Downloads'],
   ['/admin/detail_layout', 'Detail layout'], // React body since H-D.5; same h1 as the card
   // unknown admin path -> the old switch default
   ['/admin/something-unrouted', 'Admin'],
@@ -95,6 +102,15 @@ describe('AdminRoutes path -> page', () => {
   test.each(CASES)('%s renders "%s"', (path, heading) => {
     mountAt(path)
     expect(screen.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
+  })
+
+  test('a combined page stacks its former pages as titled panels, not tabs', () => {
+    mountAt('/admin/extensions')
+    expect(screen.getByRole('heading', { name: 'Rules', level: 1 })).toBeInTheDocument()
+    for (const name of ['Game scanning filters', 'File Extensions', 'Scan / match policy']) {
+      expect(screen.getByRole('heading', { name, level: 2 })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 
   test('the old Scanning page opens the scan drawer on the Libraries table', () => {

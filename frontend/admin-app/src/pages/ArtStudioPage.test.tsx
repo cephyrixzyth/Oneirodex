@@ -51,8 +51,7 @@ test('empty state before a title is entered', () => {
   expect(screen.getByRole('button', { name: /Generate pack/i })).toBeDisabled()
 })
 
-test('Art studio tabs switch Studio and Pick & queue', async () => {
-  const user = userEvent.setup()
+test('Art studio stacks Studio, Backup & stock and System marks', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = mockFetch({
     '/admin/api/image_queue_list': { images: [], pagination: {} },
@@ -76,43 +75,19 @@ test('Art studio tabs switch Studio and Pick & queue', async () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('heading', { name: 'Art studio' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Studio' })).toHaveAttribute('aria-selected', 'true')
+    // Studio, Backup & stock and System marks stack on one page: no tabs.
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.getByLabelText(/System \/ platform|System for art template/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /400×600/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Library default covers/i })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Backup & stock/i })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /System marks/i })).toBeInTheDocument()
-
-    const studioTab = screen.getByRole('tab', { name: 'Studio' })
-    studioTab.focus()
-    await user.keyboard('{End}')
-    const imagesTab = screen.getByRole('tab', { name: /Pick & queue/i })
-    expect(imagesTab).toHaveFocus()
-    expect(imagesTab).toHaveAttribute('aria-selected', 'true')
-    expect(imagesTab).toHaveAttribute('aria-controls', 'art-panel-images')
-    expect(screen.getByRole('tabpanel', { name: /Pick & queue/i })).toBeVisible()
-    expect(window.location.hash).toBe('#images')
-    await user.keyboard('{ArrowRight}')
-    expect(studioTab).toHaveFocus()
-    await user.keyboard('{ArrowLeft}')
-    expect(imagesTab).toHaveFocus()
-    await user.keyboard('{Home}')
-    expect(studioTab).toHaveFocus()
-    expect(screen.getAllByRole('tab').filter((node) => node.tabIndex === 0)).toHaveLength(1)
-    expect(screen.getByRole('tabpanel', { name: 'Studio' })).toBeVisible()
-    expect(window.location.hash).toBe('#studio')
-
-    await user.click(screen.getByRole('tab', { name: /System marks/i }))
+    expect(screen.getByRole('heading', { name: 'Backup & stock' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'System marks' })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByTestId('system-marks-panel')).toBeInTheDocument()
     })
-    expect(screen.getByRole('heading', { name: /Systems hub marks/i })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: /Pick & queue/i }))
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Image queue' })).toBeInTheDocument()
-    })
-    expect(screen.getByRole('button', { name: /Auto-pick best available/i })).toBeInTheDocument()
+    // The old Images tab duplicated Libraries › Artwork; it is gone from here.
+    expect(screen.queryByRole('heading', { name: 'Image queue' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Backup & stock' })).toHaveAttribute('href', '#stock')
   } finally {
     globalThis.fetch = originalFetch
   }
@@ -264,7 +239,7 @@ test('Preview button fetches tile sizes and Generate pack posts generate', async
   }
 })
 
-test('Backup & stock tab renders catalog and apply posts pack_id', async () => {
+test('Backup & stock renders catalog and apply posts pack_id', async () => {
   const user = userEvent.setup()
   const posts: any[] = []
   const originalFetch = globalThis.fetch
@@ -327,10 +302,6 @@ test('Backup & stock tab renders catalog and apply posts pack_id', async () => {
       <MemoryRouter initialEntries={['/admin/art_studio#stock']}>
         <ArtStudioPage />
       </MemoryRouter>,
-    )
-    expect(screen.getByRole('tab', { name: /Backup & stock/i })).toHaveAttribute(
-      'aria-selected',
-      'true',
     )
     await user.click(await screen.findByRole('button', { name: /Neon court/i }))
     await user.click(screen.getByRole('button', { name: /Use as library default/i }))

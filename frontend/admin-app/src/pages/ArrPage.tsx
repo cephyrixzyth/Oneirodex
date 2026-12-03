@@ -3,8 +3,6 @@ import { Page } from '../components/Page'
 import { LABELS, useArrController } from './useArrController'
 import './ArrPage.css'
 
-import { AdminLink } from '../components/AdminLink'
-
 export function ArrPage() {
   const {
     effectiveEnabled,
@@ -27,13 +25,6 @@ export function ArrPage() {
     hits,
     searchWarnings,
     excluded,
-    hardlinkDest,
-    setHardlinkDest,
-    proposals,
-    setProposals,
-    applyAllowed,
-    pipelineEnabled,
-    helpersEnabled,
     loading,
     loadFailed,
     busy,
@@ -49,8 +40,6 @@ export function ArrPage() {
     removeIndexer,
     search,
     sendToClient,
-    previewHardlinks,
-    applyHardlinks,
     disabled,
     URL_FIELDS,
     SECRET_FIELDS,
@@ -406,80 +395,6 @@ export function ArrPage() {
               </p>
             ) : null}
           </section>
-          <section className="od-admin-panel od-arr__panel" aria-labelledby="od-arr-hardlink-title">
-            <h2 id="od-arr-hardlink-title">Hardlink pipeline</h2>
-            <p className="od-admin-hint">
-              Preview completed qBittorrent downloads in a library folder. Preview is read-only;
-              Apply requires the pipeline, helper and apply gates.
-            </p>
-            <p className="od-admin-hint">
-              Pipeline: {pipelineEnabled ? 'on' : 'off'} · Hardlink helpers:{' '}
-              {helpersEnabled ? 'on' : 'off'} · Apply: {applyAllowed ? 'allowed' : 'off'}
-            </p>
-            <label className="od-admin-field">
-              Library destination directory
-              <input
-                className="od-admin-input"
-                value={hardlinkDest}
-                onChange={(event) => {
-                  setHardlinkDest(event.target.value)
-                  setProposals([])
-                }}
-                disabled={disabled}
-                placeholder="/storage/games/Library"
-              />
-            </label>
-            <div className="od-admin-actions-row">
-              <Button
-                disabled={disabled || !pipelineEnabled || !helpersEnabled}
-                onClick={() => void previewHardlinks()}
-              >
-                Preview hardlinks
-              </Button>
-              <Button
-                variant="danger"
-                disabled={disabled || !proposals.length || !applyAllowed}
-                onClick={() => void applyHardlinks()}
-              >
-                Apply allowed proposals…
-              </Button>
-            </div>
-            {proposals.length ? (
-              <div className="od-admin-table-wrap">
-                <table className="od-data-table">
-                  <caption>Read-only hardlink preview</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Download</th>
-                      <th scope="col">Source</th>
-                      <th scope="col">Destination</th>
-                      <th scope="col">Preview</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {proposals.map((item, index) => (
-                      <tr key={`${item.name}-${index}`}>
-                        <th scope="row">{item.name || `Download ${index + 1}`}</th>
-                        <td className="od-arr__url">{item.source || '—'}</td>
-                        <td className="od-arr__url">{item.dest || '—'}</td>
-                        <td>
-                          {item.preview?.would_succeed
-                            ? 'Ready'
-                            : (item.preview?.reasons || ['Not ready']).join('; ')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-            {!applyAllowed ? (
-              <p className="od-arr__warning" role="note">
-                Hardlink apply is disabled by environment safety gates. No files will be changed
-                from this page.
-              </p>
-            ) : null}
-          </section>
         </>
       ) : (
         <section className="od-admin-panel" aria-live="polite">
@@ -489,9 +404,6 @@ export function ArrPage() {
           </p>
         </section>
       )}
-      <AdminLink className="od-admin-backlink" to="/admin/settings">
-        Back to Settings
-      </AdminLink>
     </Page>
   )
 }

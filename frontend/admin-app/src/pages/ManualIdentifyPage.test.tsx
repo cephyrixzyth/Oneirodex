@@ -112,7 +112,9 @@ test('loads options, applies an IGDB match, and posts a JSON identify payload', 
       'od-btn--lg',
     )
   }
-  fireEvent.click(screen.getByRole('tab', { name: 'Release' }))
+  // The form's sections stack with headings; there are no tabs to click.
+  expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Release' })).toBeInTheDocument()
   expect(screen.getByLabelText('Category')).toHaveValue('MAIN_GAME')
   expect(screen.getByLabelText('Status')).toHaveValue('RELEASED')
   expect(screen.getByRole('button', { name: 'Search IGDB by ID' })).toBeEnabled()
@@ -126,7 +128,6 @@ test('loads options, applies an IGDB match, and posts a JSON identify payload', 
   fireEvent.click(screen.getByRole('button', { name: 'Search IGDB' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Use this match' }))
   expect(screen.getByLabelText('Name')).toHaveValue('Sample')
-  fireEvent.click(screen.getByRole('tab', { name: 'Taxonomy' }))
   expect(screen.getByLabelText('Adventure')).toBeChecked()
   expect(screen.getByRole('button', { name: /^Save$/ })).toBeEnabled()
   fireEvent.click(screen.getByRole('button', { name: /^Save$/ }))

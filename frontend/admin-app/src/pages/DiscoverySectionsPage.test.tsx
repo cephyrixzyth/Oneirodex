@@ -11,6 +11,7 @@ vi.mock('../api/adminApi', () => ({
   deleteJson: vi.fn(),
 }))
 vi.mock('@oneirodex/ui', async (original) => ({ ...(await original()), confirmAction: vi.fn() }))
+vi.mock('../components/ServerSettingsPanel', () => ({ ServerSettingsPanel: () => null }))
 afterEach(() => vi.resetAllMocks())
 const seed = {
   id: 1,

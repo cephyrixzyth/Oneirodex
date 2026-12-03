@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DetailLayoutPage } from './DetailLayoutPage'
+vi.mock('../components/ServerSettingsPanel', () => ({ ServerSettingsPanel: () => null }))
 
 function jsonOk(body: unknown, status = 200) {
   return {

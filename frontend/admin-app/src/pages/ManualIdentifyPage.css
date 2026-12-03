@@ -86,46 +86,18 @@
   padding: 0 var(--od-space-3) var(--od-space-3);
 }
 
-.od-manual-identify__tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin: 0 calc(var(--od-space-3) * -1) var(--od-space-3);
-  border-bottom: 1px solid var(--od-border);
+.od-manual-identify__section + .od-manual-identify__section {
+  margin-top: var(--od-space-4);
+  padding-top: var(--od-space-3);
+  border-top: 1px solid var(--od-border);
 }
 
-.od-manual-identify__tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.6rem 1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--od-radius-md) var(--od-radius-md) 0 0;
-  background: transparent;
+.od-manual-identify__section-title {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-sm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--od-text-muted);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.od-manual-identify__tab:hover {
-  color: var(--od-text);
-  background: color-mix(in srgb, var(--od-text) 6%, transparent);
-}
-
-.od-manual-identify__tab:focus-visible {
-  outline: 2px solid var(--od-accent);
-  outline-offset: -2px;
-}
-
-.od-manual-identify__tab.is-active {
-  color: var(--od-accent);
-  border-bottom-color: var(--od-accent);
-}
-
-.od-manual-identify__form [role='tabpanel'][hidden] {
-  display: none !important;
 }
 
 .od-manual-identify__grid,

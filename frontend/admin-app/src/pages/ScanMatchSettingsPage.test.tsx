@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ScanMatchSettingsPage } from './ScanMatchSettingsPage'
@@ -8,6 +9,11 @@ import {
   formFromPayload,
   hasPolicyKey,
 } from '../api/scanMatchSettingsApi'
+vi.mock('../components/ServerSettingsPanel', () => ({
+  ServerSettingsPanel: ({ groups }: { groups: string[] }) => (
+    <p>Server switches: {groups.join(', ')}</p>
+  ),
+}))
 
 function jsonOk(body: any, status = 200) {
   return {
@@ -106,9 +112,8 @@ describe('ScanMatchSettingsPage', () => {
     expect(
       (await screen.findAllByText(/Scan\/match settings are unavailable/i)).length,
     ).toBeGreaterThan(0)
-    const serverLinks = screen.getAllByRole('link', { name: /Open Server Settings/i })
-    expect(serverLinks.length).toBeGreaterThanOrEqual(1)
-    expect(serverLinks[0]).toHaveAttribute('href', '/admin/new_server_settings')
+    // The propose-only switch stays reachable through the server settings.
+    expect(screen.getByText('Server switches: scan-behavior')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Propose-only scan mode/i)).not.toBeInTheDocument()
   })
 

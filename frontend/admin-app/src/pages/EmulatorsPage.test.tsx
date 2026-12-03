@@ -102,40 +102,12 @@ describe('EmulatorProfilesForm', () => {
   })
 })
 
-describe('EmulatorsPage navigation', () => {
-  test('keeps the long settings panels behind compact accessible tabs', () => {
+describe('EmulatorsPage layout', () => {
+  test('stacks its parts on one page, with no tab strip inside it', () => {
     render(<EmulatorsPage />)
-    expect(screen.getByRole('tab', { name: 'Preferred cores' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByRole('tabpanel', { name: 'Preferred cores' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Firmware' })).toHaveAttribute('aria-selected', 'false')
-  })
-
-  test('selects the requested settings section', async () => {
-    const user = userEvent.setup()
-    render(<EmulatorsPage />)
-    await user.click(screen.getByRole('tab', { name: 'Firmware' }))
-    expect(screen.getByRole('tab', { name: 'Firmware' })).toHaveAttribute('aria-selected', 'true')
-    expect(document.getElementById('emu-panel-firmware')).not.toHaveAttribute('hidden')
-    expect(document.getElementById('emu-panel-cores')).toHaveAttribute('hidden')
-  })
-
-  test('keyboard navigation selects and focuses the related panel', async () => {
-    const user = userEvent.setup()
-    render(<EmulatorsPage />)
-    const tabs = screen.getAllByRole('tab')
-    tabs[0].focus()
-    await user.keyboard('{End}')
-    expect(tabs[3]).toHaveFocus()
-    expect(tabs[3]).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tabpanel', { name: 'Firmware' })).toBeVisible()
-    await user.keyboard('{ArrowRight}')
-    expect(tabs[0]).toHaveFocus()
-    await user.keyboard('{ArrowLeft}')
-    expect(tabs[3]).toHaveFocus()
-    await user.keyboard('{Home}')
-    expect(tabs[0]).toHaveFocus()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    // RetroAchievements has its own page now (Play › Achievements).
+    expect(screen.queryByText(/RetroAchievements/)).not.toBeInTheDocument()
   })
 })
