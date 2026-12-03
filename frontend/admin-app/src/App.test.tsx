@@ -129,8 +129,10 @@ test('the old Integrations hub link opens Connections › Metadata', async () =>
     // The hub is retired: the old URL opens Connections › Metadata.
     expect(await screen.findByRole('heading', { name: 'Metadata', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Metadata' })).toHaveClass('is-active')
-    // Its provider list survived as a panel on that page, with links that go
-    // straight to each provider's new home rather than the old hub anchors.
+    // Its provider list survived as a folded panel on that page, with links
+    // that go straight to each provider's new home rather than the old hub
+    // anchors.
+    fireEvent.click(screen.getByRole('button', { name: /^Provider status/ }))
     expect(await screen.findByRole('heading', { name: 'Provider inventory' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'SteamGridDB' })).toHaveAttribute(
       'href',

@@ -6,7 +6,7 @@ import {
   detectPlatformMismatch,
   isGarbageScaffolding,
 } from '../components/unmatchedTriage'
-import type { ScanUnmatchedModel } from './scanUnmatchedTypes'
+import type { ScanUnmatchedModel, UnmatchedRow } from './scanUnmatchedTypes'
 
 type Props = Pick<
   ScanUnmatchedModel,
@@ -34,7 +34,7 @@ type Props = Pick<
   | 'saveBadMatch'
   | 'deleteFolderFromDisk'
   | 'toggleSort'
->
+> & { onResolveDuplicate: (row: UnmatchedRow) => void }
 export function ScanUnmatchedTable({
   badMatchReasons,
   loading,
@@ -60,6 +60,7 @@ export function ScanUnmatchedTable({
   saveBadMatch,
   deleteFolderFromDisk,
   toggleSort,
+  onResolveDuplicate,
 }: Props) {
   return (
     <div
@@ -252,6 +253,7 @@ export function ScanUnmatchedTable({
                   onBadMatch={(reason) => void saveBadMatch(row, reason)}
                   onToggleIgnore={() => void toggleIgnore(row, null)}
                   onDuplicate={(action) => void runRowAction(row, action)}
+                  onResolveDuplicate={() => onResolveDuplicate(row)}
                   onClear={() => {
                     if (!window.confirm('Remove this entry from the unmatched list?')) return
                     void postJson('/api/unmatched_folders/batch/clear', {

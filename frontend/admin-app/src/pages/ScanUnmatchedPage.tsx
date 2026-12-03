@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ActionMenu, Button, PageStatus } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import { AdminPageActions } from '../components/AdminPageActions'
@@ -8,12 +9,15 @@ import { Page } from '../components/Page'
 import { ScanUnmatchedFilters } from './ScanUnmatchedFilters'
 import './ScanUnmatchedPage.css'
 import { ScanUnmatchedTable } from './ScanUnmatchedTable'
+import { DuplicateResolveModal } from './DuplicateResolveModal'
+import type { UnmatchedRow } from './scanUnmatchedTypes'
 import { useScanUnmatchedActions } from './useScanUnmatchedActions'
 import { useScanUnmatchedData } from './useScanUnmatchedData'
 export function ScanUnmatchedPage() {
   const data = useScanUnmatchedData()
   const actions = useScanUnmatchedActions(data)
   const model = { ...data, ...actions }
+  const [resolveRow, setResolveRow] = useState<UnmatchedRow | null>(null)
   const {
     linkSuccess,
     loading,
@@ -36,6 +40,7 @@ export function ScanUnmatchedPage() {
     setReloadKey,
     runBatchAction,
     clearRows,
+    deleteSelectedDuplicates,
   } = model
 
   function exportHref(format: 'csv' | 'json') {
@@ -201,6 +206,15 @@ export function ScanUnmatchedPage() {
             </Button>
             <Button
               type="button"
+              variant="danger"
+              disabled={loading}
+              title="Delete the selected duplicate folders from disk and keep each library copy"
+              onClick={() => void deleteSelectedDuplicates()}
+            >
+              Delete duplicates from disk
+            </Button>
+            <Button
+              type="button"
               onClick={() => {
                 setSelectedIds(new Set())
                 selectedRows.current.clear()
@@ -210,8 +224,17 @@ export function ScanUnmatchedPage() {
             </Button>
           </div>
         ) : null}
-        <ScanUnmatchedTable {...model} />
+        <ScanUnmatchedTable {...model} onResolveDuplicate={setResolveRow} />
       </section>
+      <DuplicateResolveModal
+        row={resolveRow}
+        onClose={() => setResolveRow(null)}
+        onResolved={(message) => {
+          setResolveRow(null)
+          setActionStatus(message)
+          setReloadKey((value) => value + 1)
+        }}
+      />
       <OpenPathModal
         open={Boolean(pathModal)}
         path={pathModal}

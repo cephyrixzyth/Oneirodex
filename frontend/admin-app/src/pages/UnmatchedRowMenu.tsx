@@ -37,6 +37,7 @@ export function UnmatchedRowMenu({
   onBadMatch,
   onToggleIgnore,
   onDuplicate,
+  onResolveDuplicate,
   onClear,
   onDeleteFromDisk,
 }: {
@@ -51,6 +52,7 @@ export function UnmatchedRowMenu({
   onBadMatch: (reason: string) => void
   onToggleIgnore: () => void
   onDuplicate: (action: 'merge' | 'keep' | 'ignore') => void
+  onResolveDuplicate: () => void
   onClear: () => void
   onDeleteFromDisk: () => void
 }) {
@@ -95,6 +97,14 @@ export function UnmatchedRowMenu({
   }
   if (row.status === 'Duplicate') {
     resolve.push(
+      {
+        key: 'resolve',
+        label: 'Resolve…',
+        icon: 'layers',
+        title: 'Compare both copies and pick the one to keep',
+        disabled: busy,
+        onSelect: onResolveDuplicate,
+      },
       {
         key: 'merge',
         label: 'Merge',
