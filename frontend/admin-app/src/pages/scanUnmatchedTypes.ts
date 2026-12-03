@@ -13,7 +13,16 @@ export type UnmatchedRow = {
   match_score?: number | null
   suggested_kind?: string | null
   matched_game_uuid?: string | null
-  matched_game?: { name?: string; path?: string } | null
+  matched_game?: {
+    uuid?: string
+    name?: string
+    path?: string
+    size_bytes?: number | null
+    mtime?: string | null
+  } | null
+  size_bytes?: number | null
+  folder_size_bytes?: number | null
+  folder_mtime?: string | null
   folder_name?: string | null
   search_name?: string | null
   why_unmatched?: string | null
