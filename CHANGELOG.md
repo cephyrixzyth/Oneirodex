@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] — 2026-12-03
+
+1.6.1 was not published as an image, so this is the first release image with the 1.6.1 changes listed below.
+
 ### Changed
 
 - **Admin regrouped into seven sections.** The rail now lists Dashboard, Libraries, Members, Experience, Play, Connections and System. Each folds out its pages like Users always did, and the whole rail still collapses to icons. The top bar shows only the page title and its actions, and no page has tabs inside it any more.
