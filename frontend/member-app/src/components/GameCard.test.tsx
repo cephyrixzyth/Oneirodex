@@ -64,30 +64,30 @@ test('Escape closes the tile action menu and restores focus to its opener', asyn
   expect(opener).not.toHaveAttribute('aria-controls')
 
   await user.click(opener)
-  expect(opener).toHaveAttribute('aria-controls', `popupMenu-${baseGame.uuid}`)
-  const reportLink = screen.getByRole('link', { name: /report an issue/i })
+  expect(opener).toHaveAttribute('aria-controls', `od-tile-menu-${baseGame.uuid}`)
+  const reportLink = screen.getByRole('menuitem', { name: /report an issue/i })
   reportLink.focus()
   expect(reportLink).toHaveFocus()
 
   await user.keyboard('{Escape}')
 
-  expect(screen.queryByRole('link', { name: /report an issue/i })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: /report an issue/i })).toBeNull()
   expect(opener).toHaveAttribute('aria-expanded', 'false')
   expect(opener).not.toHaveAttribute('aria-controls')
   expect(opener).toHaveFocus()
 })
 
-test('the open tile menu keeps Preview before its native actions in keyboard tab order', async () => {
+test('the open tile menu takes focus and moves through its rows with the arrow keys', async () => {
   const user = userEvent.setup()
   renderRouted(<GameCard game={baseGame} showPlayStatus={false} isAdmin={false} />)
   const opener = screen.getByRole('button', { name: /open actions for archery kings vr/i })
 
   await user.click(opener)
-  await user.tab()
-  expect(screen.getByRole('button', { name: 'Preview Archery Kings VR' })).toHaveFocus()
-  await user.tab()
-
   expect(screen.getByRole('button', { name: 'Download' })).toHaveFocus()
+  await user.keyboard('{End}')
+  expect(screen.getByRole('menuitem', { name: /report an issue/i })).toHaveFocus()
+  await user.keyboard('{Tab}')
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('the separate Preview action follows the menu in tab order and opens by keyboard', async () => {
@@ -118,7 +118,7 @@ test('outside click closes a tile menu without taking focus from the clicked con
   const outsideControl = screen.getByRole('link', { name: 'Outside destination' })
   await user.click(outsideControl)
 
-  expect(screen.queryByRole('link', { name: /report an issue/i })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: /report an issue/i })).toBeNull()
   expect(outsideControl).toHaveFocus()
 })
 
@@ -138,8 +138,8 @@ test('opening another tile menu closes the previous one', async () => {
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
   await user.click(screen.getByRole('button', { name: /open actions for second game/i }))
 
-  expect(document.getElementById(`popupMenu-${baseGame.uuid}`)).toBeNull()
-  expect(document.getElementById(`popupMenu-${secondGame.uuid}`)).not.toBeNull()
+  expect(document.getElementById(`od-tile-menu-${baseGame.uuid}`)).toBeNull()
+  expect(document.getElementById(`od-tile-menu-${secondGame.uuid}`)).not.toBeNull()
 })
 
 test('play status joins the top-right chrome stack; NEW stays top-left', () => {

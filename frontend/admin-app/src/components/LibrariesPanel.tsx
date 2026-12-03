@@ -262,15 +262,22 @@ export function LibrariesPanel({
           items={[
             {
               label: 'Rescan with last settings',
+              icon: 'scan',
               disabled: !lib.last_scan_folder,
               onSelect: () =>
                 void startScan({ key: lib.uuid, libraryUuid: lib.uuid, label: lib.name }),
             },
-            { label: 'Edit', onSelect: () => openEdit([{ uuid: lib.uuid, name: lib.name }]) },
-            { label: 'Group', onSelect: () => setGroupTargets([lib]) },
+            {
+              label: 'Edit',
+              icon: 'edit',
+              onSelect: () => openEdit([{ uuid: lib.uuid, name: lib.name }]),
+            },
+            { label: 'Group', icon: 'layers', onSelect: () => setGroupTargets([lib]) },
             {
               label: 'Delete',
+              icon: 'trash',
               danger: true,
+              section: true,
               onSelect: () => askDelete([{ uuid: lib.uuid, name: lib.name }]),
             },
           ]}
@@ -458,12 +465,17 @@ export function LibrariesPanel({
           label="Add library"
           className="od-btn od-btn--accent od-libraries-bar__add"
           items={[
-            { label: 'Add one library', onSelect: () => setAddMode('one') },
+            { label: 'Add one library', icon: 'plus', onSelect: () => setAddMode('one') },
             {
               label: 'Add many — scan a folder for libraries',
+              icon: 'scan',
               onSelect: () => setAddMode('propose'),
             },
-            { label: 'Add many — import CSV / JSON', onSelect: () => setAddMode('import') },
+            {
+              label: 'Add many — import CSV / JSON',
+              icon: 'download',
+              onSelect: () => setAddMode('import'),
+            },
           ]}
         >
           + Add library ▾
