@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  FORMER_PAGE_NAMES,
   buildAdminCommands,
   filterAdminCommands,
   scoreCommand,
   type AdminCommand,
 } from './adminCommands'
-import { ADMIN_NAV, HUB_LINKS } from './navConfig'
+import { ADMIN_NAV, HUB_LINKS, findHubLink } from './navConfig'
+import { SERVER_SETTING_GROUPS, SERVER_SETTING_HOMES } from './ServerSettingsPanel'
+import { FEATURE_PREFERENCES, FEATURE_PREFERENCE_HOMES } from './FeaturePreferencesPanel'
 
 /**
  * The palette's value depends entirely on being complete (GT-A7).
@@ -110,5 +113,43 @@ describe('scoreCommand', () => {
     expect(scoreCommand(command, 'smtp')).toBeGreaterThan(scoreCommand(command, 'mail'))
     expect(scoreCommand(command, 'email')).toBeGreaterThan(0)
     expect(scoreCommand(command, 'nope')).toBe(-1)
+  })
+})
+
+describe('findability after the regroup', () => {
+  const commands = buildAdminCommands()
+  const top = (query: string) => filterAdminCommands(commands, query)[0]
+
+  it('finds every server switch and household preference by its own label', () => {
+    for (const group of SERVER_SETTING_GROUPS) {
+      for (const field of group.fields) {
+        expect(top(field.label)?.href, field.label).toBe(SERVER_SETTING_HOMES[group.id])
+      }
+    }
+    for (const [key, label] of Object.entries(FEATURE_PREFERENCES)) {
+      expect(top(label)?.href, label).toBe(
+        FEATURE_PREFERENCE_HOMES[key as keyof typeof FEATURE_PREFERENCES],
+      )
+    }
+  })
+
+  it('finds every pre-regroup page by its old name, on a page the rail owns', () => {
+    for (const { label, href } of FORMER_PAGE_NAMES) {
+      const hit = top(label)
+      expect(hit, label).toBeTruthy()
+      const [path, query = ''] = hit.href.split('#')[0].split('?')
+      expect(findHubLink(path, query ? `?${query}` : ''), `${label} → ${href}`).not.toBeNull()
+    }
+  })
+
+  it.each([
+    ['challenge solver', '/admin/arr#challenge-solver'],
+    ['flaresolverr', '/admin/arr'],
+    ['livekit', '/admin/chat_emoji#community'],
+    ['meta quest', '/admin/igdb_settings#artwork'],
+    ['show version', '/admin/themes'],
+    ['play status', '/admin/detail_layout'],
+  ])('"%s" leads to %s', (query, href) => {
+    expect(top(query)?.href).toBe(href)
   })
 })
