@@ -234,7 +234,7 @@
     --shadow-box-standard: 0 4px 6px rgba(0, 0, 0, 0.8);
     --shadow-box-game: 5px 5px 9px rgba(0, 0, 0, 0.7);
     --shadow-box-game-hover: 10px 10px 15px rgba(0, 0, 0, 0.7);
-    --shadow-inset: inset 1px 3px 5px rgb(41, 37, 37);
+    --shadow-inset: inset 1px 3px 5px rgba(0, 0, 0, 0.45);
 
     /* Glass Panel Variants */
     --glass-panel-bg: var(--bg-light-overlay);
@@ -351,7 +351,7 @@
 body {
     background-color: var(--od-bg);
     background-image:
-        linear-gradient(180deg, rgba(7, 10, 15, 0.88), rgba(7, 10, 15, 0.92)),
+        linear-gradient(180deg, color-mix(in srgb, var(--od-bg) 88%, transparent), color-mix(in srgb, var(--od-bg) 92%, transparent)),
         url('/static/newstyle/gt_bg.jpg');
     background-size: cover;
     background-repeat: no-repeat;
@@ -522,7 +522,7 @@ font-size: var(--od-font-lg);
     margin: 3px;
     margin-left: 3px !important;
     height: 38px;
-    box-shadow: inset 1px 3px 5px rgb(41, 37, 37);
+    box-shadow: inset 1px 3px 5px rgba(0, 0, 0, 0.45);
 }
 
 
@@ -539,7 +539,7 @@ form input[type="range"],
 form input[type="color"],
 form select, /* Don't forget your select elements if you want to style them too */
 form textarea {
-  box-shadow: inset 1px 3px 5px rgb(41, 37, 37);
+  box-shadow: inset 1px 3px 5px rgba(0, 0, 0, 0.45);
   
 }
 
@@ -808,7 +808,7 @@ form textarea {
 }
 
 .glass-panel-addgame {
-    background-color: hsl(207, 19%, 55%);
+    background-color: color-mix(in srgb, var(--od-accent) 30%, var(--od-surface-2));
     display: flex;
     flex-direction: column;
     border-radius: var(--od-radius-2xl);
@@ -1007,7 +1007,7 @@ form textarea {
     max-width: 75px;
     padding: 8px;
     border-radius: var(--od-radius-2xl);
-    background-color: rgb(14, 21, 39);
+    background-color: var(--od-surface);
     cursor: pointer;
     margin-left: 5px;
     color: white;
