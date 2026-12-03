@@ -30,17 +30,25 @@ THEME_ART = {
 # The Oneirodex mark: a crescent dream-moon over a controller face — one glyph,
 # reused at every size, coloured per theme.
 def _mark(cx, cy, size, accent, accent2):
+    """Onei, the Oneirodex mark, in a theme's accents.
+
+    Same 64-unit geometry as oneirodex/static/newstyle/oneirodex_mark.svg
+    (keep them in step): accent paints the head, accent2 the dorsal spikes.
+    """
     s = size / 64
     uid = f'm{abs(hash((cx, cy, size))) % 100000}'
+    head = 'M13 53V36C13 24 21 17 32 17C43 17 51 24 51 36V53Z'
     return (
         f'<g transform="translate({cx - 32 * s:.1f} {cy - 32 * s:.1f}) scale({s:.4f})">'
         f'<defs><mask id="{uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">'
-        f'<rect width="64" height="64" fill="#fff"/><circle cx="38" cy="12" r="13" fill="#000"/></mask></defs>'
-        f'<circle cx="31" cy="19" r="15" fill="{accent2}" mask="url(#{uid})"/>'
-        f'<circle cx="47" cy="8" r="1.6" fill="{accent2}"/><circle cx="53" cy="17" r="1.1" fill="{accent2}"/>'
-        f'<rect x="8" y="32" width="48" height="24" rx="12" fill="none" stroke="{accent}" stroke-width="4"/>'
-        f'<rect x="17" y="42" width="9" height="3" rx="1.5" fill="{accent}"/><rect x="20" y="39" width="3" height="9" rx="1.5" fill="{accent}"/>'
-        f'<circle cx="40" cy="41" r="2.4" fill="{accent}"/><circle cx="46" cy="47" r="2.4" fill="{accent}"/></g>'
+        f'<path d="{head}" fill="#fff"/>'
+        f'<path d="M19 34Q23.5 38.5 28 34M36 34Q40.5 38.5 45 34" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round"/>'
+        f'<path d="M22 44H42L39.5 47.5L37 44.6L34.5 47.5L32 44.6L29.5 47.5L27 44.6L24.5 47.5Z" fill="#000"/>'
+        f'</mask></defs>'
+        f'<path d="M21 22L22.5 9L29 18.5ZM28.5 18L33 5.5L37.5 18ZM35 18.5L41.5 9L43 22Z" fill="{accent2}" '
+        f'stroke="{accent2}" stroke-width="1.6" stroke-linejoin="round"/>'
+        f'<path d="{head}" fill="{accent}" mask="url(#{uid})"/>'
+        f'<rect x="10" y="51.5" width="44" height="3.6" rx="1.8" fill="{accent}" opacity=".55"/></g>'
     )
 
 
@@ -175,14 +183,3 @@ PLACEHOLDER_TITLE_FONT = {
 
 def render_hero(theme: str) -> str:
     return _canvas(theme, 1920, 1080, 'Oneirodex', THEME_ART[theme]['name'], seed=theme + 'hero')
-
-
-def render_app_icon(theme: str = 'default', size: int = 512) -> str:
-    t = THEME_ART[theme]
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">'
-        f'<defs><radialGradient id="bg" cx="35%" cy="30%" r="85%"><stop offset="0" stop-color="{t["bg"][0]}"/>'
-        f'<stop offset="1" stop-color="{t["bg"][1]}"/></radialGradient></defs>'
-        f'<rect width="{size}" height="{size}" rx="{size * 0.22:.0f}" fill="url(#bg)"/>'
-        f'{_mark(size / 2, size / 2, size * 0.72, t["accent"], t["accent2"])}</svg>\n'
-    )

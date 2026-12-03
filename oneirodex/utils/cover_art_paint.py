@@ -385,23 +385,42 @@ def _maybe_scanlines(
     img.paste(composed.convert('RGB'))
 
 
+def _bezier(p0, p1, p2, p3, steps: int = 12):
+    for k in range(1, steps + 1):
+        t = k / steps
+        u = 1 - t
+        yield (u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+               u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1])
+
+
 def _draw_mark(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float, accent=OD_ACCENT) -> None:
-    """Minimal Oneirodex controller mark (matches oneirodex_mark.svg)."""
-    s = scale
-    body = [
-        cx - 22 * s,
-        cy - 12 * s,
-        cx + 22 * s,
-        cy + 12 * s,
-    ]
-    draw.rounded_rectangle(body, radius=int(8 * s), outline=accent, width=max(2, int(3 * s)))
-    draw.ellipse(
-        [cx - 22 * s + 12 * s - 3.5 * s, cy - 3.5 * s, cx - 22 * s + 12 * s + 3.5 * s, cy + 3.5 * s],
-        fill=accent,
-    )
-    draw.ellipse([cx + 8 * s - 2 * s, cy - 5 * s, cx + 8 * s + 2 * s, cy - 1 * s], fill=OD_TEXT)
-    draw.ellipse([cx + 13 * s - 2 * s, cy, cx + 13 * s + 2 * s, cy + 4 * s], fill=OD_TEXT)
-    draw.rectangle([cx - 2 * s, cy - 14 * s, cx + 2 * s, cy - 8 * s], fill=accent)
+    """Onei, the Oneirodex mark, drawn with Pillow.
+
+    Same 64-unit geometry as oneirodex/static/newstyle/oneirodex_mark.svg,
+    centred on (cx, cy); one unit is 0.75 * scale px so the mark spans about
+    the 48 * scale px the old controller mark did.
+    """
+    u = 0.75 * scale
+
+    def pt(x, y):
+        return (cx + (x - 32) * u, cy + (y - 32) * u)
+
+    spikes = (((21, 22), (22.5, 9), (29, 18.5)), ((28.5, 18), (33, 5.5), (37.5, 18)),
+              ((35, 18.5), (41.5, 9), (43, 22)))
+    for tri in spikes:
+        draw.polygon([pt(*p) for p in tri], fill=OD_TEXT)
+    head = [(13, 53), (13, 36)]
+    head += list(_bezier((13, 36), (13, 24), (21, 17), (32, 17)))
+    head += list(_bezier((32, 17), (43, 17), (51, 24), (51, 36)))
+    head += [(51, 53)]
+    draw.polygon([pt(*p) for p in head], fill=accent)
+    w = max(1, round(2.8 * u))
+    for x0 in (19, 36):
+        draw.arc([*pt(x0, 30.5), *pt(x0 + 9, 36.5)], 20, 160, fill=OD_BG, width=w)
+    teeth = [(22, 44), (42, 44), (39.5, 47.5), (37, 44.6), (34.5, 47.5), (32, 44.6),
+             (29.5, 47.5), (27, 44.6), (24.5, 47.5)]
+    draw.polygon([pt(*p) for p in teeth], fill=OD_BG)
+    draw.rounded_rectangle([*pt(10, 51.5), *pt(54, 55.1)], radius=max(1, round(1.8 * u)), fill=accent)
 
 
 def _draw_system_glyph(

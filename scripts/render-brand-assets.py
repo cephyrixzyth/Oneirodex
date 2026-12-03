@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Rasterise the Oneirodex mark into the PNG brand assets.
+"""Rasterise the Oneirodex mark into every PNG / ICO / ICNS brand asset.
 
-There is no cairosvg on the build boxes, so this redraws the *same geometry* as
-``oneirodex/static/newstyle/oneirodex_mark.svg`` with Pillow. If you change the
-SVG, change this too — they are intentionally a matched pair, and the SVG is the
-source of truth for proportions.
+``oneirodex/static/newstyle/oneirodex_mark.svg`` is the single source of truth.
+This script renders it once, large, in headless Chromium (Playwright via Node,
+which the frontend toolchain already installs), then derives every size with
+Pillow. Earlier versions redrew the geometry by hand in Pillow, and the copy
+drifted from the SVG; rendering the SVG itself removes the second copy.
 
-Supersamples 8x then downscales, which is what keeps the rounded corners and the
-leaning case from aliasing at favicon sizes.
+Variants rendered from the one SVG:
+  * plate     -- the rounded dark plate and mark (favicons, PWA, desktop, README)
+  * bare      -- the mark alone on transparent (the ``.plate`` group hidden)
+  * full      -- bare mark centred on a full-bleed square plate (iOS masks its
+                 own corners; Android adaptive foreground)
+  * round     -- bare mark on a circular plate (Android round launcher)
 
 Usage:
   python scripts/render-brand-assets.py
@@ -16,66 +21,73 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 NEWSTYLE = ROOT / "oneirodex" / "static" / "newstyle"
+MARK_SVG = NEWSTYLE / "oneirodex_mark.svg"
 README_ASSETS = ROOT / "docs" / "assets" / "readme"
 ICONS = ROOT / "oneirodex" / "static" / "icons"
+TAURI_ICONS = ROOT / "clients" / "desktop" / "src-tauri" / "icons"
 
-SS = 8  # supersample factor
+MASTER = 1024
+PLATE_RGB = (0x0b, 0x0d, 0x10)
 
-PLATE = (0x0b, 0x0d, 0x10, 255)
-TINT = (0x8f, 0xf0, 0xc4)
+_NODE_RENDER = r"""
+const { chromium } = require('playwright');
+const fs = require('fs');
+const [svgPath, size, out, hidePlate] = process.argv.slice(2);
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: +size, height: +size } });
+  const svg = fs.readFileSync(svgPath, 'utf8');
+  const css = hidePlate === '1' ? '.plate{display:none}' : '';
+  await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}
+    svg{display:block;width:${size}px;height:${size}px}${css}</style>${svg}`);
+  await page.screenshot({ path: out, omitBackground: true });
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
 
 
-def _lerp(a, b, t):
-    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+def _render_svg(hide_plate: bool) -> Image.Image:
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "mark.png"
+        script = Path(tmp) / "render.cjs"
+        script.write_text(_NODE_RENDER, encoding="utf-8")
+        env = dict(os.environ)
+        # Resolve `playwright` from the repo's node_modules or a global install.
+        env["NODE_PATH"] = os.pathsep.join(
+            p for p in (str(ROOT / "node_modules"), env.get("NODE_PATH", "")) if p)
+        subprocess.run(
+            ["node", str(script), str(MARK_SVG), str(MASTER),
+             str(out), "1" if hide_plate else "0"],
+            check=True, env=env, cwd=ROOT)
+        return Image.open(out).convert("RGBA").copy()
 
 
-def accent(t: float) -> tuple[int, int, int]:
-    """Matches the SVG gradient: #12a4a0 -> #2fd67b -> #4ef2a1 (bottom-left up)."""
-    c0, c1, c2 = (0x12, 0xa4, 0xa0), (0x2f, 0xd6, 0x7b), (0x4e, 0xf2, 0xa1)
-    return _lerp(c0, c1, t / 0.45) if t <= 0.45 else _lerp(c1, c2, (t - 0.45) / 0.55)
-
-
-def draw_mark(size: int) -> Image.Image:
-    n = size * SS
-    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    u = n / 64.0
-
-    def rr(x, y, w, h, r, fill):
-        d.rounded_rectangle([x * u, y * u, (x + w) * u, (y + h) * u],
-                            radius=r * u, fill=fill)
-
-    rr(0, 0, 64, 64, 15, PLATE)
-    d.rounded_rectangle([0.75 * u, 0.75 * u, 63.25 * u, 63.25 * u],
-                        radius=14.25 * u, outline=(0x2f, 0xd6, 0x7b, 66),
-                        width=max(1, round(1.5 * u)))
-
-    # case frame
-    rr(12.4, 17, 3.2, 30, 1.5, accent(0.30) + (255,))
-    rr(48.4, 17, 3.2, 30, 1.5, accent(0.80) + (255,))
-    rr(12.4, 44.4, 39.2, 3.2, 1.5, accent(0.45) + (255,))
-
-    # collection
-    rr(19.5, 26.5, 4.6, 17.7, 1.3, TINT + (199,))
-    rr(25.0, 22.0, 5.4, 22.2, 1.3, accent(0.45) + (255,))
-    rr(31.4, 24.5, 4.2, 19.7, 1.3, TINT + (148,))
-    rr(36.6, 20.5, 5.0, 23.7, 1.3, accent(0.70) + (255,))
-
-    # leaning case — drawn on its own layer so it can rotate about its base
-    lean = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    ImageDraw.Draw(lean).rounded_rectangle(
-        [42.2 * u, 23.5 * u, 47.0 * u, 44.2 * u], radius=1.3 * u,
-        fill=TINT + (184,))
-    img.alpha_composite(lean.rotate(-13, resample=Image.BICUBIC,
-                                    center=(44.6 * u, 44.2 * u)))
-
+def _fit(img: Image.Image, size: int) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
+
+
+def _on_plate(bare: Image.Image, shape: str, mark_scale: float) -> Image.Image:
+    """Centre the bare mark on a square or circular plate at MASTER size."""
+    canvas = Image.new("RGBA", (MASTER, MASTER), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    if shape == "square":
+        d.rectangle([0, 0, MASTER, MASTER], fill=PLATE_RGB + (255,))
+    else:
+        d.ellipse([0, 0, MASTER - 1, MASTER - 1], fill=PLATE_RGB + (255,))
+    inner = round(MASTER * mark_scale)
+    off = (MASTER - inner) // 2
+    canvas.alpha_composite(_fit(bare, inner), (off, off))
+    return canvas
 
 
 def main() -> int:
@@ -83,32 +95,78 @@ def main() -> int:
     parser.add_argument("--preview", action="store_true")
     args = parser.parse_args()
 
+    plate = _render_svg(hide_plate=False)
     if args.preview:
         out = ROOT / "brand-preview.png"
-        draw_mark(512).save(out)
+        _fit(plate, 512).save(out)
         print("preview:", out)
         return 0
 
-    targets = [
-        (README_ASSETS / "app-icon.png", 512),
-        (NEWSTYLE / "oneirodex_logo.png", 512),
-        (NEWSTYLE / "oneirodex_logo_small.png", 128),
-        # Tab / touch icons — keep these filenames stable for browser entry points.
-        (ICONS / "favicon.png", 64),
-        (ICONS / "favicon-32.png", 32),
-        (ICONS / "favicon-48.png", 48),
-        (ICONS / "apple-touch-icon.png", 180),
-        (ICONS / "icon-192.png", 192),
-    ]
-    for path, size in targets:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        draw_mark(size).save(path)
-        print(f"  {path.relative_to(ROOT)}  {size}px")
+    bare = _render_svg(hide_plate=True)
+    variants = {
+        "plate": plate,
+        "bare": bare,
+        # iOS / Android draw their own mask: full-bleed plate, mark a touch
+        # smaller so the spikes clear a squircle or circle crop.
+        "full": _on_plate(bare, "square", 0.86),
+        "round": _on_plate(bare, "circle", 0.80),
+        # Adaptive foreground: only the centre 66% is guaranteed visible.
+        "adaptive": _on_plate(bare, "square", 0.62),
+        "maskable": _on_plate(bare, "square", 0.70),
+    }
 
-    ico = ICONS / "favicon.ico"
-    draw_mark(256).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
-    print(f"  {ico.relative_to(ROOT)}  multi-size")
-    print("\nBrand assets generated.")
+    written: list[tuple[Path, int]] = []
+
+    def emit(path: Path, size: int, variant: str = "plate") -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _fit(variants[variant], size).save(path)
+        written.append((path, size))
+
+    # Web: tab / touch / PWA icons — keep filenames stable for browser entry points.
+    emit(README_ASSETS / "app-icon.png", 512)
+    emit(ICONS / "favicon.png", 64)
+    emit(ICONS / "favicon-32.png", 32)
+    emit(ICONS / "favicon-48.png", 48)
+    emit(ICONS / "apple-touch-icon.png", 180, "full")
+    emit(ICONS / "icon-192.png", 192)
+    emit(ICONS / "oneirodex-256.png", 256)
+    emit(ICONS / "oneirodex-512.png", 512)
+    # PWA maskable: the launcher crops to a circle inside the centre 80%.
+    emit(ICONS / "oneirodex-maskable-512.png", 512, "maskable")
+    # Legacy sidebar logo and the VR manifest still point at these names.
+    emit(NEWSTYLE / "oneirodex_logo.png", 512)
+    emit(NEWSTYLE / "oneirodex_logo_small.png", 128)
+    (ICONS / "oneirodex-mark.svg").write_text(MARK_SVG.read_text(encoding="utf-8"), encoding="utf-8")
+    written.append((ICONS / "oneirodex-mark.svg", 0))
+    (README_ASSETS / "oneirodex_mark.svg").write_text(MARK_SVG.read_text(encoding="utf-8"), encoding="utf-8")
+    written.append((README_ASSETS / "oneirodex_mark.svg", 0))
+    _fit(plate, 256).save(ICONS / "favicon.ico",
+                          sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
+    written.append((ICONS / "favicon.ico", 0))
+
+    # Desktop / mobile shells: overwrite every PNG Tauri already ships, at the
+    # size it already is, so tauri.conf.json and the platform manifests stay put.
+    if TAURI_ICONS.is_dir():
+        for path in sorted(TAURI_ICONS.rglob("*.png")):
+            size = Image.open(path).size[0]
+            rel = path.relative_to(TAURI_ICONS).as_posix()
+            if rel.startswith("ios/"):
+                variant = "full"
+            elif rel.endswith("ic_launcher_round.png"):
+                variant = "round"
+            elif rel.endswith("ic_launcher_foreground.png"):
+                variant = "adaptive"
+            else:
+                variant = "plate"
+            emit(path, size, variant)
+        _fit(plate, 256).save(TAURI_ICONS / "icon.ico",
+                              sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)])
+        _fit(plate, 1024).save(TAURI_ICONS / "icon.icns")
+        written += [(TAURI_ICONS / "icon.ico", 0), (TAURI_ICONS / "icon.icns", 0)]
+
+    for path, size in written:
+        print(f"  {path.relative_to(ROOT)}  {size or 'copy / multi-size'}")
+    print(json.dumps({"assets": len(written)}))
     return 0
 
 
