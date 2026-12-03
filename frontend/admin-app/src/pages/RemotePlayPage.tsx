@@ -9,8 +9,6 @@ import { Page } from '../components/Page'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 
-import { AdminLink } from '../components/AdminLink'
-
 interface RemotePlayForm {
   enabled: boolean
   provider: string
@@ -203,9 +201,6 @@ export function RemotePlayPage() {
             <Button type="submit" disabled={busy || loadFailed}>
               {busy ? 'Saving…' : 'Save settings'}
             </Button>
-            <AdminLink className="od-btn od-btn--ghost" to="/admin/settings">
-              Settings hub
-            </AdminLink>
           </div>
           {message ? <PageStatus announcement="status">{message}</PageStatus> : null}
         </form>

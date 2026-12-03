@@ -65,7 +65,8 @@ describe('every URL lands on exactly one rail row', () => {
 
   test.each([
     ['/admin', '', 'dashboard', 'Health'],
-    ['/admin/ops/history', '', 'dashboard', 'Ops'],
+    ['/admin/ops', '', 'dashboard', 'Health'],
+    ['/admin/ops/history', '', 'dashboard', 'Health'],
     ['/libraries', '', 'libraries', 'Libraries'],
     ['/admin/library/edit/abc', '', 'libraries', 'Libraries'],
     ['/scan_management', '', 'libraries', 'Libraries'],

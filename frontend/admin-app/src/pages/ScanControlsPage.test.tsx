@@ -338,7 +338,7 @@ test('shows legacy error wording and clears stale manual candidates without star
   expect(scan).not.toHaveBeenCalled()
 })
 
-test('explains manual-identify metadata permission failures and links to Server Settings', async () => {
+test('explains manual-identify metadata permission failures and links to the scan settings', async () => {
   vi.mocked(getJson).mockImplementation(async (url) =>
     url === '/api/admin/scan/manual-identify/session-preview'
       ? { games: [] }
@@ -368,9 +368,9 @@ test('explains manual-identify metadata permission failures and links to Server 
     'Review local metadata write permissions before identifying this folder.',
   )
   expect(screen.getByText(/Grant Oneirodex write access or turn off/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Open Server Settings' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Libraries › Rules' })).toHaveAttribute(
     'href',
-    '/admin/new_server_settings',
+    '/admin/scan_match',
   )
   expect(scan).not.toHaveBeenCalled()
 })

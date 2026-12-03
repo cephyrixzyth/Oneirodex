@@ -74,7 +74,7 @@ test('loads the native indexer registry without exposing saved secrets', async (
   expect(await screen.findByRole('heading', { name: 'Arr module' })).toBeInTheDocument()
   expect(await screen.findByRole('row', { name: /Index one/ })).toBeInTheDocument()
   expect(screen.getAllByPlaceholderText('Saved — leave blank to keep')).toHaveLength(2)
-  expect(screen.getByText(/Hardlink apply is disabled/)).toBeInTheDocument()
+  expect(screen.queryByText(/Hardlink/)).toBeNull()
   expect(vi.mocked(getJson)).not.toHaveBeenCalledWith(expect.stringContaining('/api/arr/search'))
 })
 
@@ -148,62 +148,4 @@ test('saves hub configuration without resending blank saved secrets', async () =
   const sent = vi.mocked(putJson).mock.calls[0][1] as Record<string, unknown>
   expect(sent).not.toHaveProperty('prowlarr_api_key')
   expect(sent).not.toHaveProperty('qbittorrent_password')
-})
-
-test('previews hardlinks without writes and requires confirmation before apply', async () => {
-  setupEnabled()
-  vi.mocked(getJson).mockImplementation(async (url) =>
-    url === '/api/arr/module'
-      ? moduleOn
-      : url === '/api/arr/status'
-        ? {
-            connectors: [],
-            indexer_warnings: [],
-            hardlink_pipeline_enabled: true,
-            hardlink_helpers_enabled: true,
-            hardlink_apply_allowed: true,
-          }
-        : url === '/api/arr/indexers'
-          ? { indexers: [], presets: [] }
-          : config,
-  )
-  vi.mocked(postJson).mockImplementation(async (url) =>
-    url === '/api/arr/hardlink/preview'
-      ? {
-          apply_allowed: true,
-          count: 1,
-          proposals: [
-            {
-              name: 'Completed title',
-              source: '/downloads/title.iso',
-              dest: '/games/title.iso',
-              preview: { would_succeed: true, reasons: [] },
-            },
-          ],
-        }
-      : { applied: [{ name: 'Completed title' }], skipped: [] },
-  )
-  vi.mocked(confirmAction).mockResolvedValue(false)
-  render(<ArrPage />)
-  fireEvent.change(await screen.findByLabelText('Library destination directory'), {
-    target: { value: '/games' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Preview hardlinks' }))
-  expect(await screen.findByRole('row', { name: /Completed title/ })).toBeInTheDocument()
-  expect(postJson).toHaveBeenCalledWith('/api/arr/hardlink/preview', { library_dest_dir: '/games' })
-  fireEvent.click(screen.getByRole('button', { name: 'Apply allowed proposals…' }))
-  await waitFor(() =>
-    expect(confirmAction).toHaveBeenCalledWith(
-      expect.objectContaining({ confirmLabel: 'Apply hardlinks' }),
-    ),
-  )
-  expect(postJson).not.toHaveBeenCalledWith('/api/arr/hardlink/apply', expect.anything())
-  vi.mocked(confirmAction).mockResolvedValue(true)
-  fireEvent.click(screen.getByRole('button', { name: 'Apply allowed proposals…' }))
-  await waitFor(() =>
-    expect(postJson).toHaveBeenCalledWith(
-      '/api/arr/hardlink/apply',
-      expect.objectContaining({ only_ok: true }),
-    ),
-  )
 })

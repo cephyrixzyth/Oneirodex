@@ -36,7 +36,7 @@ const KEYWORDS: Record<string, string> = {
   '/admin/smtp_settings': 'email mail outbound invite reset',
   '/admin/igdb_settings': 'metadata api credentials',
   '/admin/themes': 'colours colors appearance preset skin',
-  '/admin/ops': 'health status monitoring glance errors debugging log logs full-log',
+  '/admin/dashboard': 'ops health status monitoring glance errors debugging log logs full-log',
   '/admin/new_server_settings': 'threads workers performance',
   '/admin/users': 'accounts members people',
   '/admin/whitelist': 'allowlist signup registration',

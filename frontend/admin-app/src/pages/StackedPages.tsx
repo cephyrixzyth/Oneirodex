@@ -5,6 +5,9 @@ import { HUB_LINKS, panelForPath, panelSlug, type AdminSectionId } from '../comp
 import { CommunityChatSettingsPanel } from '../components/CommunityChatSettingsPanel'
 import { MetadataProvidersSettingsPanel } from '../components/MetadataProvidersSettingsPanel'
 import { ProviderInventoryPanel } from '../components/ProviderInventoryPanel'
+import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
+import { FeaturePreferencesPanel } from '../components/FeaturePreferencesPanel'
+import { HardlinkPipelinePanel } from '../components/HardlinkPipelinePanel'
 import { AiAssistPage } from './AiAssistPage'
 import { AnnouncementsPage } from './AnnouncementsPage'
 import { ArrPage } from './ArrPage'
@@ -66,7 +69,12 @@ export function LibraryRulesPage() {
       elements={{
         'Scan filters': <ScanFiltersPage />,
         'File extensions': <ExtensionsPage />,
-        'Scan / match policy': <ScanMatchSettingsPage />,
+        'Scan / match policy': (
+          <>
+            <ScanMatchSettingsPage />
+            <ServerSettingsPanel groups={['scanning', 'local-metadata']} title="Scan settings" />
+          </>
+        ),
         'ROM reference sets': <ReferenceSetsPage />,
       }}
     />
@@ -79,7 +87,15 @@ export function MemberAccessPage() {
       section="members"
       row="Access"
       lede="Who can join: invites, quotas and the signup whitelist."
-      elements={{ Invites: <InvitesPage />, Whitelist: <WhitelistPage /> }}
+      elements={{
+        Invites: (
+          <>
+            <InvitesPage />
+            <ServerSettingsPanel groups={['invites']} />
+          </>
+        ),
+        Whitelist: <WhitelistPage />,
+      }}
     />
   )
 }
@@ -92,7 +108,15 @@ export function CommunityPage() {
       lede="Household chat emoji and the optional community chat link."
       elements={{
         'Chat emoji': <ChatEmojiPage />,
-        'Community chat': <CommunityChatSettingsPanel />,
+        'Community chat': (
+          <>
+            <CommunityChatSettingsPanel />
+            <FeaturePreferencesPanel
+              keys={['allow_children_in_household_lobby']}
+              title="Voice lobby"
+            />
+          </>
+        ),
       }}
     />
   )
@@ -104,7 +128,15 @@ export function LookPage() {
       section="experience"
       row="Look"
       lede="Themes, loading motifs, placeholder covers and system marks."
-      elements={{ Themes: <ThemesPage />, 'Art studio': <ArtStudioPage /> }}
+      elements={{
+        Themes: (
+          <>
+            <ThemesPage />
+            <ServerSettingsPanel groups={['interface']} />
+          </>
+        ),
+        'Art studio': <ArtStudioPage />,
+      }}
     />
   )
 }
@@ -115,7 +147,15 @@ export function MessagesPage() {
       section="experience"
       row="Messages"
       lede="Announcements on the member home page, and the email newsletter."
-      elements={{ Announcements: <AnnouncementsPage />, Newsletter: <NewsletterPage /> }}
+      elements={{
+        Announcements: <AnnouncementsPage />,
+        Newsletter: (
+          <>
+            <ServerSettingsPanel groups={['newsletter']} />
+            <NewsletterPage />
+          </>
+        ),
+      }}
     />
   )
 }
@@ -128,7 +168,12 @@ export function MetadataPage() {
       lede="Where game details and artwork come from."
       elements={{
         IGDB: <IgdbSettingsPage />,
-        'Artwork & secondary': <MetadataProvidersSettingsPanel />,
+        'Artwork & secondary': (
+          <>
+            <MetadataProvidersSettingsPanel />
+            <ServerSettingsPanel groups={['image-downloads', 'hltb']} />
+          </>
+        ),
         'Provider status': <ProviderInventoryPanel />,
       }}
     />
@@ -144,7 +189,12 @@ export function DownloadsPipelinePage() {
       elements={{
         'Arr module and indexers': <ArrPage />,
         'Quality profiles': <QualityProfilesPage />,
-        'Storage / hardlinks': <StoragePage />,
+        'Storage / hardlinks': (
+          <>
+            <StoragePage />
+            <HardlinkPipelinePanel />
+          </>
+        ),
       }}
     />
   )
