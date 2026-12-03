@@ -6,7 +6,7 @@ theme's own tokens and icons. Recipe and gates: [CAPTURE.md](CAPTURE.md).
 
 | File | Use | Made by |
 |---|---|---|
-| `app-icon.png` · `oneirodex_mark.svg` | Product mark | `scripts/render-brand-assets.py` from the SVG geometry |
+| `app-icon.png` · `oneirodex_mark.svg` | Product mark (Onei) | `scripts/render-brand-assets.py` renders `oneirodex/static/newstyle/oneirodex_mark.svg` |
 | `hero-banner.png` | Hero — Discover framed on the theme background with the wordmark | `render_readme_art.py` from `screenshot-discover.png` |
 | `h-*.svg` | Section headers (accent bar · kicker · title) | `render_readme_art.py` |
 | `card-*.svg` | Feature cards with the shared rail icons | `render_readme_art.py` |
