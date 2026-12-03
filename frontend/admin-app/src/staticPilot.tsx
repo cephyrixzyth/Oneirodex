@@ -9,6 +9,7 @@ import {
   errorFromResponse,
 } from '@oneirodex/ui'
 import { App } from './App'
+import '@oneirodex/ui/bootstrapThemeBridge.css'
 import './styles.css'
 
 interface RuntimeBootstrap {

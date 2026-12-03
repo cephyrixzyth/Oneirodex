@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { AdminRoutes } from './AdminRoutes'
@@ -107,12 +107,23 @@ describe('AdminRoutes path -> page', () => {
     expect(screen.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
   })
 
-  test('a combined page stacks its former pages as titled panels, not tabs', () => {
+  test('a combined page folds its former pages into panels, not tabs', () => {
     mountAt('/admin/extensions')
     expect(screen.getByRole('heading', { name: 'Rules', level: 1 })).toBeInTheDocument()
-    for (const name of ['Game scanning filters', 'File Extensions', 'Scan / match policy']) {
-      expect(screen.getByRole('heading', { name, level: 2 })).toBeInTheDocument()
+    const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
+    // The old URL opens its own panel; the others stay folded to one line.
+    expect(toggle('File extensions')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'File Extensions', level: 2 })).toBeInTheDocument()
+    for (const name of ['Scan filters', 'Scan / match policy', 'ROM reference sets']) {
+      expect(toggle(name)).toHaveAttribute('aria-expanded', 'false')
     }
+    // Opening another panel closes the first: one open at a time.
+    fireEvent.click(toggle('Scan filters'))
+    expect(toggle('Scan filters')).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle('File extensions')).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.getByRole('heading', { name: 'Game scanning filters', level: 2 }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 

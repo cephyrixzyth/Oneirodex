@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: clamp(0.5rem, 3vw, 2rem);
-  background: #06100edc;
+  background: color-mix(in srgb, var(--od-bg, #0b0d10) 86%, transparent);
   backdrop-filter: blur(8px);
 }
 .od-preferences {
@@ -26,7 +26,7 @@
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.25rem;
-  background: var(--od-surface-raised, #15231e);
+  background: var(--od-surface-2, #1c2230);
 }
 .od-preferences__header {
   justify-content: space-between;
@@ -38,7 +38,7 @@
 }
 .od-preferences__eyebrow {
   margin: 0 0 0.2rem;
-  color: var(--od-muted, #a9bcb1);
+  color: var(--od-text-muted, #c4ccd8);
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -68,7 +68,7 @@
 .od-preferences__section > p,
 .od-preferences__theme-group > p {
   margin: 0.15rem 0 0.8rem;
-  color: var(--od-muted, #a9bcb1);
+  color: var(--od-text-muted, #c4ccd8);
   font-size: 0.9rem;
 }
 .od-preferences__grid {
@@ -119,7 +119,7 @@
   padding: 0.5rem;
   border: 1px solid var(--od-border, #2c453a);
   border-radius: 10px;
-  background: var(--od-surface-raised, #15231e);
+  background: var(--od-surface-2, #1c2230);
   color: inherit;
   cursor: pointer;
 }
@@ -129,7 +129,7 @@
   outline-offset: 1px;
 }
 .od-preferences__theme small {
-  color: var(--od-muted, #a9bcb1);
+  color: var(--od-text-muted, #c4ccd8);
 }
 .od-preferences__swatch {
   height: 52px;
@@ -172,10 +172,10 @@
 }
 .od-preferences__message {
   padding: 0.7rem;
-  border: 1px solid #a84a4a;
+  border: 1px solid color-mix(in srgb, var(--od-danger, #ff6b6b) 60%, transparent);
   border-radius: 8px;
-  color: #ffd5d5;
-  background: #481d24;
+  color: var(--od-text, #f2f4f8);
+  background: color-mix(in srgb, var(--od-danger, #ff6b6b) 18%, var(--od-surface, #141820));
 }
 .od-preferences__footer {
   justify-content: flex-end;
@@ -183,7 +183,7 @@
 }
 .od-preferences__footer [role='status'] {
   margin-right: auto;
-  color: var(--od-muted, #a9bcb1);
+  color: var(--od-text-muted, #c4ccd8);
 }
 .od-preferences__primary,
 .od-preferences__secondary {
@@ -199,7 +199,7 @@
 .od-preferences__primary {
   border-color: var(--od-accent, #34d399);
   background: var(--od-accent, #34d399);
-  color: #07130e;
+  color: var(--od-accent-contrast, #0b0d10);
 }
 .od-preferences__primary:disabled {
   opacity: 0.55;
@@ -211,7 +211,7 @@
   padding: 0.25rem 0;
   border: 0;
   background: transparent;
-  color: var(--od-muted, #a9bcb1);
+  color: var(--od-text-muted, #c4ccd8);
   text-decoration: underline;
   cursor: pointer;
 }

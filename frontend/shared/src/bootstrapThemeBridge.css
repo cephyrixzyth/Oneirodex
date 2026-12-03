@@ -1,0 +1,95 @@
+/* Bootstrap globals → theme tokens.
+ *
+ * Both SPAs still load bootstrap.min.css, and the theme's
+ * od-bootstrap-bridge.css only re-points Bootstrap's *button* variables. The
+ * page-level ones were left at Bootstrap's defaults, so a plain link was
+ * Bootstrap blue, inline <code> was Bootstrap pink and a checked checkbox was
+ * Bootstrap blue in every theme.
+ *
+ * This ships in the SPA bundles rather than the theme tree so it reaches
+ * installs without a Reset Themes. `html:root` outranks Bootstrap's own
+ * `:root` / `[data-bs-theme]` blocks whatever the stylesheet order.
+ */
+html:root {
+  --bs-body-color: var(--od-text);
+  --bs-body-bg: var(--od-bg);
+  --bs-emphasis-color: var(--od-text);
+  --bs-secondary-color: var(--od-text-muted);
+  --bs-secondary-bg: var(--od-surface-2);
+  --bs-tertiary-bg: var(--od-surface);
+  --bs-border-color: var(--od-border);
+  --bs-border-color-translucent: var(--od-border);
+  --bs-code-color: var(--od-accent-2);
+  --bs-highlight-bg: color-mix(in srgb, var(--od-accent) 28%, transparent);
+  --bs-highlight-color: var(--od-text);
+  --bs-focus-ring-color: color-mix(in srgb, var(--od-accent) 30%, transparent);
+  --bs-form-valid-color: var(--od-success);
+  --bs-form-valid-border-color: var(--od-success);
+  --bs-form-invalid-color: var(--od-danger);
+  --bs-form-invalid-border-color: var(--od-danger);
+}
+
+/* Bootstrap colours links through --bs-link-color-rgb, which cannot be derived
+   from a token, so set the colour itself. Element-only specificity: any class
+   rule on a link still wins. */
+a {
+  color: var(--od-accent);
+}
+
+a:hover {
+  color: var(--od-accent-2);
+}
+
+.form-check-input {
+  background-color: var(--od-surface-2);
+  border-color: color-mix(in srgb, var(--od-text-muted) 55%, transparent);
+}
+
+.form-check-input:checked,
+.form-check-input[type='checkbox']:indeterminate {
+  background-color: var(--od-accent);
+  border-color: var(--od-accent);
+}
+
+/* Bootstrap draws the tick in white; every preset accent is light, so draw it
+   in the accent's contrast colour instead. */
+.form-check-input:checked[type='checkbox'] {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%230b0d10' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+
+.form-check-input[type='checkbox']:indeterminate {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%230b0d10' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
+}
+
+.form-check-input:focus {
+  border-color: var(--od-accent);
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+
+.pagination {
+  --bs-pagination-color: var(--od-text);
+  --bs-pagination-bg: var(--od-surface);
+  --bs-pagination-border-color: var(--od-border);
+  --bs-pagination-hover-color: var(--od-accent);
+  --bs-pagination-hover-bg: var(--od-surface-2);
+  --bs-pagination-hover-border-color: var(--od-border);
+  --bs-pagination-focus-color: var(--od-accent);
+  --bs-pagination-focus-bg: var(--od-surface-2);
+  --bs-pagination-focus-box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+  --bs-pagination-active-color: var(--od-accent-contrast);
+  --bs-pagination-active-bg: var(--od-accent);
+  --bs-pagination-active-border-color: var(--od-accent);
+  --bs-pagination-disabled-color: var(--od-text-muted);
+  --bs-pagination-disabled-bg: var(--od-surface);
+  --bs-pagination-disabled-border-color: var(--od-border);
+}
+
+.table {
+  --bs-table-color: var(--od-text);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--od-border);
+  --bs-table-striped-color: var(--od-text);
+  --bs-table-striped-bg: color-mix(in srgb, var(--od-text) 4%, transparent);
+  --bs-table-hover-color: var(--od-text);
+  --bs-table-hover-bg: color-mix(in srgb, var(--od-accent) 8%, transparent);
+}

@@ -1,18 +1,23 @@
-import { Button, PageStatus } from '@oneirodex/ui'
+import { useState } from 'react'
+import { ActionMenu, Button, PageStatus } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import { AdminPageActions } from '../components/AdminPageActions'
+import { MenuButton } from '../components/libraries/MenuButton'
 import { OpenPathModal } from '../components/OpenPathModal'
 import { LibraryProposalsPanel } from '../components/LibraryProposalsPanel'
 import { Page } from '../components/Page'
 import { ScanUnmatchedFilters } from './ScanUnmatchedFilters'
 import './ScanUnmatchedPage.css'
 import { ScanUnmatchedTable } from './ScanUnmatchedTable'
+import { DuplicateResolveModal } from './DuplicateResolveModal'
+import type { UnmatchedRow } from './scanUnmatchedTypes'
 import { useScanUnmatchedActions } from './useScanUnmatchedActions'
 import { useScanUnmatchedData } from './useScanUnmatchedData'
 export function ScanUnmatchedPage() {
   const data = useScanUnmatchedData()
   const actions = useScanUnmatchedActions(data)
   const model = { ...data, ...actions }
+  const [resolveRow, setResolveRow] = useState<UnmatchedRow | null>(null)
   const {
     linkSuccess,
     loading,
@@ -35,7 +40,21 @@ export function ScanUnmatchedPage() {
     setReloadKey,
     runBatchAction,
     clearRows,
+    deleteSelectedDuplicates,
   } = model
+
+  function exportHref(format: 'csv' | 'json') {
+    return `/api/unmatched_folders/export?${new URLSearchParams({
+      status,
+      format,
+      ...(libraryUuid ? { library_uuid: libraryUuid } : {}),
+      ...(platform ? { platform } : {}),
+      ...(region ? { rom_region: region } : {}),
+      ...(searchQuery ? { q: searchQuery } : {}),
+      ...(why !== 'all' ? { why } : {}),
+      ...(kind !== 'all' && kind !== 'none' ? { suggested_kind: kind } : {}),
+    })}`
+  }
 
   return (
     <Page
@@ -47,29 +66,28 @@ export function ScanUnmatchedPage() {
         {/* Maintenance actions share one menu so the top bar fits beside the
             scan switcher on a laptop-width window (nine buttons used to run
             under Find tools at 1280px). */}
-        <details className="od-scan-unmatched__export od-scan-unmatched__tools">
-          <summary className="od-cbtn" title="Clean up and re-classify rows">
-            Tools
-          </summary>
-          <div>
-            <Button
-              className="od-cbtn od-scan-unmatched__menu-item"
-              disabled={loading}
-              onClick={() => void clearRows('Unmatched')}
-            >
-              Clear Unmatched
-            </Button>
-            <Button
-              className="od-cbtn od-scan-unmatched__menu-item"
-              disabled={loading}
-              onClick={() => void clearRows('all')}
-            >
-              Clear All
-            </Button>
-            <Button
-              className="od-cbtn od-scan-unmatched__menu-item"
-              disabled={loading}
-              onClick={async () => {
+        <MenuButton
+          label="Tools"
+          className="od-cbtn"
+          items={[
+            {
+              label: 'Clear Unmatched',
+              icon: 'broom',
+              disabled: loading,
+              onSelect: () => void clearRows('Unmatched'),
+            },
+            {
+              label: 'Clear All',
+              icon: 'broom',
+              disabled: loading,
+              onSelect: () => void clearRows('all'),
+            },
+            {
+              label: 'Fix false duplicates',
+              icon: 'copy',
+              disabled: loading,
+              section: true,
+              onSelect: async () => {
                 try {
                   const result = await postJson('/api/unmatched_folders/reclassify_duplicates', {})
                   setActionStatus(`Fixed ${Number(result.changed_count) || 0} false duplicates.`)
@@ -77,14 +95,13 @@ export function ScanUnmatchedPage() {
                 } catch (reason) {
                   setError(reason)
                 }
-              }}
-            >
-              Fix false duplicates
-            </Button>
-            <Button
-              className="od-cbtn od-scan-unmatched__menu-item"
-              disabled={loading}
-              onClick={async () => {
+              },
+            },
+            {
+              label: 'Backfill kind hints',
+              icon: 'tag',
+              disabled: loading,
+              onSelect: async () => {
                 try {
                   const result = await postJson(
                     '/api/unmatched_folders/backfill_suggested_kind',
@@ -97,41 +114,34 @@ export function ScanUnmatchedPage() {
                 } catch (reason) {
                   setError(reason)
                 }
-              }}
-            >
-              Backfill kind hints
-            </Button>
-          </div>
-        </details>
-        <details className="od-scan-unmatched__export">
-          <summary className="od-cbtn" title="Download the current filter">
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" focusable="false">
-              <path
-                d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>{' '}
-            Export
-          </summary>
-          <div>
-            <a
-              className="od-cbtn"
-              href={`/api/unmatched_folders/export?${new URLSearchParams({ status, format: 'csv', ...(libraryUuid ? { library_uuid: libraryUuid } : {}), ...(platform ? { platform } : {}), ...(region ? { rom_region: region } : {}), ...(searchQuery ? { q: searchQuery } : {}), ...(why !== 'all' ? { why } : {}), ...(kind !== 'all' && kind !== 'none' ? { suggested_kind: kind } : {}) })}`}
-            >
-              Export CSV
-            </a>
-            <a
-              className="od-cbtn"
-              href={`/api/unmatched_folders/export?${new URLSearchParams({ status, format: 'json', ...(libraryUuid ? { library_uuid: libraryUuid } : {}), ...(platform ? { platform } : {}), ...(region ? { rom_region: region } : {}), ...(searchQuery ? { q: searchQuery } : {}), ...(why !== 'all' ? { why } : {}), ...(kind !== 'all' && kind !== 'none' ? { suggested_kind: kind } : {}) })}`}
-            >
-              Export JSON
-            </a>
-          </div>
-        </details>
+              },
+            },
+          ]}
+        >
+          Tools ▾
+        </MenuButton>
+        <ActionMenu
+          label="Export"
+          triggerClassName="od-cbtn"
+          sections={[
+            [
+              { key: 'csv', label: 'Export CSV', icon: 'download', href: exportHref('csv') },
+              { key: 'json', label: 'Export JSON', icon: 'download', href: exportHref('json') },
+            ],
+          ]}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" focusable="false">
+            <path
+              d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>{' '}
+          Export ▾
+        </ActionMenu>
       </AdminPageActions>
       {linkSuccess ? (
         <PageStatus announcement="status" className="od-scan-unmatched__success">
@@ -196,6 +206,15 @@ export function ScanUnmatchedPage() {
             </Button>
             <Button
               type="button"
+              variant="danger"
+              disabled={loading}
+              title="Delete the selected duplicate folders from disk and keep each library copy"
+              onClick={() => void deleteSelectedDuplicates()}
+            >
+              Delete duplicates from disk
+            </Button>
+            <Button
+              type="button"
               onClick={() => {
                 setSelectedIds(new Set())
                 selectedRows.current.clear()
@@ -205,8 +224,17 @@ export function ScanUnmatchedPage() {
             </Button>
           </div>
         ) : null}
-        <ScanUnmatchedTable {...model} />
+        <ScanUnmatchedTable {...model} onResolveDuplicate={setResolveRow} />
       </section>
+      <DuplicateResolveModal
+        row={resolveRow}
+        onClose={() => setResolveRow(null)}
+        onResolved={(message) => {
+          setResolveRow(null)
+          setActionStatus(message)
+          setReloadKey((value) => value + 1)
+        }}
+      />
       <OpenPathModal
         open={Boolean(pathModal)}
         path={pathModal}

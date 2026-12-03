@@ -19,7 +19,8 @@ const FRAGMENT_HOMES: Record<string, string> = {
   mobygames: ARTWORK,
   thegamesdb: ARTWORK,
   ownership: '/admin/ownership',
-  meta_quest: '/admin/ownership',
+  // The Meta Quest store search switch is a metadata provider, not a store link.
+  meta_quest: ARTWORK,
   stores: '/admin/ownership',
   community: '/admin/chat_emoji#community',
   oidc: '/admin/integrations/oidc',

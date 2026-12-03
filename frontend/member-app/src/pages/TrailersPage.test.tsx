@@ -289,9 +289,9 @@ test('new chrome keeps every playback action reachable', async () => {
   // inventing its own toolbar; "Another one" is the one pressed repeatedly and
   // stays visible, the once-a-session actions moved behind the overflow. The
   // assertion this test exists for is that none of them became unreachable.
-  expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull()
   await user.click(screen.getByRole('button', { name: /More/i }))
-  expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
 })
 
 test('trailers shows exactly one Filters control under the new chrome', async () => {

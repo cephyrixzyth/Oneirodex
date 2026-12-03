@@ -1,3 +1,4 @@
+import { ChallengeSolverPanel } from '../components/ChallengeSolverPanel'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { StackedPage } from '../components/Page'
@@ -48,7 +49,7 @@ function Stacked({
   const link = HUB_LINKS[section].find((item) => item.label === row)
   const panels = (link?.panels || [])
     .filter((panel) => elements[panel.label] !== undefined)
-    .map((panel) => ({ id: panelSlug(panel), element: elements[panel.label] }))
+    .map((panel) => ({ id: panelSlug(panel), label: panel.label, element: elements[panel.label] }))
   return (
     <StackedPage
       title={row}
@@ -185,7 +186,12 @@ export function DownloadsPipelinePage() {
       row="Downloads"
       lede="Indexers and download clients, release quality rules, and hardlinks."
       elements={{
-        'Arr module and indexers': <ArrPage />,
+        'Arr module and indexers': (
+          <>
+            <ArrPage />
+            <ChallengeSolverPanel />
+          </>
+        ),
         'Quality profiles': <QualityProfilesPage />,
         'Storage / hardlinks': (
           <>
