@@ -437,7 +437,13 @@ jobs:
             "$1" --appimage-extract-and-run >"$APPIMAGE_LOG" 2>&1 &
             app=$!
             trap "kill $app 2>/dev/null || true" EXIT
-            xdotool search --sync --onlyvisible --name "^$EXPECTED_WINDOW$" >/dev/null
+            # Poll instead of --sync: xdotool aborts with BadWindow when a
+            # transient startup window vanishes mid-search, which failed the
+            # v1.6.2 thin build. The outer timeout still bounds the wait.
+            until xdotool search --onlyvisible --name "^$EXPECTED_WINDOW$" >/dev/null 2>&1; do
+              kill -0 "$app"
+              sleep 0.5
+            done
             kill -0 "$app"
           ' smoke "${images[0]}"; then
             cat "$APPIMAGE_LOG" >&2
