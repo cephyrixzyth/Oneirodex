@@ -12,7 +12,6 @@ import { HardlinkPipelinePanel } from '../components/HardlinkPipelinePanel'
 import { AiAssistPage } from './AiAssistPage'
 import { AnnouncementsPage } from './AnnouncementsPage'
 import { ArrPage } from './ArrPage'
-import { ArtStudioPage } from './ArtStudioPage'
 import { ChatEmojiPage } from './ChatEmojiPage'
 import { ExtensionsPage } from './ExtensionsPage'
 import { IgdbSettingsPage } from './IgdbSettingsPage'
@@ -128,7 +127,7 @@ export function LookPage() {
     <Stacked
       section="experience"
       row="Look"
-      lede="Themes, loading motifs, placeholder covers and system marks."
+      lede="Themes, loading motifs and interface switches. Cover art lives in Art studio."
       elements={{
         Themes: (
           <>
@@ -136,7 +135,6 @@ export function LookPage() {
             <ServerSettingsPanel groups={['interface']} />
           </>
         ),
-        'Art studio': <ArtStudioPage />,
       }}
     />
   )

@@ -38,6 +38,7 @@ const KEYWORDS: Record<string, string> = {
   '/admin/smtp_settings': 'email mail outbound invite reset',
   '/admin/igdb_settings': 'metadata api credentials',
   '/admin/themes': 'colours colors appearance preset skin',
+  '/admin/art_studio': 'artwork generation generate cover covers placeholder boxart stock marks',
   '/admin/dashboard': 'ops health status monitoring glance errors debugging log logs full-log',
   '/admin/new_server_settings': 'threads workers performance',
   '/admin/users': 'accounts members people',
@@ -60,7 +61,6 @@ const KEYWORDS: Record<string, string> = {
     'modules process flags env malware clamav ambient lighting hyperion home assistant',
   '/admin/achievements': 'retroachievements cheevos',
   '/admin/ownership': 'stores steam gog epic psn xbox ownership sync',
-  '/admin/art_studio': 'cover placeholder generate artwork stock system marks',
   '/admin/images': 'image queue missing covers artwork picker',
 }
 

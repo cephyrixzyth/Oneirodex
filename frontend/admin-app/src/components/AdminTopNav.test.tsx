@@ -234,7 +234,7 @@ test('an old URL lights the row that now holds it', () => {
     ['/admin/extensions', 'Rules'],
     ['/scan_management?active_tab=manual', 'Unmatched'],
     ['/admin/whitelist', 'Access'],
-    ['/admin/art_studio', 'Look'],
+    ['/admin/art_studio', 'Art studio'],
     ['/admin/smtp_settings', 'Mail & SSO'],
   ]) {
     const { unmount } = renderRail({ at })

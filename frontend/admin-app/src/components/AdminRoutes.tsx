@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ArtStudioPage } from '../pages/ArtStudioPage'
 import { ImagesPage } from '../pages/ImagesPage'
 import { IntegrationsPage } from '../pages/IntegrationsPage'
 import { LibrariesPage } from '../pages/LibrariesPage'
@@ -101,7 +102,7 @@ export function AdminRoutes() {
       <Route path="/admin/themes" element={<LookPage />} />
       <Route path="/admin/themes/readme" element={<ThemeAuthoringPage />} />
       <Route path="/admin/themes/*" element={<LookPage />} />
-      <Route path="/admin/art_studio" element={<LookPage />} />
+      <Route path="/admin/art_studio" element={<ArtStudioPage />} />
       <Route path="/admin/images" element={<ImagesPage />} />
       <Route path="/admin/remote_play" element={<RemotePlayPage />} />
       <Route path="/admin/quality_profiles" element={<DownloadsPipelinePage />} />
