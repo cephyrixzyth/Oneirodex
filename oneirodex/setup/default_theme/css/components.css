@@ -594,8 +594,8 @@
     position: absolute;
     bottom: 8px;
     left: 8px;
-    background: rgba(0, 123, 255, 0.9);
-    color: white;
+    background: var(--od-accent);
+    color: var(--od-accent-contrast);
     font-size: var(--od-font-xs);
     font-weight: bold;
     padding: 4px 8px;
@@ -623,11 +623,11 @@
 }
 
 .freshness-badge--behind {
-    background: rgba(220, 53, 69, 0.92);
+    background: color-mix(in srgb, var(--od-danger) 62%, black);
 }
 
 .freshness-badge--heuristic {
-    background: rgba(255, 193, 7, 0.92);
+    background: var(--od-warning);
     color: var(--od-accent-contrast);
 }
 
@@ -914,19 +914,38 @@
     inset: -6px -5px;
 }
 
-.od-badge--danger { background: rgba(196, 48, 43, 0.95); }
-.od-badge--warn { background: rgba(196, 120, 20, 0.95); }
-.od-badge--accent { background: rgba(24, 120, 180, 0.95); }
-.od-badge--info { background: rgba(70, 90, 160, 0.95); }
-.od-badge--owned { background: rgba(40, 130, 90, 0.95); }
-.od-badge--muted { background: rgba(70, 70, 80, 0.95); }
-.od-badge--missing {
-    background: rgba(55, 58, 66, 0.92);
-    color: rgba(232, 228, 220, 0.95);
+.od-badge--danger,
+.od-badge--warn,
+.od-badge--accent,
+.od-badge--info,
+.od-badge--owned,
+.od-badge--muted,
+.od-badge--missing,
+.od-badge--meta,
+.od-badge--kind,
+.od-badge--overflow {
+    background: var(--od-badge-bg);
 }
-.od-badge--meta { background: rgba(0, 110, 200, 0.95); }
-.od-badge--kind { background: rgba(90, 110, 140, 0.95); }
-.od-badge--overflow { background: rgba(30, 30, 30, 0.9); }
+/* Badge fills follow the theme. Status badges (danger / warn / info / owned)
+   keep their meaning in every preset by mixing the semantic token down far
+   enough for light badge text; the rest tint the theme's own surface and
+   accent, so a NEW badge is the theme's accent rather than one fixed blue. */
+.od-badge--danger { --od-badge-bg: color-mix(in srgb, var(--od-danger) 62%, black); }
+.od-badge--warn { --od-badge-bg: color-mix(in srgb, var(--od-warning) 52%, black); }
+.od-badge--accent {
+    --od-badge-bg: var(--od-accent);
+    color: var(--od-accent-contrast);
+}
+.od-badge--info { --od-badge-bg: color-mix(in srgb, var(--od-info) 45%, black); }
+.od-badge--owned { --od-badge-bg: color-mix(in srgb, var(--od-success) 45%, black); }
+.od-badge--muted { --od-badge-bg: color-mix(in srgb, var(--od-surface-2) 94%, transparent); }
+.od-badge--missing {
+    --od-badge-bg: color-mix(in srgb, var(--od-surface-2) 92%, transparent);
+    color: var(--od-text-muted);
+}
+.od-badge--meta { --od-badge-bg: color-mix(in srgb, var(--od-accent-2) 38%, var(--od-surface-2)); }
+.od-badge--kind { --od-badge-bg: color-mix(in srgb, var(--od-accent) 22%, var(--od-surface-2)); }
+.od-badge--overflow { --od-badge-bg: color-mix(in srgb, var(--od-bg) 90%, transparent); }
 
 /* Toast host — mirrored from the member SPA's glass.css so classic Jinja pages
    report the same way. Deliberate cross-tree duplication (the rule the
