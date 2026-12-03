@@ -1652,38 +1652,6 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   overflow: auto;
 }
 
-.od-art-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0 0 1rem;
-  padding: 0.25rem;
-  border-radius: var(--od-radius-lg);
-  background: var(--od-surface);
-  border: 1px solid var(--od-border);
-  width: fit-content;
-  max-width: 100%;
-}
-
-.od-art-tabs__btn {
-  flex-shrink: 0;
-  white-space: nowrap;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--od-text-muted);
-  font: inherit;
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--od-radius-md);
-  cursor: pointer;
-}
-
-.od-art-tabs__btn.is-active {
-  background: var(--od-surface-2);
-  color: var(--od-text);
-  box-shadow: inset 0 0 0 1px var(--od-accent);
-}
-
 .od-art-inline-link {
   appearance: none;
   border: 0;
@@ -3338,4 +3306,37 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 .od-cbtn-group[aria-label$=' views'] {
   padding-inline-start: 0.6rem;
   border-inline-start: 1px solid var(--od-border);
+}
+
+/* Admin regroup V1 ----------------------------------------------------------
+   A rail page built from several former pages stacks them as titled panels:
+   no tabs or sub-menus inside a page. */
+.od-stacked-page__panel + .od-stacked-page__panel {
+  margin-top: var(--od-space-5);
+  padding-top: var(--od-space-4);
+  border-top: 1px solid var(--od-border);
+}
+
+.od-stacked-page__panel {
+  /* Land below the fixed top bar, not under it. */
+  scroll-margin-top: calc(var(--od-topbar-h) + var(--od-space-4));
+}
+
+.od-admin-main .od-admin-page--stacked .od-admin-page__heading {
+  margin-bottom: var(--od-space-3);
+}
+
+.od-admin-page__stacked-title {
+  margin: 0;
+  font-size: var(--od-font-lg);
+}
+
+.od-art-section {
+  margin-top: var(--od-space-5);
+  scroll-margin-top: calc(var(--od-topbar-h) + var(--od-space-4));
+}
+
+/* Counts on the Libraries rail rows (folders to review, scans running). */
+.od-rail__link .od-rail__badge {
+  margin-inline-start: auto;
 }

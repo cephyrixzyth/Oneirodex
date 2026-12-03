@@ -2,25 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useLocation } from 'react-router-dom'
 
-import {
-  ADMIN_NAV,
-  findSubSection,
-  hubIcon,
-  railDestinations,
-  railSubSections,
-  resolveNavSection,
-} from './navConfig'
+import { ADMIN_NAV, findHubLink, railDestinations, type AdminNavSection } from './navConfig'
 import { RailIcon } from './railIcons'
 import { showToast, signOut } from '@oneirodex/ui'
 import { AdminLink } from './AdminLink'
+import { useLibrarySummary } from './libraries/useLibrarySummary'
 
-const COLLAPSED_SECTIONS_KEY = 'od.admin.rail.collapsedSections'
-
-interface AdminNavLink {
-  id: string
-  path: string
-  label: string
-}
+// v2: the regrouped sections (2026-12). A new key so every operator starts
+// with only the section they are in unfolded, instead of seven open sections.
+const COLLAPSED_SECTIONS_KEY = 'od.admin.rail.collapsedSections.v2'
 
 /**
  * Which admin LHN sections the operator has folded away.
@@ -39,7 +29,7 @@ function useCollapsedSections(activeSectionId: string | null) {
     }
     const initial = new Set<string>()
     for (const link of ADMIN_NAV) {
-      if (!railDestinations(link.id).length && !railSubSections(link.id).length) continue
+      if (!railDestinations(link.id).length) continue
       if (link.id === activeSectionId) continue
       initial.add(link.id)
     }
@@ -81,11 +71,10 @@ function useCollapsedSections(activeSectionId: string | null) {
 /**
  * Left navigation rail for the admin shell.
  *
- * Hub sections use the member Oneirodex fold: muted uppercase
- * `.od-rail__group-toggle` headings (caret + label). Destinations are the
- * indented, icon-led sub-links underneath. Settings and Integrations unfold into
- * their sub-sections; those pages' children are buttons in the top bar. Dashboard and icon-only rail stay plain
- * destination links with icons.
+ * Every section works like Users always has: a muted `.od-rail__group-toggle`
+ * heading (caret + label) that folds its pages away, and icon-led page rows
+ * underneath. The whole rail still collapses to icons from the top bar; there
+ * each section is one icon that goes to its first page.
  */
 export function AdminSideRail({
   railState = 'expanded',
@@ -96,66 +85,45 @@ export function AdminSideRail({
   isMobile?: boolean
   onCloseDrawer?: () => void
 }) {
-  const { pathname, search, hash } = useLocation()
+  const { pathname, search } = useLocation()
   const iconOnly = railState === 'collapsed'
-  const ownedSection = resolveNavSection(pathname)
+  const here = findHubLink(pathname, search)
+  const ownedSection = here?.sectionId || null
   const [collapsedSections, toggleSection] = useCollapsedSections(ownedSection)
-
-  function isActiveSection(link: AdminNavLink) {
-    if (ownedSection) {
-      return link.id === ownedSection
-    }
-    if (link.id === 'content') {
-      return (
-        pathname.includes('announcement') ||
-        pathname.includes('discovery') ||
-        pathname.includes('newsletter') ||
-        pathname.includes('attract')
-      )
-    }
-    if (link.path === '/admin/dashboard') {
-      return pathname === '/admin/dashboard' || pathname === '/admin' || pathname === '/admin/'
-    }
-    const base = link.path.split('?')[0]
-    return pathname === base || pathname.startsWith(`${base}/`)
-  }
-
-  function isActiveSub(href: string | undefined, label?: string) {
-    if (!href) return false
-    try {
-      const u = new URL(href, window.location.origin)
-      if (pathname !== u.pathname) return false
-      // Scan covers auto + manual; THN picks the mode.
-      if (label === 'Scan' && u.pathname === '/scan_management') {
-        const tab = new URLSearchParams(search).get('active_tab')
-        return tab === 'auto' || tab === 'manual' || tab == null
-      }
-      const wantTab = u.searchParams.get('active_tab')
-      if (wantTab != null) {
-        return new URLSearchParams(search).get('active_tab') === wantTab
-      }
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  function destinationLink(link: AdminNavLink, { active }: { active?: boolean } = {}) {
-    const linkClass = active ? 'od-rail__link is-active' : 'od-rail__link'
+  // Folders waiting for review and scans running, on the Libraries rows. Only
+  // loaded while that section is open; a failed load just hides the counts.
+  const summary = useLibrarySummary(!iconOnly && !collapsedSections.has('libraries'))
+  const badgeFor = (label: string) => {
+    const [count, tone, what] =
+      label === 'Unmatched'
+        ? [summary.review, 'warn', 'waiting for review']
+        : label === 'Activity'
+          ? [summary.active, 'info', 'scans running']
+          : [0, '', '']
+    if (!count) return null
     return (
-      <li key={link.id}>
+      <span className={`od-rail__badge od-library-tab-badge od-library-tab-badge--${tone}`}>
+        {count}
+        <span className="visually-hidden"> {what}</span>
+      </span>
+    )
+  }
+
+  function sectionLink(section: AdminNavSection, active: boolean) {
+    return (
+      <li key={section.id}>
         <AdminLink
-          className={linkClass}
-          to={link.path}
-          data-rail-item={link.id}
+          className={active ? 'od-rail__link is-active' : 'od-rail__link'}
+          to={section.path}
+          data-rail-item={section.id}
           onClick={onCloseDrawer}
-          title={iconOnly ? link.label : undefined}
+          title={iconOnly ? section.label : undefined}
           aria-current={active ? 'page' : undefined}
         >
           <span className="od-rail__icon" aria-hidden="true">
-            <RailIcon name={link.id} />
+            <RailIcon name={section.icon} />
           </span>
-          <span className="od-rail__label">{link.label}</span>
+          <span className="od-rail__label">{section.label}</span>
         </AdminLink>
       </li>
     )
@@ -184,82 +152,55 @@ export function AdminSideRail({
       </AdminLink>
 
       <nav id="od-primary-navigation" className="od-rail__nav" aria-label="Admin">
-        {ADMIN_NAV.map((link) => {
-          const active = isActiveSection(link)
-          const subs = railDestinations(link.id)
-          const groups = railSubSections(link.id)
-          const hasSubs = subs.length > 0 || groups.length > 0
+        {ADMIN_NAV.map((section) => {
+          const active = section.id === ownedSection
+          const pages = railDestinations(section.id)
 
-          // Icon-only rail, or a section with no hub list: plain destination.
-          if (iconOnly || !hasSubs) {
+          // Icon-only rail: one icon per section.
+          if (iconOnly || !pages.length) {
             return (
-              <ul key={link.id} className="od-rail__group od-rail__list">
-                {destinationLink(link, { active })}
+              <ul key={section.id} className="od-rail__group od-rail__list">
+                {sectionLink(section, active)}
               </ul>
             )
           }
 
-          const folded = collapsedSections.has(link.id)
+          const folded = collapsedSections.has(section.id)
           return (
-            <ul key={link.id} className="od-rail__group od-rail__list">
+            <ul key={section.id} className="od-rail__group od-rail__list">
               <li className="od-rail__group-label">
                 <button
                   type="button"
                   className="od-rail__group-toggle"
                   aria-expanded={!folded}
-                  onClick={() => toggleSection(link.id)}
+                  onClick={() => toggleSection(section.id)}
                 >
                   <span className="od-rail__group-caret" aria-hidden="true" />
-                  <span>{link.label}</span>
+                  <span>{section.label}</span>
                 </button>
               </li>
               {folded
                 ? null
-                : groups.map((group) => {
-                    const here = findSubSection(pathname, hash)
-                    const groupActive = here?.sub.id === group.id && here.sectionId === link.id
+                : pages.map((page) => {
+                    const pageActive = here?.link === page
                     return (
-                      <li key={`${link.id}:${group.id}`}>
+                      <li key={`${section.id}:${page.href}`}>
                         <AdminLink
                           className={
-                            groupActive
+                            pageActive
                               ? 'od-rail__link od-rail__link--sub is-active'
                               : 'od-rail__link od-rail__link--sub'
                           }
-                          to={group.items[0].to}
-                          data-rail-item={group.icon}
+                          to={page.href}
+                          data-rail-item={page.icon}
                           onClick={onCloseDrawer}
-                          aria-current={groupActive ? 'page' : undefined}
+                          aria-current={pageActive ? 'page' : undefined}
                         >
                           <span className="od-rail__icon" aria-hidden="true">
-                            <RailIcon name={group.icon} />
+                            <RailIcon name={page.icon} />
                           </span>
-                          <span className="od-rail__label">{group.title}</span>
-                        </AdminLink>
-                      </li>
-                    )
-                  })}
-              {folded
-                ? null
-                : subs.map((sub) => {
-                    const subActive = isActiveSub(sub.href, sub.label)
-                    return (
-                      <li key={`${link.id}:${sub.href}:${sub.label}`}>
-                        <AdminLink
-                          className={
-                            subActive
-                              ? 'od-rail__link od-rail__link--sub is-active'
-                              : 'od-rail__link od-rail__link--sub'
-                          }
-                          to={sub.href}
-                          data-rail-item={hubIcon(sub.label)}
-                          onClick={onCloseDrawer}
-                          aria-current={subActive ? 'page' : undefined}
-                        >
-                          <span className="od-rail__icon" aria-hidden="true">
-                            <RailIcon name={hubIcon(sub.label)} />
-                          </span>
-                          <span className="od-rail__label">{sub.label}</span>
+                          <span className="od-rail__label">{page.label}</span>
+                          {section.id === 'libraries' ? badgeFor(page.label) : null}
                         </AdminLink>
                       </li>
                     )

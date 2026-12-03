@@ -1,4 +1,4 @@
-import { ADMIN_NAV, HUB_LINKS, INTEGRATION_SECTIONS, SETTINGS_GROUPS } from './navConfig'
+import { ADMIN_NAV, HUB_LINKS } from './navConfig'
 
 /**
  * One flat, searchable index of every admin destination (GT-A7).
@@ -25,17 +25,6 @@ export interface AdminCommand {
   section: string
   blurb?: string
   keywords: string
-}
-
-/** Where a link came from, used as the group heading in the palette. */
-const SECTION_LABELS: Record<string, string> = {
-  dashboard: 'Dashboard',
-  libraries: 'Libraries',
-  settings: 'Settings',
-  content: 'Content',
-  users: 'Users',
-  integrations: 'Integrations',
-  system: 'System',
 }
 
 /**
@@ -101,37 +90,18 @@ export function buildAdminCommands(): AdminCommand[] {
     })
   }
 
-  for (const link of ADMIN_NAV) {
-    push({ href: link.path, label: link.label, section: 'Sections' })
+  for (const section of ADMIN_NAV) {
+    push({ href: section.path, label: section.label, section: 'Sections' })
   }
 
-  for (const group of SETTINGS_GROUPS) {
-    for (const item of group.items) {
-      push({
-        href: item.to,
-        label: item.title,
-        section: `Settings · ${group.title}`,
-        blurb: item.blurb,
-      })
-    }
-  }
-
-  push({ href: '/admin/integrations', label: 'Integrations overview', section: 'Integrations' })
-  for (const group of INTEGRATION_SECTIONS) {
-    for (const item of group.items) {
-      push({
-        href: item.to,
-        label: item.title,
-        section: `Integrations · ${group.title}`,
-        blurb: item.blurb,
-      })
-    }
-  }
-
-  for (const [hubId, links] of Object.entries(HUB_LINKS)) {
-    const section = SECTION_LABELS[hubId] || hubId
-    for (const link of links as { href: string; label: string }[]) {
-      push({ href: link.href, label: link.label, section })
+  // Every rail page, then every panel stacked inside one — so a former page
+  // ("Whitelist", "SMTP") is still one search away, and lands on its panel.
+  for (const section of ADMIN_NAV) {
+    for (const page of HUB_LINKS[section.id]) {
+      push({ href: page.href, label: page.label, section: section.label })
+      for (const panel of page.panels || []) {
+        push({ href: panel.href, label: panel.label, section: `${section.label} · ${page.label}` })
+      }
     }
   }
 

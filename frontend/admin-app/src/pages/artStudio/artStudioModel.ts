@@ -1,7 +1,5 @@
 /* Types and constants moved out of ArtStudioPage (v11 cycle, H-D.2), unchanged. */
 
-export type ArtStudioTab = 'studio' | 'stock' | 'marks' | 'images'
-
 export interface PreviewVariant {
   key: string
   width: number

@@ -22,6 +22,7 @@ ADMIN_STATIC_ROUTES = (
     '/admin/settings',
     '/admin/detail_layout',
     '/admin/emulator_profiles',
+    '/admin/achievements',
     '/admin/support',
     '/admin/help',
     '/admin/ownership',
