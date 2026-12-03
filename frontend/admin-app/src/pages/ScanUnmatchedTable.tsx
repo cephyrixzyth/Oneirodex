@@ -7,7 +7,7 @@ import {
   detectPlatformMismatch,
   isGarbageScaffolding,
 } from '../components/unmatchedTriage'
-import type { ScanUnmatchedModel } from './scanUnmatchedTypes'
+import type { ScanUnmatchedModel, UnmatchedRow } from './scanUnmatchedTypes'
 
 type Props = Pick<
   ScanUnmatchedModel,
@@ -35,7 +35,7 @@ type Props = Pick<
   | 'saveBadMatch'
   | 'deleteFolderFromDisk'
   | 'toggleSort'
->
+> & { onResolveDuplicate: (row: UnmatchedRow) => void }
 export function ScanUnmatchedTable({
   badMatchReasons,
   loading,
@@ -61,6 +61,7 @@ export function ScanUnmatchedTable({
   saveBadMatch,
   deleteFolderFromDisk,
   toggleSort,
+  onResolveDuplicate,
 }: Props) {
   return (
     <div
@@ -359,6 +360,19 @@ export function ScanUnmatchedTable({
                     ) : null}
                     {row.status === 'Duplicate' ? (
                       <>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={busyId === row.id}
+                          title="Compare both copies and pick the one to keep"
+                          onClick={(event) => {
+                            const menu = event.currentTarget.closest('details')
+                            if (menu) menu.open = false
+                            onResolveDuplicate(row)
+                          }}
+                        >
+                          Resolve…
+                        </Button>
                         <Button
                           type="button"
                           disabled={busyId === row.id}

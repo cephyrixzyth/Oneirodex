@@ -444,6 +444,35 @@ def _error(message, code, status, *, body_status=None):
     return JSONResponse(payload, status_code=status)
 
 
+def _comparable_path(path):
+    # normcase folds case (and, on Windows, separators to backslashes), so
+    # turn separators back into '/' for the prefix checks.
+    return os.path.normcase(os.path.abspath(str(path))).replace('\\', '/').rstrip('/')
+
+
+def _duplicate_keep_refusal(data, keep_game_uuid, folder_path):
+    """Why deleting a duplicate folder would risk the copy being kept, or None.
+
+    A duplicate folder is only ever deleted in favour of a library game. Refuse
+    when that game is gone or its files are missing (the folder may then be the
+    only copy) and when either path contains the other, because deleting one
+    would take the kept copy with it.
+    """
+    if not isinstance(keep_game_uuid, str) or not keep_game_uuid.strip():
+        return 'Pick the library game to keep.'
+    game = data.game(keep_game_uuid.strip())
+    kept_path = getattr(game, 'full_disk_path', None) if game is not None else None
+    if not kept_path:
+        return 'The library copy is no longer in the library, so this folder may be the only copy. Nothing was deleted.'
+    kept = _comparable_path(kept_path)
+    target = _comparable_path(folder_path)
+    if kept == target or kept.startswith(target + '/') or target.startswith(kept + '/'):
+        return 'This folder and the library copy share files on disk. Nothing was deleted.'
+    if not data.path_exists(os.path.abspath(kept_path)):
+        return "The library copy's files are missing on the server, so this folder may be the only copy. Nothing was deleted."
+    return None
+
+
 def _delete_folder(app, data, body, *, is_json):
     if not is_json:
         return _error(
@@ -462,8 +491,13 @@ def _delete_folder(app, data, body, *, is_json):
     is_safe, _error_message = data.safe_path(folder_path, allowed_bases)
     if not is_safe:
         return _error('Access denied.', 'forbidden', 403, body_status='error')
-    entry = data.folder_entry(folder_path)
     full_path = os.path.abspath(folder_path)
+    keep_game_uuid = body.get('keep_game_uuid') if isinstance(body, dict) else None
+    if keep_game_uuid is not None:
+        refusal = _duplicate_keep_refusal(data, keep_game_uuid, full_path)
+        if refusal is not None:
+            return _error(refusal, 'conflict', 409, body_status='error')
+    entry = data.folder_entry(folder_path)
     if not data.path_exists(full_path):
         data.remove_folder_entry(entry)
         return _error(
