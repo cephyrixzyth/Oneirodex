@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Admin Help opens the Help page.** The Help row under Dashboard (and the top bar's Help link) went to a list of quick links to admin sections instead of the guide. It now opens the full Help page, and old `/admin/help` links forward there.
+
 ## [1.6.2] — 2026-12-03
 
 1.6.1 was not published as an image, so this is the first release image with the 1.6.1 changes listed below.
