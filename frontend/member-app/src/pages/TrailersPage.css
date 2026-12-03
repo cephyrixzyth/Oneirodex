@@ -267,12 +267,3 @@
   align-items: center;
   gap: 0.4rem;
 }
-
-/* Overflow menu rows. `.menu-button` already carries the row treatment shared
-   with the tile menu; this only stacks them, so the two menus cannot drift
-   apart the way the page's old inline toolbar did. */
-.od-trailers__overflow {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}

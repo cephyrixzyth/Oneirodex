@@ -99,7 +99,9 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(await screen.findByText('page-0')).toBeInTheDocument()
   expect(screen.getByText("Linked existing game 'Review Game' to this folder.")).toBeInTheDocument()
   expect(screen.queryByText('Dupe glance')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Clear Unmatched' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Tools' }))
+  expect(screen.getByRole('menuitem', { name: 'Clear Unmatched' })).toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.getByRole('searchbox', { name: 'Search unmatched folders' })).toBeInTheDocument()
   expect(screen.getByRole('searchbox', { name: 'Search unmatched folders' })).toHaveAttribute(
     'placeholder',
@@ -108,10 +110,12 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument()
   expect(screen.getByText('Page size')).toBeInTheDocument()
-  fireEvent.click(screen.getByText('Export'))
-  expect(screen.getByRole('link', { name: 'Export CSV' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Export JSON' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Fix search' })).toHaveAttribute(
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+  expect(screen.getByRole('menuitem', { name: 'Export CSV' })).toHaveAttribute('href')
+  expect(screen.getByRole('menuitem', { name: 'Export JSON' })).toHaveAttribute('href')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  fireEvent.click(within(screen.getByRole('row', { name: /page-0/ })).getByText('Actions'))
+  expect(screen.getByRole('menuitem', { name: 'Fix search' })).toHaveAttribute(
     'href',
     '/add_game_manual?full_disk_path=%2Fstorage%2Freview%2Fpage-0&library_uuid=library-1&name=page-0&from_unmatched=true',
   )
@@ -143,24 +147,11 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(within(firstRow).getByTitle('/storage/review/page-0')).toHaveTextContent('page-0')
 
   const actions = within(firstRow).getByText('Actions')
-  fireEvent.click(actions)
-  const menu = actions.closest('details')
-  expect(menu).toHaveProperty('open', true)
-  fireEvent.click(within(firstRow).getByRole('button', { name: 'Ignore' }))
+  expect(screen.getByRole('menu')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Ignore' }))
   expect(await screen.findByText('Folder ignored.')).toBeInTheDocument()
-  await waitFor(() =>
-    expect(
-      within(screen.getByRole('row', { name: /page-0/ }))
-        .getByText('Actions')
-        .closest('details'),
-    ).toHaveProperty('open', false),
-  )
-  expect(
-    within(screen.getByRole('row', { name: /page-0/ }))
-      .getByText('Actions')
-      .closest('details')
-      ?.querySelector('summary'),
-  ).toHaveFocus()
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(actions).toHaveFocus()
 
   fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '50' } })
   fireEvent.click(screen.getByRole('button', { name: 'ROM files library' }))
@@ -223,7 +214,8 @@ test('Clear All confirms and uses singular feedback for one removed entry', asyn
   )
 
   expect(await screen.findByText('clear-all')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tools' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Clear All' }))
 
   expect(window.confirm).toHaveBeenCalledWith(
     'Clear all unmatched-folder entries? This removes the database entries only; it does not delete files from storage.',
@@ -263,14 +255,13 @@ test('disk deletion requires confirmation before the destructive request', async
   expect(within(row).getByRole('button', { name: 'Save' })).toHaveClass('od-scan-unmatched__save')
   const actions = within(row).getByText('Actions')
   expect(actions).toHaveClass('od-scan-unmatched__row-menu-summary')
-  const menu = actions.closest('details')
   fireEvent.click(actions)
-  expect(menu).toHaveProperty('open', true)
-  fireEvent.keyDown(actions, { key: 'Escape' })
-  expect(menu).toHaveProperty('open', false)
+  expect(screen.getByRole('menu')).toBeInTheDocument()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(actions).toHaveFocus()
   fireEvent.click(actions)
-  fireEvent.click(screen.getByRole('button', { name: 'Delete from disk' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete from disk' }))
   expect(window.confirm).toHaveBeenCalledWith(
     'Are you sure you want to delete the folder /storage/review/delete-me FROM DISK?',
   )
@@ -408,7 +399,8 @@ test('saves the legacy soft search name without renaming the folder path', async
   )
   expect(await screen.findByText(/folder on disk was not renamed/i)).toBeInTheDocument()
   expect(screen.getByText('Original Name')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Fix search' })).toHaveAttribute(
+  fireEvent.click(within(screen.getByRole('row', { name: /Original Name/ })).getByText('Actions'))
+  expect(screen.getByRole('menuitem', { name: 'Fix search' })).toHaveAttribute(
     'href',
     '/add_game_manual?full_disk_path=%2Fstorage%2Freview%2FOriginal+Name&library_uuid=&name=Old+Search+Name&from_unmatched=true',
   )

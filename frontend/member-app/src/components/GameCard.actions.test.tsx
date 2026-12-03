@@ -152,8 +152,8 @@ test('popup exposes navigation actions and gates admin actions', async () => {
 
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
   expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'Edit Details' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Remove Game from DB' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Edit details' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Remove from library' })).toBeNull()
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
 
   // `rerender` replaces the whole tree, so the router has to come with it —
@@ -164,37 +164,37 @@ test('popup exposes navigation actions and gates admin actions', async () => {
     </MemoryRouter>,
   )
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
-  expect(screen.getByRole('link', { name: 'Edit Details' })).toHaveAttribute(
+  expect(screen.getByRole('menuitem', { name: 'Edit details' })).toHaveAttribute(
     'href',
     `/game_edit/${game.uuid}`,
   )
-  expect(screen.getByRole('link', { name: 'Edit Images' })).toHaveAttribute(
+  expect(screen.getByRole('menuitem', { name: 'Edit images' })).toHaveAttribute(
     'href',
     `/edit_game_images/${game.uuid}`,
   )
-  expect(screen.getByRole('button', { name: 'Refresh Images' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Remove Game from DB' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Delete Game on disk' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Move Library' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Refresh images' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Delete from server' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Move to library' })).toBeInTheDocument()
 })
 
-test('keyboard order puts Preview before the opened action menu contents', async () => {
+test('opening the action menu focuses its first control; Tab leaves for Preview', async () => {
   const user = userEvent.setup()
   renderCard(<GameCard game={game} isAdmin />)
 
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Download' }))
+
   await user.tab()
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: /preview archery kings vr/i }),
   )
-
-  await user.tab()
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Download' }))
 })
 
 test('popup ignores javascript: IGDB urls', async () => {
   const user = userEvent.setup()
   renderCard(<GameCard game={{ ...game, url: 'javascript:alert(1)' }} isAdmin={false} />)
   await user.click(screen.getByRole('button', { name: /open actions for archery kings vr/i }))
-  expect(screen.queryByRole('link', { name: 'Open catalog page' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Catalog page' })).toBeNull()
 })

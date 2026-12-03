@@ -37,22 +37,6 @@
   white-space: nowrap;
 }
 
-/* Match Filters / other od-pop menus: full-width stacked chromeless items. */
-.od-library-selection__menu.od-pop__menu,
-.od-pop__panel--bare .od-library-selection__menu {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 11rem;
-  padding: 0.2rem;
-}
-
-.od-library-selection__menu .od-cbtn {
-  justify-content: flex-start;
-  width: 100%;
-  border-radius: var(--od-radius-sm);
-}
-
 .od-library-selection .od-cbtn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

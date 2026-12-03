@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { statusConfig } from './gameCard/playStatus'
-import { GameCardAdminMenu } from './gameCard/GameCardAdminMenu'
+import { GameCardAdminMenu, tileMenuId } from './gameCard/GameCardAdminMenu'
 import { GameCardPlayControl } from './gameCard/GameCardPlayControl'
 import { GameCardStatusControl } from './gameCard/GameCardStatusControl'
 import { setGameStatus, toggleFavorite } from '../api/userActions'
@@ -11,7 +11,7 @@ import { supportsWebRetroSaves, resumeHref } from '../api/saves'
 import { editionChipLabels } from '../utils/platformAbbrev'
 import { trailerEmbedUrls, prefersReducedMotion } from '../utils/detailsMedia'
 import { BadgeStack } from './BadgeStack'
-import { GameCardRowActions, GameCardRowMeta, playBlockCopy } from './GameCardRowActions'
+import { gameCardRowItems, GameCardRowMeta, playBlockCopy } from './GameCardRowActions'
 import { GamePreviewPopup } from './GamePreviewPopup'
 import { HOVER_TRAILER_MS, TileHoverTrailer } from './TileHoverTrailer'
 import { firmwareBlockMessage, isFirmwarePlayBlocked } from '../utils/playHonesty'
@@ -77,6 +77,8 @@ export function GameCard({
   const [statusPending, setStatusPending] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Removed from the library from this tile's own menu: drop it from the grid.
+  const [removed, setRemoved] = useState(false)
   // Why a blocked Play cannot run. A native `title` was the only answer
   // before, which never appears on touch and is unreachable by keyboard —
   // so the one control that needs an explanation was the one that could not
@@ -318,6 +320,8 @@ export function GameCard({
     .filter(Boolean)
     .join(' ')
 
+  if (removed) return null
+
   return (
     <div
       className={containerClass}
@@ -433,13 +437,13 @@ export function GameCard({
 
         <button
           ref={menuButtonRef}
-          id={`menuButton-${game.uuid}`}
           type="button"
           className="button-glass-hamburger"
           data-chrome-anchor="top-right"
           aria-label={`Open actions for ${game.name}`}
           aria-expanded={menuOpen}
-          aria-controls={menuOpen ? `popupMenu-${game.uuid}` : undefined}
+          aria-haspopup="menu"
+          aria-controls={menuOpen ? tileMenuId(game.uuid) : undefined}
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
@@ -468,26 +472,27 @@ export function GameCard({
         </button>
 
         <GameCardAdminMenu
+          anchorRef={menuButtonRef}
           enableDeleteOnDisk={enableDeleteOnDisk}
           game={game}
-          compactRowActions={
-            layout === 'rows' && (
-              <GameCardRowActions
-                playHref={playHref}
-                resuming={Boolean(resumeState)}
-                playBlocked={playBlocked}
-                showPlayStatus={showPlayStatus}
-                closeMenu={() => setMenuOpen(false)}
-                onExplainBlock={() => setPlayInfoOpen(true)}
-                onChangeStatus={() => setStatusOpen(true)}
-              />
-            )
+          rowItems={
+            layout === 'rows'
+              ? gameCardRowItems({
+                  playHref,
+                  resuming: Boolean(resumeState),
+                  playBlocked,
+                  showPlayStatus,
+                  onExplainBlock: () => setPlayInfoOpen(true),
+                  onChangeStatus: () => setStatusOpen(true),
+                })
+              : undefined
           }
           onRowPreview={layout === 'rows' ? openRowPreview : undefined}
           igdbUrl={igdbUrl}
           isAdmin={isAdmin}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
+          onRemoved={() => setRemoved(true)}
           steamRunUrl={steamRunUrl}
           steamStoreUrl={steamStoreUrl}
         />

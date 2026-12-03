@@ -8,6 +8,8 @@ import {
   useShellConfig,
   showToast,
   signOut,
+  ActionMenuIcon,
+  type ActionMenuIconName,
 } from '@oneirodex/ui'
 
 import { TOPBAR_LEAD_ID, TOPBAR_SLOT_ID, TOPBAR_TITLE_ID, TOPBAR_TRAIL_ID } from './ContextBar'
@@ -40,6 +42,14 @@ const ACCOUNT_LINKS = [
   { id: 'password', href: '/settings_password', label: 'Change Password', modal: 'password' },
   { id: 'logout', href: '/logout', label: 'Logout' },
 ]
+
+const ACCOUNT_ICONS: Record<string, ActionMenuIconName> = {
+  profile: 'user',
+  preferences: 'settings',
+  tokens: 'key',
+  password: 'lock',
+  logout: 'logout',
+}
 
 function commandPaletteHint() {
   if (typeof navigator === 'undefined') return 'Ctrl+K'
@@ -296,6 +306,7 @@ export function TopBar({
                     onOpenCommandPalette?.()
                   }}
                 >
+                  <ActionMenuIcon name="search" />
                   Search everything <kbd>{paletteHint}</kbd>
                 </button>
                 {ACCOUNT_LINKS.map((link) => {
@@ -313,6 +324,7 @@ export function TopBar({
                             .catch(() => showToast('Could not log out. Please try again.', 'error'))
                         }}
                       >
+                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </button>
                     )
@@ -322,6 +334,7 @@ export function TopBar({
                     // land on the server-rendered page, which is the fallback.
                     return (
                       <a key={link.id} href={link.href} onClick={openAccountModal(link.modal)}>
+                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </a>
                     )
@@ -329,12 +342,14 @@ export function TopBar({
                   if (link.preferences) {
                     return (
                       <a key={link.id} href={link.href} onClick={handlePreferencesClick}>
+                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </a>
                     )
                   }
                   return (
                     <a key={link.id} href={link.href} onClick={() => setAccountOpen(false)}>
+                      <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                       {link.label}
                     </a>
                   )
