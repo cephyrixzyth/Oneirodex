@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.4] — 2026-12-04
+
 ### Fixed
 
 - **Deleting a duplicate can no longer remove the copy you keep.** The check that the duplicate folder and the library copy are separate now looks at where they really are on disk, so a symlink or a second mount of the same share is caught. Deleting a folder from Unmatched also refuses when other library games live inside it, and a duplicate delete only goes ahead when the folder is still listed as a duplicate of the game being kept.
