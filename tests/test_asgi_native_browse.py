@@ -12233,6 +12233,31 @@ def test_lazy_asgi_dispatches_legacy_image_refresh_for_admin(monkeypatch):
     assert data.calls.count(('enqueue', 'game-1')) == 3
 
 
+def test_legacy_image_refresh_answers_json_callers_without_the_xhr_header(monkeypatch):
+    """The admin app sends Accept: application/json, not X-Requested-With."""
+    _flask_app, runtime = _runtime(monkeypatch, admin=True)
+    data = runtime._fake_batch_refresh
+    monkeypatch.setattr(
+        data, 'game', lambda game_uuid: SimpleNamespace(name='Fixture game'), raising=False,
+    )
+    cookie, csrf = _signed_session_with_csrf()
+    response = _run(
+        runtime, '/refresh_game_images/game-1', cookie=cookie, method='POST',
+        headers={'X-CSRFToken': csrf, 'Accept': 'application/json'},
+    )
+    assert response.status_code == 200
+    assert response.json()['message'] == 'Game images refresh process started for Fixture game.'
+    assert data.calls.count(('enqueue', 'game-1')) == 1
+
+    monkeypatch.setattr(data, 'game', lambda game_uuid: None, raising=False)
+    missing = _run(
+        runtime, '/refresh_game_images/game-2', cookie=cookie, method='POST',
+        headers={'X-CSRFToken': csrf, 'Accept': 'application/json'},
+    )
+    assert missing.status_code == 404
+    assert ('enqueue', 'game-2') not in data.calls
+
+
 def test_lazy_asgi_dispatches_legacy_single_game_image_upload(monkeypatch):
     from oneirodex.runtime_native import admin_image_mutations as native_images
     monkeypatch.setattr('oneirodex.utils.scanning.is_scan_job_running', lambda: False)
