@@ -262,7 +262,15 @@ class LibraryReadData:
         release_totals = platform_release_totals(
             db.session, IgdbPlatformRelease, ReferenceSet
         )
-        last_scans = self._last_scans(db, ScanJob, [library.uuid for library in libraries])
+        from oneirodex.utils.role_catalog import role_at_least
+
+        # Scan state and server folder paths are for the people who run scans;
+        # members get the same list without them.
+        staff = role_at_least(getattr(user, 'role', None), 'librarian')
+        last_scans = (
+            self._last_scans(db, ScanJob, [library.uuid for library in libraries])
+            if staff else {}
+        )
 
         def image_url(raw):
             text = (raw or '').strip()
@@ -286,11 +294,11 @@ class LibraryReadData:
             ),
             'group_name': (getattr(library, 'group_name', None) or '').strip() or None,
             'image_url': image_url(getattr(library, 'image_url', None)),
-            'last_scan_folder': library.last_scan_folder or '',
+            'last_scan_folder': (library.last_scan_folder or '') if staff else '',
             'watch_enabled': getattr(library, 'watch_enabled', None),
             'watch_effective': library_watch_effective(library),
             'watch_global_enabled': is_library_watch_enabled(),
-            'last_scan': last_scans.get(library.uuid),
+            'last_scan': last_scans.get(library.uuid) if staff else None,
         } for library in libraries]
 
     @staticmethod

@@ -130,6 +130,79 @@ class TestDeleteFolderRoute:
         assert not (library / 'Game A').exists()
         assert library.exists()
 
+    def _game(self, db_session, path, name):
+        from oneirodex.models import Game, Library, LibraryPlatform
+
+        library_row = Library(uuid=str(uuid4()), name=f'Lib {name}', platform=list(LibraryPlatform)[0])
+        db_session.add(library_row)
+        db_session.commit()
+        game = Game(
+            uuid=str(uuid4()), igdb_id=abs(hash(name)) % 10**6, name=name,
+            library_uuid=library_row.uuid, full_disk_path=str(path),
+        )
+        db_session.add(game)
+        db_session.commit()
+        return game
+
+    def _duplicate_row(self, db_session, path, game):
+        from oneirodex.models import UnmatchedFolder
+
+        db_session.add(UnmatchedFolder(
+            folder_path=str(path), status='Duplicate', matched_game_uuid=game.uuid,
+            library_uuid=game.library_uuid,
+        ))
+        db_session.commit()
+
+    def test_refuses_a_duplicate_that_is_the_kept_game_through_a_symlink(
+        self, client, db_session, admin_user, library,
+    ):
+        import os
+
+        os.symlink(library / 'Game A', library / 'Alias')
+        kept = self._game(db_session, library / 'Alias', 'Game A')
+        self._duplicate_row(db_session, library / 'Game A', kept)
+        self._login_admin(client, admin_user)
+        response = client.post('/delete_folder', json={
+            'folder_path': str(library / 'Game A'), 'keep_game_uuid': kept.uuid,
+        })
+        assert response.status_code == 409
+        assert (library / 'Game A' / 'game.iso').exists()
+
+    def test_refuses_a_folder_that_holds_another_library_game(
+        self, client, db_session, admin_user, library,
+    ):
+        (library / 'Pack' / 'Other').mkdir(parents=True)
+        (library / 'Pack' / 'Other' / 'other.iso').write_bytes(b'y')
+        kept = self._game(db_session, library / 'Game A', 'Game A')
+        self._game(db_session, library / 'Pack' / 'Other', 'Other Game')
+        self._duplicate_row(db_session, library / 'Pack', kept)
+        self._login_admin(client, admin_user)
+        response = client.post('/delete_folder', json={
+            'folder_path': str(library / 'Pack'), 'keep_game_uuid': kept.uuid,
+        })
+        assert response.status_code == 409
+        assert 'Other Game' in response.get_json()['message']
+        assert (library / 'Pack' / 'Other' / 'other.iso').exists()
+
+        plain = client.post('/delete_folder', json={'folder_path': str(library / 'Pack')})
+        assert plain.status_code == 409
+        assert (library / 'Pack' / 'Other' / 'other.iso').exists()
+
+    def test_deletes_a_real_duplicate_and_keeps_the_library_copy(
+        self, client, db_session, admin_user, library,
+    ):
+        (library / 'Game A (copy)').mkdir()
+        (library / 'Game A (copy)' / 'game.iso').write_bytes(b'x')
+        kept = self._game(db_session, library / 'Game A', 'Game A')
+        self._duplicate_row(db_session, library / 'Game A (copy)', kept)
+        self._login_admin(client, admin_user)
+        response = client.post('/delete_folder', json={
+            'folder_path': str(library / 'Game A (copy)'), 'keep_game_uuid': kept.uuid,
+        })
+        assert response.status_code == 200, response.get_json()
+        assert not (library / 'Game A (copy)').exists()
+        assert (library / 'Game A' / 'game.iso').exists()
+
     def test_refuses_while_a_scan_runs(self, client, db_session, admin_user, library):
         from oneirodex.models import ScanJob
 
