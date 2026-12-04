@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting a duplicate can no longer remove the copy you keep.** The check that the duplicate folder and the library copy are separate now looks at where they really are on disk, so a symlink or a second mount of the same share is caught. Deleting a folder from Unmatched also refuses when other library games live inside it, and a duplicate delete only goes ahead when the folder is still listed as a duplicate of the game being kept.
+- **Refresh artwork in the admin image editor reports success.** It used to show an error even though the refresh had started.
+- **Members no longer see scan status or server folder paths** in the libraries list. Admins and librarians still do.
+
 ## [1.6.3] — 2026-12-03
 
 ### Changed

@@ -227,7 +227,7 @@ class TestGetLibraries:
         assert 'platform_total' in library
         assert 'unmatched_count' in library
 
-    def test_get_libraries_reports_last_scan_state(self, client, regular_user, sample_library, db_session):
+    def test_get_libraries_reports_last_scan_state(self, client, admin_user, sample_library, db_session):
         """A running job wins over a newer finished one; schedules surface next_run."""
         from datetime import datetime, timedelta, timezone
         from oneirodex.models import ScanJob
@@ -244,7 +244,7 @@ class TestGetLibraries:
         ])
         db_session.commit()
         with client.session_transaction() as sess:
-            sess['_user_id'] = str(regular_user.id)
+            sess['_user_id'] = str(admin_user.id)
             sess['_fresh'] = True
 
         data = client.get('/api/get_libraries').get_json()
@@ -254,6 +254,26 @@ class TestGetLibraries:
         assert (scan['total'], scan['done']) == (10, 6)
         assert scan['next_run'] is not None
         assert scan['error'] == ''
+
+    def test_get_libraries_hides_scan_state_and_paths_from_members(
+        self, client, regular_user, sample_library, db_session,
+    ):
+        from oneirodex.models import ScanJob
+
+        sample_library.last_scan_folder = '/srv/private/games'
+        db_session.add(ScanJob(
+            library_uuid=sample_library.uuid, status='Failed',
+            error_message='Cannot access folder at path /srv/private/games',
+        ))
+        db_session.commit()
+        with client.session_transaction() as sess:
+            sess['_user_id'] = str(regular_user.id)
+            sess['_fresh'] = True
+
+        data = client.get('/api/get_libraries').get_json()
+        library = next(lib for lib in data if lib['uuid'] == sample_library.uuid)
+        assert library['last_scan'] is None
+        assert library['last_scan_folder'] == ''
 
     def test_get_libraries_platform_total_from_dat(
         self, client, regular_user, db_session

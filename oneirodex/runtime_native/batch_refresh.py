@@ -401,12 +401,20 @@ def create_batch_refresh_router(
             if response is None and auth.token is not None and not auth.has_scope('admin'):
                 response = _api_error('Admin access required', 'forbidden')
             if response is None:
+                from oneirodex.utils.error_envelope import wants_json_error
+
+                # The admin app sends Accept: application/json without the old
+                # XHR header; it needs the JSON reply, not a redirect to /library.
+                wants_json = wants_json_error(request)
                 try:
                     game = data.game(game_uuid)
                     game_name = getattr(game, 'name', None)
-                    data.enqueue_images(flask_app, game_uuid)
                     message = f'Game images refresh process started for {game_name}.'
-                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    if game is not None or not wants_json:
+                        data.enqueue_images(flask_app, game_uuid)
+                    if game is None and wants_json:
+                        response = _api_error('Game not found', 'not_found')
+                    elif wants_json:
                         from oneirodex.utils.api_contract import api_ok_payload
 
                         response = JSONResponse(api_ok_payload({
