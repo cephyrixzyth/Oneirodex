@@ -410,17 +410,17 @@ def create_batch_refresh_router(
                     game = data.game(game_uuid)
                     game_name = getattr(game, 'name', None)
                     message = f'Game images refresh process started for {game_name}.'
+                    if game is not None or not wants_json:
+                        data.enqueue_images(flask_app, game_uuid)
                     if game is None and wants_json:
                         response = _api_error('Game not found', 'not_found')
                     elif wants_json:
-                        data.enqueue_images(flask_app, game_uuid)
                         from oneirodex.utils.api_contract import api_ok_payload
 
                         response = JSONResponse(api_ok_payload({
                             'message': message, 'status': 'info',
                         }))
                     else:
-                        data.enqueue_images(flask_app, game_uuid)
                         flashes = list(auth.session_data.get('_flashes') or [])
                         flashes.append(('image-refresh', message))
                         auth.session_data['_flashes'] = flashes
