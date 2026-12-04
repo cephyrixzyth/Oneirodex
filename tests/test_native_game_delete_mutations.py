@@ -34,6 +34,9 @@ class FakeGameDeleteData:
         self.path_safe = True
         self.exists = True
         self.game_row = SimpleNamespace(full_disk_path='/safe/games/Game')
+        self.entry_status = 'Duplicate'
+        self.entry_matched_uuid = 'game-1'
+        self.inside = []
         self.calls = []
 
     def scan_running(self):
@@ -56,7 +59,14 @@ class FakeGameDeleteData:
 
     def folder_entry(self, path):
         self.calls.append(('entry', path))
-        return SimpleNamespace(folder_path=path)
+        return SimpleNamespace(
+            folder_path=path, status=self.entry_status,
+            matched_game_uuid=self.entry_matched_uuid,
+        )
+
+    def games_under(self, path):
+        self.calls.append(('games_under', path))
+        return list(self.inside)
 
     def remove_folder_entry(self, entry):
         self.calls.append(('remove_entry', entry.folder_path))
@@ -790,3 +800,47 @@ def test_duplicate_folder_delete_requires_a_game_uuid_string(native_client):
     )
     assert response.status_code == 409
     assert not any(call[0] == 'remove_path' for call in data.calls)
+
+
+@pytest.mark.parametrize(('status', 'matched', 'needle'), [
+    ('Unmatched', 'game-1', 'no longer listed as a duplicate'),
+    ('Duplicate', 'game-2', 'different library game'),
+])
+def test_duplicate_folder_delete_requires_the_matching_duplicate_entry(
+    native_client, status, matched, needle,
+):
+    runtime, data, csrf, cookie = native_client
+    data.entry_status = status
+    data.entry_matched_uuid = matched
+    response = _request_json(
+        runtime, '/delete_folder',
+        {'folder_path': '/safe/games/Game (copy)', 'keep_game_uuid': 'game-1'},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 409
+    assert needle in response.json()['message']
+    assert not any(call[0] == 'remove_path' for call in data.calls)
+
+
+@pytest.mark.parametrize('keep', [None, 'game-1'])
+def test_folder_delete_refuses_when_library_games_live_inside(native_client, keep):
+    runtime, data, csrf, cookie = native_client
+    data.inside = [SimpleNamespace(uuid='game-9', name='Other Game', full_disk_path='/safe/pack/Other')]
+    body = {'folder_path': '/safe/pack'}
+    if keep:
+        body['keep_game_uuid'] = keep
+    response = _request_json(runtime, '/delete_folder', body, csrf=csrf, cookie=cookie)
+    assert response.status_code == 409
+    assert 'Other Game' in response.json()['message']
+    assert not any(call[0] in ('remove_path', 'remove_entry') for call in data.calls)
+
+
+def test_folder_delete_acts_on_the_stripped_path_it_validated(native_client):
+    runtime, data, csrf, cookie = native_client
+    response = _request_json(
+        runtime, '/delete_folder', {'folder_path': '  /safe/games/Old  '},
+        csrf=csrf, cookie=cookie,
+    )
+    assert response.status_code == 200
+    removed = [call[1] for call in data.calls if call[0] == 'remove_path']
+    assert removed == ['/safe/games/Old']

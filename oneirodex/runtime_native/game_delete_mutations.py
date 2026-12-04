@@ -58,6 +58,34 @@ class GameDeleteMutationData:
             select(Game).filter_by(uuid=game_uuid),
         ).scalars().first()
 
+    def games_under(self, path):
+        """Library games whose files sit at or below ``path``.
+
+        Compared in Python rather than with SQL LIKE so the same case and
+        separator folding as the overlap check applies, and so a game recorded
+        through a symlinked root is still found. One column pair per game is
+        cheap even for large libraries, and this only runs on a delete.
+        """
+        from sqlalchemy import select
+
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game
+
+        rows = db.session.execute(
+            select(Game.uuid, Game.name, Game.full_disk_path)
+            .where(Game.full_disk_path.isnot(None)),
+        ).all()
+        targets = _path_forms(path)
+        found = []
+        for row in rows:
+            # Text forms only (no stat walk per game): realpath already catches
+            # games recorded through a symlink, and this stays fast on large
+            # libraries over network shares.
+            forms = _path_forms(row.full_disk_path)
+            if any(form == target or form.startswith(target + '/') for form in forms for target in targets):
+                found.append(row)
+        return found
+
     def allowed_bases(self, app):
         from oneirodex.utils.security import get_allowed_base_directories
 
@@ -450,7 +478,60 @@ def _comparable_path(path):
     return os.path.normcase(os.path.abspath(str(path))).replace('\\', '/').rstrip('/')
 
 
-def _duplicate_keep_refusal(data, keep_game_uuid, folder_path):
+def _path_forms(path):
+    """``path`` as written and with symlinks resolved, both comparable."""
+    text = str(path)
+    forms = {_comparable_path(text)}
+    try:
+        forms.add(_comparable_path(os.path.realpath(text)))
+    except (OSError, ValueError):
+        pass
+    return {form for form in forms if form}
+
+
+def _file_identity(path):
+    try:
+        info = os.stat(path)
+    except (OSError, ValueError):
+        return None
+    return (info.st_dev, info.st_ino)
+
+
+def _identity_chain(path):
+    """(device, inode) of ``path`` and every directory above it."""
+    chain = []
+    current = os.path.abspath(str(path))
+    while True:
+        identity = _file_identity(current)
+        if identity is not None:
+            chain.append(identity)
+        parent = os.path.dirname(current)
+        if parent == current:
+            return chain
+        current = parent
+
+
+def _path_within(inner, outer):
+    """True when ``inner`` is ``outer`` or sits below it on disk.
+
+    Text comparison alone misses a second name for the same folder (a
+    symlink, or the same share bind-mounted twice), so resolved paths and
+    file identities are compared too.
+    """
+    inner_forms = _path_forms(inner)
+    for outer_form in _path_forms(outer):
+        for inner_form in inner_forms:
+            if inner_form == outer_form or inner_form.startswith(outer_form + '/'):
+                return True
+    outer_identity = _file_identity(outer)
+    return outer_identity is not None and outer_identity in _identity_chain(inner)
+
+
+def _paths_overlap(first, second):
+    return _path_within(first, second) or _path_within(second, first)
+
+
+def _duplicate_keep_refusal(data, keep_game_uuid, folder_path, entry):
     """Why deleting a duplicate folder would risk the copy being kept, or None.
 
     A duplicate folder is only ever deleted in favour of a library game. Refuse
@@ -460,13 +541,16 @@ def _duplicate_keep_refusal(data, keep_game_uuid, folder_path):
     """
     if not isinstance(keep_game_uuid, str) or not keep_game_uuid.strip():
         return 'Pick the library game to keep.'
+    if entry is None or getattr(entry, 'status', None) != 'Duplicate':
+        return 'This folder is no longer listed as a duplicate. Refresh the list and try again.'
+    matched = getattr(entry, 'matched_game_uuid', None)
+    if matched and matched != keep_game_uuid.strip():
+        return 'This duplicate was matched to a different library game. Refresh the list and try again.'
     game = data.game(keep_game_uuid.strip())
     kept_path = getattr(game, 'full_disk_path', None) if game is not None else None
     if not kept_path:
         return 'The library copy is no longer in the library, so this folder may be the only copy. Nothing was deleted.'
-    kept = _comparable_path(kept_path)
-    target = _comparable_path(folder_path)
-    if kept == target or kept.startswith(target + '/') or target.startswith(kept + '/'):
+    if _paths_overlap(kept_path, folder_path):
         return 'This folder and the library copy share files on disk. Nothing was deleted.'
     if not data.path_exists(os.path.abspath(kept_path)):
         return "The library copy's files are missing on the server, so this folder may be the only copy. Nothing was deleted."
@@ -480,6 +564,9 @@ def _delete_folder(app, data, body, *, is_json):
             'bad_request', 415, body_status='error',
         )
     folder_path = body.get('folder_path') if isinstance(body, dict) else None
+    # Validate and delete one spelling: the safety check strips whitespace,
+    # so the delete must too or it could act on a path that was never checked.
+    folder_path = folder_path.strip() if isinstance(folder_path, str) else None
     if not folder_path:
         return _error('Path is required.', 'bad_request', 400, body_status='error')
     if data.scan_running():
@@ -492,12 +579,22 @@ def _delete_folder(app, data, body, *, is_json):
     if not is_safe:
         return _error('Access denied.', 'forbidden', 403, body_status='error')
     full_path = os.path.abspath(folder_path)
+    entry = data.folder_entry(folder_path)
     keep_game_uuid = body.get('keep_game_uuid') if isinstance(body, dict) else None
     if keep_game_uuid is not None:
-        refusal = _duplicate_keep_refusal(data, keep_game_uuid, full_path)
+        refusal = _duplicate_keep_refusal(data, keep_game_uuid, full_path, entry)
         if refusal is not None:
             return _error(refusal, 'conflict', 409, body_status='error')
-    entry = data.folder_entry(folder_path)
+    games_under = getattr(data, 'games_under', None)
+    inside = games_under(full_path) if callable(games_under) else []
+    if inside:
+        names = ', '.join(str(getattr(row, 'name', '') or 'a game') for row in inside[:3])
+        more = f' and {len(inside) - 3} more' if len(inside) > 3 else ''
+        return _error(
+            f'This folder holds library games ({names}{more}). Use Delete from server on '
+            'those games instead. Nothing was deleted.',
+            'conflict', 409, body_status='error',
+        )
     if not data.path_exists(full_path):
         data.remove_folder_entry(entry)
         return _error(
