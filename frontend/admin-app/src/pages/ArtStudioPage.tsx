@@ -482,7 +482,7 @@ export function ArtStudioPage() {
           />
         ) : null}
         {referenceUrl ? <p className="od-admin-lede">Provider background selected.</p> : null}
-        {rebrandStatus ? <p role="status">{rebrandStatus}</p> : null}
+        {rebrandStatus ? <PageStatus announcement="status">{rebrandStatus}</PageStatus> : null}
       </section>
       <div id="studio">
         {

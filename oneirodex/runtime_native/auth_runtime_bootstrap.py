@@ -7,6 +7,7 @@ from fastapi import Request
 from starlette.responses import JSONResponse, Response
 
 from .cookie_compat import set_cookie as set_response_cookie
+from .query_compat import first_query_value
 from .session_compat import dump_session_cookie, generate_csrf_token, load_session_cookie
 
 
@@ -50,14 +51,16 @@ def member_auth_runtime_bootstrap(
         max_age=int(config['PERMANENT_SESSION_LIFETIME'].total_seconds()),
         fallback_secret_keys=config.get('SECRET_KEY_FALLBACKS') or (),
     )
-    token_only = request.query_params.get('csrf_only') == '1'
+    token_only = bool(request.scope.get('query_string')) and (
+        first_query_value(request.query_params, 'csrf_only') == '1'
+    )
     field_name = config.get('WTF_CSRF_FIELD_NAME', 'csrf_token')
     if token_only and not session_data.get(field_name):
         return Response(status_code=401, headers={'Cache-Control': 'no-store', 'Vary': 'Cookie'})
     csrf_token = generate_csrf_token(
         session_data,
         config.get('WTF_CSRF_SECRET_KEY') or secret_key,
-        field_name=config.get('WTF_CSRF_FIELD_NAME', 'csrf_token'),
+        field_name=field_name,
     )
     if token_only:
         return JSONResponse(
