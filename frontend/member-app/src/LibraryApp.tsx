@@ -1,7 +1,16 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useShellConfig, useViewer } from '@oneirodex/ui'
+import { queueCatalogRematch } from './api/batchActions'
 import { fetchBrowseGames } from './api/browse'
 import { applyPlatformSkin, clearPlatformSkin } from './chrome/platformSkins'
 import { SystemBackdrop } from './chrome/SystemBackdrop'
@@ -17,6 +26,7 @@ import { ITEM_KIND_FILTER_CHIPS, parseItemKindFilter } from './components/ItemKi
 import { ContextBar } from './chrome/ContextBar'
 import { cleanFilters, FilterBar } from './components/FilterBar'
 import './components/libraryFilters.css'
+import { findScrollParent } from './components/gameGridLayout'
 import { GameGrid } from './components/GameGrid'
 import { GameGridSkeleton } from './components/GameGridSkeleton'
 import { LibrarySelectionBar } from './components/LibrarySelectionBar'
@@ -100,8 +110,45 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     setRailSlot(document.getElementById('od-rail-slot'))
   }, [])
   const [searchParams, setSearchParams] = useSearchParams()
-  const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(initialConfig.perPage)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [returnView] = useState(() => location.state?.catalogView)
+  const [page, setPage] = useState<number>(returnView?.page ?? 1)
+  const [perPage, setPerPage] = useState<number>(returnView?.perPage ?? initialConfig.perPage)
+  const pendingScroll = useRef<number | undefined>(returnView?.scroll)
+  const initialSearch = useRef(searchParams)
+  const catalogRef = useRef<HTMLDivElement>(null)
+
+  const catalogScroller = () => catalogRef.current && findScrollParent(catalogRef.current)
+  const scrollCatalog = (top: number) => {
+    const scroller = catalogScroller()
+    if (scroller) scroller.scrollTop = top
+    else window.scrollTo({ top, behavior: 'instant' })
+  }
+
+  function openCatalogGame(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return
+    const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="/game_details/"]')
+    if (!link || link.target || link.hasAttribute('download')) return
+    event.preventDefault()
+    const catalogView = { page, perPage, scroll: catalogScroller()?.scrollTop ?? window.scrollY }
+    window.history.replaceState(
+      { ...window.history.state, usr: { ...location.state, catalogView } },
+      '',
+    )
+    navigate(link.getAttribute('href')!, {
+      state: { fromCatalog: location.pathname + location.search, catalogView },
+    })
+    scrollCatalog(0)
+  }
   const [layout, setLayout] = useCatalogLayout()
   const defaultFilters = {
     sort_by: initialConfig.defaultSort,
@@ -134,7 +181,31 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     runBatchPlayStatus,
     runBatchRefreshImages,
   } = useLibraryBatchActions({ result, setResult, selectedIds, canBatchRefreshImages, t })
+  const [rematchBusy, setRematchBusy] = useState(false)
+  const [rematchNotice, setRematchNotice] = useState('')
   const pages = Math.max(result?.pages ?? 1, 1)
+
+  async function queueSelectedForRematch() {
+    setRematchBusy(true)
+    setRematchNotice('')
+    let queued = 0
+    let skipped = 0
+    try {
+      const ids = [...selectedIds]
+      for (let index = 0; index < ids.length; index += 100) {
+        const data = await queueCatalogRematch(ids.slice(index, index + 100))
+        queued += Number(data?.queued) || 0
+        skipped += Number(data?.skipped) || 0
+      }
+      setRematchNotice(`Sent ${queued} to the scan queue. ${skipped} skipped.`)
+    } catch (failure) {
+      setRematchNotice(
+        `Sent ${queued} to the scan queue. ${failure instanceof Error ? failure.message : 'Could not queue the remaining entries.'}`,
+      )
+    } finally {
+      setRematchBusy(false)
+    }
+  }
 
   useEffect(() => {
     const fromUrl = filtersFromSearchParams(searchParams)
@@ -166,8 +237,25 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
       writeLibraryFilters(next)
       return next
     })
-    setPage(1)
+    if (searchParams !== initialSearch.current) setPage(1)
   }, [searchParams])
+
+  useLayoutEffect(() => {
+    const top = pendingScroll.current
+    if (loading || !result || top === undefined) return
+    let frame = 0
+    let attempts = 0
+    const restore = () => {
+      scrollCatalog(top)
+      if ((catalogScroller()?.scrollTop ?? window.scrollY) >= top - 1 || ++attempts >= 90) {
+        pendingScroll.current = undefined
+      } else {
+        frame = requestAnimationFrame(restore)
+      }
+    }
+    frame = requestAnimationFrame(restore)
+    return () => cancelAnimationFrame(frame)
+  }, [loading, result])
 
   useEffect(() => {
     if (filters.library_platform) {
@@ -334,12 +422,16 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             perPage={perPage}
             onPageChange={(nextPage: any) => {
               clearSelection()
+              pendingScroll.current = undefined
               setPage(nextPage)
+              scrollCatalog(0)
             }}
             onPerPageChange={(nextPerPage: any) => {
               clearSelection()
               setPage(1)
+              pendingScroll.current = undefined
               setPerPage(nextPerPage)
+              scrollCatalog(0)
             }}
             t={t}
           />
@@ -361,7 +453,10 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         {useNewChrome ? null : (
           <LibrarySelectionBar
             count={selectedIds.size}
-            busy={selectionBusy}
+            busy={selectionBusy || rematchBusy}
+            onQueueRematch={
+              canBatchRefreshImages ? () => void queueSelectedForRematch() : undefined
+            }
             wishlistAvailable={wishlistAvailable}
             playStatusAvailable={playStatusAvailable}
             refreshImagesAvailable={refreshImagesAvailable}
@@ -379,8 +474,13 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             t={t}
           />
         )}
+        {rematchNotice ? <p role="status">{rematchNotice}</p> : null}
         <StoreSetupPrompt t={t} />
-        <div className={showRefreshing ? 'library-grid-loading' : undefined}>
+        <div
+          ref={catalogRef}
+          className={showRefreshing ? 'library-grid-loading' : undefined}
+          onClick={openCatalogGame}
+        >
           {games.length === 0 ? (
             <>
               <GameGrid {...gridProps} />
@@ -397,12 +497,16 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             perPage={perPage}
             onPageChange={(nextPage: any) => {
               clearSelection()
+              pendingScroll.current = undefined
               setPage(nextPage)
+              scrollCatalog(0)
             }}
             onPerPageChange={(nextPerPage: any) => {
               clearSelection()
               setPage(1)
+              pendingScroll.current = undefined
               setPerPage(nextPerPage)
+              scrollCatalog(0)
             }}
             t={t}
           />
@@ -450,7 +554,8 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   const selectionBar = (
     <LibrarySelectionBar
       count={selectedIds.size}
-      busy={selectionBusy}
+      busy={selectionBusy || rematchBusy}
+      onQueueRematch={canBatchRefreshImages ? () => void queueSelectedForRematch() : undefined}
       wishlistAvailable={wishlistAvailable}
       playStatusAvailable={playStatusAvailable}
       refreshImagesAvailable={refreshImagesAvailable}

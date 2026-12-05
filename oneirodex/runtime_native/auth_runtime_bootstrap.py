@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from .cookie_compat import set_cookie as set_response_cookie
 from .session_compat import dump_session_cookie, generate_csrf_token, load_session_cookie
@@ -43,11 +43,6 @@ def member_auth_runtime_bootstrap(
             status_code=503,
         )
 
-    fields = (
-        auth_fields()
-        if auth_fields
-        else member_auth_runtime_fields(app, database_scope=database_scope)
-    )
     cookie_name = config.get('SESSION_COOKIE_NAME', 'session')
     session_data = load_session_cookie(
         request.cookies.get(cookie_name),
@@ -55,10 +50,21 @@ def member_auth_runtime_bootstrap(
         max_age=int(config['PERMANENT_SESSION_LIFETIME'].total_seconds()),
         fallback_secret_keys=config.get('SECRET_KEY_FALLBACKS') or (),
     )
+    token_only = request.query_params.get('csrf_only') == '1'
+    field_name = config.get('WTF_CSRF_FIELD_NAME', 'csrf_token')
+    if token_only and not session_data.get(field_name):
+        return Response(status_code=401, headers={'Cache-Control': 'no-store', 'Vary': 'Cookie'})
     csrf_token = generate_csrf_token(
         session_data,
         config.get('WTF_CSRF_SECRET_KEY') or secret_key,
         field_name=config.get('WTF_CSRF_FIELD_NAME', 'csrf_token'),
+    )
+    if token_only:
+        return JSONResponse(
+            {'csrf_token': csrf_token}, headers={'Cache-Control': 'no-store', 'Vary': 'Cookie'},
+        )
+    fields = auth_fields() if auth_fields else member_auth_runtime_fields(
+        app, database_scope=database_scope,
     )
     response = JSONResponse({
         'csrf_token': csrf_token,

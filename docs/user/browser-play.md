@@ -102,7 +102,14 @@ Failures return JSON: `{"error": "…", "code": "…", "hint": "…"}` (`error` 
 
 When `firmware_missing` is true, browse/details also return `bios_required`, `bios.message`, and `bios.hint`. Member SPA blocks Play (quiet honesty + Help / Admin → Emulators for librarians) — **never** a Download BIOS CTA. Optional accuracy files do **not** set `firmware_missing`: NES carts play without `disksys.rom`, SNES without DSP/CX4 ROMs, N64 without 64DD IPL, Genesis carts without Sega CD BIOS. Sega CD and other hard-required systems still grey Play until a matching dump is on the firmware volume. Version Download uses `POST /api/downloads/games/<uuid>` and toasts Backend `hint` on **410** `path_missing`.
 
-### PS1 (and other disc/`.cue`) downloads are bundled as a zip
+### Disc downloads can include companion tracks
+
+For Saturn, use a complete CUE set or a CHD. A CloneCD descriptor travels
+with its IMG and SUB files. Yabause can boot many single discs with its
+emulated BIOS. A firmware dump improves compatibility and is needed for
+multi-disc playlists. Dreamcast uses native Flycast. Keep the GDI and its
+referenced tracks together when opening a disc locally.
+
 
 `.cue` sheets need their sibling `.bin`/`.img`/`.iso`/`.raw`/`.wav` track files to boot — a plain HTTP GET can only stream one file. `GET /api/downloadrom/<uuid>` detects this and streams a single **stored (uncompressed) `play.zip`** containing the `.cue` (with `FILE` lines rewritten to plain basenames) plus every disc-track companion sitting next to it. WebRetro's own client-side unzip (`unzipFileMulti`) splits the bundle back into files for disc cores (PS1, Saturn, Sega CD, etc.) — no server round-trip changes were needed on the WebRetro side beyond reading the real filename off the response.
 
