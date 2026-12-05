@@ -286,3 +286,11 @@ export async function batchRefreshImages(uuids: any) {
   error.payload = data
   throw error
 }
+
+export async function queueCatalogRematch(
+  gameUuids: string[],
+): Promise<{ queued: number; skipped: number }> {
+  const result = await postJson('/api/unmatched_folders/recheck', { game_uuids: gameUuids })
+  if (!result.ok) throw errorFromBody(result.data, result.status, 'Queue rematch')
+  return { queued: Number(result.data.queued) || 0, skipped: Number(result.data.skipped) || 0 }
+}

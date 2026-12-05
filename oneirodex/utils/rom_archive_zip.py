@@ -17,7 +17,11 @@ from pathlib import Path
 from oneirodex.utils.rom_archive_select import _is_rom_name
 from oneirodex.utils.rom_archive_types import ArchiveRomError, RomExpansionBudget
 from oneirodex.utils.rom_archive_select import _member_ext
-from oneirodex.utils.rom_archive_types import CUE_COMPANION_EXTENSIONS
+from oneirodex.utils.rom_archive_types import (
+    CLONECD_COMPANION_EXTENSIONS,
+    CUE_COMPANION_EXTENSIONS,
+    DISC_DESCRIPTOR_EXTENSIONS,
+)
 from oneirodex.utils.rom_archive_select import choose_rom_member
 from oneirodex.utils.rom_archive_select import _platform_key, _safe_basename
 from oneirodex.utils.rom_archive_types import PLATFORM_ROM_EXTENSIONS
@@ -204,8 +208,12 @@ def _extract_cue_companions(
     budget: RomExpansionBudget,
 ) -> None:
     """Extract disc companions (.bin/.img/…) next to a chosen .cue in the same zip folder."""
-    if _member_ext(chosen) != '.cue':
+    extension = _member_ext(chosen)
+    if extension not in DISC_DESCRIPTOR_EXTENSIONS:
         return
+    companion_exts = (
+        CLONECD_COMPANION_EXTENSIONS if extension == '.ccd' else CUE_COMPANION_EXTENSIONS
+    )
     folder = str(Path(chosen).parent).replace('\\', '/')
     if folder == '.':
         folder = ''
@@ -222,7 +230,7 @@ def _extract_cue_companions(
                 continue
         elif '/' in norm or '\\' in name:
             continue
-        if _member_ext(name) not in CUE_COMPANION_EXTENSIONS:
+        if _member_ext(name) not in companion_exts:
             continue
         companion_dest = os.path.join(cache_dir, Path(name).name)
         if os.path.isfile(companion_dest) and os.path.getsize(companion_dest) > 0:
@@ -463,6 +471,26 @@ def _write_vetted_member(
             budget.copy_stream(source, target)
 
 
+def _normalize_gdi_tracks(text: str, companion_names: set[str]) -> str:
+    """Keep GDI track names local to the bundled disc and retain offsets."""
+    lines = text.splitlines()
+    tracks = [line.strip() for line in lines[1:] if line.strip()]
+    if not lines or not lines[0].strip().isdigit() or int(lines[0].strip()) != len(tracks):
+        raise ArchiveRomError('Invalid Dreamcast disc descriptor', code='invalid_member')
+    normalized = [str(len(tracks))]
+    for track in tracks:
+        fields = re.fullmatch(r'(\d+\s+\d+\s+\d+\s+\d+)\s+(.+?)\s+(\d+)', track)
+        if fields is None:
+            raise ArchiveRomError('Invalid Dreamcast disc track', code='invalid_member')
+        location = fields[2].strip('"').replace('\\', '/')
+        basename = location.rsplit('/', 1)[-1]
+        if basename not in companion_names or '"' in basename:
+            raise ArchiveRomError('Dreamcast disc track is missing', code='invalid_member')
+        track_name = f'"{basename}"' if any(char.isspace() for char in basename) else basename
+        normalized.append(f'{fields[1]} {track_name} {fields[3]}')
+    return '\n'.join(normalized) + '\n'
+
+
 def bundle_playable_rom_zip(
     rom_path: str,
     cache_dir: str,
@@ -471,15 +499,13 @@ def bundle_playable_rom_zip(
     budget: RomExpansionBudget | None = None,
 ) -> tuple[str, str]:
     """
-    Bundle a resolved `.cue` sheet with its sibling disc images (.bin/.img/.iso/
-    .raw/.wav) into one stored (uncompressed) zip named `play.zip`, so a single
+    Bundle a resolved CUE, GDI, or CloneCD descriptor and sibling disc tracks
+    into one stored ZIP named `play.zip` so a single
     HTTP download hands WebRetro every file a multi-track PSX/CD image needs
     (WebRetro's own client-side unzip already splits multi-file zips back out
     for disc cores — see `unzipFileMulti` in base.js).
 
-    Returns (rom_path, filename) unchanged when `rom_path` is not a `.cue` or
-    has no companions next to it, so single-file `.iso`/`.chd`/`.bin` play is
-    untouched.
+    Returns (rom_path, filename) unchanged for single-file ROMs and discs.
 
     The disc folder is a share someone else can write to, so nothing is read by
     path after it has been vetted: the cue sheet and every companion go through
@@ -490,8 +516,12 @@ def bundle_playable_rom_zip(
     reads as "outside" instead of redefining "inside".
     """
     path = Path(rom_path)
-    if path.suffix.lower() != '.cue':
+    extension = path.suffix.lower()
+    if extension not in DISC_DESCRIPTOR_EXTENSIONS:
         return rom_path, path.name
+    companion_exts = (
+        CLONECD_COMPANION_EXTENSIONS if extension == '.ccd' else CUE_COMPANION_EXTENSIONS
+    )
     budget = budget or RomExpansionBudget()
 
     source_dir = path.parent
@@ -510,12 +540,19 @@ def bundle_playable_rom_zip(
     companions = [
         candidate
         for name in sibling_names
-        if Path(name).suffix.lower() in CUE_COMPANION_EXTENSIONS
+        if Path(name).suffix.lower() in companion_exts
         for candidate in (source_dir / name,)
         if is_plain_file_within(real_root, candidate, base_is_resolved=True) and candidate.resolve() != resolved_cue
     ]
 
+    if extension == '.ccd' and not any(
+        file.suffix.lower() == '.img' and file.stem.casefold() == path.stem.casefold()
+        for file in companions
+    ):
+        raise ArchiveRomError('CloneCD disc image is missing', code='invalid_member')
     if not companions:
+        if extension == '.gdi':
+            raise ArchiveRomError('Dreamcast disc tracks are missing', code='invalid_member')
         return rom_path, path.name
 
     os.makedirs(cache_dir, exist_ok=True)
@@ -562,8 +599,10 @@ def bundle_playable_rom_zip(
         encoding='utf-8',
         errors='replace',
     ).read()
-    rewritten_cue = _rewrite_cue_file_paths(cue_text)
-    cue_bytes = rewritten_cue.encode('utf-8')
+    if extension == '.cue':
+        cue_bytes = _rewrite_cue_file_paths(cue_text).encode('utf-8')
+    elif extension == '.gdi':
+        cue_bytes = _normalize_gdi_tracks(cue_text, {file.name for file in companions}).encode('utf-8')
 
     tmp_path = f'{zip_path}.tmp-{os.getpid()}'
     try:

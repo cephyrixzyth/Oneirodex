@@ -48,7 +48,7 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
   }
 
   async function runBatchAction(
-    action: 'clear' | 'ignore_selected' | 'mark_kind' | 'merge' | 'keep' | 'ignore',
+    action: 'clear' | 'ignore_selected' | 'mark_kind' | 'merge' | 'keep' | 'ignore' | 'retry',
     kindValue?: string,
   ) {
     const ids = [...selectedIds]
@@ -62,11 +62,31 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
       return
     setLoading(true)
     setActionStatus('')
+    setError(null)
     try {
       const chunks: string[][] = []
       for (let index = 0; index < ids.length; index += 100)
         chunks.push(ids.slice(index, index + 100))
-      if (action === 'clear') {
+      if (action === 'retry') {
+        let queued = 0
+        let skipped = 0
+        const ready = new Set(ids)
+        for (const row of selectedRowData) {
+          const id = String(row.id)
+          if (searchNames[id] !== undefined && !(await saveSearchName(row))) {
+            ready.delete(id)
+            skipped++
+          }
+        }
+        for (const batch of chunks) {
+          const ids = batch.filter((id) => ready.has(id))
+          if (!ids.length) continue
+          const result = await postJson('/api/unmatched_folders/recheck', { ids })
+          queued += Number(result?.queued) || 0
+          skipped += Number(result?.skipped) || 0
+        }
+        setActionStatus(`Sent ${queued} to the scan queue. ${skipped} skipped.`)
+      } else if (action === 'clear') {
         let cleared = 0
         for (const batch of chunks) {
           const result = await postJson('/api/unmatched_folders/batch/clear', { ids: batch })
@@ -236,7 +256,7 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     ).trim()
     if (!value) {
       setActionStatus('Enter a search name.')
-      return
+      return false
     }
     setBusyId(row.id)
     setError(null)
@@ -245,27 +265,25 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
         search_name: value,
         display_name: value,
       })
-      setActionStatus('Search name saved for Fix search. The folder on disk was not renamed.')
+      setActionStatus('Search name saved. The folder on disk was not renamed.')
       setReloadKey((current) => current + 1)
+      return true
     } catch (reason) {
       setError(reason)
+      return false
     } finally {
       setBusyId(null)
     }
   }
 
   async function retryMatch(row: UnmatchedRow) {
+    if (searchNames[String(row.id)] !== undefined && !(await saveSearchName(row))) return
     setBusyId(row.id)
     setError(null)
     try {
-      const result = await postJson(
-        `/api/unmatched_folders/${encodeURIComponent(String(row.id))}/retry_match`,
-        {},
-      )
+      const result = await postJson('/api/unmatched_folders/recheck', { ids: [String(row.id)] })
       setActionStatus(
-        result?.matched
-          ? `Matched ${result.name || result.search_name || 'game'} using current metadata providers.`
-          : `No unique metadata match found for ${result.search_name || 'folder'}.`,
+        result?.queued ? 'Sent to the scan queue.' : 'This entry could not be queued.',
       )
       setReloadKey((value) => value + 1)
     } catch (reason) {

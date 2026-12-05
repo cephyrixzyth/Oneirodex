@@ -12,6 +12,8 @@ Preferences is organized into **Library**, **Look & density**, **Play in browser
 
 ## Color theme presets
 
+In **Look → Themes**, compact cards show each theme's preview, name and description.
+
 - Pick a preset from the **room-card picker** in Preferences — Mosslight, Afterglow Arcade, Graphite Studio, Signal Room, Tape Deck, Deep Space Media, or Tideglass Observatory. Each card previews the room, avatar, icons and cover frames. Uploaded packs appear under **Installed**. Preferences is the only theme picker. Admins also get **Reset Default Themes** under Look & density (same action as Admin → Themes) after a deploy that changes theme CSS.
 - A theme is a **room**, not a solid colour. Member and admin chrome share atmosphere with browser-play rooms (`html[data-era]`), while each design has its own palette, geometry, icon pack, and material feel.
 - **Default (system)** is the built-in theme id `default` (saved explicitly — not `None`). It opens dark with a green accent and an aurora night room, including when your operating system uses light mode.

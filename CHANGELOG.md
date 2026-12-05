@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.5] — 2026-12-05
+
+### Added
+
+- Admin Help now opens an operator guide directly from the admin shell.
+- Queue one or several catalog or Unmatched entries for a rematch. Unmatched shows the matching reason and lets you edit the search name in the table.
+- Cover Art Studio adds larger titles, provider backgrounds and a bulk rebrand action for generated game artwork.
+
+### Fixed
+
+- Game Catalog opens each new page at the top and restores the previous page and scroll position when returning from a game.
+- Systems are grouped by manufacturer and sorted by name. Look uses compact theme cards.
+- Browser sessions recover from expired CSRF signatures without reloading the page. Admin startup omits the loading bars.
+- Jaguar cartridge formats and multi-file Saturn and Dreamcast discs are recognized during ROM preparation. Yabause can use its emulated BIOS for compatible single-disc games.
+
 ## [1.6.4] — 2026-12-04
 
 ### Fixed

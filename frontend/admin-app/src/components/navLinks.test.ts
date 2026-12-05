@@ -41,9 +41,9 @@ describe('rail shape', () => {
     }
   })
 
-  test('the Help row opens the Help page, not the old admin quick links', () => {
-    const help = railDestinations('dashboard').find((page) => page.label === 'Help')
-    expect(help?.href).toBe('/help')
+  test('the Admin help row opens the operator guide', () => {
+    const help = railDestinations('dashboard').find((page) => page.label === 'Admin help')
+    expect(help?.href).toBe('/admin/help')
     // An old /admin/help bookmark still highlights the Help row.
     expect(findHubLink('/admin/help')?.link).toBe(help)
   })
@@ -92,7 +92,7 @@ describe('every URL lands on exactly one rail row', () => {
     ['/scan_management', '?active_tab=file_extensions', 'libraries', 'Rules'],
     ['/admin/whitelist', '', 'members', 'Access'],
     ['/admin/manage_invites', '', 'members', 'Access'],
-    ['/admin/art_studio', '', 'experience', 'Art studio'],
+    ['/admin/art_studio', '', 'experience', 'Cover Art Studio'],
     ['/admin/themes/readme', '', 'experience', 'Look'],
     ['/admin/newsletter/42', '', 'experience', 'Messages'],
     ['/admin/content/anything', '', 'experience', 'Home'],

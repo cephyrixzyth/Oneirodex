@@ -67,7 +67,7 @@ export function malwareTone(malware: OpsSummary): 'good' | 'warn' | 'bad' | 'na'
 
 /** Panel id → heading. The ids are the keys of the /admin/api/ops/system
  *  payload, so a panel and its data cannot drift apart. */
-export function OpsPage() {
+export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: boolean } = {}) {
   useAdminDocumentTitle('Health')
   const [snapshot, setSnapshot] = useState<OpsSummary>(null)
   const [error, setError] = useState<unknown>(null)
@@ -218,29 +218,30 @@ export function OpsPage() {
     [systemDetail],
   )
 
-  const widgets = useMemo(
-    () =>
-      buildOpsWidgets({
-        snapshot,
-        loading: bootLoading && !snapshot,
-        unavailable: !snapshot && !bootLoading && Boolean(error),
-        presentDetailIds,
-        systemDetail,
-        recentLogs,
-        openFullLog,
-        devices,
-      }),
-    [
+  const widgets = useMemo(() => {
+    const widgets = buildOpsWidgets({
       snapshot,
-      bootLoading,
-      error,
+      loading: bootLoading && !snapshot,
+      unavailable: !snapshot && !bootLoading && Boolean(error),
       presentDetailIds,
       systemDetail,
       recentLogs,
       openFullLog,
       devices,
-    ],
-  )
+    })
+    if (!showBootIndicators && bootLoading && !snapshot) widgets.status = null
+    return widgets
+  }, [
+    showBootIndicators,
+    snapshot,
+    bootLoading,
+    error,
+    presentDetailIds,
+    systemDetail,
+    recentLogs,
+    openFullLog,
+    devices,
+  ])
 
   const visibleKey = useMemo(
     () =>
@@ -268,7 +269,7 @@ export function OpsPage() {
 
       <PageStatus
         error={error}
-        loading={bootLoading && !snapshot}
+        loading={showBootIndicators && bootLoading && !snapshot}
         loadingMessage="Loading ops summary…"
       />
 

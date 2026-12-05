@@ -27,6 +27,7 @@ export function LibrarySelectionBar({
   onUnfavorite,
   onRefreshFreshness,
   onRefreshImages,
+  onQueueRematch,
   onWishlist,
   onWishlistRemove,
   onPlayStatus,
@@ -97,6 +98,11 @@ export function LibrarySelectionBar({
         >
           {favorited ? t('Unfavorite') : t('Favorite')}
         </button>
+        {onQueueRematch ? (
+          <button type="button" className="od-cbtn" disabled={busy} onClick={onQueueRematch}>
+            {t('Queue rematch')}
+          </button>
+        ) : null}
         {typeof onWishlist === 'function' ? (
           <button
             type="button"

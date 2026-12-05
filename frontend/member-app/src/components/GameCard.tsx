@@ -378,7 +378,7 @@ export function GameCard({
           const startedOnControl = pressStartedOnControl.current
           pressStartedOnControl.current = false
           if (startedOnControl) return
-          if (event.defaultPrevented) return
+          if (event.defaultPrevented || coverLinkRef.current?.contains(event.target as Node)) return
           if (event.button && event.button !== 0) return
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
           coverLinkRef.current?.click()

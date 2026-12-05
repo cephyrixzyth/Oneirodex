@@ -17,18 +17,20 @@ from .request_auth import request_auth_context
 
 class ArtStudioPreviewData:
     def render(self, **kwargs):
-        from oneirodex.utils.cover_art_studio import clamp_title_scale, render_cover_art
+        from oneirodex.utils.cover_art_studio import clamp_title_scale, load_art_reference, render_cover_art
 
         width, height = kwargs['width'], kwargs['height']
         variant = kwargs['variant']
         title, system = kwargs['title'], kwargs['system']
         artistic = kwargs['artistic']
+        reference = kwargs.get('reference_url')
         image = render_cover_art(
             width, height, title=title, system=system, variant=variant,
             artistic=artistic, composition=kwargs.get('composition', 'auto'),
             headline_override=kwargs['headline_override'],
             subtitle_override=kwargs['subtitle_override'],
             title_scale=clamp_title_scale(kwargs['title_scale']),
+            reference=load_art_reference(reference) if reference else None,
         )
         output = io.BytesIO()
         image.save(output, format='WEBP' if kwargs['format'] == 'webp' else 'PNG', quality=88)
@@ -149,11 +151,14 @@ def _render_preview(body, data):
             headline_override=body.headline, subtitle_override=body.subtitle,
             title_scale=body.title_scale,
             **({'composition': body.composition} if body.composition != 'auto' else {}),
+            **({'reference_url': body.reference_url} if body.reference_url else {}),
         )
     except ValidationError as exc:
         from oneirodex.utils.validation import format_validation_errors
 
         return None, format_validation_errors(exc)
+    except ValueError as exc:
+        return None, {'reference_url': str(exc)}
     mime = 'image/webp' if fmt == 'webp' else 'image/png'
     return {
         'preview': f'data:{mime};base64,{base64.b64encode(content).decode("ascii")}',

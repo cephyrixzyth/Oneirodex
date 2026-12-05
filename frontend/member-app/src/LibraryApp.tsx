@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useShellConfig, useViewer } from '@oneirodex/ui'
@@ -24,6 +24,8 @@ import { PageStatus } from './components/PageStatus'
 import { PaginationBar } from './components/PaginationBar'
 import { StoreSetupPrompt } from './components/stores/StoreSetupPrompt'
 import { createTranslator } from './i18n'
+import { useCatalogNavigation } from './library/useCatalogNavigation'
+import { useCatalogRematch } from './library/useCatalogRematch'
 import { useLibraryBatchActions } from './library/useLibraryBatchActions'
 import { useLibrarySelection } from './library/useLibrarySelection'
 import type { BrowseResult } from './library/libraryTypes'
@@ -100,8 +102,11 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     setRailSlot(document.getElementById('od-rail-slot'))
   }, [])
   const [searchParams, setSearchParams] = useSearchParams()
-  const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(initialConfig.perPage)
+  const [result, setResult] = useState<BrowseResult | null>(null)
+  const [loading, setLoading] = useState(true)
+  const { page, setPage, perPage, catalogRef, openCatalogGame, changePage, changePageSize } =
+    useCatalogNavigation(initialConfig.perPage, loading, result)
+  const initialSearch = useRef(searchParams)
   const [layout, setLayout] = useCatalogLayout()
   const defaultFilters = {
     sort_by: initialConfig.defaultSort,
@@ -115,8 +120,6 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
       ...filtersFromSearchParams(searchParams),
     }),
   )
-  const [result, setResult] = useState<BrowseResult | null>(null)
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<any>(null)
   const [retryCount, setRetryCount] = useState(0)
   const { selectedIds, clearSelection, selectPage, handleSelectionToggle } =
@@ -134,6 +137,7 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     runBatchPlayStatus,
     runBatchRefreshImages,
   } = useLibraryBatchActions({ result, setResult, selectedIds, canBatchRefreshImages, t })
+  const { rematchBusy, rematchNotice, queueSelectedForRematch } = useCatalogRematch(selectedIds)
   const pages = Math.max(result?.pages ?? 1, 1)
 
   useEffect(() => {
@@ -166,8 +170,8 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
       writeLibraryFilters(next)
       return next
     })
-    setPage(1)
-  }, [searchParams])
+    if (searchParams !== initialSearch.current) setPage(1)
+  }, [searchParams, setPage])
 
   useEffect(() => {
     if (filters.library_platform) {
@@ -334,12 +338,11 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             perPage={perPage}
             onPageChange={(nextPage: any) => {
               clearSelection()
-              setPage(nextPage)
+              changePage(nextPage)
             }}
             onPerPageChange={(nextPerPage: any) => {
               clearSelection()
-              setPage(1)
-              setPerPage(nextPerPage)
+              changePageSize(nextPerPage)
             }}
             t={t}
           />
@@ -361,7 +364,10 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         {useNewChrome ? null : (
           <LibrarySelectionBar
             count={selectedIds.size}
-            busy={selectionBusy}
+            busy={selectionBusy || rematchBusy}
+            onQueueRematch={
+              canBatchRefreshImages ? () => void queueSelectedForRematch() : undefined
+            }
             wishlistAvailable={wishlistAvailable}
             playStatusAvailable={playStatusAvailable}
             refreshImagesAvailable={refreshImagesAvailable}
@@ -379,8 +385,13 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             t={t}
           />
         )}
+        {rematchNotice ? <p role="status">{rematchNotice}</p> : null}
         <StoreSetupPrompt t={t} />
-        <div className={showRefreshing ? 'library-grid-loading' : undefined}>
+        <div
+          ref={catalogRef}
+          className={showRefreshing ? 'library-grid-loading' : undefined}
+          onClick={openCatalogGame}
+        >
           {games.length === 0 ? (
             <>
               <GameGrid {...gridProps} />
@@ -397,12 +408,11 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
             perPage={perPage}
             onPageChange={(nextPage: any) => {
               clearSelection()
-              setPage(nextPage)
+              changePage(nextPage)
             }}
             onPerPageChange={(nextPerPage: any) => {
               clearSelection()
-              setPage(1)
-              setPerPage(nextPerPage)
+              changePageSize(nextPerPage)
             }}
             t={t}
           />
@@ -450,7 +460,8 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   const selectionBar = (
     <LibrarySelectionBar
       count={selectedIds.size}
-      busy={selectionBusy}
+      busy={selectionBusy || rematchBusy}
+      onQueueRematch={canBatchRefreshImages ? () => void queueSelectedForRematch() : undefined}
       wishlistAvailable={wishlistAvailable}
       playStatusAvailable={playStatusAvailable}
       refreshImagesAvailable={refreshImagesAvailable}

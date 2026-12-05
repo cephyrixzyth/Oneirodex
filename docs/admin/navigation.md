@@ -17,16 +17,15 @@ sub-section is one rail row; the pages inside it are *not* in the rail.
 
 | Section | Sub-sections (pages) |
 |---|---|
-| Settings | **Library & matching** (Server settings, Scan / match policy, ROM reference sets, Quality profiles, Storage) · **Play & emulation** (Emulators, Remote play) · **Presentation** (Themes, Art studio, Detail layout, Attract mode) · **Extend** (AI assist, Plugins & exports) |
+| Settings | **Library & matching** (Server settings, Scan / match policy, ROM reference sets, Quality profiles, Storage) · **Play & emulation** (Emulators, Remote play) · **Presentation** (Themes, Cover Art Studio, Detail layout, Attract mode) · **Extend** (AI assist, Plugins & exports) |
 | Integrations | **Metadata & art** (IGDB, Artwork & secondary, including the RetroAchievements connection) · **Stores & ownership** (Store connections, Meta / Quest) · **Messaging & identity** (SMTP, OIDC / SSO, Community chat, Chat emoji, LiveKit voice) · **Acquisition** (Arr module, Indexers) |
 
 Each page has one home. The Support inbox is under Users; ES-DE / Pegasus export
 is part of Plugins & exports.
 
 The **System** rail section holds Ops glance, Statistics, Downloads admin, Danger
-zone, and Admin help. Admin help is its own operator guide with quick links to
-Dashboard, Libraries & scans, Users, Themes, Integrations and Ops; the member
-guide remains available at `/help`.
+zone. **Admin help** is available in the Dashboard section of the rail and opens the
+operator guide at `/admin/help`. Member help is available at `/help`.
 Statistics is read-only and summarizes library totals,
 download activity, invitations, and favourites. Downloads admin lists queued zip
 requests; deleting a request requires confirmation and removes the request record.

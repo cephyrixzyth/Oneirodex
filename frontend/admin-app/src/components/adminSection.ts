@@ -5,8 +5,7 @@
  * "which section am I in" (SECTION_HOME) and, in (c), by the route table.
  * It renders nothing and must stay free of React / JSX imports.
  *
- * '/admin/help' forwards to the full Help page at '/help'; the rail and top bar
- * link to '/help' directly.
+ * '/admin/help' opens the operator guide in the admin shell.
  */
 export function resolveAdminPage(pathname: string): string {
   if (pathname === '/admin/dashboard' || pathname === '/admin' || pathname === '/admin/') {
