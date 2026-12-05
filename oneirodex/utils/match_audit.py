@@ -104,14 +104,14 @@ def is_person_chosen(game, *, allowed_bases=None) -> bool:
     return bool(isinstance(meta, dict) and meta.get('manually_verified'))
 
 
-def match_disagreement(game, *, peel_profile: str | None = None, now=None) -> dict | None:
+def match_disagreement(game, *, peel_profile: str | None = None, now=None, requested=False) -> dict | None:
     """Folder forms and score when ``game``'s folder disagrees with its title, else None."""
     if not getattr(game, 'full_disk_path', None) or not getattr(game, 'name', None):
         return None
     if getattr(game, 'match_locked', False):
         return None
     checked = _naive(getattr(game, 'match_checked_at', None))
-    if checked is not None and _naive(now or _now()) - checked < RECHECK_AFTER:
+    if not requested and checked is not None and _naive(now or _now()) - checked < RECHECK_AFTER:
         return None
     label = folder_label(game)
     if not label:
@@ -123,7 +123,7 @@ def match_disagreement(game, *, peel_profile: str | None = None, now=None) -> di
     if parsed.get('is_bare_update_package'):
         return None
     score = folder_fit(forms, game.name)
-    if score >= SUSPECT_SCORE:
+    if not requested and score >= SUSPECT_SCORE:
         return None
     forms['score'] = score
     forms['label'] = label
@@ -346,9 +346,11 @@ def _release_duplicates_of(game_uuid: str, library_uuid: str) -> list[str]:
     return paths
 
 
-def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, now=None) -> dict | None:
+def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, now=None, requested=False) -> dict | None:
     """Re-check one game. Returns ``{'old', 'new', 'released'}`` when it was re-matched."""
-    forms = match_disagreement(game, peel_profile=(match_policy or {}).get('peel_profile'), now=now)
+    forms = match_disagreement(
+        game, peel_profile=(match_policy or {}).get('peel_profile'), now=now, requested=requested,
+    )
     if forms is None:
         return None
     if is_person_chosen(game, allowed_bases=allowed_bases):
@@ -383,7 +385,18 @@ def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, 
             )
         game.date_identified = _naive(stamp)
         game.match_checked_at = _naive(stamp)
-        released = _release_duplicates_of(old_uuid, game.library_uuid)
+        if requested:
+            rows = db.session.execute(select(UnmatchedFolder).filter_by(
+                matched_game_uuid=old_uuid, library_uuid=game.library_uuid, status='Duplicate',
+            )).scalars()
+            for row in rows:
+                row.status = 'Unmatched'
+                row.matched_game_uuid = None
+                row.match_reason = None
+                row.match_score = None
+            released = []
+        else:
+            released = _release_duplicates_of(old_uuid, game.library_uuid)
         db.session.commit()
     except Exception:
         db.session.rollback()

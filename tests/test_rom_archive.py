@@ -835,3 +835,42 @@ def test_one_damaged_track_does_not_cost_the_whole_cd_rip(tmp_path, monkeypatch)
     assert any('Track 12' in member for [member] in passes)
     assert not (cache / folder / Path(bad).name).exists()
 
+
+
+def test_dreamcast_gdi_keeps_track_files_from_nested_archive(tmp_path):
+    archive = tmp_path / 'disc.zip'
+    with zipfile.ZipFile(archive, 'w') as output:
+        output.writestr('Disc/demo.gdi', '2\n1 0 4 2352 "track 01.bin" 0\n2 45000 0 2352 track02.raw 0\n')
+        output.writestr('Disc/track 01.bin', b'fake data')
+        output.writestr('Disc/track02.raw', b'fake audio')
+        output.writestr('Other/other.bin', b'unrelated')
+    cache = tmp_path / 'cache'
+    selected, _ = resolve_playable_rom_path(str(archive), cache_dir=str(cache), platform='SEGA_DC')
+    assert Path(selected).suffix == '.gdi'
+    bundled, _ = bundle_playable_rom_zip(selected, str(cache))
+    with zipfile.ZipFile(bundled) as result:
+        assert set(result.namelist()) == {'demo.gdi', 'track 01.bin', 'track02.raw'}
+        assert b'"track 01.bin" 0' in result.read('demo.gdi')
+
+
+def test_saturn_clonecd_selects_descriptor_and_keeps_companion_data(tmp_path):
+    source = tmp_path / 'disc'
+    source.mkdir()
+    for filename in ('demo.ccd', 'demo.img', 'demo.sub'):
+        (source / filename).write_bytes(b'disc fixture')
+    cache = tmp_path / 'cache'
+    selected, _ = resolve_playable_rom_path(str(source), cache_dir=str(cache), platform='SEGA_SATURN')
+    assert Path(selected).suffix == '.ccd'
+    bundled, _ = bundle_playable_rom_zip(selected, str(cache))
+    with zipfile.ZipFile(bundled) as result:
+        assert set(result.namelist()) == {'demo.ccd', 'demo.img', 'demo.sub'}
+
+
+def test_jaguar_homebrew_cartridge_formats_are_recognized_in_archives(tmp_path):
+    archive = tmp_path / 'homebrew.zip'
+    with zipfile.ZipFile(archive, 'w') as output:
+        output.writestr('demo.cof', b'cart fixture')
+    selected, _ = resolve_playable_rom_path(
+        str(archive), cache_dir=str(tmp_path / 'cache'), platform='JAGUAR',
+    )
+    assert Path(selected).name == 'demo.cof'

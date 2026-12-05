@@ -1,7 +1,7 @@
 import { PlayDiagnostics } from '../components/PlayDiagnostics'
 import { supportsWebRetroSaves } from '../api/saves'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
 import { DetailsStoreSpecs } from '../components/DetailsStoreSpecs'
@@ -51,6 +51,7 @@ export function GameDetailsPage() {
   const shellConfig = useShellConfig()
   const canDownload = String(shellConfig.role || '').toLowerCase() !== 'child'
   const { gameUuid } = useParams()
+  const { state: returnState } = useLocation()
   const { game, setGame, versions, setVersions, versionsLoading, error, retry, setRetryCount } =
     useGameDetails(gameUuid)
   const versionActions = useVersionActions({ game, gameUuid, setVersions })
@@ -192,7 +193,13 @@ export function GameDetailsPage() {
       <nav className="od-details-page__crumbs" aria-label="Breadcrumb">
         <ol>
           <li>
-            <Link to={rootCrumb.to}>{rootCrumb.label}</Link>
+            {typeof returnState?.fromCatalog === 'string' ? (
+              <Link to={returnState.fromCatalog} state={{ catalogView: returnState.catalogView }}>
+                Catalog
+              </Link>
+            ) : (
+              <Link to={rootCrumb.to}>{rootCrumb.label}</Link>
+            )}
           </li>
           {genreName ? (
             <li>

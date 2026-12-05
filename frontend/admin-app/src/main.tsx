@@ -1,3 +1,4 @@
+import { installCsrfRecovery } from '@oneirodex/ui'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AdminTabs } from './components/AdminTabs'
@@ -7,6 +8,8 @@ import { ImportLeafLibraries } from './components/ImportLeafLibraries'
 import { ProposeLeafLibraries } from './components/ProposeLeafLibraries'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import './styles.css'
+
+installCsrfRecovery()
 
 const root = document.getElementById('admin-app-root')
 if (root) {

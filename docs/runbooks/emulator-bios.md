@@ -73,7 +73,7 @@ is usually enough.
 |---|---|
 | PlayStation | `scph5500.bin` · `scph5501.bin` · `scph5502.bin` |
 | PlayStation 2 | `scph39001.bin` · `scph70012.bin` |
-| Saturn | `saturn_bios.bin` |
+| Saturn | `saturn_bios.bin` (recommended for Yabause, required for multi-disc playlists) |
 | Sega CD | `bios_CD_U.bin` · `bios_CD_E.bin` · `bios_CD_J.bin` |
 | Dreamcast | `dc_boot.bin` · `dc_flash.bin` |
 | 3DO | `panafz1.bin` · `panafz10.bin` |

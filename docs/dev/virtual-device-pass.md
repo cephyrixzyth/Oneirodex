@@ -53,7 +53,7 @@ The table uses the stock WebRetro provisioning list, default platform profiles a
 Regenerate with `python scripts/vdevice/platform_table.py --write`.
 
 <!-- platform-table:begin -->
-88 platforms: 10 boot-eligible, 10 core-smoke, 11 bios-blocked, 49 companion-only, 8 catalog-only.
+88 platforms: 10 boot-eligible, 11 core-smoke, 10 bios-blocked, 49 companion-only, 8 catalog-only.
 
 With no file attached, 0 of 88 entries expose a browser Play URL. 38 report `missing_game_file`.
 
@@ -79,7 +79,7 @@ With no file attached, 0 of 88 entries expose a browser Play URL. 38 report `mis
 | Sega CD (`SEGA_CD`) | browser | genesis_plus_gx | no | missing | bios-blocked |
 | Sega 32X (`SEGA_32X`) | browser | genesis_plus_gx | no | no blocker | core-smoke |
 | Sega Game Gear (GG) (`SEGA_GG`) | browser | genesis_plus_gx | no | no blocker | core-smoke |
-| Sega Saturn (`SEGA_SATURN`) | browser | yabause | no | missing | bios-blocked |
+| Sega Saturn (`SEGA_SATURN`) | browser | yabause | no | no blocker | core-smoke |
 | Sega Dreamcast (`SEGA_DC`) | companion | – | no | – | companion-only |
 | Atari 7800 (`ATARI_7800`) | browser | prosystem | no | no blocker | core-smoke |
 | Atari 5200 (`ATARI_5200`) | browser | a5200 | no | missing | bios-blocked |

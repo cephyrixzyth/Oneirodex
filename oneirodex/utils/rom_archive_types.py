@@ -68,13 +68,13 @@ PLATFORM_ROM_EXTENSIONS: dict[str, frozenset[str]] = {
     'SEGA_GG': frozenset({'.gg'}),
     'SEGA_32X': frozenset({'.32x'}),
     'SEGA_CD': frozenset({'.cue', '.chd', '.iso', '.bin'}),
-    'SEGA_SATURN': frozenset({'.cue', '.chd', '.iso', '.bin'}),
+    'SEGA_SATURN': frozenset({'.cue', '.chd', '.iso', '.ccd', '.bin'}),
     'SEGA_DC': frozenset({'.gdi', '.cdi', '.chd', '.cue', '.iso'}),
     'ATARI_2600': frozenset({'.a26', '.bin', '.rom'}),
     'ATARI_5200': frozenset({'.a52', '.bin'}),
     'ATARI_7800': frozenset({'.a78', '.bin'}),
     'LYNX': frozenset({'.lnx'}),
-    'JAGUAR': frozenset({'.jag', '.j64', '.rom'}),
+    'JAGUAR': frozenset({'.jag', '.j64', '.rom', '.abs', '.cof', '.prg', '.bin'}),
     'WS': frozenset({'.ws', '.wsc'}),
     'NGP': frozenset({'.ngp', '.ngc'}),
     'COLECO': frozenset({'.col', '.rom', '.bin'}),
@@ -127,6 +127,8 @@ ROM_EXTENSIONS = ROM_EXTENSIONS | PLATFORM_DUMP_SUFFIXES
 
 # When a .cue is chosen, also extract these sibling extensions from the same archive folder.
 CUE_COMPANION_EXTENSIONS = frozenset({'.bin', '.img', '.iso', '.raw', '.wav'})
+DISC_DESCRIPTOR_EXTENSIONS = frozenset({'.cue', '.gdi', '.ccd'})
+CLONECD_COMPANION_EXTENSIONS = frozenset({'.img', '.sub'})
 
 MAX_NEST_DEPTH = 3
 MIN_ROM_BYTES_PREFERRED = 1024

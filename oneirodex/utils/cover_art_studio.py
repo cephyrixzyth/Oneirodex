@@ -73,6 +73,8 @@ from oneirodex.utils.cover_art_title import _fit_title_font  # noqa: F401
 from oneirodex.utils.library_paths import library_dir, static_write_dir
 
 
+BRAND_ARTWORK_ENGINE = 'oneirodex-studio-v4'
+
 SAFE_PACK_ID = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
 
 
@@ -120,6 +122,7 @@ def render_cover_art(
     composition: str = 'auto',
     title_scale: float = DEFAULT_TITLE_SCALE,
     era: str | None = None,
+    reference: Image.Image | None = None,
 ) -> Image.Image:
     """Render a branded placeholder/cover at the given size with per-system templates.
 
@@ -168,16 +171,27 @@ def render_cover_art(
     img = _vertical_gradient(width, height, top=top, bottom=bottom)
     draw = ImageDraw.Draw(img)
 
-    illustrated = artistic and composition == 'workbench'
+    illustrated = reference is not None or (artistic and composition == 'workbench')
+    branded = artistic and composition == 'branded'
     if illustrated:
-        artwork = Path(__file__).resolve().parents[1] / 'static/newstyle/studio/workbench.webp'
-        with Image.open(artwork) as source:
-            img = ImageOps.fit(source.convert('RGB'), (width, height), centering=(0.72, 0.5))
+        if reference is not None:
+            img = ImageOps.fit(reference, (width, height), centering=(0.5, 0.45))
+        else:
+            artwork = Path(__file__).resolve().parents[1] / 'static/newstyle/studio/workbench.webp'
+            with Image.open(artwork) as source:
+                img = ImageOps.fit(source.convert('RGB'), (width, height), centering=(0.72, 0.5))
         # Keep the illustration readable and reserve contrast for the cover lettering.
         shade = Image.new('L', (1, height))
         shade.putdata([round(200 * max(0, (y / max(1, height - 1) - 0.44) / 0.56)) for y in range(height)])
         img.paste((8, 19, 26), (0, 0, width, height), shade.resize((width, height)))
         draw = ImageDraw.Draw(img)
+    elif branded:
+        gutter = max(4, min(width, height) // 24)
+        draw.rounded_rectangle(
+            (gutter, gutter, width - gutter, height - gutter), radius=gutter,
+            outline=accent, width=max(1, gutter // 8),
+        )
+        draw.line((gutter, gutter * 3, width - gutter, gutter * 3), fill=secondary, width=2)
     elif artistic:
         _paint_artistic_backdrop(
             img,
@@ -300,6 +314,7 @@ def render_cover_art(
         variant=variant,
         is_wide=is_wide,
         is_square=is_square,
+        focus_title=branded or reference is not None,
     )
 
     if is_wide:
@@ -308,6 +323,34 @@ def render_cover_art(
         draw.rectangle([0, height - rail * 2, bar_w, height], fill=_mix_rgb(top, accent, 0.4))
 
     return img
+
+
+def load_art_reference(url: str) -> Image.Image:
+    """Download only supported artwork CDN assets through the bounded image fetcher."""
+    from urllib.parse import urlsplit
+
+    from oneirodex.utils.providers import get_provider
+
+    parsed = urlsplit(url)
+    host = (parsed.hostname or '').lower()
+    provider = {
+        'images.igdb.com': 'igdb',
+        'cdn.cloudflare.steamstatic.com': 'steamgriddb',
+        'cdn.steamgriddb.com': 'steamgriddb',
+        'cdn2.steamgriddb.com': 'steamgriddb',
+        'www.steamgriddb.com': 'steamgriddb',
+        'www.giantbomb.com': 'giantbomb',
+    }.get(host)
+    if not provider or parsed.scheme != 'https' or parsed.username or parsed.password:
+        raise ValueError('Choose an image from a supported artwork provider')
+    try:
+        data, _ = get_provider(provider).fetch_image(url)
+        with Image.open(io.BytesIO(data)) as image:
+            if image.width * image.height > 16_000_000:
+                raise ValueError('Reference image is too large')
+            return ImageOps.exif_transpose(image).convert('RGB')
+    except Exception as exc:
+        raise ValueError('Could not load the artwork reference') from exc
 
 
 def _image_to_bytes(img: Image.Image, fmt: str) -> bytes:
@@ -331,6 +374,7 @@ def generate_size_matrix(
     subtitle_override: str | None = None,
     composition: str = 'auto',
     title_scale: float = DEFAULT_TITLE_SCALE,
+    reference: Image.Image | None = None,
 ) -> dict[str, bytes]:
     """Generate all UI sizes for one title.
 
@@ -349,7 +393,7 @@ def generate_size_matrix(
             w, h, title=title, system=system, variant=variant,
             headline_override=headline_override,
             subtitle_override=subtitle_override,
-            title_scale=title_scale, composition=composition,
+            title_scale=title_scale, composition=composition, reference=reference,
         )
         name = _filename_for(prefix, w, h, fmt)
         out[name] = _image_to_bytes(img, fmt)
@@ -418,9 +462,12 @@ def save_pack(
     subtitle_override: str | None = None,
     composition: str = 'auto',
     title_scale: float = DEFAULT_TITLE_SCALE,
+    reference_url: str | None = None,
 ) -> dict[str, Any]:
     fmt = fmt.lower() if fmt.lower() in ('webp', 'png') else 'webp'
-    recipe = {'version': 3, 'title': title, 'system': system or '', 'format': fmt,
+    reference = load_art_reference(reference_url) if reference_url else None
+    reference_digest = hashlib.sha256(reference.tobytes()).hexdigest() if reference else None
+    recipe = {'version': 4, 'reference': reference_digest, 'title': title, 'system': system or '', 'format': fmt,
               'composition': composition, 'headline': headline_override,
               'subtitle': subtitle_override, 'title_scale': clamp_title_scale(title_scale)}
     identity = hashlib.sha256(json.dumps(recipe, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
@@ -445,6 +492,7 @@ def save_pack(
         files = generate_size_matrix(
             title, system=system, fmt=fmt, headline_override=headline_override,
             subtitle_override=subtitle_override, title_scale=recipe['title_scale'], composition=composition,
+            reference=reference,
         )
         for name, content in files.items():
             (staging / name).write_bytes(content)
@@ -537,6 +585,8 @@ def apply_pack_to_game(
         url=file_name,
         download_url='',
         is_downloaded=True,
+        is_generated=True,
+        generated_by=BRAND_ARTWORK_ENGINE,
     )
     db.session.add(image)
     try:

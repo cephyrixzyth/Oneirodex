@@ -171,6 +171,16 @@ export function ScanUnmatchedTable({
                   >
                     Save
                   </Button>
+                  {['Unmatched', 'Pending', 'Duplicate'].includes(row.status || '') &&
+                  !row.is_bare_update_package ? (
+                    <Button
+                      type="button"
+                      disabled={loading || busyId !== null}
+                      onClick={() => void retryMatch(row)}
+                    >
+                      Queue rematch
+                    </Button>
+                  ) : null}
                 </div>
                 <small className="od-scan-unmatched__on-disk">
                   On disk:{' '}
@@ -234,6 +244,22 @@ export function ScanUnmatchedTable({
                       row.match_reason ||
                       'No match reason'}
                     {row.match_score != null ? ` · Match confidence ${row.match_score}` : ''}
+                  </small>
+                ) : (
+                  <small className="od-scan-unmatched__why">
+                    {row.status === 'Pending' ? 'Waiting for match review.' : 'No reason recorded.'}
+                  </small>
+                )}
+                {row.suggested_candidate_name && !row.matched_game?.name ? (
+                  <small className="od-scan-unmatched__why">
+                    Candidate: {row.suggested_candidate_name}
+                  </small>
+                ) : null}
+                {row.bad_match_reason ? (
+                  <small className="od-scan-unmatched__why">
+                    Flagged:{' '}
+                    {badMatchReasons.find((reason) => reason.id === row.bad_match_reason)?.label ||
+                      row.bad_match_reason}
                   </small>
                 ) : null}
               </td>

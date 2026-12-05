@@ -1,3 +1,4 @@
+import { installCsrfRecovery } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -145,27 +146,24 @@ function StaticPilot() {
         <App />
       </BrowserRouter>
     )
+  if (!error) return null
   return (
-    <main className="od-admin-main" aria-busy={!error}>
+    <main className="od-admin-main">
       <section className="od-admin-card">
         <h1>Oneirodex Admin</h1>
-        {error ? (
-          <>
-            <PageStatus announcement="alert">{error}</PageStatus>
-            <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
-              Retry
-            </Button>
-            <a className="od-btn od-btn--ghost" href="/login">
-              Sign in
-            </a>
-          </>
-        ) : (
-          <PageStatus announcement="status">Loading your admin session…</PageStatus>
-        )}
+        <PageStatus announcement="alert">{error}</PageStatus>
+        <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
+          Retry
+        </Button>
+        <a className="od-btn od-btn--ghost" href="/login">
+          Sign in
+        </a>
       </section>
     </main>
   )
 }
+
+installCsrfRecovery()
 
 createRoot(document.getElementById('admin-app-root')!).render(
   <AuthSessionBoundary>

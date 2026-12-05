@@ -6,6 +6,10 @@
 
 ## Game Catalog
 
+Changing the page or page size moves the catalog to the top. After opening a
+game from the catalog, use Browser Back or the **Catalog** breadcrumb to return
+to the same page and scroll position.
+
 Route: `/library`
 
 The [library room game benchmark](library-room-games.md) documents the unreleased Aurora Observatory and Moonfall Pinball work, including controls, private saves, actual qualified browser captures and pending hardware/human review.
@@ -48,6 +52,9 @@ The [library room game benchmark](library-room-games.md) documents the unrelease
 Discover shelf arrows remain available while hovering covers. Click or press Enter on an arrow to move along a long shelf; the unavailable direction is hidden. Wrapped navigation reserves its measured height so the store setup prompt stays below it on narrow screens.
 
 ## Systems hub
+
+Systems are grouped by manufacturer. Both manufacturer groups and the systems
+inside each group are sorted by name.
 
 Route: `/systems`
 

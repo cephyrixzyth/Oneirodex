@@ -34,7 +34,9 @@ export function ArtStudioStage({
     >
       {heroSrc ? (
         <figure className="od-art-studio__hero">
-          {previewArtistic ? <span className="od-art-studio__mode-badge">Artistic</span> : null}
+          {previewArtistic ? (
+            <span className="od-art-studio__mode-badge">Generated preview</span>
+          ) : null}
           <img
             src={heroSrc}
             alt={`${title || 'Cover'} preview ${activeVariant.label}`}
@@ -44,7 +46,6 @@ export function ArtStudioStage({
           <figcaption>
             {activeVariant.label}
             {systemText ? ` · ${systemText}` : ''}
-            {previewArtistic ? ' · artistic' : ''}
             {previewBusy ? ' · painting…' : ''}
           </figcaption>
         </figure>
@@ -53,10 +54,6 @@ export function ArtStudioStage({
           <div className="od-art-studio__empty-glow" aria-hidden="true" />
           <p className="od-art-studio__empty-title">
             {previewBusy ? 'Painting cover…' : 'Name a title to paint a cover'}
-          </p>
-          <p className="od-art-studio__empty-hint">
-            Title-first atelier — Backend artistic compositions by default (motifs · bezels ·
-            watermark), not gray placeholders.
           </p>
         </div>
       )}

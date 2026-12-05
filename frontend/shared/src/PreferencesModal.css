@@ -107,8 +107,8 @@
 }
 .od-preferences__themes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr));
+  gap: 0.45rem;
   margin-top: 0.5rem;
 }
 .od-preferences__theme,
@@ -128,11 +128,18 @@
   outline: 2px solid var(--od-accent, #34d399);
   outline-offset: 1px;
 }
+.od-preferences__theme {
+  gap: 0.2rem;
+  padding: 0.35rem;
+}
+.od-preferences__theme.theme-card {
+  min-height: 0;
+}
 .od-preferences__theme small {
   color: var(--od-text-muted, #c4ccd8);
 }
 .od-preferences__swatch {
-  height: 52px;
+  height: 30px;
   border-radius: 6px;
   background: linear-gradient(135deg, #143528, #23644c 55%, #89a879);
 }

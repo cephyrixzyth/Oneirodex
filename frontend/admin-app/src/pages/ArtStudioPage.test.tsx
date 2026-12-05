@@ -74,7 +74,7 @@ test('Art studio stacks Studio, Backup & stock and System marks', async () => {
         <ArtStudioPage />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Art studio' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cover Art Studio' })).toBeInTheDocument()
     // Studio, Backup & stock and System marks stack on one page: no tabs.
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.getByLabelText(/System \/ platform|System for art template/i)).toBeInTheDocument()
@@ -147,7 +147,7 @@ test('title input triggers live preview fetch', async () => {
       { timeout: 3000 },
     )
     expect(await screen.findByAltText(/Chrono Trigger preview/i)).toBeInTheDocument()
-    expect(screen.getByText('Artistic')).toBeInTheDocument()
+    expect(screen.getByText('Generated preview')).toBeInTheDocument()
   } finally {
     globalThis.fetch = originalFetch
   }

@@ -194,6 +194,15 @@ Nothing is committed unless at least one file stored successfully.
 
 ---
 
+## Cover Art Studio
+
+Open **Settings → Presentation → Cover Art Studio**. Pick a layout and tune the
+headline, subtitle and title scale. **Find game artwork** searches configured
+providers and lets you choose a background for the preview and generated pack.
+Use **Rebrand generated artwork** to render the Oneirodex title treatment for
+existing generated game images, including older covers made in the Studio. The
+action reports updates and failures as it works through the library.
+
 ## Generated cover art (optional)
 
 If you would rather generate art than source it, `ENABLE_AI_ARTWORK` points

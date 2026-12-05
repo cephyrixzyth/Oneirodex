@@ -89,7 +89,7 @@ BIOS_REQUIREMENTS: dict[str, list[str]] = {
 # optional accuracy/enhancement file, so the UI does not cry wolf about e.g.
 # gba_bios.bin, which mGBA happily runs without via its HLE fallback.
 BIOS_HARD_REQUIRED_CORES = frozenset({
-    'mednafen_psx_hw', 'opera', 'neocd', 'yabause', 'flycast', 'pcsx2',
+    'mednafen_psx_hw', 'opera', 'neocd', 'pcsx2',
     'melonds', 'mednafen_pce', 'mednafen_pce_fast', 'mednafen_supergrafx',
     'puae', 'freeintv', 'o2em', 'gearcoleco',
     # Coverage completion (2026-08-24): these will not boot their system at all

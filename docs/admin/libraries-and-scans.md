@@ -168,6 +168,14 @@ Admin → **Libraries & scans** → **Libraries** → **Delete** (or multi-selec
 
 ## Unmatched folders
 
+Edit **Search name** in the table and choose **Queue rematch** to save the edit
+and recheck that folder. For several rows, choose **Queue selected for rematch**
+or one of the duplicate decisions in the selection bar. From Game Catalog,
+librarians and admins can select titles and choose **Queue rematch**. The game
+details actions menu also offers a rematch to admins. Track these requests in
+**Scan jobs**. The jobs use each library's last scan root and report entries
+that were unavailable or had no confident change.
+
 Deleting an Unmatched folder requires write and search permission on the directories whose contents must be removed, plus write permission on the containing directory. If deletion returns 403, the folder and its Unmatched row are preserved; correct the storage permissions before retrying.
 
 Admin → Scan management → **Unmatched Folders** tab lists rows the scanner could not auto-match, plus true duplicates and ignored entries. Each Unmatched/Pending row shows a quiet **Why unmatched?** one-liner from Backend fields (`why_unmatched` / `unmatched_reason` when present, else `match_reason` + `suggested_kind*`) — same copy on Admin Dashboard **Dupe glance**. When Backend sends `match_score`, it appears as a compact chip beside the Why label (null-safe; omitted when absent). **W20-2:** when `transforms[]` is present, a **Name transform trail** expander lists ordered Stage A0–A14 peels (`stage · before → after · reason?`); soft-degrades when the field is missing/empty (mid-rollout). **W21-UI-1:** when `stage_e_candidates[]` / `stage_e` (or nested proposal) is present, a quiet **Stage E · propose only** chip + expandable MobyGames / TheGamesDB candidates appears (catalog hints only — Identify to apply; not auto-matched); soft-degrades when Stage E fields are absent from the list API. Short `match_reason` codes stay for filters; no disk rename.

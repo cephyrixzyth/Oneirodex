@@ -37,7 +37,7 @@ function mountAt(path: string) {
 describe('artwork generation stays reachable', () => {
   test('Art studio is its own rail row under Experience', () => {
     const row = HUB_LINKS.experience.find((link) => link.href === '/admin/art_studio')
-    expect(row?.label).toBe('Art studio')
+    expect(row?.label).toBe('Cover Art Studio')
   })
 
   test('no other rail row swallows Art studio as a stacked panel', () => {
@@ -52,7 +52,7 @@ describe('artwork generation stays reachable', () => {
 
   test('/admin/art_studio opens the generator itself', () => {
     mountAt('/admin/art_studio')
-    expect(screen.getByRole('heading', { name: 'Art studio', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cover Art Studio', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Backup & stock', level: 2 })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'System marks', level: 2 })).toBeInTheDocument()
   })
