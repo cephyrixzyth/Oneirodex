@@ -210,23 +210,6 @@ export function AdminSideRail({
         })}
 
         <ul className="od-rail__group od-rail__list">
-          <li>
-            <AdminLink
-              className={`od-rail__link${pathname === '/admin/help' ? ' is-active' : ''}`}
-              to="/admin/help"
-              data-rail-item="help"
-              title={iconOnly ? 'Admin help' : undefined}
-              aria-current={pathname === '/admin/help' ? 'page' : undefined}
-              onClick={onCloseDrawer}
-            >
-              <span className="od-rail__icon" aria-hidden="true">
-                <RailIcon name="help" />
-              </span>
-              <span className="od-rail__label">Admin help</span>
-            </AdminLink>
-          </li>
-        </ul>
-        <ul className="od-rail__group od-rail__list">
           <li className="od-rail__group-label" aria-hidden="true">
             Member
           </li>

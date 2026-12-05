@@ -547,7 +547,7 @@ def _start_job_thread(job: ScanJob, app, *, force_parallel: bool = False,
             existing = db.session.get(ScanJob, job_id)
             if not existing:
                 return
-            targets = (existing.folders or {}).get('match_targets')
+            targets = (getattr(existing, 'folders', None) or {}).get('match_targets')
             if targets:
                 from oneirodex.utils.services.scan_recheck import run_match_job
                 run_match_job(existing, targets, app, database_scope=database_scope)
