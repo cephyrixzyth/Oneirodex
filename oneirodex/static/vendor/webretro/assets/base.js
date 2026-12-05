@@ -2171,7 +2171,7 @@ function initFromData(data) {
 					safeWriteFile(baseFsConfigDir + "VecX/VecX.opt", coreOptionsString);
 					break;
 				case "virtualjaguar":
-					safeWriteFile(baseFsConfigDir + "Virtual Jaguar/Virtual Jaguar.opt", coreOptionsString + 'virtualjaguar_bios = "enabled"\n');
+					safeWriteFile(baseFsConfigDir + "Virtual Jaguar/Virtual Jaguar.opt", coreOptionsString);
 					break;
 				case "yabause":
 					safeWriteFile(baseFsConfigDir + "Yabause/Yabause.opt", coreOptionsString);

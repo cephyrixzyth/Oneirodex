@@ -8,7 +8,11 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from oneirodex.utils.rom_archive_types import CUE_COMPANION_EXTENSIONS
+from oneirodex.utils.rom_archive_types import (
+    CLONECD_COMPANION_EXTENSIONS,
+    CUE_COMPANION_EXTENSIONS,
+    DISC_DESCRIPTOR_EXTENSIONS,
+)
 from oneirodex.utils.rom_archive_types import ROM_EXTENSIONS
 from oneirodex.utils.rom_archive_types import ArchiveRomError
 from oneirodex.utils.rom_archive_types import PLATFORM_ROM_EXTENSIONS
@@ -23,14 +27,18 @@ def _cue_companion_targets(
     chosen: str,
 ) -> list[str]:
     targets = [chosen]
-    if _member_ext(chosen) != '.cue':
+    ext = _member_ext(chosen)
+    if ext not in DISC_DESCRIPTOR_EXTENSIONS:
         return targets
+    companion_exts = (
+        CLONECD_COMPANION_EXTENSIONS if ext == '.ccd' else CUE_COMPANION_EXTENSIONS
+    )
     folder = str(Path(chosen).parent).replace('\\', '/')
     if folder == '.':
         folder = ''
     prefix = f'{folder}/' if folder else ''
     for name, _ in members:
-        if name == chosen or _member_ext(name) not in CUE_COMPANION_EXTENSIONS:
+        if name == chosen or _member_ext(name) not in companion_exts:
             continue
         norm = name.replace('\\', '/')
         if folder and not norm.startswith(prefix):
@@ -124,7 +132,7 @@ def choose_rom_member(
         return preferred_member
 
     preferred_exts = PLATFORM_ROM_EXTENSIONS.get(_platform_key(platform) or '', frozenset())
-    has_cue = any(_member_ext(name) == '.cue' for name, _ in members)
+    has_descriptor = any(_member_ext(name) in DISC_DESCRIPTOR_EXTENSIONS for name, _ in members)
 
     scored: list[tuple[float, str]] = []
     for name, size in members:
@@ -132,9 +140,9 @@ def choose_rom_member(
         score = float(max(size, 0))
         if preferred_exts and ext in preferred_exts:
             score += 1e12
-        if ext == '.cue':
-            score += 1e9
-        if has_cue and ext == '.bin':
+        if ext in DISC_DESCRIPTOR_EXTENSIONS:
+            score += 1e11
+        if has_descriptor and ext in ('.bin', '.raw', '.img'):
             # WebRetro / disc cores usually want the cue sheet, not a raw track dump.
             score -= 1e8
         if size < MIN_ROM_BYTES_PREFERRED and any(s >= MIN_ROM_BYTES_PREFERRED for _, s in members):

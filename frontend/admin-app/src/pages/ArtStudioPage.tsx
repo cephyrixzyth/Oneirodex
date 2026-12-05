@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, PageStatus } from '@oneirodex/ui'
+import { ArtworkPicker } from '../components/ArtworkPicker'
 import { StockPicker } from '../components/StockPicker'
 import { SystemMarksPanel } from '../components/SystemMarksPanel'
 import { getJson, postJson } from '../api/adminApi'
@@ -84,7 +85,10 @@ export function ArtStudioPage() {
      already does with an absent key. */
   const [headline, setHeadline] = useState('')
   const [subtitle, setSubtitle] = useState('')
-  const [composition, setComposition] = useState('auto')
+  const [composition, setComposition] = useState('branded')
+  const [referenceUrl, setReferenceUrl] = useState('')
+  const [referenceOpen, setReferenceOpen] = useState(false)
+  const [rebrandStatus, setRebrandStatus] = useState('')
   const [titleScale, setTitleScale] = useState(DEFAULT_TITLE_SCALE)
   const previewReqId = useRef(0)
 
@@ -115,7 +119,7 @@ export function ArtStudioPage() {
       const trimmed = (titleOverride ?? title).trim()
       if (!trimmed) return
       const reqId = ++previewReqId.current
-      setBusy(busyKey)
+      setBusy((current) => (current === 'rebrand' ? current : busyKey))
       if (!soft) {
         setError('')
         setMessage('')
@@ -135,6 +139,7 @@ export function ArtStudioPage() {
             ...(subtitle !== '' ? { subtitle } : {}),
             ...(composition !== 'auto' ? { composition } : {}),
             title_scale: titleScale,
+            ...(referenceUrl ? { reference_url: referenceUrl } : {}),
           })
           if (reqId !== previewReqId.current) return
           next[size.key] = data.preview
@@ -159,7 +164,7 @@ export function ArtStudioPage() {
         }
       }
     },
-    [title, systemForApi, headline, subtitle, titleScale, composition],
+    [title, systemForApi, headline, subtitle, titleScale, composition, referenceUrl],
   )
 
   const runPreview = useCallback(async () => {
@@ -195,7 +200,7 @@ export function ArtStudioPage() {
     setPackId('')
     setPreviewUrl('')
     setPreviews({})
-  }, [title, systemForApi, headline, subtitle, titleScale, composition])
+  }, [title, systemForApi, headline, subtitle, titleScale, composition, referenceUrl])
 
   const runGenerate = useCallback(async () => {
     const id = ++generation.current
@@ -213,6 +218,7 @@ export function ArtStudioPage() {
         ...(subtitle !== '' ? { subtitle } : {}),
         ...(composition !== 'auto' ? { composition } : {}),
         title_scale: titleScale,
+        ...(referenceUrl ? { reference_url: referenceUrl } : {}),
       })
       if (id !== generation.current) return
       setPackId(data.pack_id)
@@ -227,7 +233,7 @@ export function ArtStudioPage() {
     } finally {
       setBusy('')
     }
-  }, [title, systemForApi, headline, subtitle, titleScale, composition])
+  }, [title, systemForApi, headline, subtitle, titleScale, composition, referenceUrl])
 
   const applyToGame = useCallback(async () => {
     if (!packId || !gameUuid.trim()) {
@@ -401,6 +407,36 @@ export function ArtStudioPage() {
     }
   }, [missingCovers, batchSelected, systemForApi, composition])
 
+  async function regenerateGenerated() {
+    if (!window.confirm('Replace all generated game artwork with the Oneirodex title treatment?'))
+      return
+    previewReqId.current += 1
+    setBusy('rebrand')
+    setRebrandStatus('Working through the generated images…')
+    let after = 0
+    let applied = 0
+    let failed = 0
+    try {
+      while (true) {
+        const result = await postJson('/admin/api/art-studio/batch-generate', {
+          regenerate_generated: true,
+          after,
+          composition: 'branded',
+        })
+        applied += Number(result.applied) || 0
+        failed += Number(result.failed) || 0
+        setRebrandStatus(`Updated ${applied} images. ${failed} failed.`)
+        if (result.next_after == null) break
+        if (result.next_after <= after) throw new Error('The artwork cursor did not advance.')
+        after = result.next_after
+      }
+    } catch (failure) {
+      setRebrandStatus(`Updated ${applied} images. ${failed} failed. ${errorText(failure)}`)
+    } finally {
+      setBusy('')
+    }
+  }
+
   const downloadZip = packId ? `/admin/api/art-studio/download/${encodeURIComponent(packId)}` : null
 
   const previewChromeStyle = skin?.accent
@@ -412,33 +448,42 @@ export function ArtStudioPage() {
 
   return (
     <Page
-      title="Art studio"
+      title="Cover Art Studio"
       lede={
-        <>
-          Create local artwork without cloud AI. Type a title to preview a cover. Provider artwork
-          is picked in Libraries › Artwork.
-        </>
+        <>Design a cover with game-inspired layouts, or compose it over artwork from a provider.</>
       }
     >
-      <header className="od-art-studio-head">
-        <div>
-          <img
-            className="od-studio-workbench"
-            src="/static/newstyle/studio/workbench.webp"
-            alt=""
-          />
-        </div>
-        {skin ? (
-          <span
-            className={`od-art-studio-skin od-art-studio-skin--${skin.family}`}
-            style={{ '--od-art-skin': skin.accent } as CSSProperties}
+      <section className="od-art-studio__source-tools" aria-label="Artwork sources and maintenance">
+        <div className="od-admin-actions-row">
+          <Button
+            type="button"
+            aria-expanded={referenceOpen}
+            onClick={() => setReferenceOpen((open) => !open)}
           >
-            {skin.label}
-            {systemText ? ` · ${systemText}` : ''}
-          </span>
+            Find game artwork
+          </Button>
+          {referenceUrl ? (
+            <Button type="button" onClick={() => setReferenceUrl('')}>
+              Remove background
+            </Button>
+          ) : null}
+          <Button type="button" disabled={Boolean(busy)} onClick={() => void regenerateGenerated()}>
+            Rebrand generated artwork
+          </Button>
+        </div>
+        {referenceOpen ? (
+          <ArtworkPicker
+            gameName={title}
+            compact
+            onReference={(url) => {
+              setReferenceUrl(url)
+              setReferenceOpen(false)
+            }}
+          />
         ) : null}
-      </header>
-
+        {referenceUrl ? <p className="od-admin-lede">Provider background selected.</p> : null}
+        {rebrandStatus ? <p role="status">{rebrandStatus}</p> : null}
+      </section>
       <div id="studio">
         {
           <>

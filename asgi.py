@@ -3958,7 +3958,7 @@ class LazyASGIApp:
             cache_root = os.path.join(library_dir(self._flask_app.root_path), 'rom_cache')
             os.makedirs(cache_root, exist_ok=True)
             needs_expansion = game_is_dir or Path(real_game).suffix.lower() in {
-                '.zip', '.7z', '.rar', '.gz', '.cue',
+                '.zip', '.7z', '.rar', '.gz', '.cue', '.gdi', '.ccd',
             }
             if needs_expansion and not _ROM_EXTRACTION_LIMITER.acquire(blocking=False):
                 await self._send_error(

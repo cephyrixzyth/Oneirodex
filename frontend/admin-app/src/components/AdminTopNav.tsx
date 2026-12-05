@@ -21,7 +21,7 @@ const SECTION_HOME = {
   scans: { href: '/scan_management', label: 'Scans home' },
   settings: { href: '/admin/settings', label: 'Settings home' },
   themes: { href: '/admin/themes', label: 'Themes' },
-  help: { href: '/help', label: 'Help' },
+  help: { href: '/admin/help', label: 'Admin help' },
   announcements: { href: '/admin/announcements', label: 'Announcements' },
   support: { href: '/admin/support', label: 'Support inbox' },
   invites: { href: '/admin/invites', label: 'Invites' },

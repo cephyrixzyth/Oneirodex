@@ -53,11 +53,13 @@ export function ArtworkPicker({
   gameUuid,
   gameName = '',
   onApplied,
+  onReference,
   compact = false,
 }: {
   gameUuid?: string
   gameName?: string
   onApplied?: (data: any) => void
+  onReference?: (url: string) => void
   compact?: boolean
 }) {
   const [provider, setProvider] = useState('steamgriddb')
@@ -201,7 +203,9 @@ export function ArtworkPicker({
       setResults(rows)
       setStatus(
         rows.length
-          ? `${rows.length} result(s) — click to apply as ${identifyMode ? 'cover' : imageType}.`
+          ? onReference
+            ? `${rows.length} results. Choose a background.`
+            : `${rows.length} result(s) — click to apply as ${identifyMode ? 'cover' : imageType}.`
           : 'No results for that query.',
       )
     } catch (err) {
@@ -220,6 +224,7 @@ export function ArtworkPicker({
     gameUuid,
     gameName,
     identifyMode,
+    onReference,
     identifySource,
   ])
 
@@ -281,7 +286,7 @@ export function ArtworkPicker({
         when a cover URL is present. Artwork only — never downloads games.
       </p>
 
-      {!gameUuid ? (
+      {!gameUuid && !onReference ? (
         <PageStatus announcement="status" className="od-admin-lede">
           Select a library title (search above, or Open picker from a queue group) to enable Apply.
         </PageStatus>
@@ -392,7 +397,7 @@ export function ArtworkPicker({
           const key = item.id || item.url
           const applying = busy === `apply-${key}`
           const label = item.game_name || item.name || imageType
-          const canApply = Boolean(gameUuid && item.url)
+          const canApply = Boolean((onReference || gameUuid) && item.url)
           return (
             <div key={key} role="listitem">
               <button
@@ -400,7 +405,9 @@ export function ArtworkPicker({
                 className="od-artwork-picker__card"
                 title={canApply ? label : `${label} (no cover URL)`}
                 disabled={!canApply || Boolean(busy)}
-                onClick={() => applyResult(item)}
+                onClick={() =>
+                  onReference && item.url ? onReference(item.url) : applyResult(item)
+                }
               >
                 {item.thumb_url || item.url ? (
                   <img
@@ -416,7 +423,9 @@ export function ArtworkPicker({
                 ) : (
                   <span className="od-artwork-picker__thumb od-artwork-picker__thumb--empty" />
                 )}
-                <span className="od-artwork-picker__caption">{applying ? 'Applying…' : label}</span>
+                <span className="od-artwork-picker__caption">
+                  {onReference ? `Use ${label} as background` : applying ? 'Applying…' : label}
+                </span>
               </button>
             </div>
           )

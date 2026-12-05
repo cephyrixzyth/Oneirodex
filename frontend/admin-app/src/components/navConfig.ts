@@ -57,8 +57,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       match: ['/admin', '/admin/ops', '/admin/ops/*'],
     },
     { href: '/admin/statistics', label: 'Stats', icon: 'chart' },
-    // Help opens the full guide (/help), not the old quick-links page.
-    { href: '/help', label: 'Help', icon: 'help', match: ['/admin/help'] },
+    { href: '/admin/help', label: 'Admin help', icon: 'help' },
   ],
   libraries: [
     {
@@ -152,7 +151,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       // row so it can be found from the rail; it was folded under Look once
       // and went missing behind the theme list.
       href: '/admin/art_studio',
-      label: 'Art studio',
+      label: 'Cover Art Studio',
       icon: 'art',
       panels: [
         { href: '/admin/art_studio#studio', label: 'Cover generator' },

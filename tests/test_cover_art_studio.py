@@ -352,3 +352,18 @@ def test_generate_route_forwards_the_overrides(client, db_session, admin_user):
     assert kwargs['headline_override'] == 'BIG'
     assert kwargs['subtitle_override'] == ''
     assert kwargs['title_scale'] == 1.5
+
+
+
+def test_cover_font_scales_without_system_fonts(monkeypatch):
+    from oneirodex.utils import cover_art_paint
+
+    monkeypatch.setattr(cover_art_paint, '_FONT_CANDIDATES', cover_art_paint._FONT_CANDIDATES[:1])
+    small = cover_art_paint._load_font(18).getbbox('Cover title')
+    large = cover_art_paint._load_font(54).getbbox('Cover title')
+    assert large[2] - large[0] > 2 * (small[2] - small[0])
+
+    monkeypatch.setattr(cover_art_paint, '_FONT_CANDIDATES', ())
+    small = cover_art_paint._load_font(18).getbbox('Cover title')
+    large = cover_art_paint._load_font(54).getbbox('Cover title')
+    assert large[2] - large[0] > 2 * (small[2] - small[0])

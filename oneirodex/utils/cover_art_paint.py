@@ -11,6 +11,7 @@ import hashlib
 import math
 import os
 import re
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from oneirodex.utils.cover_art_tokens import OD_SURFACE
@@ -22,6 +23,7 @@ from oneirodex.utils.cover_art_tokens import ERA_ART
 
 
 _FONT_CANDIDATES = (
+    Path(__file__).resolve().parents[1] / 'setup' / 'fonts' / 'Inter-Bold.otf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
     'C:/Windows/Fonts/segoeuib.ttf',
@@ -37,7 +39,7 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
                 return ImageFont.truetype(path, size)
             except OSError:
                 continue
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def _lerp_color(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:

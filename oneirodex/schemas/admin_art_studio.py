@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 _RequiredTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
 
 
-Composition = Literal['auto', 'workbench', 'cartridge', 'marquee', 'crt', 'pixel', 'boxart', 'neon']
+Composition = Literal['auto', 'branded', 'workbench', 'cartridge', 'marquee', 'crt', 'pixel', 'boxart', 'neon']
 
 
 class ArtStudioPreviewBody(BaseModel):
@@ -22,6 +22,7 @@ class ArtStudioPreviewBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     composition: Composition = 'auto'
+    reference_url: Annotated[str, StringConstraints(max_length=2048)] | None = None
     title: _RequiredTitle
     system: str | None = None
     width: Any = None
@@ -42,6 +43,7 @@ class ArtStudioGenerateBody(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     composition: Composition = 'auto'
+    reference_url: Annotated[str, StringConstraints(max_length=2048)] | None = None
     title: _RequiredTitle
     system: str | None = None
     format: str | None = None

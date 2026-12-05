@@ -79,3 +79,30 @@ describe('csrfHeaders', () => {
     expect(csrfHeaders()).toEqual({ 'X-CSRFToken': 'tok' })
   })
 })
+
+test('refreshes one expired CSRF signature for concurrent writes', async () => {
+  const { installCsrfRecovery } = await import('./csrf.js')
+  setMeta('expired')
+  const before = window.fetch
+  let refreshes = 0
+  const transport = vi.fn(async (input, init) => {
+    if (String(input).includes('csrf_only=1')) {
+      refreshes++
+      return Response.json({ csrf_token: 'fresh' })
+    }
+    return new Headers(init?.headers).get('X-CSRFToken') === 'fresh'
+      ? Response.json({ ok: true })
+      : Response.json({ error: 'The CSRF token has expired.' }, { status: 400 })
+  })
+  window.fetch = transport
+  try {
+    installCsrfRecovery()
+    const request = () => window.fetch('/api/test', { method: 'POST', headers: csrfHeaders() })
+    const responses = await Promise.all([request(), request()])
+    expect(responses.every((response) => response.ok)).toBe(true)
+    expect(refreshes).toBe(1)
+    expect(getCsrfToken()).toBe('fresh')
+  } finally {
+    window.fetch = before
+  }
+})

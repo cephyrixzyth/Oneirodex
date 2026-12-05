@@ -81,8 +81,8 @@ function UnmatchedCompatibilityRoute() {
 export function AdminRoutes() {
   return (
     <Routes>
-      <Route path="/admin" element={<OpsPage />} />
-      <Route path="/admin/dashboard" element={<OpsPage />} />
+      <Route path="/admin" element={<OpsPage showBootIndicators={false} />} />
+      <Route path="/admin/dashboard" element={<OpsPage showBootIndicators={false} />} />
 
       <Route path="/admin/support" element={<SupportInboxPage />} />
       <Route path="/admin/help" element={<AdminHelpPage />} />

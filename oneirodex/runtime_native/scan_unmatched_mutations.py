@@ -1,7 +1,7 @@
 """Native mutation API for unmatched-folder triage and update placement."""
 from __future__ import annotations
 
-from .form_compat import first_form_value
+import json
 import os
 from contextlib import nullcontext
 from pathlib import Path
@@ -11,6 +11,7 @@ from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
 from starlette.responses import HTMLResponse, JSONResponse
 
+from .form_compat import first_form_value
 from .request_auth import request_auth_context
 
 UNMATCHED_BATCH_ID_CAP = 100
@@ -248,7 +249,7 @@ class ScanUnmatchedMutationData:
             'full_disk_path': game.full_disk_path,
         }
 
-    def retry_match(self, flask_app, folder_id):
+    def retry_match(self, flask_app, folder_id, *, job=None, database_scope=None):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import Game, Library, UnmatchedFolder
         from oneirodex.utils.security import get_allowed_base_directories, is_safe_path
@@ -256,31 +257,38 @@ class ScanUnmatchedMutationData:
         folder = db.session.get(UnmatchedFolder, folder_id)
         if folder is None:
             raise MutationProblem('Unmatched folder not found', code='not_found', status=404)
-        if folder.status != 'Unmatched':
-            raise MutationProblem('Only Unmatched folders can be retried')
+        eligible = ('Unmatched', 'Pending', 'Duplicate') if job else ('Unmatched',)
+        if folder.status not in eligible:
+            raise MutationProblem('This folder is no longer eligible for retry')
         library = db.session.get(Library, folder.library_uuid) if folder.library_uuid else None
         raw_path = (folder.folder_path or '').strip()
         path = Path(raw_path)
-        if not library or not raw_path or not path.is_dir() or path.is_symlink():
+        if not library or not raw_path or not path.exists() or path.is_symlink():
             raise MutationProblem('The folder or its library is unavailable')
         safe, _ = is_safe_path(raw_path, get_allowed_base_directories(flask_app), logger=flask_app.logger)
         if not safe:
             raise MutationProblem('The folder is outside the configured library paths')
         from oneirodex.utils.game_name_parse import looks_like_patch_package, parse_game_label
 
-        parsed = parse_game_label(path.name)
-        if looks_like_patch_package(path.name) or parsed.get('is_bare_update_package'):
+        source_label = path.stem if path.is_file() else path.name
+        parsed = parse_game_label(source_label)
+        if looks_like_patch_package(source_label) or parsed.get('is_bare_update_package'):
             raise MutationProblem('This folder is an update package; use Place update instead')
         from oneirodex.utils import scan_unmatched_rows as row_helper
-        search_name = row_helper._soft_name(folder.search_name) or parsed.get('cleaned_name') or path.name
+        search_name = row_helper._soft_name(folder.search_name) or parsed.get('cleaned_name') or source_label
         search_name = parse_game_label(search_name).get('cleaned_name') or search_name
         try:
             from oneirodex.utils.services.scan_identify import retrieve_and_save_game
 
+            scan_options = (
+                {'scan_job_id': job.id, 'app': flask_app, 'database_scope': database_scope}
+                if job else {}
+            )
             game = retrieve_and_save_game(
                 search_name, raw_path, library_uuid=library.uuid, defer_enrichment=True,
+                **scan_options,
             )
-            if isinstance(game, Game):
+            if isinstance(game, Game) and game.library_uuid == library.uuid and game.full_disk_path == raw_path:
                 db.session.delete(folder)
                 db.session.commit()
                 return {'matched': True, 'game_uuid': game.uuid, 'name': game.name,
@@ -461,6 +469,36 @@ def create_scan_unmatched_mutations_router(
     @router.api_route('/api/unmatched_folders/{folder_id:str}/mark_kind', methods=['POST'])
     async def mark_kind(folder_id: str, request: Request):
         return await _run(request, **options, handler=_mark_kind, folder_id=folder_id, privilege='admin')
+
+    @router.post('/api/unmatched_folders/recheck')
+    async def queue_recheck(request: Request):
+        async def queue(request, app, _data, _auth, **_):
+            from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+            from oneirodex.utils.services.scan_recheck import queue_match_jobs
+
+            raw = await read_bounded_body(request, 12 * 1024)
+            if raw is BODY_TOO_LARGE:
+                return _error(413, 'payload_too_large', 'Request body is too large')
+            try:
+                payload = json.loads(raw)
+            except (ValueError, UnicodeError):
+                payload = None
+            if not isinstance(payload, dict):
+                raise MutationProblem('Expected a JSON object')
+            row_ids = payload.get('ids', [])
+            game_ids = payload.get('game_uuids', [])
+            if not all(isinstance(ids, list) for ids in (row_ids, game_ids)):
+                raise MutationProblem('Expected lists of folder or game IDs')
+            ids = row_ids + game_ids
+            if not ids or len(ids) > 100 or any(
+                not isinstance(value, str) or not value or len(value) > 36 for value in ids
+            ):
+                raise MutationProblem('Provide between 1 and 100 valid IDs')
+            return _ok(queue_match_jobs(
+                app, row_ids, game_ids, user=_auth.user, database_scope=database_scope,
+            ), status=202)
+
+        return await _run(request, **options, handler=queue, privilege='librarian')
 
     @router.api_route('/api/unmatched_folders/{folder_id:str}/retry_match', methods=['POST'])
     async def retry_match(folder_id: str, request: Request):

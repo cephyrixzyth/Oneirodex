@@ -33,6 +33,7 @@ class ArtStudioActions:
             headline_override=body.headline,
             subtitle_override=body.subtitle,
             title_scale=clamp_title_scale(body.title_scale), composition=body.composition,
+            reference_url=body.reference_url,
         )
 
     def generate_stock(self, ids, fmt, package_root):
@@ -69,6 +70,11 @@ class ArtStudioActions:
             image_save_path=app.config['IMAGE_SAVE_PATH'],
             static_url_path=static_url_path,
         )}
+
+    async def regenerate_generated(self, app, after, composition):
+        from oneirodex.utils.cover_art_regeneration import regenerate_batch
+
+        return await regenerate_batch(app, after, composition, self.pack_slots)
 
     async def batch_generate(self, app, body):
         from sqlalchemy import select
@@ -366,6 +372,20 @@ def create_admin_art_studio_action_router(
             return _finish(_api_error('Unknown cover composition', 'bad_request'), flask_app, auth, scope)
         if len(_game_uuids(body.get('game_uuids')) or []) > 100:
             return _finish(_api_error('Select at most 100 games per batch', 'bad_request'), flask_app, auth, scope)
+        if body.get('regenerate_generated') is True:
+            cursor = body.get('after', 0)
+            if type(cursor) is not int or cursor < 0:
+                return _finish(_api_error('Invalid artwork cursor', 'bad_request'), flask_app, auth, scope)
+            try:
+                from oneirodex.utils.api_contract import api_ok_payload
+
+                result = await service.regenerate_generated(
+                    flask_app, cursor, body.get('composition', 'branded'),
+                )
+                response = JSONResponse(api_ok_payload(result))
+            except Exception:
+                response = _api_error('Could not regenerate generated artwork', 'internal')
+            return _finish(response, flask_app, auth, scope)
         try:
             result = service.batch_generate(flask_app, body)
             if isawaitable(result):

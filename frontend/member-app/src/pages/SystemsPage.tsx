@@ -119,16 +119,44 @@ function SystemMarkImage({
   )
 }
 
-const FAMILY_ORDER = ['nintendo', 'sony', 'xbox', 'sega', 'pc', 'atari']
-
-const FAMILY_LABELS: Record<string, string> = {
-  nintendo: 'Nintendo',
-  sony: 'Sony',
-  xbox: 'Xbox',
-  sega: 'Sega',
-  pc: 'PC & Other',
-  atari: 'Retro & Classic',
+const MANUFACTURER_SYSTEMS: Record<string, string> = {
+  Acorn: 'BBC_MICRO',
+  Amstrad: 'CPC GX4000',
+  Apple: 'APPLE_II MAC',
+  Atari: 'ATARI_2600 ATARI_5200 ATARI_7800 ATARI_8BIT ATARI_ST JAGUAR JAGUAR_CD LYNX',
+  Bally: 'ASTROCADE',
+  Bandai: 'WS',
+  Coleco: 'COLECO',
+  Commodore: 'AMIGA AMIGA_CD32 VICE_X128 VICE_X64SC VICE_XPET VICE_XPLUS4 VICE_XVIC',
+  Emerson: 'ARCADIA',
+  Entex: 'ADVISION',
+  Fairchild: 'CHAF',
+  'General Consumer Electronics': 'VECTREX',
+  'Hudson Soft / NEC': 'PCE PCE_CD PCFX SUPERGRAFX',
+  Magnavox: 'O2EM',
+  Mattel: 'INTV',
+  Microsoft: 'PCWIN XBOX X360 XONE XSX',
+  NEC: 'PC_98',
+  Nintendo: 'GAME_WATCH GB GBA GBC N3DS N64 NDS NES NGC POKE_MINI SNES SWITCH VB WII WII_U',
+  Philips: 'CD_I',
+  RCA: 'STUDIO2',
+  Sega: 'SEGA_32X SEGA_CD SEGA_DC SEGA_GG SEGA_MD SEGA_MS SEGA_PICO SEGA_SATURN SEGA_SG1000',
+  Sharp: 'X68000',
+  Sinclair: 'ZX_SPECTRUM',
+  SNK: 'NEOGEO NEOGEO_CD NGP NGPC',
+  Sony: 'PSX PS2 PS3 PS4 PS5 PSP PSVITA',
+  'The 3DO Company': 'THREEDO',
+  VTech: 'CREATIVISION',
+  Watara: 'SUPERVISION',
+  'Worlds of Wonder': 'ACTIONMAX',
+  'Multiple manufacturers': 'ARCADE DAPHNE MSX PCDOS PINBALL',
 }
+
+const manufacturerByPlatform = new Map(
+  Object.entries(MANUFACTURER_SYSTEMS).flatMap(([brand, keys]) =>
+    keys.split(' ').map((key) => [key, brand] as const),
+  ),
+)
 
 function playModeLabel(mode: any) {
   if (mode === 'browser') {
@@ -144,19 +172,27 @@ function playModeLabel(mode: any) {
 }
 
 function groupPlatforms(platforms: any) {
-  const groups = new Map()
+  const groups = new Map<string, any[]>()
   for (const platform of platforms) {
-    const family = familyForPlatform(platform.value || platform.id)
-    if (!groups.has(family)) {
-      groups.set(family, [])
-    }
-    groups.get(family).push(platform)
+    const key = String(platform.id || platform.value || '').toUpperCase()
+    const brand = manufacturerByPlatform.get(key) || 'Other'
+    const entries = groups.get(brand) || []
+    entries.push(platform)
+    groups.set(brand, entries)
   }
-  return FAMILY_ORDER.filter((id) => groups.has(id)).map((id) => ({
-    id,
-    label: FAMILY_LABELS[id] || id,
-    platforms: groups.get(id),
-  }))
+  return [...groups]
+    .sort(([first], [second]) => first.localeCompare(second))
+    .map(([label, entries]) => ({
+      id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      label,
+      platforms: entries.sort((first, second) =>
+        String(first.label || first.name || first.value).localeCompare(
+          String(second.label || second.name || second.value),
+          undefined,
+          { numeric: true },
+        ),
+      ),
+    }))
 }
 
 export function SystemsPage() {
@@ -269,7 +305,7 @@ export function SystemsPage() {
                       key={value}
                       className="od-systems-tile od-btn"
                       data-platform={value}
-                      data-family={group.id}
+                      data-family={familyForPlatform(platform.value || platform.id)}
                       data-play-mode={platform.play_mode || undefined}
                       /* FEAT-D5: dressed for the room it was played in, not the
                          brand that made it. */
@@ -282,7 +318,10 @@ export function SystemsPage() {
                       >
                         {/* Prefer a themed AI mark when generated; else SystemGlyph. */}
                         <span className="od-systems-tile__mark" aria-hidden="true">
-                          <SystemMark platformValue={value} family={group.id} />
+                          <SystemMark
+                            platformValue={value}
+                            family={familyForPlatform(platform.value || platform.id)}
+                          />
                         </span>
                         <span className="od-systems-tile__body">
                           <span className="od-systems-tile__name">{platform.name || value}</span>

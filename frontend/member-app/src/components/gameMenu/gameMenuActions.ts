@@ -1,5 +1,5 @@
 import { confirmAction, type ActionMenuItem } from '@oneirodex/ui'
-import { batchRefreshImages } from '../../api/batchActions'
+import { batchRefreshImages, queueCatalogRematch } from '../../api/batchActions'
 import { getJson, sendResult } from '../../api/client'
 import { addCollectionItem, fetchCollections } from '../../api/collections'
 import { showToast } from '../../utils/toast'
@@ -30,6 +30,18 @@ export function reportIssueHref(game: MenuGame) {
     title: `Issue with ${game.name}`,
     url: `/game_details/${game.uuid}`,
   })}`
+}
+
+async function queueGameRematch(game: MenuGame) {
+  try {
+    const result = await queueCatalogRematch([game.uuid])
+    showToast(
+      result.queued ? 'Sent to the scan queue.' : 'This game could not be queued.',
+      result.queued ? 'success' : 'warn',
+    )
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Could not queue the game.', 'error')
+  }
 }
 
 export async function refreshGameImages(game: MenuGame) {
@@ -206,6 +218,12 @@ export function adminManageSections({
     ],
     edit: [
       { key: 'edit', label: 'Edit details', icon: 'edit', href: `/game_edit/${game.uuid}` },
+      {
+        key: 'rematch',
+        label: 'Queue for rematch',
+        icon: 'refresh',
+        onSelect: () => void queueGameRematch(game),
+      },
       {
         key: 'images',
         label: 'Edit images',

@@ -3,7 +3,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ShellConfigProvider, ViewerProvider, viewerFromConfig } from '@oneirodex/ui'
 import { App } from './App'
-import { AppErrorBoundary, AuthSessionBoundary } from '@oneirodex/ui'
+import { AppErrorBoundary, AuthSessionBoundary, installCsrfRecovery } from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import { VerifiedMemberBootstrap } from './VerifiedMemberBootstrap'
 import { installUnauthorizedRedirect } from './api/http'
@@ -168,6 +168,7 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
 // (mirrors admin-app's adminApi.js). Safe to call unconditionally: it is a
 // no-op outside the browser and idempotent.
 installUnauthorizedRedirect()
+installCsrfRecovery()
 
 const memberAppRoot = document.getElementById('member-app-root')
 if (memberAppRoot) {

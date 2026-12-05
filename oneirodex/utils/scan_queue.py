@@ -216,7 +216,7 @@ def find_queued_for_library(library_uuid: str, folder_path: str, *, scan_mode='f
         .order_by(ScanJob.last_run.asc().nullsfirst(), ScanJob.id.asc())
     ).scalars().all()
     for row in rows:
-        if _norm_folder(row.scan_folder) == folder_n:
+        if not (row.folders or {}).get('match_targets') and _norm_folder(row.scan_folder) == folder_n:
             return row
     return None
 
@@ -451,6 +451,7 @@ def create_scan_job_row(
     schedule=None,
     schedule_fields=None,
     status: str = 'Queued',
+    match_targets: dict | None = None,
 ) -> ScanJob:
     """Persist a ScanJob row without starting work."""
     now = datetime.now(timezone.utc)
@@ -458,7 +459,7 @@ def create_scan_job_row(
     if fields is None:
         fields = normalize_schedule_fields(schedule)
     job = ScanJob(
-        folders={folder_path: True},
+        folders={folder_path: True, **({'match_targets': match_targets} if match_targets else {})},
         content_type='Games',
         status=status,
         is_enabled=True,
@@ -545,6 +546,11 @@ def _start_job_thread(job: ScanJob, app, *, force_parallel: bool = False,
         with app_scope, (database_scope(app) if database_scope else nullcontext()):
             existing = db.session.get(ScanJob, job_id)
             if not existing:
+                return
+            targets = (existing.folders or {}).get('match_targets')
+            if targets:
+                from oneirodex.utils.services.scan_recheck import run_match_job
+                run_match_job(existing, targets, app, database_scope=database_scope)
                 return
             scan_and_add_games(
                 folder,

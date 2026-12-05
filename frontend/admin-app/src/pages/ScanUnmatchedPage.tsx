@@ -164,6 +164,9 @@ export function ScanUnmatchedPage() {
             aria-label="Selected folder actions"
           >
             <span>{selectedIds.size} selected</span>
+            <Button type="button" disabled={loading} onClick={() => void runBatchAction('retry')}>
+              Queue selected for rematch
+            </Button>
             <Button type="button" disabled={loading} onClick={() => void runBatchAction('clear')}>
               Clear selected
             </Button>

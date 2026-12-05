@@ -66,6 +66,7 @@ export function ArtStudioControls({
           onChange={(event) => setComposition(event.target.value)}
         >
           {Object.entries({
+            branded: 'Oneirodex title treatment',
             auto: 'From title',
             workbench: 'Archivist’s workbench',
             cartridge: 'Cartridge',

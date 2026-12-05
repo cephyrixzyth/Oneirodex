@@ -195,6 +195,7 @@ def _draw_title_block(
     is_wide: bool,
     is_square: bool,
     title_scale: float = DEFAULT_TITLE_SCALE,
+    focus_title: bool = False,
 ) -> None:
     """Readable title treatment — hero-sized type, not a tiny subtitle caption."""
     # Floor scales with the canvas. A flat 14px was ~2.7% of a 512px cover, which
@@ -223,6 +224,13 @@ def _draw_title_block(
         text_left = None
         y_anchor = 0.58
 
+    if focus_title:
+        pad = max(8, width // 12)
+        max_text_w = width - pad * 2
+        text_left = pad
+        y_anchor = 0.74
+        max_title = max(min_title, short_edge // 5)
+
     # Operator scaling, clamped: below TITLE_SCALE_MIN the type drops under the
     # legibility floor this function exists to defend, and above 2x it overruns
     # the canvas.
@@ -244,7 +252,8 @@ def _draw_title_block(
     sub_bbox = sub_font.getbbox(subtitle)
     sub_h = sub_bbox[3] - sub_bbox[1]
     total_h = block_h + sub_h + 14
-    y = int(height * y_anchor) - total_h // 2
+    y = min(int(height * y_anchor) - total_h // 2, height - total_h - 8)
+    y = max(12, y)
 
     # Accent rule above title block
     rule_w = min(max_text_w, max(40, width // 4))
