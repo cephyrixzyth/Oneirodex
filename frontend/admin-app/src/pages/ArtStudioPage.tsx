@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, PageStatus } from '@oneirodex/ui'
-import { ArtworkPicker } from '../components/ArtworkPicker'
+import { ArtStudioSourceTools } from './artStudio/ArtStudioSourceTools'
 import { StockPicker } from '../components/StockPicker'
 import { SystemMarksPanel } from '../components/SystemMarksPanel'
 import { getJson, postJson } from '../api/adminApi'
@@ -87,7 +87,6 @@ export function ArtStudioPage() {
   const [subtitle, setSubtitle] = useState('')
   const [composition, setComposition] = useState('branded')
   const [referenceUrl, setReferenceUrl] = useState('')
-  const [referenceOpen, setReferenceOpen] = useState(false)
   const [rebrandStatus, setRebrandStatus] = useState('')
   const [titleScale, setTitleScale] = useState(DEFAULT_TITLE_SCALE)
   const previewReqId = useRef(0)
@@ -453,37 +452,14 @@ export function ArtStudioPage() {
         <>Design a cover with game-inspired layouts, or compose it over artwork from a provider.</>
       }
     >
-      <section className="od-art-studio__source-tools" aria-label="Artwork sources and maintenance">
-        <div className="od-admin-actions-row">
-          <Button
-            type="button"
-            aria-expanded={referenceOpen}
-            onClick={() => setReferenceOpen((open) => !open)}
-          >
-            Find game artwork
-          </Button>
-          {referenceUrl ? (
-            <Button type="button" onClick={() => setReferenceUrl('')}>
-              Remove background
-            </Button>
-          ) : null}
-          <Button type="button" disabled={Boolean(busy)} onClick={() => void regenerateGenerated()}>
-            Rebrand generated artwork
-          </Button>
-        </div>
-        {referenceOpen ? (
-          <ArtworkPicker
-            gameName={title}
-            compact
-            onReference={(url) => {
-              setReferenceUrl(url)
-              setReferenceOpen(false)
-            }}
-          />
-        ) : null}
-        {referenceUrl ? <p className="od-admin-lede">Provider background selected.</p> : null}
-        {rebrandStatus ? <PageStatus announcement="status">{rebrandStatus}</PageStatus> : null}
-      </section>
+      <ArtStudioSourceTools
+        title={title}
+        busy={Boolean(busy)}
+        referenceUrl={referenceUrl}
+        setReferenceUrl={setReferenceUrl}
+        regenerateGenerated={regenerateGenerated}
+        rebrandStatus={rebrandStatus}
+      />
       <div id="studio">
         {
           <>
