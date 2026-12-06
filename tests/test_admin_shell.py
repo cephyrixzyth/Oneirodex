@@ -9,25 +9,8 @@ TEMPLATES = ROOT / 'oneirodex' / 'templates'
 ADMIN_TEMPLATES = TEMPLATES / 'admin'
 ADMIN_SHELL = ROOT / 'oneirodex' / 'runtime_native' / 'admin_pilot.py'
 ADMIN_APP_SRC = ROOT / 'frontend' / 'admin-app' / 'src'
-#: How the brand mark is rendered, which is no longer a file reference.
-#:
-#: It used to be `oneirodex_mark.svg` in an <img src>. That raster bakes the
-#: default green and a dark plate into the file, and an external SVG loaded
-#: through <img> cannot read the page's custom properties — so on every preset
-#: but the default the whole shell changed colour and the mark stayed green.
-#: The mark is now painted: a `.od-brand-mark` element masked with a monochrome
-#: silhouette and filled with var(--od-accent).
-#:
-#: Counting the *class* rather than a filename is the same guard one level up.
-#: The comment below already argued that naming a location is what keeps
-#: breaking this test; naming an asset turned out to have the same flaw, and
-#: this is the second half of that lesson.
-BRAND_MARK = 'od-brand-mark'
-
-#: The silhouette the class masks, and the stylesheet that paints it. A class
-#: reference alone is hollow — it renders a blank box if either is missing.
-BRAND_GLYPH = 'oneirodex_glyph.svg'
-BRAND_CSS = 'od-shell.css'
+SHARED_SRC = ROOT / 'frontend' / 'shared' / 'src'
+BRAND_RENDER = re.compile(r'<RailBrandMark\b|\bod-brand-mark\b')
 
 #: Admin shell chrome — the components making up the persistent nav frame.
 #: Deliberately a *category* rather than a filename: the mark moving between
@@ -40,31 +23,7 @@ TEST_SUFFIXES = ('.test.jsx', '.test.js', '.test.tsx', '.test.ts',
 
 
 def test_the_admin_brand_mark_is_rendered_by_exactly_one_chrome_component():
-    """The mark has now moved twice, and each move broke this guard.
-
-    It first asserted against base_admin.html, was repointed at `AdminTopNav`
-    when admin bar one became React, then broke again when GT-B2 moved the
-    brand to `AdminSideRail` — repeating it in the top bar was the duplication
-    that made admin feel like two navs. Naming the file is what keeps breaking:
-    each rewrite re-pinned a location, and the location is the part that
-    changes. What the guard actually protects is that admin chrome renders the
-    brand exactly once — never zero (a shell with no brand at all) and never
-    twice (the GT-B2 duplication coming back). So count instead of naming, and
-    a future move of the mark between chrome components stays green on its own.
-
-    A third break, and the same lesson one level up: the mark stopped being a
-    raster in an <img> and became a masked `.od-brand-mark` element, so it could
-    follow the selected theme. Counting a *filename* re-pinned an asset the way
-    the earlier versions re-pinned a location. The class is what "renders the
-    brand" now means, so that is what is counted — with the glyph and the
-    stylesheet checked separately, since a class whose mask or paint is missing
-    renders an invisible box and would otherwise count as success.
-
-    The count is scoped to chrome (`CHROME_STEM`). Counting across all of `src`
-    was not the same guard: the mark could drop out of the rail and be picked up
-    by any ordinary page, the total would still be one, and the shell would
-    render with no brand at all — the zero case this is supposed to catch.
-    """
+    """Only the persistent admin shell should render the brand mark."""
     sources = sorted(
         path
         for pattern in SOURCE_PATTERNS
@@ -74,33 +33,19 @@ def test_the_admin_brand_mark_is_rendered_by_exactly_one_chrome_component():
     rendering = [
         path.relative_to(ADMIN_APP_SRC).as_posix()
         for path in sources
-        if BRAND_MARK in path.read_text(encoding='utf-8')
+        for _ in BRAND_RENDER.finditer(path.read_text(encoding='utf-8'))
     ]
     chrome = [rel for rel in rendering if CHROME_STEM.match(Path(rel).stem)]
-    assert len(chrome) == 1, (
-        f'expected exactly one admin chrome component to render {BRAND_MARK}, '
-        f'found {len(chrome)}: {chrome}'
-    )
-    outside = [rel for rel in rendering if rel not in chrome]
-    assert not outside, (
-        f'{BRAND_MARK} is rendered outside admin chrome by {outside} — '
-        'the brand belongs to the shell frame, not to a page'
-    )
-    # A reference alone is hollow if what it points at is gone. For a masked
-    # mark that means two things, and missing either renders a blank box rather
-    # than failing loudly in the browser.
-    glyph = ROOT / 'oneirodex' / 'static' / 'newstyle' / BRAND_GLYPH
-    assert glyph.is_file(), f'{BRAND_GLYPH} is missing — .od-brand-mark has nothing to mask'
+    assert len(chrome) == 1, f'expected one admin chrome brand mark, found {chrome}'
+    assert rendering == chrome, f'brand mark rendered outside admin chrome: {rendering}'
 
-    paint = ROOT / 'oneirodex' / 'setup' / 'default_theme' / 'css' / BRAND_CSS
-    css = paint.read_text(encoding='utf-8')
-    assert f'.{BRAND_MARK}' in css, f'no .{BRAND_MARK} rule in {BRAND_CSS}'
-    assert BRAND_GLYPH in css, f'.{BRAND_MARK} in {BRAND_CSS} does not reference {BRAND_GLYPH}'
-    # The point of the rewrite: the fill follows the theme rather than the file.
-    assert '--od-accent' in css.split(f'.{BRAND_MARK}', 1)[1][:400], (
-        f'.{BRAND_MARK} does not paint with var(--od-accent) — the mark would '
-        'stop following the selected theme, which is the whole reason it is masked'
-    )
+
+def test_shared_rail_brand_mark_uses_the_theme_accent():
+    svg = (SHARED_SRC / 'RailBrandMark.tsx').read_text(encoding='utf-8')
+    assert 'od-rail-mascot' in svg
+    assert 'fill="currentColor"' in svg
+    css = (SHARED_SRC / 'railBrandMark.css').read_text(encoding='utf-8')
+    assert re.search(r'\.od-rail-mascot\s*\{[^}]*color:\s*var\(--od-accent\)', css)
 
 
 def test_no_hardcoded_default_theme_js_in_admin_templates():
