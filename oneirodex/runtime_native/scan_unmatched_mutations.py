@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import HTMLResponse, JSONResponse
 
 from .form_compat import first_form_value
@@ -932,9 +933,9 @@ async def _retry_match(_request, app, data, _auth, *, folder_id, **_):
 
 async def _place_update(_request, app, data, _auth, *, folder_id, body, **_):
     try:
-        if body.game_uuid:
-            return _ok(data.place_update(app, folder_id, body.game_root_name, game_uuid=body.game_uuid))
-        return _ok(data.place_update(app, folder_id, body.game_root_name))
+        target = {'game_uuid': body.game_uuid} if body.game_uuid else {}
+        result = await run_in_threadpool(data.place_update, app, folder_id, body.game_root_name, **target)
+        return _ok(result)
     except MutationProblem as exc:
         return _error(exc.status, exc.code, exc.message)
 
