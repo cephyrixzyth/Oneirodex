@@ -23,6 +23,7 @@ from oneirodex.utils.software_identify_store import scrub_stage_d_payload
 logger = logging.getLogger(__name__)
 
 CUSTOM_IGDB_BASE = 2000000420
+MASTERPIECE_VR_STEAM_APP_ID = 504650
 
 
 def _next_custom_igdb_id() -> int:
@@ -138,6 +139,9 @@ def upsert_stage_d_custom_game(
         steam_app_id = int(steam_app_id) if steam_app_id is not None else None
     except (TypeError, ValueError):
         steam_app_id = None
+    is_masterpiece_vr = steam_app_id == MASTERPIECE_VR_STEAM_APP_ID
+    if is_masterpiece_vr:
+        kind = 'tool'
     gog_id = candidate.get('gog_id')
     try:
         gog_id = int(gog_id) if gog_id is not None else None
@@ -190,6 +194,8 @@ def upsert_stage_d_custom_game(
         if cover:
             existing.cover = cover
         existing.item_kind = kind
+        if is_masterpiece_vr and existing.vr_compat is None:
+            existing.vr_compat = 'native_vr'
         existing.date_identified = datetime.now(timezone.utc)
         existing.path_status = 'ok'
         if steam_app_id:
@@ -225,6 +231,8 @@ def upsert_stage_d_custom_game(
         cover=cover,
         size=size,
     )
+    if is_masterpiece_vr:
+        created.vr_compat = 'native_vr'
     _apply_meta_store_details(created, candidate, meta_url)
     _hydrate_steam_content(created, steam_app_id)
     return created

@@ -1,9 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { queueClientCommand } from '../api/clientCommands'
-import { seatCanUseCompanion } from '../utils/seatMode'
 import { showToast } from '../utils/toast'
 import './OpenPathModal.css'
-import { Button, Modal } from '@oneirodex/ui'
+import { Button, Modal, errorFromResponse } from '@oneirodex/ui'
 
 async function copyPath(path: any) {
   if (navigator.clipboard?.writeText) {
@@ -21,17 +19,11 @@ async function copyPath(path: any) {
   document.body.removeChild(input)
 }
 
-/**
- * Path details popup — never navigates to Auto Scan.
- * Queues companion `{ action: 'open_path', path, select: true }`;
- * clipboard fallback only when companion is offline or the queue returns an error.
- */
 export function OpenPathModal({
   open,
   path = '',
   label = 'Path',
   gameUuid = '',
-  clientConnected = false,
   matchReason = '',
   onClose,
 }: LooseProps) {
@@ -40,9 +32,43 @@ export function OpenPathModal({
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<any>(null)
 
+  const [folder, setFolder] = useState<string | null>(null)
+  const [items, setItems] = useState<Array<{ name: string; isDir: boolean }>>([])
+  const [folderError, setFolderError] = useState('')
+
   useEffect(() => {
-    if (open) setStatus(null)
+    if (!open) {
+      setFolder(null)
+      setStatus(null)
+    }
   }, [open])
+
+  useEffect(() => {
+    if (!open || !gameUuid || folder === null) return
+    const controller = new AbortController()
+    setBusy(true)
+    setItems([])
+    setFolderError('')
+    fetch(
+      `/api/games/${encodeURIComponent(gameUuid)}/folder?${new URLSearchParams({ path: folder })}`,
+      {
+        signal: controller.signal,
+      },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw await errorFromResponse(response, 'Browse game folder')
+        const data = await response.json()
+        if (!controller.signal.aborted) setItems(data.items ?? data.data?.items ?? [])
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setFolderError(error instanceof Error ? error.message : 'Folder unavailable')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false)
+      })
+    return () => controller.abort()
+  }, [open, folder, gameUuid])
 
   if (!open || !path) return null
 
@@ -54,43 +80,6 @@ export function OpenPathModal({
     } catch {
       setStatus('Unable to copy path')
       showToast('Unable to copy path', 'error')
-    }
-  }
-
-  async function handleOpenExplorer() {
-    setBusy(true)
-    setStatus(null)
-    try {
-      // TC-3: a thin seat never queues open-on-companion; the folder is not here.
-      if (clientConnected && seatCanUseCompanion()) {
-        await queueClientCommand(gameUuid || '', 'open_path', { path, select: true })
-        setStatus('Queued open in file explorer for companion')
-        showToast('Queued open in file explorer', 'success')
-        return
-      }
-      await copyPath(path)
-      if (!seatCanUseCompanion()) {
-        setStatus('Path copied — open it on the desktop companion; this seat only browses.')
-        showToast('Path copied', 'info')
-        return
-      }
-      setStatus('Companion offline — path copied. Open it on the host.')
-      showToast('Companion offline — path copied', 'info')
-    } catch (err: any) {
-      try {
-        await copyPath(path)
-        setStatus(
-          err?.message
-            ? `${err.message} — path copied as fallback`
-            : 'Open failed — path copied as fallback',
-        )
-        showToast('Path copied (explorer open unavailable)', 'info')
-      } catch {
-        setStatus(err?.message || 'Unable to open or copy path')
-        showToast(err?.message || 'Unable to open path', 'error')
-      }
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -130,19 +119,37 @@ export function OpenPathModal({
         <Button type="button" variant="primary" onClick={() => void handleCopy()}>
           Copy path
         </Button>
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleOpenExplorer()}
-          title={
-            clientConnected
-              ? 'Ask the desktop companion to reveal this folder'
-              : 'Companion offline — copies path instead'
-          }
-        >
-          {busy ? 'Opening…' : 'Open in file explorer'}
-        </Button>
+        {gameUuid && folder === null && (
+          <Button type="button" onClick={() => setFolder('')}>
+            Open in file explorer
+          </Button>
+        )}
       </div>
+      {folder !== null && (
+        <section aria-label="Game files">
+          {folder && (
+            <Button onClick={() => setFolder(folder.split('/').slice(0, -1).join('/'))}>
+              Parent folder
+            </Button>
+          )}
+          {folderError && <p role="alert">{folderError}</p>}
+          {busy && <p role="status">Loading files…</p>}
+          {!busy && !folderError && !items.length && <p>This folder is empty.</p>}
+          <ul>
+            {items.map((item) => (
+              <li key={item.name}>
+                {item.isDir ? (
+                  <Button onClick={() => setFolder([folder, item.name].filter(Boolean).join('/'))}>
+                    {item.name}
+                  </Button>
+                ) : (
+                  item.name
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {status ? (
         <p className="od-open-path__status" role="status">
           {status}

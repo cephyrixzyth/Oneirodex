@@ -6,7 +6,7 @@
 **Endpoint:** `GET /admin/api/ops/summary` (admin session)  
 **Health and Operations** use a compact 12-column board. Drag the grip at the top right to move a widget. Drag the right edge for width, the bottom edge for height, or the bottom-right corner for both. The outlined area previews where the widget will land. Release to apply or press Escape to cancel. With the grip focused, use the arrow keys to move or Shift+arrows to resize.
 
-Hover or focus a widget to show the **S / M / L / Full** width presets, pin, and hide controls. Pinning locks the position and size. Use **Add widget** to restore hidden tiles or **Reset layout** to restore the defaults. Layouts are saved in this browser. At 760px and narrower, cards stack at full width and layout controls are hidden. Metrics and the health banner grow to fit wrapped text. Longer panels provide their own scrolling.
+Hover or focus a widget to show its collapse control, **S / M / L / Full** width presets, pin, and hide controls. Collapse saves the widget as a compact header in this browser. Expanding restores its previous size and position. Pinning locks the position and size. Use **Add widget** to restore hidden tiles or **Reset layout** to restore the defaults. At 760px and narrower, cards stack at full width with a collapse control on each card. Use **Reorder widgets** to change the stack order. Metrics and the health banner grow to fit wrapped text. Longer panels provide their own scrolling.
 
 The boards refresh about every 15 seconds. Use the refresh icon in the top bar to run a manual refresh. Hover or focus it to check when the snapshot was updated. If the first poll fails, use Retry.
 

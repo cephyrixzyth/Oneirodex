@@ -256,6 +256,13 @@ export function AdminHelpPage() {
         For account, playback, and collection questions, open the{' '}
         <a href="/help">member help guide</a>.
       </p>
+      <p className="od-admin-lede">
+        Oneirodex is a hobby project.{' '}
+        <a href="https://ko-fi.com/cephyrixzyth" target="_blank" rel="noopener noreferrer">
+          Leave an optional thank-you tip on Ko-fi
+        </a>
+        .
+      </p>
     </Page>
   )
 }

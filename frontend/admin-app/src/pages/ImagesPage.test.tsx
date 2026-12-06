@@ -148,6 +148,14 @@ test('auto-pick posts covers/batch/apply with best-available policy', async () =
     expect(screen.getByLabelText(/Service filter for mass cover tools/i)).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText(/Platform filter for mass auto-pick/i), 'SNES')
     await user.selectOptions(screen.getByLabelText(/Service filter for mass cover tools/i), 'epic')
+    const queueTitle = screen.getByText('Image queue', { selector: 'summary h2' })
+    await user.click(queueTitle)
+    expect(queueTitle.closest('details')).not.toHaveAttribute('open')
+    expect(
+      screen.getByText('Single title', { selector: 'summary h2' }).closest('details'),
+    ).toHaveAttribute('open')
+    await user.click(queueTitle)
+    expect(screen.getByLabelText(/Service filter for mass cover tools/i)).toHaveValue('epic')
     await user.click(screen.getByRole('button', { name: /Auto-pick best available/i }))
     await waitFor(() => {
       expect(posts.some((p) => p.url.includes('/admin/api/covers/batch/apply'))).toBe(true)

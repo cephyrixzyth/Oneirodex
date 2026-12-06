@@ -29,5 +29,6 @@ class PlaceUnmatchedUpdateBody(BaseModel):
     """Optional admin override for the root title when placing an update."""
 
     game_root_name: str | None = Field(default=None, max_length=255)
+    game_uuid: str | None = Field(default=None, min_length=1, max_length=36)
 
     model_config = ConfigDict(extra='forbid')

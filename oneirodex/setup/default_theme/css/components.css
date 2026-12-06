@@ -1402,6 +1402,9 @@ a.od-chip:focus {
  * plus overflow:hidden collapses it without a second rule to hide it. */
 .game-card__title {
     display: block;
+    align-self: stretch;
+    inline-size: 100%;
+    box-sizing: border-box;
     height: var(--od-tile-title-h, 0px);
     overflow: hidden;
     margin: 0;

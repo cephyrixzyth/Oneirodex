@@ -245,9 +245,10 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     }
   }
 
-  async function saveSearchName(row: UnmatchedRow) {
+  async function saveSearchName(row: UnmatchedRow, draft?: string) {
     const id = String(row.id)
     const value = (
+      draft ??
       searchNames[id] ??
       row.search_name ??
       row.folder_name ??
@@ -293,22 +294,14 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     }
   }
 
-  async function placeUpdate(row: UnmatchedRow) {
-    const targetName = window.prompt(
-      'Move this update into the game folder named:',
-      row.suggested_search_name || '',
-    )
-    if (targetName === null) return
-    if (!targetName.trim()) {
-      setActionStatus('Enter the game folder name.')
-      return
-    }
+  async function placeUpdate(row: UnmatchedRow, targetName: string, gameUuid?: string) {
+    if (!targetName.trim()) return false
     setBusyId(row.id)
     setError(null)
     try {
       const result = await postJson(
         `/api/unmatched_folders/${encodeURIComponent(String(row.id))}/place_update`,
-        { game_root_name: targetName.trim() },
+        { game_root_name: targetName.trim(), game_uuid: gameUuid },
       )
       setActionStatus(
         result?.created_game_root
@@ -316,8 +309,10 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
           : `Moved the update into ${result.game_root_name || targetName.trim()}.`,
       )
       setReloadKey((value) => value + 1)
+      return true
     } catch (reason) {
       setError(reason)
+      return false
     } finally {
       setBusyId(null)
     }
