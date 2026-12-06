@@ -1,0 +1,137 @@
+.od-attract {
+  container-type: inline-size;
+}
+
+.od-attract .od-attract__form {
+  max-inline-size: 52rem;
+  padding: 0.85rem;
+}
+
+.od-attract__grid,
+.od-attract__playback,
+.od-attract__pair {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.od-attract__grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: start;
+}
+
+.od-attract__pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.55rem;
+}
+
+.od-attract__form fieldset {
+  display: grid;
+  gap: 0.45rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.55rem 0.7rem 0.7rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+}
+
+.od-attract__form .od-attract__activation {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.od-attract__form legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding-inline: 0.3rem;
+  color: var(--od-text);
+  font-size: var(--od-font-md);
+  font-weight: 650;
+}
+
+.od-attract__form .od-admin-field {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.od-attract__form .od-admin-input {
+  margin: 0.2rem 0 0;
+  font-size: var(--od-font-sm);
+}
+
+.od-attract .od-attract__form .od-admin-input[type='number'] {
+  width: min(100%, 8.5rem);
+}
+
+.od-attract__form .od-attract__years {
+  max-inline-size: 18rem;
+}
+
+.od-attract__form .od-attract__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 1.75rem;
+  cursor: pointer;
+}
+
+.od-attract__activation .od-attract__toggle {
+  min-block-size: 2.5rem;
+}
+
+.od-attract__form .od-admin-hint,
+.od-attract__footer p {
+  margin: 0;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-attract__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--od-border);
+}
+
+.od-attract__footer p:first-child {
+  color: var(--od-text);
+  font-weight: 600;
+}
+
+.od-attract__footer section {
+  flex: 1 1 10rem;
+}
+
+.od-attract__footer .od-admin-hint {
+  flex-basis: 100%;
+}
+
+@container (max-width: 37rem) {
+  .od-attract__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-attract .od-attract__form {
+    padding: 0.6rem;
+  }
+
+  .od-attract__grid,
+  .od-attract__playback {
+    gap: 0.45rem;
+  }
+
+  .od-attract__form fieldset {
+    gap: 0.35rem;
+    padding: 0.3rem 0.5rem 0.5rem;
+  }
+
+  .od-attract__footer {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+  }
+}

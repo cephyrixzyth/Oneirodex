@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.6] — 2026-12-05
+
+### Changed
+
+- Admin Help restores the administrator guide, with expandable topics covering setup, scans, access, email, and maintenance.
+- Health and Ops use a denser layout, with drag grips, larger resize handles, and a preview snapped to the grid.
+- The rail mascot opens Discover by default. Admins can change or reset its destination in Look → Interface.
+- Attract Mode groups playback and trailer filters in a compact form.
+
+### Fixed
+
+- The browser tab icon follows the active theme’s accent. Preferences gives only the selected theme card an accent border and checkmark.
+
 ## [1.6.5] — 2026-12-05
 
 ### Added

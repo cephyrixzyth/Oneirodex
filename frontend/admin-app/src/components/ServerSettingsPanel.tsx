@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, DEFAULT_RAIL_LOGO_URL, PageStatus } from '@oneirodex/ui'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
+import { updateRailLogoUrl } from '../hooks/useRailLogoUrl'
 
 const API = '/api/admin/server-settings'
 type Field = { key: string; label: string; type?: 'text' | 'url' | 'number'; help?: string }
@@ -164,6 +165,12 @@ export const SERVER_SETTING_GROUPS: { id: ServerSettingGroupId; title: string; f
       id: 'interface',
       title: 'Interface',
       fields: [
+        {
+          key: 'railLogoUrl',
+          label: 'Rail logo destination',
+          type: 'text',
+          help: 'This link applies to the admin and member rails. Enter a local path such as /discover or a full HTTP or HTTPS URL.',
+        },
         { key: 'showSystemLogo', label: 'Show system logo' },
         { key: 'showHelpButton', label: 'Show help button' },
         { key: 'showVersion', label: 'Show version' },
@@ -295,7 +302,11 @@ export function ServerSettingsPanel({
     setError('')
     setMessage('')
     try {
-      accept(await putJson(API, changes))
+      const data = await putJson(API, changes)
+      accept(data)
+      if ('railLogoUrl' in changes && typeof data.settings.railLogoUrl === 'string') {
+        updateRailLogoUrl(data.settings.railLogoUrl)
+      }
       setMessage(`${name} saved.`)
     } catch (err) {
       setError(errorText(err) || 'Could not save these settings.')
@@ -369,6 +380,11 @@ export function ServerSettingsPanel({
                       <p id={help} className="od-admin-hint">
                         {field.help}
                       </p>
+                    ) : null}
+                    {field.key === 'railLogoUrl' && draft[field.key] !== DEFAULT_RAIL_LOGO_URL ? (
+                      <Button type="button" onClick={() => edit(field.key, DEFAULT_RAIL_LOGO_URL)}>
+                        Reset to Discovery
+                      </Button>
                     ) : null}
                   </div>
                 )

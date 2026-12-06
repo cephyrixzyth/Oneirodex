@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
-import { useShellConfig, useViewer } from '@oneirodex/ui'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { DEFAULT_RAIL_LOGO_URL, RailBrandMark, useShellConfig, useViewer } from '@oneirodex/ui'
 
 import { RailIcon } from './railIcons'
 import { PRIMARY_GROUP, getMoreGroups, getPrimaryLinks } from './navConfig'
@@ -66,10 +66,20 @@ export function SideRail({
   const { isAdmin } = useViewer()
   const {
     showTrailers = false,
+    railLogoUrl,
     showHelp = false,
     enableVr = false,
     enableActivity = true,
   } = useShellConfig()
+  const logoUrl =
+    typeof railLogoUrl === 'string' && railLogoUrl ? railLogoUrl : DEFAULT_RAIL_LOGO_URL
+  const brandClass = 'od-rail__brand od-rail__brand--mark-only'
+  const brand = (
+    <>
+      <RailBrandMark />
+      <span className="od-rail__brand-text">Oneirodex</span>
+    </>
+  )
 
   const primary = getPrimaryLinks()
   const groups = getMoreGroups({ showTrailers, showHelp, enableVr, enableActivity })
@@ -167,11 +177,15 @@ export function SideRail({
           it was a second answer to the same question and it capped the mark at
           rail-icon size. `od-rail__brand-text` stays in the markup and is
           hidden in CSS — it is the link's accessible name. */}
-      <a className="od-rail__brand od-rail__brand--mark-only" href="/discover">
-        {/* Painted from a mask so it follows the theme — see .od-brand-mark. */}
-        <span className="od-rail__mark od-brand-mark" aria-hidden="true" />
-        <span className="od-rail__brand-text">Oneirodex</span>
-      </a>
+      {logoUrl === DEFAULT_RAIL_LOGO_URL ? (
+        <Link className={brandClass} to={logoUrl} onClick={onCloseDrawer}>
+          {brand}
+        </Link>
+      ) : (
+        <a className={brandClass} href={logoUrl} onClick={onCloseDrawer}>
+          {brand}
+        </a>
+      )}
 
       <nav id="od-primary-navigation" className="od-rail__nav" aria-label="Primary">
         {/* The five core destinations, under the product's own name.

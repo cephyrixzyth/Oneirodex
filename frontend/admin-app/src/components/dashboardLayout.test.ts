@@ -58,6 +58,15 @@ test('commitMove swaps equal-size tiles instead of shoving the dragged one', () 
   expect(games).toMatchObject({ x: 0, y: 0 })
 })
 
+test('a partial drop beside an equal-size tile leaves no overlap', () => {
+  const layout = [
+    { id: 'm-libraries', x: 0, y: 0, w: 3, h: 2 },
+    { id: 'm-games', x: 3, y: 0, w: 3, h: 2 },
+  ]
+  const next = commitMove(layout, 'm-libraries', 2, 0)
+  expect(overlaps(next[0], next[1])).toBe(false)
+})
+
 test('commitMove pins the mover and nudges others when sizes differ', () => {
   const layout = [
     { id: 'status', x: 0, y: 0, w: 12, h: 2 },

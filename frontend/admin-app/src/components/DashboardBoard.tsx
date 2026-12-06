@@ -32,19 +32,13 @@ import {
   type WidgetItem,
   type WidgetMinsFn,
 } from './dashboardLayout'
-import { isInteractiveTarget, prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
-
-type PreviewState =
-  | { id: string; mode: 'move'; dx: number; dy: number }
-  | { id: string; mode: 'resize'; w: number; h: number; start: WidgetItem }
+import { prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
 
 /**
  * Draggable / resizable board shell (12-col grid) — Dashboard + Ops.
  *
- * Move uses a transform preview so the widget follows the pointer without
- * reflowing the CSS grid under the cursor. Grid coords commit on release.
- * No grab bar — drag from empty chrome; interactive controls stay clickable.
- * Resize is corner-only.
+ * The grip moves the widget. Its edge and corner handles resize it.
+ * The outline shows the committed grid position before pointer release.
  *
  * Optional `storageKey` + `defaultLayout` switch the board onto a custom
  * persistence profile (Ops). Without them it keeps the Dashboard layout keys.
@@ -104,7 +98,7 @@ export function DashboardBoard({
   const [addOpen, setAddOpen] = useState(false)
   const labelFor = useCallback((id: string) => widgetLabels[id] || prettyId(id), [widgetLabels])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [preview, setPreview] = useState<PreviewState | null>(null)
+  const [preview, setPreview] = useState<WidgetItem | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const [stackedLayout, setStackedLayout] = useState(
@@ -178,9 +172,15 @@ export function DashboardBoard({
   // a read->write->re-observe loop within one frame — which pins the main thread
   // when a browser extension (password managers) is also re-measuring on every DOM
   // mutation. Tiles only ever grow, so the loop converges. Deps are
-  // [visibleKey, hiddenKey, minsFn], not [widgets, layout.length]: `widgets` is a
-  // fresh object each parent render (poll tick, ellipsis tick).
-  const hiddenKey = hidden.join('|')
+  // The fit key also waits for newly visible widgets to enter the layout.
+  // The health banner, for example, can arrive after the first snapshot.
+  const fitKey = layout
+    .filter(
+      ({ id }) => widgets[id] && !hidden.includes(id) && (id === 'status' || id.startsWith('m-')),
+    )
+    .map(({ id }) => id)
+    .sort()
+    .join('|')
   const pinnedRef = useRef<string[]>(pinned)
   pinnedRef.current = pinned
   useEffect(() => {
@@ -202,7 +202,10 @@ export function DashboardBoard({
         if (!id || pinnedRef.current.includes(id)) continue
         const inner = host.firstElementChild
         const height = Math.max(host.scrollHeight, inner ? inner.scrollHeight : 0)
-        needs.set(id, rowsForContentHeight(height, metrics.rowPitch, minsFn(id).h))
+        needs.set(
+          id,
+          rowsForContentHeight(height + (metrics.rowGap ?? 0), metrics.rowPitch, minsFn(id).h),
+        )
       }
       setLayout((prev) => {
         let next = prev
@@ -243,7 +246,7 @@ export function DashboardBoard({
       if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
       observer.disconnect()
     }
-  }, [visibleKey, hiddenKey, minsFn, stackedLayout])
+  }, [fitKey, minsFn, stackedLayout])
 
   const byId = useMemo(() => {
     const map = new Map<string, WidgetItem>()
@@ -251,123 +254,80 @@ export function DashboardBoard({
     return map
   }, [layout])
 
-  const endDrag = useCallback(() => {
-    const drag = dragRef.current
-    dragRef.current = null
-    setActiveId(null)
-    setPreview(null)
-    if (!drag) return
-
-    if (drag.mode === 'move') {
-      const board = boardRef.current
-      if (!board) return
-      const rect = board.getBoundingClientRect()
-      const { colPitch, rowPitch } = boardCellMetrics(board)
-      const left = drag.lastX - (drag.grabX ?? 0)
-      const top = drag.lastY - (drag.grabY ?? 0)
-      const x = Math.round((left - rect.left) / colPitch)
-      const y = Math.round((top - rect.top) / rowPitch)
-      setLayout((prev) => commitMove(prev, drag.id, x, y, minsFn, pinnedRef.current))
-      return
+  useEffect(() => {
+    function nextLayout(drag: DragState, event: PointerEvent, current: WidgetItem[]) {
+      const boardTop = boardRef.current?.getBoundingClientRect().top ?? drag.boardTop
+      const y = event.clientY + drag.boardTop - boardTop
+      if (drag.mode === 'move') {
+        const col = drag.start.x + Math.round((event.clientX - drag.originX) / drag.colPitch)
+        const row = drag.start.y + Math.round((y - drag.originY) / drag.rowPitch)
+        return commitMove(current, drag.id, col, row, minsFn, pinnedRef.current)
+      }
+      const { w, h } = resizeDims(drag, event.clientX, y)
+      return commitResize(current, drag.id, w, h, minsFn, pinnedRef.current)
     }
 
-    const { w, h } = resizeDims(drag, drag.lastX, drag.lastY)
-    setLayout((prev) => commitResize(prev, drag.id, w, h, minsFn, pinnedRef.current))
-  }, [minsFn])
-
-  useEffect(() => {
     function onMove(event: PointerEvent) {
       const drag = dragRef.current
-      if (!drag) return
-      drag.lastX = event.clientX
-      drag.lastY = event.clientY
-      if (drag.mode === 'move') {
-        setPreview({
-          id: drag.id,
-          dx: event.clientX - drag.originX,
-          dy: event.clientY - drag.originY,
-          mode: 'move',
-        })
-        return
-      }
-      const { w, h } = resizeDims(drag, event.clientX, event.clientY)
-      setPreview({ id: drag.id, w, h, mode: 'resize', start: drag.start })
+      if (!drag || drag.pointerId !== event.pointerId) return
+      const next = nextLayout(drag, event, layout)
+      setPreview(next.find((item) => item.id === drag.id) ?? null)
     }
 
-    function onUp() {
-      if (!dragRef.current) return
-      endDrag()
+    function finish(event: PointerEvent | KeyboardEvent) {
+      const drag = dragRef.current
+      if (!drag) return
+      if (
+        'pointerId' in event
+          ? event.pointerId !== drag.pointerId
+          : (event as KeyboardEvent).key !== 'Escape'
+      )
+        return
+      if (event.type === 'pointerup')
+        setLayout((current) => nextLayout(drag, event as PointerEvent, current))
+      dragRef.current = null
+      setActiveId(null)
+      setPreview(null)
     }
 
     window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', finish)
+    window.addEventListener('lostpointercapture', finish)
+    window.addEventListener('keydown', finish)
     return () => {
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+      window.removeEventListener('lostpointercapture', finish)
+      window.removeEventListener('keydown', finish)
     }
-  }, [endDrag])
+  }, [layout, minsFn])
 
-  const beginMove = useCallback(
-    (id: string, event: ReactPointerEvent<HTMLDivElement>) => {
-      if (stackedLayout) return
-      if (event.button !== 0) return
-      if (isInteractiveTarget(event.target)) return
-      if (pinnedRef.current.includes(id)) return
-      const board = boardRef.current
-      const item = byId.get(id)
-      const host = event.currentTarget
-      if (!board || !item || !(host instanceof Element)) return
-      const hostRect = host.getBoundingClientRect()
-      const { colPitch, rowPitch } = boardCellMetrics(board)
-      dragRef.current = {
-        mode: 'move',
-        id,
-        originX: event.clientX,
-        originY: event.clientY,
-        lastX: event.clientX,
-        lastY: event.clientY,
-        grabX: event.clientX - hostRect.left,
-        grabY: event.clientY - hostRect.top,
-        start: { ...item },
-        colPitch,
-        rowPitch,
-      }
-      setActiveId(id)
-      setPreview({ id, dx: 0, dy: 0, mode: 'move' })
-      event.preventDefault()
-    },
-    [byId, stackedLayout],
-  )
-
-  const beginResize = useCallback(
-    (
-      id: string,
-      event: ReactPointerEvent<HTMLButtonElement>,
-      axis: 'x' | 'y' | 'both' = 'both',
-    ) => {
-      if (stackedLayout) return
-      if (event.button !== 0) return
+  const beginDrag = useCallback(
+    (id: string, event: ReactPointerEvent<HTMLButtonElement>, axis?: 'x' | 'y' | 'both') => {
+      if (stackedLayout || dragRef.current || event.button !== 0) return
       if (pinnedRef.current.includes(id)) return
       const board = boardRef.current
       const item = byId.get(id)
       if (!board || !item) return
       const { colPitch, rowPitch } = boardCellMetrics(board)
       dragRef.current = {
-        mode: 'resize',
+        mode: axis ? 'resize' : 'move',
         id,
+        pointerId: event.pointerId,
         axis,
         originX: event.clientX,
         originY: event.clientY,
-        lastX: event.clientX,
-        lastY: event.clientY,
+        boardTop: board.getBoundingClientRect().top,
         start: { ...item },
         colPitch,
         rowPitch,
       }
       setActiveId(id)
-      setPreview({ id, w: item.w, h: item.h, mode: 'resize', start: item })
+      setPreview(item)
+      event.currentTarget.focus({ preventScroll: true })
+      event.currentTarget.setPointerCapture?.(event.pointerId)
       event.preventDefault()
       event.stopPropagation()
     },
@@ -403,7 +363,7 @@ export function DashboardBoard({
     prefs.hide(id)
   }
 
-  function onItemKeyDown(id: string, event: ReactKeyboardEvent<HTMLDivElement>) {
+  function onItemKeyDown(id: string, event: ReactKeyboardEvent<HTMLElement>) {
     if (stackedLayout || event.target !== event.currentTarget) return
     const keys: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
@@ -434,6 +394,7 @@ export function DashboardBoard({
 
   const rowCount = Math.max(
     1,
+    preview ? preview.y + preview.h : 0,
     layout.reduce((max, item) => Math.max(max, item.y + item.h), 0),
   )
 
@@ -493,15 +454,21 @@ export function DashboardBoard({
           gridTemplateRows: stackedLayout ? 'none' : `repeat(${rowCount}, var(--od-dash-row))`,
         }}
       >
+        {preview && !stackedLayout ? (
+          <div
+            className="od-dash__drop-preview"
+            aria-hidden="true"
+            style={{
+              gridColumn: `${preview.x + 1} / span ${preview.w}`,
+              gridRow: `${preview.y + 1} / span ${preview.h}`,
+            }}
+          />
+        ) : null}
         {layout.map((item) => {
           const body = widgets[item.id]
           if (!body || hidden.includes(item.id)) return null
           const isPinned = pinned.includes(item.id)
           const busy = activeId === item.id
-          const movePreview =
-            busy && preview?.mode === 'move' && preview.id === item.id ? preview : null
-          const resizePreview =
-            busy && preview?.mode === 'resize' && preview.id === item.id ? preview : null
           return (
             <div
               key={item.id}
@@ -509,36 +476,14 @@ export function DashboardBoard({
               style={{
                 gridColumn: stackedLayout ? '1 / -1' : `${item.x + 1} / span ${item.w}`,
                 gridRow: stackedLayout ? 'auto' : `${item.y + 1} / span ${item.h}`,
-                ...(movePreview
-                  ? {
-                      transform: `translate(${movePreview.dx}px, ${movePreview.dy}px)`,
-                      zIndex: 5,
-                    }
-                  : null),
               }}
               data-widget={item.id}
               data-fit={item.id === 'status' || item.id.startsWith('m-') ? 'true' : undefined}
               role="group"
-              tabIndex={stackedLayout ? -1 : 0}
-              aria-label={
-                stackedLayout
-                  ? `${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} widget.`
-                  : `${labelFor(item.id)}${isPinned ? ' (pinned)' : ''}. Arrow keys move, shift and arrow keys resize.`
-              }
+              aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} widget`}
               onKeyDown={(event) => onItemKeyDown(item.id, event)}
-              onPointerDown={(event) => beginMove(item.id, event)}
             >
               <div className="od-dash__body">{body}</div>
-              {resizePreview ? (
-                <div
-                  className="od-dash__resize-ghost"
-                  aria-hidden="true"
-                  style={{
-                    width: `calc(100% * ${Math.max(1, resizePreview.w)} / ${item.w})`,
-                    height: `calc(100% * ${Math.max(1, resizePreview.h)} / ${item.h})`,
-                  }}
-                />
-              ) : null}
               <WidgetChrome
                 label={labelFor(item.id)}
                 pinned={isPinned}
@@ -552,24 +497,37 @@ export function DashboardBoard({
                 <>
                   <button
                     type="button"
+                    className="od-dash__grip"
+                    aria-label={`Move ${labelFor(item.id)}. Arrow keys move. Shift with arrow keys resizes.`}
+                    title="Drag to move. Arrow keys move. Shift with arrow keys resizes."
+                    onPointerDown={(event) => beginDrag(item.id, event)}
+                    onKeyDown={(event) => onItemKeyDown(item.id, event)}
+                  >
+                    <span aria-hidden="true">⠿</span>
+                  </button>
+                  <button
+                    type="button"
                     className="od-dash__resize od-dash__resize--x"
                     aria-label={`Resize ${labelFor(item.id)} width`}
                     title="Drag to change width"
-                    onPointerDown={(event) => beginResize(item.id, event, 'x')}
+                    tabIndex={-1}
+                    onPointerDown={(event) => beginDrag(item.id, event, 'x')}
                   />
                   <button
                     type="button"
                     className="od-dash__resize od-dash__resize--y"
                     aria-label={`Resize ${labelFor(item.id)} height`}
                     title="Drag to change height"
-                    onPointerDown={(event) => beginResize(item.id, event, 'y')}
+                    tabIndex={-1}
+                    onPointerDown={(event) => beginDrag(item.id, event, 'y')}
                   />
                   <button
                     type="button"
                     className="od-dash__resize"
                     aria-label={`Resize ${labelFor(item.id)}`}
                     title="Drag corner to resize"
-                    onPointerDown={(event) => beginResize(item.id, event)}
+                    tabIndex={-1}
+                    onPointerDown={(event) => beginDrag(item.id, event, 'both')}
                   />
                 </>
               )}

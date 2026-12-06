@@ -282,7 +282,10 @@ test('the rail brand closes the mobile drawer when navigating home', () => {
   const onCloseDrawer = vi.fn()
   renderRail({ at: '/admin/ops', railState: 'open', onCloseDrawer })
 
-  fireEvent.click(screen.getByRole('link', { name: 'Oneirodex Admin' }))
+  const logo = screen.getByRole('link', { name: 'Oneirodex Admin' })
+  expect(logo).toHaveAttribute('href', '/discover')
+  logo.addEventListener('click', (event) => event.preventDefault(), { once: true })
+  fireEvent.click(logo)
 
   expect(onCloseDrawer).toHaveBeenCalledOnce()
 })

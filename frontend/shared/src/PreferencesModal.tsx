@@ -134,12 +134,15 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
       )
   }
 
-  function previewTheme(theme: { slug: string; era: string; icon_pack?: string }) {
+  function previewTheme(
+    theme: { slug: string; era: string; icon_pack?: string },
+    card: HTMLElement,
+  ) {
     rememberPreview()
     const root = document.documentElement
-    const card = document.querySelector(`[data-theme-preview="${CSS.escape(theme.slug)}"]`)
-    const chip = card?.querySelector('.theme-swatch-chip')
-    const accent = chip ? getComputedStyle(chip).backgroundColor : ''
+    const chip = card.querySelector('.theme-swatch-chip')
+    const swatch = chip ? getComputedStyle(chip) : null
+    const accent = swatch?.getPropertyValue('--od-swatch-fill').trim() || swatch?.backgroundColor
     if (accent && accent !== 'transparent' && accent !== 'rgba(0, 0, 0, 0)') {
       root.style.setProperty('--od-accent', accent)
       root.style.setProperty('--btn-primary', accent)
@@ -360,25 +363,22 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                 <div className="od-preferences__theme-group" key={group.id}>
                   <h4>{group.label}</h4>
                   {group.hint && <p>{group.hint}</p>}
-                  <div
-                    className="od-preferences__themes"
-                    id={group.id === data.choices.themes[0]?.id ? 'themeSwatchGrid' : undefined}
-                  >
+                  <div className="od-preferences__themes">
                     {group.items.map((theme) => (
                       <button
                         type="button"
                         key={theme.slug}
                         data-theme-preview={theme.slug}
-                        className={`od-preferences__theme theme-swatch theme-card${values.theme === theme.slug ? ' is-selected' : ''}`}
+                        className="od-preferences__theme"
                         aria-pressed={values.theme === theme.slug}
-                        onClick={() => {
+                        onClick={(event) => {
                           update('theme', theme.slug)
                           if (
                             theme.icon_pack &&
                             data.choices.icon_packs.some((pack) => pack.id === theme.icon_pack)
                           )
                             update('icon_pack', theme.icon_pack)
-                          previewTheme(theme)
+                          previewTheme(theme, event.currentTarget)
                         }}
                       >
                         <span
@@ -395,6 +395,9 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                           <span className="od-era-lamp" />
                           <span className={`theme-swatch-chip theme-swatch-${theme.slug}`} />
                           <ThemeCardMini slug={theme.slug} iconPack={theme.icon_pack} />
+                          {values.theme === theme.slug ? (
+                            <span className="od-preferences__theme-check">✓</span>
+                          ) : null}
                         </span>
                         <strong>{theme.name}</strong>
                         {theme.description && <small>{theme.description}</small>}

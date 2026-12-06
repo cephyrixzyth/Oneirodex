@@ -1,4 +1,4 @@
-import { installCsrfRecovery } from '@oneirodex/ui'
+import { installCsrfRecovery, installThemeFavicon } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -18,6 +18,7 @@ interface RuntimeBootstrap {
   user: { id: string; name: string; role: string; avatar_url: string }
   theme: { name: string; era: string; icon_pack: string; stylesheets: string[]; scripts: string[] }
   preferences_url: string
+  rail_logo_url?: string
 }
 
 function localUrl(value: string): string {
@@ -93,6 +94,7 @@ async function prepareRuntime() {
   const root = document.getElementById('admin-app-root')!
   root.dataset.username = data.user.name
   root.dataset.avatar = data.user.avatar_url || ''
+  if (data.rail_logo_url) root.dataset.railLogoUrl = data.rail_logo_url
   document.documentElement.dataset.theme = data.theme.name
   document.documentElement.dataset.era = data.theme.era
   document.documentElement.dataset.iconPack = data.theme.icon_pack
@@ -164,6 +166,7 @@ function StaticPilot() {
 }
 
 installCsrfRecovery()
+installThemeFavicon()
 
 createRoot(document.getElementById('admin-app-root')!).render(
   <AuthSessionBoundary>
