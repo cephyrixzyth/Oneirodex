@@ -23,7 +23,12 @@ from .form_compat import first_form_value
 
 def legacy_chrome_fields(user) -> dict:
     """Build the same chrome projection from an explicitly resolved user."""
-    return _native_legacy_chrome_fields(user)
+    from oneirodex.utils.global_settings import global_settings_row
+    from oneirodex.utils.server_settings import rail_logo_url
+
+    fields = _native_legacy_chrome_fields(user)
+    fields['rail_logo_url'] = rail_logo_url(getattr(global_settings_row(), 'settings', None))
+    return fields
 
 
 def _native_legacy_chrome_fields(user) -> dict:
@@ -337,7 +342,7 @@ def create_admin_pilot(
                     field_name=config.get('WTF_CSRF_FIELD_NAME', 'csrf_token'),
                 )
                 if chrome_fields is None:
-                    fields = _native_legacy_chrome_fields(user)
+                    fields = legacy_chrome_fields(user)
                 else:
                     try:
                         accepts_user = 'user' in inspect.signature(chrome_fields).parameters
@@ -358,6 +363,7 @@ def create_admin_pilot(
                     },
                     'theme': fields.get('theme'),
                     'preferences_url': fields.get('preferences_url'),
+                    'rail_logo_url': fields.get('rail_logo_url', '/discover'),
                     'runtime': 'fastapi-session-compat-pilot',
                 })
 

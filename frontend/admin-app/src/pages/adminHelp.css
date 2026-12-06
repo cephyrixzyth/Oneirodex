@@ -1,0 +1,76 @@
+.od-admin-help {
+  max-width: 68rem;
+}
+
+.od-admin-help > header h2 {
+  margin-bottom: 0.35rem;
+}
+
+.od-admin-help__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  margin-block: 0.65rem 1rem;
+}
+
+.od-admin-help__topics a,
+.od-admin-help__body a {
+  color: var(--od-link, var(--od-accent));
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.od-admin-help__sections {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.od-admin-help__sections details {
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface);
+  scroll-margin-top: calc(var(--od-topbar-h, 3.25rem) + 1rem);
+}
+
+.od-admin-help__sections summary {
+  padding: 0.7rem 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.od-admin-help__sections summary::marker {
+  color: var(--od-accent);
+}
+
+.od-admin-help__sections small {
+  display: block;
+  margin-inline-start: 1.1rem;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  font-weight: 400;
+}
+
+.od-admin-help__body {
+  border-top: 1px solid var(--od-border);
+  padding: 0.9rem 1rem;
+  line-height: 1.55;
+}
+
+.od-admin-help__body > :is(p, ul, ol) {
+  max-width: 76ch;
+  margin-block: 0 0.7rem;
+}
+
+.od-admin-help__body li + li {
+  margin-top: 0.25rem;
+}
+
+.od-admin-help__body h3 {
+  font-size: var(--od-font-base);
+  margin-block: 0.85rem 0.25rem;
+}
+
+.od-admin-help__body > :last-child {
+  margin-bottom: 0;
+}

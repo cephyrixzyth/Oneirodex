@@ -101,11 +101,36 @@ describe('DashboardBoard controls', () => {
     board()
     const item = document.querySelector('[data-widget="m-games"]') as HTMLElement
     const before = item.style.gridColumn
-    fireEvent.keyDown(item, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Move Games/ }), {
+      key: 'ArrowRight',
+      shiftKey: true,
+    })
     expect(item.style.gridColumn).not.toBe(before)
   })
 
-  test('auto-fit observes intrinsic content as well as the fixed grid host', () => {
+  test('cancel discards a pointer move and a completed drag uses the preview position', () => {
+    const { container } = board()
+    const grip = screen.getByRole('button', { name: /^Move Games/ })
+    const item = container.querySelector<HTMLElement>('[data-widget="m-games"]')!
+    const oldRow = item.style.gridRow
+    const pointer = (type: string, clientY: number) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, clientY }), { pointerId: 1 })
+    fireEvent(grip, pointer('pointerdown', 0))
+    fireEvent(window, pointer('pointermove', 112))
+    const preview = container.querySelector<HTMLElement>('.od-dash__drop-preview')
+    expect(preview?.style.gridRow).toBeTruthy()
+    expect(preview?.style.gridRow).not.toBe(oldRow)
+    expect(item.style.gridRow).toBe(oldRow)
+    fireEvent(window, pointer('pointercancel', 112))
+    expect(item.style.gridRow).toBe(oldRow)
+    expect(preview).not.toBeInTheDocument()
+    fireEvent(grip, pointer('pointerdown', 0))
+    fireEvent(window, pointer('pointermove', 112))
+    fireEvent(window, pointer('pointerup', 112))
+    expect(item.style.gridRow).toBe(preview?.style.gridRow)
+  })
+
+  test('auto-fit observes the grid host and intrinsic content of a late-arriving widget', () => {
     const observed: Element[] = []
     class TestResizeObserver implements ResizeObserver {
       constructor(_callback: ResizeObserverCallback) {}
@@ -118,7 +143,23 @@ describe('DashboardBoard controls', () => {
     vi.stubGlobal('ResizeObserver', TestResizeObserver)
 
     try {
-      board()
+      const withoutStatus = defaultDashboardLayout().filter((item) => item.id === 'm-games')
+      const withStatus = defaultDashboardLayout().filter((item) => item.id in widgets)
+      const { rerender } = render(
+        <DashboardBoard
+          widgets={{ 'm-games': widgets['m-games'] }}
+          storageKey="delayed-board"
+          defaultLayout={() => withoutStatus}
+        />,
+      )
+      expect(document.querySelector('[data-widget="status"]')).toBeNull()
+      rerender(
+        <DashboardBoard
+          widgets={widgets}
+          storageKey="delayed-board"
+          defaultLayout={() => withStatus}
+        />,
+      )
       const host = document.querySelector('[data-widget="status"] > .od-dash__body')
       expect(host).not.toBeNull()
       expect(observed).toContain(host)

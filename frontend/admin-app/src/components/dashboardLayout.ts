@@ -252,8 +252,17 @@ export function commitMove(
   const current = layout.find((item) => item.id === id)
   if (!current || fixedIds.includes(id)) return layout
   const moved = clampWidget({ ...current, x, y }, minsFn)
-  const hit = layout.find((item) => item.id !== id && overlaps(moved, item))
-  if (hit && hit.w === moved.w && hit.h === moved.h && !fixedIds.includes(hit.id)) {
+  if (moved.x === current.x && moved.y === current.y) return layout
+  const hits = layout.filter((item) => overlaps(moved, item))
+  const [hit] = hits
+  if (
+    hits.length === 1 &&
+    hit.x === moved.x &&
+    hit.y === moved.y &&
+    hit.w === moved.w &&
+    hit.h === moved.h &&
+    !fixedIds.includes(hit.id)
+  ) {
     return layout.map((item) => {
       if (item.id === id) return moved
       if (item.id === hit.id) {
@@ -273,7 +282,10 @@ export function commitResize(
   minsFn: WidgetMinsFn = widgetMins,
   fixedIds: readonly string[] = [],
 ): WidgetItem[] {
-  if (fixedIds.includes(id)) return layout
+  const current = layout.find((item) => item.id === id)
+  if (!current || fixedIds.includes(id)) return layout
+  const resized = clampWidget({ ...current, w, h }, minsFn)
+  if (resized.x === current.x && resized.w === current.w && resized.h === current.h) return layout
   return resolveOverlaps(patchWidget(layout, id, { w, h }, minsFn), id, minsFn, fixedIds)
 }
 
@@ -427,12 +439,6 @@ export function saveBoardLayout(
     /* private mode / quota */
   }
 }
-
-/** Pixels of pointer travel per grid step — > cell size so resize is controllable. */
-export const DASH_RESIZE_PX_PER_COL = 1.85
-export const DASH_RESIZE_PX_PER_ROW = 1.85
-export const DASH_MOVE_PX_PER_COL = 1
-export const DASH_MOVE_PX_PER_ROW = 1
 
 /** Size presets offered in each widget's menu (columns of 12, rows of the board track). */
 export type SizePreset = 'small' | 'medium' | 'large' | 'full'
