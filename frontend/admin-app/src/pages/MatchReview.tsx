@@ -3,11 +3,14 @@ import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import type { UnmatchedRow } from './scanUnmatchedTypes'
 export function MatchReview({ row, onChange }: { row: UnmatchedRow; onChange: () => void }) {
-  const [candidate, setCandidate] = useState(row.matched_game_uuid || '')
+  const [candidate, setCandidate] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(
+    row.search_name || row.suggested_search_name || row.folder_name || '',
+  )
+  const [queryDraft, setQueryDraft] = useState(query)
   const [choices, setChoices] = useState<
     Array<{ uuid: string; name: string; year?: number; provider_id?: number }>
   >([])
@@ -58,23 +61,35 @@ export function MatchReview({ row, onChange }: { row: UnmatchedRow; onChange: ()
     }
   }
   return (
-    <details>
-      <summary>Review catalog match</summary>
+    <div>
       {row.review?.current && (
         <p>
           {row.review.current.action} · {row.review.current.label || 'No candidate'} ·{' '}
           {row.review.current.note}
         </p>
       )}
-      <label>
-        Find a title in {row.library_name || 'this library'}
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          maxLength={120}
-        />
-      </label>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setCandidate('')
+          setError('')
+          setQuery(queryDraft.trim())
+        }}
+      >
+        <label>
+          Find a title in {row.library_name || 'this library'}
+          <input
+            className="od-admin-input"
+            type="search"
+            value={queryDraft}
+            onChange={(event) => setQueryDraft(event.target.value)}
+            maxLength={120}
+          />
+        </label>
+        <Button type="submit" disabled={queryDraft.trim().length < 2 || busy}>
+          Search catalog
+        </Button>
+      </form>
       {choices.length > 0 && (
         <ul>
           {choices.map((choice) => (
@@ -97,10 +112,6 @@ export function MatchReview({ row, onChange }: { row: UnmatchedRow; onChange: ()
         </PageStatus>
       )}
       <label>
-        Candidate game UUID
-        <input value={candidate} onChange={(e) => setCandidate(e.target.value)} maxLength={36} />
-      </label>
-      <label>
         Reason
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
       </label>
@@ -119,6 +130,6 @@ export function MatchReview({ row, onChange }: { row: UnmatchedRow; onChange: ()
         </Button>
       )}
       {error && <PageStatus error={error} />}
-    </details>
+    </div>
   )
 }

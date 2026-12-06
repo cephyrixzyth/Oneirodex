@@ -43,6 +43,7 @@ TOKENS_CSS = """:root {
   --od-text: #f2f4f8;
   --od-accent: #ff5a36;
   --od-accent-contrast: #0b0d10;
+  --od-radius-md: 5px;
 }
 """
 
@@ -150,10 +151,10 @@ class TestPresetGeneration:
         assert len(set(blurs.values())) >= 4, blurs
 
         radii = {
-            slug: preset_tokens(next(p for p in PRESET_THEMES if p['slug'] == slug))['od-radius-md']
+            slug: re.search(r'--od-radius-md:\s*([^;]+);', read(str(themes_root / slug / 'css' / 'od-tokens.css'))).group(1)
             for slug in PRESET_SLUGS
         }
-        assert len(set(radii.values())) >= 4, radii
+        assert set(radii.values()) == {'5px'}, radii
 
     def test_accent_contrast_flips_with_accent_brightness(self):
         light_accent = preset_tokens({'btn_primary': '#7dd3fc', 'bg_dark_30': '', 'bg_dark_40': ''})

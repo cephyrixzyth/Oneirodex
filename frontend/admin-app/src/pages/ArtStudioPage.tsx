@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { ArtStudioSourceTools } from './artStudio/ArtStudioSourceTools'
 import { StockPicker } from '../components/StockPicker'
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { SystemMarksPanel } from '../components/SystemMarksPanel'
 import { getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -513,13 +514,12 @@ export function ArtStudioPage() {
               />
             </section>
 
-            <section
-              className="od-admin-panel od-art-studio-fallbacks"
-              aria-label="Library default covers"
+            <CollapsibleAdminCard
+              title="Library default covers"
+              className="od-art-studio-fallbacks"
             >
               <div className="od-art-studio-fallbacks__head">
                 <div>
-                  <h2 className="od-admin-panel-title">Library default covers</h2>
                   <p className="od-admin-lede">
                     Site-wide fallbacks when a title has no downloaded art. Generate a pack above,
                     then set as fallback — or open{' '}
@@ -555,7 +555,7 @@ export function ArtStudioPage() {
                   </figure>
                 ))}
               </div>
-            </section>
+            </CollapsibleAdminCard>
 
             <ArtStudioBatch
               batchApplyPlaceholders={batchApplyPlaceholders}
@@ -572,23 +572,21 @@ export function ArtStudioPage() {
         }
       </div>
 
-      <section id="stock" className="od-art-section" aria-labelledby="art-stock-title">
-        <h2 id="art-stock-title" className="od-admin-panel-title">
-          Backup &amp; stock
-        </h2>
-        <div className="od-art-stock-tab">
-          <StockPicker onApplied={onStockApplied} showLibraryUuid />
-          <ArtStudioFallbacks fallbackBust={fallbackBust} />
-        </div>
+      <section id="stock" className="od-art-section" aria-label="Backup & stock">
+        <CollapsibleAdminCard title="Backup & stock">
+          <div className="od-art-stock-tab">
+            <StockPicker onApplied={onStockApplied} showLibraryUuid />
+            <ArtStudioFallbacks fallbackBust={fallbackBust} />
+          </div>
+        </CollapsibleAdminCard>
       </section>
 
-      <section id="marks" className="od-art-section" aria-labelledby="art-marks-title">
-        <h2 id="art-marks-title" className="od-admin-panel-title">
-          System marks
-        </h2>
-        <div className="od-art-stock-tab">
-          <SystemMarksPanel />
-        </div>
+      <section id="marks" className="od-art-section" aria-label="System marks">
+        <CollapsibleAdminCard title="System marks">
+          <div className="od-art-stock-tab">
+            <SystemMarksPanel />
+          </div>
+        </CollapsibleAdminCard>
       </section>
     </Page>
   )

@@ -46,6 +46,8 @@ class VrReadData:
             and_(Game.vr_compat.is_(None), exists(profile_link(('native', 'injector')))),
         ))
         query = apply_game_access_filters(query, user)
+        if compatibility == 'apps':
+            query = query.where(Game.item_kind == 'tool')
         if compatibility == 'native_vr':
             query = query.where(or_(
                 Game.vr_compat == 'native_vr',

@@ -102,6 +102,8 @@ GitHub Actions runs the release checks before publishing multi-architecture imag
 
 ## Learn more
 
+Oneirodex is a hobby project. If you’d like to say thanks, [leave an optional tip on Ko-fi](https://ko-fi.com/cephyrixzyth).
+
 - [Project source and issue tracker](https://github.com/cephyrixzyth/Oneirodex)
 - [All Oneirodex documentation](https://github.com/cephyrixzyth/Oneirodex/tree/main/docs)
 - [User getting-started guide](https://github.com/cephyrixzyth/Oneirodex/blob/main/docs/user/getting-started.md)

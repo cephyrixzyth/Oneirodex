@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../../components/CollapsibleAdminCard'
 import type { GameHit } from './imagesModel'
 import { ArtworkPicker } from '../../components/ArtworkPicker'
 import { Button } from '@oneirodex/ui'
@@ -29,8 +30,7 @@ export function ImagesSingleTitlePanel({
   syncGameParam: (uuid: string, name: string) => void
 }) {
   return (
-    <section className="od-admin-panel od-admin-panel--stacked">
-      <h2 className="od-admin-panel-title">Single title</h2>
+    <CollapsibleAdminCard title="Single title">
       <div className="od-images-game-search">
         <label className="od-images-game-search__field">
           Find game in library
@@ -83,6 +83,6 @@ export function ImagesSingleTitlePanel({
           loadMissing()
         }}
       />
-    </section>
+    </CollapsibleAdminCard>
   )
 }

@@ -31,8 +31,8 @@ Oneirodex does not include game files, BIOS, firmware, or encryption keys. Use o
   <PostArgs/>
   <CPUset/>
   <DateInstalled/>
-  <DonateText/>
-  <DonateLink/>
+  <DonateText>Optional thank-you tips for the Oneirodex hobby project</DonateText>
+  <DonateLink>https://ko-fi.com/cephyrixzyth</DonateLink>
   <Requires/>
   <Config Name="WebUI Port" Target="5006" Default="5006" Mode="tcp" Description="Web interface." Type="Port" Display="always" Required="true" Mask="false">5006</Config>
   <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/oneirodex" Mode="rw" Description="Database, generated secrets, logs, themes, covers and uploads. Keep this on the cache / an SSD and include it in your appdata backup." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/oneirodex</Config>
