@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.7] — 2026-12-06
+
+### Changed
+
+- Edit an unmatched search, review match evidence, and search catalog candidates without leaving the Unmatched page.
+- Place standalone updates using a same-library title match or a confirmed destination folder.
+- Browse game folders in Oneirodex and find native VR utilities under VR Apps.
+- Collapse artwork, dashboard, and Attract cards. Dashboard widgets also support reordering in the stacked layout.
+- Add an optional Ko-fi link to Admin Help and the distribution listings.
+
+### Fixed
+
+- Make the catalog hover caption span the full tile and align corner radii across built-in themes.
+
 ## [1.6.6] — 2026-12-05
 
 ### Changed

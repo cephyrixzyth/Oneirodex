@@ -3,7 +3,7 @@
 }
 
 .od-attract .od-attract__form {
-  max-inline-size: 52rem;
+  inline-size: 100%;
   padding: 0.85rem;
 }
 
@@ -30,7 +30,12 @@
   gap: 0.45rem;
   min-inline-size: 0;
   margin: 0;
-  padding: 0.55rem 0.7rem 0.7rem;
+  padding: 0 0.7rem 0.7rem;
+  border: 0;
+}
+
+.od-attract__form details {
+  min-inline-size: 0;
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md);
 }
@@ -40,11 +45,9 @@
   align-items: end;
 }
 
-.od-attract__form legend {
-  float: none;
-  width: auto;
-  margin: 0;
-  padding-inline: 0.3rem;
+.od-attract__form summary {
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
   color: var(--od-text);
   font-size: var(--od-font-md);
   font-weight: 650;

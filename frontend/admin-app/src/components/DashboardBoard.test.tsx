@@ -28,6 +28,44 @@ function board() {
 describe('DashboardBoard controls', () => {
   beforeEach(() => window.localStorage.clear())
 
+  test('remembers a collapsed widget without changing its saved dimensions', () => {
+    const first = board()
+    const layout = localStorage.getItem('test-board-v1')
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Games' }))
+    expect(screen.getByText('games tile').closest('[hidden]')).not.toBeNull()
+    expect(localStorage.getItem('test-board-v1')).toBe(layout)
+    first.unmount()
+    board()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Games' }))
+    expect(screen.getByText('games tile').closest('[hidden]')).toBeNull()
+  })
+
+  test('touch layout reorders the stack without changing desktop positions', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    )
+    try {
+      const { container } = board()
+      const order = () =>
+        [...container.querySelectorAll<HTMLElement>('[data-widget]')].map(
+          (item) => item.dataset.widget,
+        )
+      expect(order()).toEqual(['status', 'm-games'])
+      fireEvent.click(screen.getByRole('button', { name: 'Reorder widgets' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Move Games up' }))
+      expect(order()).toEqual(['m-games', 'status'])
+      expect(JSON.parse(localStorage.getItem('test-board-v1:stack') || '[]')).toEqual(order())
+      expect(JSON.parse(localStorage.getItem('test-board-v1') || '[]')[0].id).toBe('status')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('optional widgets start hidden and Add widget brings them in', () => {
     board()
     expect(screen.queryByText('cpu tile')).not.toBeInTheDocument()

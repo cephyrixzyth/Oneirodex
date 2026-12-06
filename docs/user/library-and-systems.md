@@ -10,6 +10,13 @@ Changing the page or page size moves the catalog to the top. After opening a
 game from the catalog, use Browser Back or the **Catalog** breadcrumb to return
 to the same page and scroll position.
 
+**Open folder** on a game page opens the in-app file browser. It lists the
+game's files and subfolders when its storage is available. **Copy path** copies
+the registered path for use outside Oneirodex.
+
+Under **More → VR**, **VR Apps** shows utilities with VR compatibility recorded
+in the catalog.
+
 Route: `/library`
 
 The [library room game benchmark](library-room-games.md) documents the unreleased Aurora Observatory and Moonfall Pinball work, including controls, private saves, actual qualified browser captures and pending hardware/human review.

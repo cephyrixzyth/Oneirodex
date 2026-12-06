@@ -3160,6 +3160,19 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   font-size: var(--od-font-md);
 }
 
+.od-admin-card-fold__summary {
+  cursor: pointer;
+}
+
+.od-admin-card-fold__summary > .od-admin-panel-title {
+  display: inline;
+  margin: 0;
+}
+
+.od-admin-card-fold__body {
+  margin-block-start: 0.75rem;
+}
+
 .od-fold__toggle {
   display: flex;
   align-items: center;

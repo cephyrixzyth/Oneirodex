@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../../components/CollapsibleAdminCard'
 import {
   BEST_AVAILABLE_POLICY,
   IMAGE_KIND_OPTIONS,
@@ -91,10 +92,9 @@ export function ImagesQueuePanel({
   )
 
   return (
-    <section className="od-admin-panel od-admin-panel--stacked">
+    <CollapsibleAdminCard title="Image queue">
       <header className="od-image-queue-head">
         <div>
-          <h2 className="od-admin-panel-title">Image queue</h2>
           <p className="od-admin-lede">
             Review downloads and run artwork actions for the selected scope.
           </p>
@@ -389,6 +389,6 @@ export function ImagesQueuePanel({
           dense
         />
       )}
-    </section>
+    </CollapsibleAdminCard>
   )
 }

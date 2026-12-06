@@ -45,7 +45,7 @@ _DENY_AUTO_GAME_RE = re.compile(
     r'(?i)\b(?:'
     r'converter|ripper|patcher|unpacker|extractor|checksum|'
     r'metrics|benchmark|profiler|debugger|hex\s*editor|'
-    r'save\s*editor|mod\s*manager|texture\s*tool'
+    r'save\s*editor|mod\s*manager|texture\s*tool|masterpiece\s*vr'
     r')\b'
 )
 

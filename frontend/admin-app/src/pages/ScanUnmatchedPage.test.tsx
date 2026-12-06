@@ -115,9 +115,12 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(screen.getByRole('menuitem', { name: 'Export JSON' })).toHaveAttribute('href')
   fireEvent.keyDown(document, { key: 'Escape' })
   fireEvent.click(within(screen.getByRole('row', { name: /page-0/ })).getByText('Actions'))
-  expect(screen.getByRole('menuitem', { name: 'Fix search' })).toHaveAttribute(
-    'href',
-    '/add_game_manual?full_disk_path=%2Fstorage%2Freview%2Fpage-0&library_uuid=library-1&name=page-0&from_unmatched=true',
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Fix search' }))
+  expect(screen.getByRole('dialog', { name: 'Fix search' })).toBeInTheDocument()
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Fix search' })).getByRole('button', {
+      name: 'Cancel',
+    }),
   )
   expect(getJson).toHaveBeenCalledWith(
     expect.stringContaining('paginate=1&limit=150&offset=0'),
@@ -147,6 +150,7 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(within(firstRow).getByTitle('/storage/review/page-0')).toHaveTextContent('page-0')
 
   const actions = within(firstRow).getByText('Actions')
+  fireEvent.click(actions)
   expect(screen.getByRole('menu')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Ignore' }))
   expect(await screen.findByText('Folder ignored.')).toBeInTheDocument()
@@ -400,9 +404,12 @@ test('saves the legacy soft search name without renaming the folder path', async
   expect(await screen.findByText(/folder on disk was not renamed/i)).toBeInTheDocument()
   expect(screen.getByText('Original Name')).toBeInTheDocument()
   fireEvent.click(within(screen.getByRole('row', { name: /Original Name/ })).getByText('Actions'))
-  expect(screen.getByRole('menuitem', { name: 'Fix search' })).toHaveAttribute(
-    'href',
-    '/add_game_manual?full_disk_path=%2Fstorage%2Freview%2FOriginal+Name&library_uuid=&name=Old+Search+Name&from_unmatched=true',
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Fix search' }))
+  expect(screen.getByRole('dialog', { name: 'Fix search' })).toBeInTheDocument()
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Fix search' })).getByRole('button', {
+      name: 'Cancel',
+    }),
   )
 })
 

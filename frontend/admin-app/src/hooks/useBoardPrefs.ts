@@ -10,6 +10,10 @@ import { loadIdSet, saveIdSet } from '../components/dashboardLayout'
 export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[] = []) {
   const pinnedKey = `${layoutKey}:pinned`
   const hiddenKey = `${layoutKey}:hidden`
+  const stackKey = `${layoutKey}:stack`
+  const collapsedKey = `${layoutKey}:collapsed`
+  const [collapsed, setCollapsed] = useState<string[]>(() => loadIdSet(collapsedKey) ?? [])
+  const [stack, setStack] = useState<string[]>(() => loadIdSet(stackKey) ?? [])
   const [pinned, setPinned] = useState<string[]>(() => loadIdSet(pinnedKey) ?? [])
   const [hidden, setHidden] = useState<string[]>(() => loadIdSet(hiddenKey) ?? [...defaultHidden])
 
@@ -45,15 +49,45 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
   )
 
   const reset = useCallback(() => {
+    setCollapsed([])
     setPinned([])
+    setStack([])
     setHidden([...defaultHidden])
     try {
       window.localStorage?.removeItem(pinnedKey)
       window.localStorage?.removeItem(hiddenKey)
+      window.localStorage?.removeItem(stackKey)
+      window.localStorage?.removeItem(collapsedKey)
     } catch {
       /* private mode */
     }
-  }, [defaultHidden, pinnedKey, hiddenKey])
+  }, [defaultHidden, pinnedKey, hiddenKey, stackKey, collapsedKey])
 
-  return { pinned, hidden, togglePin, hide, show, reset }
+  const orderStack = (ids: string[]) => {
+    setStack(ids)
+    saveIdSet(stackKey, ids)
+  }
+
+  const toggleCollapse = (id: string) => {
+    setCollapsed((previous) => {
+      const next = previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id]
+      saveIdSet(collapsedKey, next)
+      return next
+    })
+  }
+
+  return {
+    pinned,
+    hidden,
+    togglePin,
+    hide,
+    show,
+    reset,
+    stack,
+    orderStack,
+    collapsed,
+    toggleCollapse,
+  }
 }

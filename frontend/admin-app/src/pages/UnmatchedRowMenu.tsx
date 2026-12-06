@@ -1,23 +1,13 @@
-import { ActionMenu, type ActionMenuItem, type ActionMenuSection } from '@oneirodex/ui'
+import { useState } from 'react'
+import {
+  ActionMenu,
+  Button,
+  Modal,
+  type ActionMenuItem,
+  type ActionMenuSection,
+} from '@oneirodex/ui'
 import { MatchReview } from './MatchReview'
 import type { BadMatchReason, UnmatchedRow } from './scanUnmatchedTypes'
-
-function fixSearchHref(row: UnmatchedRow) {
-  return `/add_game_manual?${new URLSearchParams({
-    full_disk_path: String(row.folder_path || ''),
-    library_uuid: String(row.library_uuid || ''),
-    name: String(
-      row.search_name ||
-        row.suggested_search_name ||
-        row.folder_name ||
-        String(row.folder_path || '')
-          .split(/[\\/]/)
-          .pop() ||
-        '',
-    ),
-    from_unmatched: 'true',
-  })}`
-}
 
 /**
  * One unmatched folder's Actions menu, in the shared ActionMenu. It used to be
@@ -30,6 +20,7 @@ export function UnmatchedRowMenu({
   busy,
   badMatchReasons,
   onReview,
+  onFixSearch,
   onOpenPath,
   onMarkKind,
   onPlaceUpdate,
@@ -45,6 +36,7 @@ export function UnmatchedRowMenu({
   busy: boolean
   badMatchReasons: BadMatchReason[]
   onReview: () => void
+  onFixSearch: () => void
   onOpenPath: () => void
   onMarkKind: (value: string, label: string) => void
   onPlaceUpdate: () => void
@@ -56,6 +48,7 @@ export function UnmatchedRowMenu({
   onClear: () => void
   onDeleteFromDisk: () => void
 }) {
+  const [reviewOpen, setReviewOpen] = useState(false)
   const triage =
     row.status === 'Unmatched' || row.status === 'Pending' || row.status === 'Duplicate'
   const resolve: ActionMenuItem[] = []
@@ -140,41 +133,30 @@ export function UnmatchedRowMenu({
   const sections: ActionMenuSection[] = [
     [
       { key: 'path', label: 'Open path', icon: 'folder', onSelect: onOpenPath },
-      { key: 'fix', label: 'Fix search', icon: 'edit', href: fixSearchHref(row) },
+      { key: 'fix', label: 'Fix search', icon: 'edit', onSelect: onFixSearch },
     ],
     resolve,
     [
       {
         key: 'review',
         label: 'Review catalog match',
-        render: () => (
-          <div className="od-scan-unmatched__menu-form">
-            <MatchReview row={row} onChange={onReview} />
-          </div>
-        ),
+        icon: 'search',
+        onSelect: () => setReviewOpen(true),
       },
       badMatchReasons.length
         ? {
             key: 'badmatch',
             label: 'Bad match',
-            render: () => (
-              <label className="od-scan-unmatched__badmatch od-scan-unmatched__menu-form">
-                Bad match
-                <select
-                  aria-label={`Flag bad match for ${row.folder_path || row.id}`}
-                  disabled={busy}
-                  value={row.bad_match_reason || ''}
-                  onChange={(event) => onBadMatch(event.target.value)}
-                >
-                  <option value="">Not flagged</option>
-                  {badMatchReasons.map((reason) => (
-                    <option key={reason.id} value={reason.id}>
-                      {reason.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ),
+            icon: 'tag',
+            disabled: busy,
+            submenu: [
+              { key: 'unflag', label: 'Not flagged', onSelect: () => onBadMatch('') },
+              ...badMatchReasons.map((reason) => ({
+                key: reason.id,
+                label: reason.label,
+                onSelect: () => onBadMatch(reason.id),
+              })),
+            ],
           }
         : null,
     ],
@@ -199,13 +181,55 @@ export function UnmatchedRowMenu({
   ]
 
   return (
-    <ActionMenu
-      label={`Actions for ${row.folder_path || row.id}`}
-      triggerClassName="od-btn od-scan-unmatched__row-menu-summary"
-      className="od-scan-unmatched__row-menu-panel"
-      sections={sections}
-    >
-      Actions
-    </ActionMenu>
+    <>
+      <ActionMenu
+        label={`Actions for ${row.folder_path || row.id}`}
+        triggerClassName="od-btn od-scan-unmatched__row-menu-summary"
+        className="od-scan-unmatched__row-menu-panel"
+        sections={sections}
+      >
+        Actions
+      </ActionMenu>
+      {reviewOpen && (
+        <Modal open label="Review catalog match" onClose={() => setReviewOpen(false)}>
+          <section className="od-admin-panel">
+            <h2>Review catalog match</h2>
+            <p>{row.folder_name || row.folder_path}</p>
+            <p>{row.why_unmatched || row.match_reason || row.status}</p>
+            {row.match_score != null && <p>Match score · {row.match_score}</p>}
+            {row.suggested_candidate_name && (
+              <p>Suggested title · {row.suggested_candidate_name}</p>
+            )}
+            {row.matched_game?.name && <p>Current match · {row.matched_game.name}</p>}
+            {row.matched_game?.path && (
+              <p>
+                <code>{row.matched_game.path}</code>
+              </p>
+            )}
+            {Boolean(row.transforms?.length) && (
+              <details>
+                <summary>Search name changes</summary>
+                <ul>
+                  {row.transforms?.map((step, index) => (
+                    <li key={index}>
+                      {step.before} → {step.after}
+                      {step.reason ? ` (${step.reason})` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <MatchReview
+              row={row}
+              onChange={() => {
+                setReviewOpen(false)
+                onReview()
+              }}
+            />
+            <Button onClick={() => setReviewOpen(false)}>Close</Button>
+          </section>
+        </Modal>
+      )}
+    </>
   )
 }

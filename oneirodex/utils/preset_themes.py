@@ -129,7 +129,7 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # and the legacy freshness / metadata badges take their fills from the theme
 # tokens instead of fixed blues and greys, and base.css drops its last fixed
 # navy body wash and dropdown fill. Reset Themes so volumes pick them up.
-GENERATOR_VERSION = 49
+GENERATOR_VERSION = 50
 
 # Hand-drawn per-theme art, written by scripts/generate_theme_art.py. A preset
 # takes its own folder's files over the recoloured defaults.

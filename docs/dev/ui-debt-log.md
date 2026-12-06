@@ -13,6 +13,8 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 
 ## Open / recurring debts (human 2026-08-01 + prior)
 
+| UID-236 | Unmatched review and admin layout | Editing search left the page and stacked boards had no reorder controls. | Added in-page edit and review dialogs, a server folder browser, a separate stacked widget order, and collapse controls for dashboard widgets, Attract settings, and artwork management cards. Other admin cards still need coverage. | Admin | in_progress |
+
 | UID-235 | Attract settings density | Full-width fields made the page scroll. | Grouped playback controls beside trailer filters and paired related fields. The complete form fit at 1280×720, 1024×600, and 390×844 in Chromium. | Admin / Experience | done |
 
 | UID-234 | Theme selection highlight | Theme cards appeared highlighted together during preview. | The selected card alone shows the accent border and checkmark. Chromium verified pointer selection, keyboard selection, and Cancel in member and admin Preferences. | Preferences | done |

@@ -48,6 +48,7 @@ const VR_VIEWS = [
   { id: 'collection', label: 'Full library' },
   { id: 'favorites', label: 'Favorites' },
   { id: 'native_vr', label: 'Native VR' },
+  { id: 'apps', label: 'VR Apps' },
   { id: 'injector_profile', label: 'Community profile' },
 ]
 

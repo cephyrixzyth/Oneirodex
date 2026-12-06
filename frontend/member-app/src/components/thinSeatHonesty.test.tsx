@@ -4,7 +4,7 @@
  * the other surfaces that used to leak "Apply with companion" / open-path /
  * per-update download when the member's companion happened to be online.
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { DetailsVersionsSection } from '../pages/gameDetails/DetailsVersionsSection'
@@ -146,9 +146,11 @@ test('Open path: a thin seat copies the path and never queues open_path', async 
       label="Demo"
     />,
   )
-  await user.click(screen.getByRole('button', { name: /open in file explorer/i }))
+  await user.click(screen.getByRole('button', { name: 'Copy path' }))
   expect(queueClientCommand).not.toHaveBeenCalled()
-  expect(await screen.findByText(/this seat only browses/)).toBeInTheDocument()
+  expect(await within(screen.getByRole('dialog')).findByRole('status')).toHaveTextContent(
+    'Path copied to clipboard',
+  )
 })
 
 test('Ways to play: the companion card says the launch is elsewhere on a thin seat', () => {

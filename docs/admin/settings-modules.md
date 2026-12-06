@@ -170,6 +170,10 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 
 ## Art studio (cover placeholders)
 
+Use the card headings to fold Library default covers, Backup & stock, and
+System marks in Art Studio, or Single title, Image queue, and Missing covers in
+the Images tools. Reopening a card restores its current selections.
+
 - **Admin → Settings → Art studio** or `/admin/art_studio` (React; admin/ops only). Tabs: **Studio** · **Backup & stock** (`#stock`) · **System marks** (`#marks`) · **Pick & queue** (`#images`).
 - Local Pillow renderer — aurora tokens (`--od-*`), no paid cloud AI. Preview/generate use **artistic** compositions by default (`artistic: true` on `POST /admin/api/art-studio/preview`; optional `artistic: false` for legacy flat A/B). Idle **title scale is 1.3×** (floor 0.85×); the slider always posts `title_scale`.
 - **Title-first studio:** large live preview stage; typing a title debounces preview. System / platform selector + preview size toggles (200×300 · 400×600 · 960×540 wide). Soft-fails preview lag with toast.
@@ -348,6 +352,9 @@ The React admin page now serves Dashboard (including `/admin`), Ops, Art Studio,
 
 ### Attract mode
 
+General settings, Autoplay, and Trailer filters fold independently. Save stays
+visible, and an invalid field's group opens so you can correct it.
+
 Attract mode shows playback settings alongside trailer filters on wider screens and stacks them on narrow screens. Genres and themes sit side by side, as do the release-year fields. The current status and **Save settings** sit below both groups.
 
 All controls are available while Attract mode is disabled. Save validates numeric bounds and year ordering. If loading fails, use **Retry loading settings**. A failed save keeps the draft. Members can still set their own trailer filters and autoplay preferences.
@@ -373,3 +380,11 @@ Admin React pages retain a compact visible heading. Settings and Integration sec
 `/admin/new_server_settings` uses a shared React form with all 28 server, scanning, local metadata and interface controls. Save submits only edited fields through `GET`/`PUT /api/admin/server-settings`, preserving unrelated settings. The API returns only this form's public values and scrubs historical URL credentials.
 
 Updates and extras folders may use relative nested paths; absolute paths and parent traversal are rejected. The metadata filename remains a single `.json` filename. Configured scan/image limits remain subject to runtime worker caps. Saving preferences does not start scans, contact metadata providers, write metadata files or delete game files. Failed saves preserve the draft; failed loads offer Retry. The form POST compatibility handler is kept.
+
+### Onei scene direction
+
+Give Onei a recurring place and a job. In the first chapter, Onei maintains a lantern route through the night city. A missing lamp changes the route, and a restored lamp remains lit in later scenes. Build a small set of legible locations first. Keep the character silhouettes, props, and city geography consistent across scenes.
+
+The target is about 3,000 authored scene records. A planning budget of 12 neighborhoods, 10 story chapters, and 25 beats per neighborhood and chapter reaches that scale. Each beat needs a visible action or a change in the world. Lighting and weather variations are separate from that count. Use the same illustrated environments for matching cover backdrops where they fit.
+
+References include the [original Johnny Castaway feature](https://www.sierragamers.com/wp-content/uploads/2019/12/015_InterAction_Volume_5_Number_3_Fall_1992.pdf#page=17) for recurring routines and rare milestones, [Neko Atsume](https://www.nekoatsume.com/en/support.html) for visits paced by a clock, and the [Electric Sheep artist statement](https://history.siggraph.org/wp-content/uploads/2022/05/2004-Art-and-Animation-Catalog-reduced.pdf#page=97) for variation across a long-running display.
