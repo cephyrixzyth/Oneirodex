@@ -3,7 +3,12 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ShellConfigProvider, ViewerProvider, viewerFromConfig } from '@oneirodex/ui'
 import { App } from './App'
-import { AppErrorBoundary, AuthSessionBoundary, installCsrfRecovery } from '@oneirodex/ui'
+import {
+  AppErrorBoundary,
+  AuthSessionBoundary,
+  installCsrfRecovery,
+  installThemeFavicon,
+} from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import { VerifiedMemberBootstrap } from './VerifiedMemberBootstrap'
 import { installUnauthorizedRedirect } from './api/http'
@@ -59,6 +64,7 @@ export interface MemberShellConfig {
   role: string
   userId: number | null
   showTrailers: boolean
+  railLogoUrl?: string
   showHelp: boolean
   enableVr: boolean
   enableActivity: boolean
@@ -134,6 +140,7 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
     role: rootElement.dataset.role || 'user',
     userId: rootElement.dataset.userId ? Number(rootElement.dataset.userId) : null,
     showTrailers: rootElement.dataset.showTrailers === 'true',
+    railLogoUrl: rootElement.dataset.railLogoUrl,
     showHelp: rootElement.dataset.showHelp === 'true',
     enableVr: rootElement.dataset.enableVr === 'true',
     // Absent attribute means an older shell render — default on rather than
@@ -169,6 +176,7 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
 // no-op outside the browser and idempotent.
 installUnauthorizedRedirect()
 installCsrfRecovery()
+installThemeFavicon()
 
 const memberAppRoot = document.getElementById('member-app-root')
 if (memberAppRoot) {

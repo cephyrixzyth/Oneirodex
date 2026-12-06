@@ -25,10 +25,18 @@ is part of Plugins & exports.
 
 The **System** rail section holds Ops glance, Statistics, Downloads admin, Danger
 zone. **Admin help** is available in the Dashboard section of the rail and opens the
-operator guide at `/admin/help`. Member help is available at `/help`.
+operator guide at `/admin/help`. The guide includes a quick start, library and scan
+instructions, access management, SMTP setup, and maintenance. Use the topic links
+to open and jump to a section. Member help is available at `/help`.
 Statistics is read-only and summarizes library totals,
 download activity, invitations, and favourites. Downloads admin lists queued zip
 requests; deleting a request requires confirmation and removes the request record.
+
+The Oneirodex logo at the top of both rails opens Discover by default. The mascot
+opens its eyes when focused and opens its mouth when hovered or pressed. To change
+the link, open **Look**, find **Interface**, enter a local path or an HTTP(S) URL in
+**Rail logo destination**, then save. Use **Reset to Discovery** and save to restore
+the default. Members see the new link the next time they load the app.
 
 ## Top bar
 

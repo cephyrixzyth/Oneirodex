@@ -39,14 +39,15 @@ const state = {
   },
   text_limits: {
     siteUrl: 255,
+    railLogoUrl: 2048,
     updateFolderName: 100,
     extrasFolderName: 100,
     localMetadataFilename: 50,
   },
 }
 
-test('all 28 legacy controls retained with named labels and backend bounds', async () => {
-  expect(fields).toHaveLength(28)
+test('server controls have named labels and backend bounds', async () => {
+  expect(fields).toHaveLength(29)
   vi.mocked(getJson).mockResolvedValue(state)
   render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   await screen.findByLabelText('Updates folder name')
@@ -56,6 +57,24 @@ test('all 28 legacy controls retained with named labels and backend bounds', asy
   expect(screen.getByLabelText('Image download batch size')).toHaveAttribute('max', '1000')
   expect(putJson).not.toHaveBeenCalled()
   expect(screen.getAllByRole('button', { name: 'Save settings' })[0]).toBeDisabled()
+})
+
+test('resetting the rail logo stages the Discovery URL and saves only that field', async () => {
+  const custom = { ...state, settings: { ...settings, railLogoUrl: '/library' } }
+  vi.mocked(getJson).mockResolvedValue(custom)
+  vi.mocked(putJson).mockResolvedValue({
+    ...state,
+    settings: { ...settings, railLogoUrl: '/discover' },
+  })
+  render(<ServerSettingsPanel groups={['interface']} />)
+  const destination = await screen.findByLabelText('Rail logo destination')
+  expect(destination).toHaveValue('/library')
+  fireEvent.click(screen.getByRole('button', { name: 'Reset to Discovery' }))
+  expect(destination).toHaveValue('/discover')
+  expect(putJson).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+  await screen.findByText('Interface saved.')
+  expect(putJson).toHaveBeenCalledWith('/api/admin/server-settings', { railLogoUrl: '/discover' })
 })
 
 test('save sends only changed fields and accepts new public state', async () => {
