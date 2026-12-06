@@ -1,5 +1,7 @@
+import { PlaceUpdateDialog } from './PlaceUpdateDialog'
 import { UnmatchedRowMenu } from './UnmatchedRowMenu'
-import { Button } from '@oneirodex/ui'
+import { useState } from 'react'
+import { Button, Modal } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import {
   detectLeafType,
@@ -62,6 +64,9 @@ export function ScanUnmatchedTable({
   toggleSort,
   onResolveDuplicate,
 }: Props) {
+  const [updateRow, setUpdateRow] = useState<UnmatchedRow | null>(null)
+  const [fixRow, setFixRow] = useState<UnmatchedRow | null>(null)
+  const [draft, setDraft] = useState('')
   return (
     <div
       className="od-scan-unmatched__table-wrap"
@@ -271,10 +276,20 @@ export function ScanUnmatchedTable({
                   row={row}
                   busy={busyId === row.id}
                   badMatchReasons={badMatchReasons}
+                  onFixSearch={() => {
+                    setDraft(
+                      searchNames[String(row.id)] ??
+                        row.search_name ??
+                        row.suggested_search_name ??
+                        row.folder_name ??
+                        '',
+                    )
+                    setFixRow(row)
+                  }}
                   onReview={() => setReloadKey((n) => n + 1)}
                   onOpenPath={() => setPathModal(String(row.folder_path || ''))}
                   onMarkKind={(value, label) => void markKind(row, value, label)}
-                  onPlaceUpdate={() => void placeUpdate(row)}
+                  onPlaceUpdate={() => setUpdateRow(row)}
                   onRetry={() => void retryMatch(row)}
                   onBadMatch={(reason) => void saveBadMatch(row, reason)}
                   onToggleIgnore={() => void toggleIgnore(row, null)}
@@ -303,6 +318,46 @@ export function ScanUnmatchedTable({
           ) : null}
         </tbody>
       </table>
+      {updateRow && (
+        <PlaceUpdateDialog
+          row={updateRow}
+          busy={busyId !== null}
+          onClose={() => setUpdateRow(null)}
+          onPlace={(name, uuid) => placeUpdate(updateRow, name, uuid)}
+        />
+      )}
+      {fixRow && (
+        <Modal open label="Fix search" onClose={() => setFixRow(null)}>
+          <section className="od-admin-panel">
+            <h2>Fix search</h2>
+            <p>{fixRow.folder_name || fixRow.folder_path}</p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault()
+                void saveSearchName(fixRow, draft).then((saved) => {
+                  if (!saved) return
+                  setSearchNames((current) => ({ ...current, [String(fixRow.id)]: draft.trim() }))
+                  setFixRow(null)
+                })
+              }}
+            >
+              <label>
+                Search name
+                <input
+                  className="od-admin-input"
+                  value={draft}
+                  required
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+              </label>
+              <Button type="submit" disabled={busyId !== null || !draft.trim()}>
+                Save search name
+              </Button>
+              <Button onClick={() => setFixRow(null)}>Cancel</Button>
+            </form>
+          </section>
+        </Modal>
+      )}
     </div>
   )
 }

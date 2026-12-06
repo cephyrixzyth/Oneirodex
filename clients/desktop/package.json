@@ -1,7 +1,7 @@
 {
   "name": "oneirodex-desktop",
   "private": true,
-  "version": "1.6.6",
+  "version": "1.6.7",
   "description": "Oneirodex desktop companion (Tauri 2)",
   "type": "module",
   "engines": {

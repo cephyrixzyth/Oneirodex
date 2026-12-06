@@ -54,6 +54,8 @@ def test_deny_auto_game_for_converter_metrics():
     assert is_denied_auto_game_match('Foo Converter')
     assert not is_denied_auto_game_match('3DSen VR')
     assert suggest_item_kind('Save Editor Pro') == 'tool'
+    assert suggest_item_kind('MasterpieceVR') == 'tool'
+    assert infer_item_kind_from_steam_type('application', name='Masterpiece VR') == 'tool'
 
 
 def test_glued_vr_peel_3dsenvr():

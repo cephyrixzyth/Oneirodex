@@ -300,7 +300,7 @@ class ScanUnmatchedMutationData:
             flask_app.logger.warning('unmatched retry failed for row %s: %s', folder_id, type(exc).__name__)
             raise MutationProblem('Could not retry metadata matching', code='internal', status=500) from exc
 
-    def place_update(self, flask_app, folder_id, game_root_name):
+    def place_update(self, flask_app, folder_id, game_root_name, *, game_uuid=None):
         """Exact guarded source->Updates move; callers never supply a filesystem path."""
         from sqlalchemy import select
         from oneirodex.runtime_native.db_session import native_db as db
@@ -336,15 +336,26 @@ class ScanUnmatchedMutationData:
         parsed = parse_game_label(source.name)
         if not (looks_like_patch_package(source.name) or parsed.get('is_bare_update_package')):
             raise MutationProblem('This folder is not recognized as a standalone update package')
-        requested_name = str(game_root_name or parsed.get('cleaned_name') or '').strip()
+        existing = None
+        if game_uuid:
+            existing = db.session.scalar(
+                select(Game).filter_by(library_uuid=library.uuid, uuid=game_uuid)
+            )
+            if existing is None or not existing.full_disk_path:
+                raise MutationProblem('The selected game folder is unavailable in this library')
+        requested_name = str((existing.name if existing else game_root_name) or parsed.get('cleaned_name') or '').strip()
         if not requested_name:
             raise MutationProblem('A game folder name is required')
         safe_name = sanitize_fs_name(requested_name)
         if safe_name in {'.', '..'}:
             raise MutationProblem('Invalid game folder name')
-        existing = db.session.execute(
-            select(Game).filter_by(library_uuid=library.uuid, name=safe_name).order_by(Game.uuid)
-        ).scalars().first()
+        if existing is None:
+            matches = db.session.scalars(
+                select(Game).filter_by(library_uuid=library.uuid, name=requested_name).limit(2)
+            ).all()
+            if len(matches) > 1:
+                raise MutationProblem('More than one game has this name. Select the intended catalog entry.')
+            existing = matches[0] if matches else None
         if existing and existing.full_disk_path:
             game_root = Path(existing.full_disk_path)
             safe, _ = is_safe_path(str(game_root), allowed, logger=flask_app.logger)
@@ -921,6 +932,8 @@ async def _retry_match(_request, app, data, _auth, *, folder_id, **_):
 
 async def _place_update(_request, app, data, _auth, *, folder_id, body, **_):
     try:
+        if body.game_uuid:
+            return _ok(data.place_update(app, folder_id, body.game_root_name, game_uuid=body.game_uuid))
         return _ok(data.place_update(app, folder_id, body.game_root_name))
     except MutationProblem as exc:
         return _error(exc.status, exc.code, exc.message)

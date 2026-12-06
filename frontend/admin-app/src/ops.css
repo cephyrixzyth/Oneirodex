@@ -986,10 +986,19 @@ body.od-shell-host .od-admin-main:has(.od-dash),
 
 /* Keep saved 12-column positions for desktop, but render a readable stack on
    phone-sized screens. Resize and drag controls do not map to that stack. */
-.od-dash__board--stacked .od-dash__tools,
 .od-dash__board--stacked .od-dash__grip,
 .od-dash__board--stacked .od-dash__resize {
   display: none;
+}
+
+.od-dash__stack-actions {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem;
+}
+
+.od-dash__stack-actions .od-cbtn {
+  min-block-size: 2.75rem;
 }
 
 .od-dash__item {
@@ -1002,6 +1011,29 @@ body.od-shell-host .od-admin-main:has(.od-dash),
 
 .od-dash__item.is-dragging {
   opacity: 0.7;
+}
+
+.od-dash__item.is-collapsed {
+  justify-content: center;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+}
+
+.od-dash__item.is-collapsed .od-dash__tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.od-dash__collapsed-label {
+  padding: 0.5rem;
+  padding-inline-end: 5.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-dash__item .od-dash__body[hidden] {
+  display: none;
 }
 
 .od-dash__body {
@@ -1147,6 +1179,18 @@ body.od-shell-host .od-admin-main:has(.od-dash),
 
 .od-dash__item:not(.is-pinned) .od-dash__tools {
   right: 1.75rem;
+}
+
+.od-dash__board--stacked .od-dash__item .od-dash__tools {
+  position: static;
+  order: -1;
+  align-self: flex-end;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.od-dash__board--stacked .od-dash__tool:not(.od-dash__tool--collapse) {
+  display: none;
 }
 
 .od-dash__item:hover .od-dash__tools,

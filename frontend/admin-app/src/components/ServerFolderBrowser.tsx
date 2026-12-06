@@ -41,13 +41,17 @@ export function ServerFolderBrowser({
   title = 'Choose a server folder',
   initialRootId,
   initialPath = '',
+  absoluteStart,
+  matchReason,
 }: {
   open: boolean
   onClose: () => void
-  onSelect: (selection: ServerFolderSelection) => void
+  onSelect?: (selection: ServerFolderSelection) => void
   title?: string
   initialRootId?: string
   initialPath?: string
+  absoluteStart?: string
+  matchReason?: string
 }) {
   const [roots, setRoots] = useState<ServerFolderRoot[]>([])
   const [rootId, setRootId] = useState('')
@@ -93,7 +97,23 @@ export function ServerFolderBrowser({
         if (cancelled) return
         const list: ServerFolderRoot[] = Array.isArray(data?.roots) ? data.roots : []
         setRoots(list)
+        const normalize = (value: string) => value.replaceAll('\\', '/').replace(/\/+$/, '')
+        const target = normalize(absoluteStart || '')
+        const matchingRoot = absoluteStart
+          ? list
+              .filter((root) => {
+                const base = normalize(root.path)
+                return usable(root) && (target === base || target.startsWith(base + '/'))
+              })
+              .sort((a, b) => b.path.length - a.path.length)[0]
+          : undefined
+        if (absoluteStart && !matchingRoot) {
+          setBusy(false)
+          setError('This folder is outside the configured server locations.')
+          return
+        }
         const start =
+          matchingRoot ||
           list.find((root) => root.id === initialRootId && usable(root)) ||
           list.find((root) => root.default && usable(root)) ||
           list.find(usable)
@@ -102,7 +122,12 @@ export function ServerFolderBrowser({
           setError('No server scan locations are configured.')
           return
         }
-        const wanted = initialPath.split('/').filter(Boolean).join('/')
+        const wanted = (
+          matchingRoot ? target.slice(normalize(matchingRoot.path).length) : initialPath
+        )
+          .split('/')
+          .filter(Boolean)
+          .join('/')
         // Open where the form already points; fall back to the location root
         // when that folder is gone or was typed by hand.
         if (wanted && (await openFolder(start.id, wanted))) return
@@ -141,6 +166,7 @@ export function ServerFolderBrowser({
         <div>
           <h2 id={titleId}>{title}</h2>
           <p className="od-admin-lede">Browse folders mounted inside Oneirodex.</p>
+          {matchReason && <p className="od-admin-lede">{matchReason}</p>}
         </div>
         <Button ref={closeRef} type="button" className="od-btn--ghost" onClick={onClose}>
           Close
@@ -213,18 +239,20 @@ export function ServerFolderBrowser({
       </div>
       <footer className="od-library-browser__footer">
         <span className="od-admin-lede">{absolutePath}</span>
-        <Button
-          type="button"
-          className="od-btn--accent"
-          disabled={!root || busy}
-          onClick={() => {
-            if (!root) return
-            onSelect({ root, relativePath: path, absolutePath })
-            onClose()
-          }}
-        >
-          Use this folder
-        </Button>
+        {onSelect && (
+          <Button
+            type="button"
+            className="od-btn--accent"
+            disabled={!root || busy}
+            onClick={() => {
+              if (!root) return
+              onSelect({ root, relativePath: path, absolutePath })
+              onClose()
+            }}
+          >
+            Use this folder
+          </Button>
+        )}
       </footer>
     </Modal>
   )

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from contextlib import nullcontext
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
@@ -123,7 +124,67 @@ def create_browse_locations_router(
                     _set_session_cookie(response, flask_app, auth)
             return _finish(response, flask_app, request)
 
+    @router.get('/api/games/{game_uuid}/folder')
+    def game_folder(request: Request, game_uuid: str):
+        scope = database_scope(flask_app) if database_scope else nullcontext()
+        with scope:
+            auth = request_auth_context(
+                request, flask_app.config, find_user=find_user, find_token=find_token,
+                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+                login_manager=login_manager,
+            )
+            if auth.user is None:
+                response = _error(401, 'unauthorized', 'Sign in to browse game files')
+            elif auth.token is not None:
+                response = _error(403, 'forbidden', 'A browser session is required')
+            else:
+                response = _browse_game_folder(request, flask_app, data, auth.user, game_uuid)
+                if auth.should_set_session_cookie:
+                    _set_session_cookie(response, flask_app, auth)
+            response.headers['Cache-Control'] = 'no-store'
+            return _finish(response, flask_app, request)
+
     return router
+
+
+def _browse_game_folder(request, flask_app, data, user, game_uuid):
+    from sqlalchemy import select
+    from oneirodex.models import Game
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils.api_contract import api_ok_payload
+    from oneirodex.utils.library_acl import apply_game_access_filters
+
+    game = db.session.scalar(
+        apply_game_access_filters(select(Game).where(Game.uuid == game_uuid), user)
+    )
+    if not game or not game.full_disk_path:
+        return _error(404, 'not_found', 'Game folder unavailable')
+    relative = request.query_params.get('path', '')
+    parts = PurePosixPath(relative).parts
+    if len(relative) > 2048 or relative.startswith('/') or '\\' in relative or ':' in relative or '..' in parts or '\x00' in relative:
+        return _error(400, 'bad_request', 'Choose a folder within this game')
+    try:
+        root = Path(game.full_disk_path).resolve(strict=True)
+        allowed, _ = data.is_safe_path(str(root), data.allowed_bases(flask_app), flask_app.logger)
+        if not allowed:
+            return _error(404, 'not_found', 'Game folder unavailable')
+        folder = root.joinpath(*parts).resolve(strict=True)
+        if not folder.is_relative_to(root):
+            return _error(404, 'not_found', 'Game folder unavailable')
+        if root.is_file() and not parts:
+            items = [{'name': root.name, 'isDir': False}]
+        elif folder.is_dir():
+            with os.scandir(folder) as entries:
+                items = [
+                    {'name': entry.name, 'isDir': entry.is_dir(follow_symlinks=False)}
+                    for entry in entries if not entry.is_symlink()
+                ]
+            items.sort(key=lambda item: (not item['isDir'], item['name'].casefold(), item['name']))
+        else:
+            return _error(404, 'not_found', 'Game folder unavailable')
+    except (OSError, RuntimeError, ValueError):
+        return _error(404, 'not_found', 'Game folder unavailable')
+    return JSONResponse(api_ok_payload({'items': items}))
 
 
 def _authorize(auth, flask_app, request, login_manager):

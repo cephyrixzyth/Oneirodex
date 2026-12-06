@@ -96,6 +96,7 @@ export function DashboardBoard({
   )
   const { pinned, hidden } = prefs
   const [addOpen, setAddOpen] = useState(false)
+  const [reordering, setReordering] = useState(false)
   const labelFor = useCallback((id: string) => widgetLabels[id] || prettyId(id), [widgetLabels])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [preview, setPreview] = useState<WidgetItem | null>(null)
@@ -380,6 +381,7 @@ export function DashboardBoard({
   function resetLayout() {
     prefs.reset()
     setAddOpen(false)
+    setReordering(false)
     if (isCustom && storageKey && defaultLayout) {
       try {
         window.localStorage?.removeItem(storageKey)
@@ -392,10 +394,34 @@ export function DashboardBoard({
     setLayout(defaultDashboardLayout({ hasErrors }))
   }
 
+  const visibleItems = layout.filter(({ id }) => widgets[id] && !hidden.includes(id))
+  const stackRank = new Map(prefs.stack.map((id, index) => [id, index]))
+  const orderedItems = stackedLayout
+    ? visibleItems.sort(
+        (a, b) => (stackRank.get(a.id) ?? Infinity) - (stackRank.get(b.id) ?? Infinity),
+      )
+    : visibleItems
+  const movable = orderedItems.filter((item) => !pinned.includes(item.id))
+
+  function moveStackItem(id: string, offset: number) {
+    const neighbor = movable[movable.findIndex((item) => item.id === id) + offset]
+    if (!neighbor) return
+    prefs.orderStack(
+      orderedItems.map((item) => {
+        if (item.id === id) return neighbor.id
+        if (item.id === neighbor.id) return id
+        return item.id
+      }),
+    )
+  }
+
   const rowCount = Math.max(
     1,
     preview ? preview.y + preview.h : 0,
-    layout.reduce((max, item) => Math.max(max, item.y + item.h), 0),
+    visibleItems.reduce(
+      (max, item) => Math.max(max, item.y + (prefs.collapsed.includes(item.id) ? 1 : item.h)),
+      0,
+    ),
   )
 
   return (
@@ -413,6 +439,18 @@ export function DashboardBoard({
           Reset layout
         </button>
       </AdminPageActions>
+      {stackedLayout ? (
+        <div>
+          <button
+            type="button"
+            className="od-cbtn"
+            aria-pressed={reordering}
+            onClick={() => setReordering((active) => !active)}
+          >
+            {reordering ? 'Done reordering' : 'Reorder widgets'}
+          </button>
+        </div>
+      ) : null}
       {onRefresh ? (
         <AdminPageActions label={statusLabel} slot="trail">
           <span className="od-ops-refresh-wrap">
@@ -464,18 +502,21 @@ export function DashboardBoard({
             }}
           />
         ) : null}
-        {layout.map((item) => {
+        {orderedItems.map((item) => {
           const body = widgets[item.id]
           if (!body || hidden.includes(item.id)) return null
           const isPinned = pinned.includes(item.id)
+          const isCollapsed = prefs.collapsed.includes(item.id)
           const busy = activeId === item.id
           return (
             <div
               key={item.id}
-              className={`od-dash__item${busy ? ' is-dragging' : ''}${isPinned ? ' is-pinned' : ''}`}
+              className={`od-dash__item${busy ? ' is-dragging' : ''}${isPinned ? ' is-pinned' : ''}${isCollapsed ? ' is-collapsed' : ''}`}
               style={{
                 gridColumn: stackedLayout ? '1 / -1' : `${item.x + 1} / span ${item.w}`,
-                gridRow: stackedLayout ? 'auto' : `${item.y + 1} / span ${item.h}`,
+                gridRow: stackedLayout
+                  ? 'auto'
+                  : `${item.y + 1} / span ${isCollapsed ? 1 : item.h}`,
               }}
               data-widget={item.id}
               data-fit={item.id === 'status' || item.id.startsWith('m-') ? 'true' : undefined}
@@ -483,17 +524,42 @@ export function DashboardBoard({
               aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} widget`}
               onKeyDown={(event) => onItemKeyDown(item.id, event)}
             >
-              <div className="od-dash__body">{body}</div>
+              {isCollapsed && <span className="od-dash__collapsed-label">{labelFor(item.id)}</span>}
+              <div className="od-dash__body" hidden={isCollapsed}>
+                {body}
+              </div>
+              {stackedLayout && reordering && !isPinned ? (
+                <div className="od-dash__stack-actions">
+                  {([-1, 1] as const).map((offset) => {
+                    const direction = offset === -1 ? 'up' : 'down'
+                    const index = movable.findIndex((widget) => widget.id === item.id)
+                    return (
+                      <button
+                        key={offset}
+                        type="button"
+                        className="od-cbtn"
+                        disabled={!movable[index + offset]}
+                        aria-label={`Move ${labelFor(item.id)} ${direction}`}
+                        onClick={() => moveStackItem(item.id, offset)}
+                      >
+                        {offset === -1 ? 'Move up' : 'Move down'}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
               <WidgetChrome
                 label={labelFor(item.id)}
                 pinned={isPinned}
+                collapsed={isCollapsed}
+                onToggleCollapse={() => prefs.toggleCollapse(item.id)}
                 onTogglePin={() => prefs.togglePin(item.id)}
                 onPreset={(preset: SizePreset) =>
                   setLayout((prev) => applySizePreset(prev, item.id, preset, minsFn, pinned))
                 }
                 onHide={() => hideWidget(item.id)}
               />
-              {isPinned ? null : (
+              {isPinned || isCollapsed ? null : (
                 <>
                   <button
                     type="button"

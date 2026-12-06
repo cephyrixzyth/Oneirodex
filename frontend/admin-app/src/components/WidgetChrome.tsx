@@ -16,31 +16,45 @@ const PRESET_SHORT: Record<SizePreset, string> = {
 export function WidgetChrome({
   label,
   pinned,
+  collapsed,
+  onToggleCollapse,
   onTogglePin,
   onPreset,
   onHide,
 }: {
   label: string
   pinned: boolean
+  collapsed: boolean
+  onToggleCollapse: () => void
   onTogglePin: () => void
   onPreset: (preset: SizePreset) => void
   onHide: () => void
 }) {
   return (
     <div className="od-dash__tools" role="toolbar" aria-label={`${label} controls`}>
-      {PRESETS.map((preset) => (
-        <button
-          key={preset}
-          type="button"
-          className="od-dash__tool"
-          disabled={pinned}
-          title={`${SIZE_PRESET_LABELS[preset]} width`}
-          aria-label={`${label}: ${SIZE_PRESET_LABELS[preset]} width`}
-          onClick={() => onPreset(preset)}
-        >
-          {PRESET_SHORT[preset]}
-        </button>
-      ))}
+      <button
+        type="button"
+        className="od-dash__tool od-dash__tool--collapse"
+        aria-expanded={!collapsed}
+        aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
+        onClick={onToggleCollapse}
+      >
+        {collapsed ? '+' : '−'}
+      </button>
+      {!collapsed &&
+        PRESETS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className="od-dash__tool"
+            disabled={pinned}
+            title={`${SIZE_PRESET_LABELS[preset]} width`}
+            aria-label={`${label}: ${SIZE_PRESET_LABELS[preset]} width`}
+            onClick={() => onPreset(preset)}
+          >
+            {PRESET_SHORT[preset]}
+          </button>
+        ))}
       <button
         type="button"
         className="od-dash__tool"

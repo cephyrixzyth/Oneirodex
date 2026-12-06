@@ -59,3 +59,19 @@ test('failed save retains draft and preview', async () => {
   expect(timeout).toHaveValue(80)
   expect(screen.getByText('Attract mode is disabled.')).toBeInTheDocument()
 })
+
+test('folds settings independently and reveals invalid fields on save', async () => {
+  vi.mocked(getJson).mockResolvedValue(response)
+  render(<AttractModePage />)
+  const timeout = await screen.findByLabelText('Idle timeout (seconds)')
+  const general = timeout.closest('details')!
+  const autoplay = screen.getByText('Autoplay').closest('details')!
+  fireEvent.change(timeout, { target: { value: '' } })
+  fireEvent.click(screen.getByText('General settings'))
+  expect(general.open).toBe(false)
+  expect(autoplay.open).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+  expect(general.open).toBe(true)
+  expect(timeout).toHaveValue(null)
+  expect(putJson).not.toHaveBeenCalled()
+})
