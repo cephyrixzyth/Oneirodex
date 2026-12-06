@@ -1,4 +1,4 @@
-import { installCsrfRecovery } from '@oneirodex/ui'
+import { installCsrfRecovery, installThemeFavicon } from '@oneirodex/ui'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AdminTabs } from './components/AdminTabs'
@@ -10,6 +10,7 @@ import '@oneirodex/ui/bootstrapThemeBridge.css'
 import './styles.css'
 
 installCsrfRecovery()
+installThemeFavicon()
 
 const root = document.getElementById('admin-app-root')
 if (root) {

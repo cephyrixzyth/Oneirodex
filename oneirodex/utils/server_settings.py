@@ -50,6 +50,7 @@ SERVER_NUMBER_BOUNDS = {
 SERVER_TEXT_LIMITS = {
     'siteUrl': 255, 'updateFolderName': 100,
     'extrasFolderName': 100, 'localMetadataFilename': 50,
+    'railLogoUrl': 2048,
 }
 SERVER_FIELDS = frozenset(SERVER_BOOLEAN_FIELDS) | SERVER_NUMBER_BOUNDS.keys() | SERVER_TEXT_LIMITS.keys()
 
@@ -79,10 +80,35 @@ SERVER_DEFAULTS = {
     'turboDownloadBatchSize': 100,
     'hltbRateLimitDelay': 2.0,
     'siteUrl': 'http://127.0.0.1',
+    'railLogoUrl': '/discover',
     'updateFolderName': 'updates',
     'extrasFolderName': 'extras',
     'localMetadataFilename': 'oneirodex.json',
 }
+
+
+def _valid_rail_logo_url(value):
+    if not isinstance(value, str) or any(
+        char == '\\' or char.isspace() or ord(char) < 32 or ord(char) == 127
+        for char in value
+    ):
+        return False
+    if value.startswith('/'):
+        return not value.startswith('//')
+    try:
+        url = urlsplit(value)
+        return (
+            url.scheme in ('http', 'https') and bool(url.hostname)
+            and url.username is None and url.password is None
+            and (url.port is None or url.port > 0)
+        )
+    except ValueError:
+        return False
+
+
+def rail_logo_url(settings):
+    value = settings.get('railLogoUrl') if isinstance(settings, dict) else None
+    return value if _valid_rail_logo_url(value) else SERVER_DEFAULTS['railLogoUrl']
 
 
 def public_server_settings(record, *, current=None):
@@ -95,6 +121,7 @@ def public_server_settings(record, *, current=None):
             if db_value is not None:
                 current[json_field] = db_value
     state = {key: current.get(key, False) for key in sorted(SERVER_FIELDS)}
+    state['railLogoUrl'] = rail_logo_url(current)
     try:
         url = urlsplit(state['siteUrl'])
         if url.username or url.password:
@@ -129,6 +156,9 @@ def validate_server_settings(data):
                     url.port
                 except ValueError:
                     raise ValueError('Site URL must be an HTTP or HTTPS URL without embedded credentials') from None
+            elif key == 'railLogoUrl':
+                if not _valid_rail_logo_url(result[key]):
+                    raise ValueError('Logo destination must be a local path or an HTTP or HTTPS URL without embedded credentials')
             elif key in ('updateFolderName', 'extrasFolderName'):
                 normalized = value.strip().replace('\\', '/')
                 if normalized.startswith('/') or PureWindowsPath(value.strip()).drive or any(part in ('.', '..') for part in normalized.split('/')):

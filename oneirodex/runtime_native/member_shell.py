@@ -74,9 +74,12 @@ def _static_path(static_url_path: str, filename: str) -> str:
 
 
 def _shell_settings(row) -> dict:
+    from oneirodex.utils.server_settings import rail_logo_url
+
     values = getattr(row, 'settings', None) if row else None
     values = values if isinstance(values, dict) else {}
     return {
+        'rail_logo_url': rail_logo_url(values),
         'show_trailers': values.get('showTrailers', True),
         'show_help_button': values.get('showHelpButton', True),
         'show_play_status': values.get('showPlayStatus', True),
@@ -194,6 +197,7 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
         'user-id': user_id,
         'account-id': getattr(user, 'user_id', None) or '',
         'show-trailers': str(bool(settings.get('show_trailers', True))).lower(),
+        'rail-logo-url': settings.get('rail_logo_url', '/discover'),
         'show-help': str(bool(settings.get('show_help_button', True))).lower(),
         'enable-vr': str(bool(app_config.get('ENABLE_VR_BROWSE'))).lower(),
         'enable-activity': str(bool(app_config.get('ENABLE_ACTIVITY_FEED', True))).lower(),

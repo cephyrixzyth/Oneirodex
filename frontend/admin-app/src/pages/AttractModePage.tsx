@@ -4,6 +4,7 @@ import { Page } from '../components/Page'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { showToast } from '../utils/toast'
+import './attractMode.css'
 
 const API = '/api/admin/attract-mode/settings'
 type Option = { id: number; name: string }
@@ -132,7 +133,7 @@ export function AttractModePage() {
     }
   }
   return (
-    <Page title="Attract mode" lede="Configure automatic trailer playback when the system is idle.">
+    <Page title="Attract mode" className="od-attract">
       <PageStatus
         loading={loading}
         loadingMessage="Loading attract mode settings…"
@@ -142,161 +143,176 @@ export function AttractModePage() {
         <Button onClick={() => setReload((value) => value + 1)}>Retry loading settings</Button>
       ) : null}
       {!loading ? (
-        <form className="od-admin-panel" onSubmit={save}>
-          <fieldset className="od-admin-fieldset" disabled={busy || loadFailed}>
-            <legend>General settings</legend>
-            <label className="od-admin-field">
-              <input
-                type="checkbox"
-                checked={form.enabled}
-                onChange={(e) => edit({ ...form, enabled: e.target.checked })}
-              />{' '}
-              Enable attract mode
-            </label>
-            <label className="od-admin-field">
-              Idle timeout (seconds)
-              <input
-                className="od-admin-input"
-                type="number"
-                required
-                step={1}
-                {...bounds.idle_timeout}
-                value={form.idle_timeout}
-                onChange={(e) => edit({ ...form, idle_timeout: e.target.value })}
-              />
-            </label>
-          </fieldset>
-          <fieldset className="od-admin-fieldset" disabled={busy || loadFailed}>
-            <legend>Trailer filters</legend>
-            <label className="od-admin-field">
-              Library
-              <select
-                aria-label="Library"
-                className="od-admin-input"
-                value={form.filters.library_uuid || ''}
-                onChange={(e) => filter('library_uuid', e.target.value || null)}
+        <form className="od-admin-panel od-attract__form" onSubmit={save}>
+          <div className="od-attract__grid">
+            <div className="od-attract__playback">
+              <fieldset
+                className="od-admin-fieldset od-attract__activation"
+                disabled={busy || loadFailed}
               >
-                <option value="">All libraries</option>
-                {form.filters.library_uuid &&
-                !options.libraries.some((row) => row.uuid === form.filters.library_uuid) ? (
-                  <option value={form.filters.library_uuid}>Saved library (unavailable)</option>
-                ) : null}
-                {options.libraries.map((row) => (
-                  <option key={row.uuid} value={row.uuid}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {(['genres', 'themes'] as const).map((key) => (
-              <label key={key} className="od-admin-field">
-                {key === 'genres' ? 'Genres' : 'Themes'}
+                <legend>General settings</legend>
+                <label className="od-attract__toggle">
+                  <input
+                    type="checkbox"
+                    checked={form.enabled}
+                    onChange={(e) => edit({ ...form, enabled: e.target.checked })}
+                  />
+                  Enable attract mode
+                </label>
+                <label className="od-admin-field">
+                  Idle timeout (seconds)
+                  <input
+                    className="od-admin-input"
+                    type="number"
+                    required
+                    step={1}
+                    {...bounds.idle_timeout}
+                    value={form.idle_timeout}
+                    onChange={(e) => edit({ ...form, idle_timeout: e.target.value })}
+                  />
+                </label>
+              </fieldset>
+              <fieldset className="od-admin-fieldset" disabled={busy || loadFailed}>
+                <legend>Autoplay</legend>
+                <label className="od-attract__toggle">
+                  <input
+                    type="checkbox"
+                    checked={form.autoplay.enabled}
+                    onChange={(e) => autoplay('enabled', e.target.checked)}
+                  />
+                  Enable autoplay
+                </label>
+                <div className="od-attract__pair">
+                  <label className="od-admin-field">
+                    Skip first (seconds)
+                    <input
+                      className="od-admin-input"
+                      type="number"
+                      required
+                      step={1}
+                      {...bounds.skipFirst}
+                      value={form.autoplay.skipFirst}
+                      onChange={(e) => autoplay('skipFirst', e.target.value)}
+                    />
+                  </label>
+                  <label className="od-admin-field">
+                    Skip after (seconds)
+                    <input
+                      className="od-admin-input"
+                      type="number"
+                      required
+                      step={1}
+                      {...bounds.skipAfter}
+                      value={form.autoplay.skipAfter}
+                      onChange={(e) => autoplay('skipAfter', e.target.value)}
+                    />
+                  </label>
+                </div>
+                <p className="od-admin-hint">Set skip after to 0 to play the full trailer.</p>
+              </fieldset>
+            </div>
+            <fieldset className="od-admin-fieldset" disabled={busy || loadFailed}>
+              <legend>Trailer filters</legend>
+              <label className="od-admin-field">
+                Library
                 <select
-                  aria-label={key === 'genres' ? 'Genres' : 'Themes'}
+                  aria-label="Library"
                   className="od-admin-input"
-                  multiple
-                  size={5}
-                  value={form.filters[key].map(String)}
-                  onChange={(e) =>
-                    filter(
-                      key,
-                      Array.from(e.target.selectedOptions, (option) => Number(option.value)),
-                    )
-                  }
+                  value={form.filters.library_uuid || ''}
+                  onChange={(e) => filter('library_uuid', e.target.value || null)}
                 >
-                  {options[key].map((row) => (
-                    <option key={row.id} value={row.id}>
+                  <option value="">All libraries</option>
+                  {form.filters.library_uuid &&
+                  !options.libraries.some((row) => row.uuid === form.filters.library_uuid) ? (
+                    <option value={form.filters.library_uuid}>Saved library (unavailable)</option>
+                  ) : null}
+                  {options.libraries.map((row) => (
+                    <option key={row.uuid} value={row.uuid}>
                       {row.name}
                     </option>
                   ))}
                 </select>
-                <span className="od-admin-hint">Select multiple options with Ctrl or Command.</span>
               </label>
-            ))}
-            <label className="od-admin-field">
-              From year
-              <input
-                className="od-admin-input"
-                type="number"
-                step={1}
-                {...bounds.year}
-                value={form.filters.date_from ?? ''}
-                onChange={(e) => filter('date_from', e.target.value || null)}
-              />
-            </label>
-            <label className="od-admin-field">
-              To year
-              <input
-                className="od-admin-input"
-                type="number"
-                step={1}
-                {...bounds.year}
-                value={form.filters.date_to ?? ''}
-                onChange={(e) => filter('date_to', e.target.value || null)}
-              />
-            </label>
-            {options.date_range?.min_year && options.date_range?.max_year ? (
-              <p className="od-admin-hint">
-                Available trailers span {options.date_range.min_year}–{options.date_range.max_year}.
+              <div className="od-attract__pair">
+                {(['genres', 'themes'] as const).map((key) => (
+                  <label key={key} className="od-admin-field">
+                    {key === 'genres' ? 'Genres' : 'Themes'}
+                    <select
+                      aria-label={key === 'genres' ? 'Genres' : 'Themes'}
+                      aria-describedby="od-attract-multiselect-hint"
+                      className="od-admin-input"
+                      multiple
+                      size={3}
+                      value={form.filters[key].map(String)}
+                      onChange={(e) =>
+                        filter(
+                          key,
+                          Array.from(e.target.selectedOptions, (option) => Number(option.value)),
+                        )
+                      }
+                    >
+                      {options[key].map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <p id="od-attract-multiselect-hint" className="od-admin-hint">
+                Select multiple options with Ctrl or Command.
               </p>
+              <div className="od-attract__pair od-attract__years">
+                <label className="od-admin-field">
+                  From year
+                  <input
+                    className="od-admin-input"
+                    type="number"
+                    step={1}
+                    {...bounds.year}
+                    value={form.filters.date_from ?? ''}
+                    onChange={(e) => filter('date_from', e.target.value || null)}
+                  />
+                </label>
+                <label className="od-admin-field">
+                  To year
+                  <input
+                    className="od-admin-input"
+                    type="number"
+                    step={1}
+                    {...bounds.year}
+                    value={form.filters.date_to ?? ''}
+                    onChange={(e) => filter('date_to', e.target.value || null)}
+                  />
+                </label>
+              </div>
+              {options.date_range?.min_year && options.date_range?.max_year ? (
+                <p className="od-admin-hint">
+                  Available trailers span {options.date_range.min_year}–
+                  {options.date_range.max_year}.
+                </p>
+              ) : null}
+            </fieldset>
+          </div>
+          <div className="od-attract__footer">
+            <section aria-label="Configuration preview">
+              <p>
+                {form.enabled
+                  ? `Starts after ${form.idle_timeout} seconds idle.`
+                  : 'Attract mode is disabled.'}
+              </p>
+              <p>Members can set their own filters and autoplay.</p>
+            </section>
+            <Button type="submit" variant="primary" disabled={busy || loadFailed}>
+              {busy ? 'Saving…' : 'Save settings'}
+            </Button>
+            {message ? (
+              <PageStatus announcement="status" className="od-admin-hint">
+                {message}
+              </PageStatus>
             ) : null}
-          </fieldset>
-          <fieldset className="od-admin-fieldset" disabled={busy || loadFailed}>
-            <legend>Autoplay</legend>
-            <label className="od-admin-field">
-              <input
-                type="checkbox"
-                checked={form.autoplay.enabled}
-                onChange={(e) => autoplay('enabled', e.target.checked)}
-              />{' '}
-              Enable autoplay
-            </label>
-            <label className="od-admin-field">
-              Skip first (seconds)
-              <input
-                className="od-admin-input"
-                type="number"
-                required
-                step={1}
-                {...bounds.skipFirst}
-                value={form.autoplay.skipFirst}
-                onChange={(e) => autoplay('skipFirst', e.target.value)}
-              />
-            </label>
-            <label className="od-admin-field">
-              Skip after (seconds)
-              <input
-                className="od-admin-input"
-                type="number"
-                required
-                step={1}
-                {...bounds.skipAfter}
-                value={form.autoplay.skipAfter}
-                onChange={(e) => autoplay('skipAfter', e.target.value)}
-              />
-            </label>
-            <p className="od-admin-hint">Set skip after to 0 to play the full trailer.</p>
-          </fieldset>
-          <section className="od-admin-panel" aria-label="Configuration preview">
-            <h2>Configuration preview</h2>
-            <p>
-              {form.enabled
-                ? `Attract mode activates after ${form.idle_timeout} seconds of inactivity.`
-                : 'Attract mode is disabled.'}
-            </p>
-            <p>
-              Members can override the trailer filters and autoplay settings for their own
-              experience.
-            </p>
-          </section>
-          <Button type="submit" variant="primary" disabled={busy || loadFailed}>
-            {busy ? 'Saving…' : 'Save settings'}
-          </Button>
-          {message ? (
-            <PageStatus announcement="status" className="od-admin-hint">
-              {message}
-            </PageStatus>
-          ) : null}
+          </div>
         </form>
       ) : null}
     </Page>

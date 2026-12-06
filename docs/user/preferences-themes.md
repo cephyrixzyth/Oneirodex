@@ -21,6 +21,8 @@ In **Look → Themes**, compact cards show each theme's preview, name and descri
 - The seven designs vary accent, surfaces, glass/CRT, typography, spacing, geometry and icon style. Ask an admin to **Reset Default Themes** after a deploy so the library volume receives the current designs. Old shipped presets are retired; uploaded themes are kept and old saved selections map to a replacement.
 - Picking a room card also selects that preset’s paired icon pack (still changeable before Save). The live preview repaints the accent **and** switches the room scenery before you save.
 - Selecting a theme or icon pack previews it in the current page. **Cancel**, Escape, or closing Preferences without saving restores the saved theme and icon pack; **Save changes** keeps the selection and reloads the app.
+- Only the selected theme card has an accent border and a checkmark.
+- The Oneirodex icon in your browser tab uses the current theme’s accent color. It follows theme previews and returns to the saved color when you cancel.
 - The chosen theme applies on the **next page load** — stylesheets, tile frames, **stock avatars**, and **placeholder covers** follow it. Games without covers show their title in the theme's lettering and artwork, cached separately for each theme. Eight new stock avatars — fox, robot, owl, cat, astronaut, ghost, frog and knight — have drawings for each theme. An avatar you uploaded yourself is your picture and is never recoloured.
 - If cards do nothing, accents look wrong, rooms stay flat, or presets still look accent-only, the library volume may have stale theme files — ask an admin to **Reset Default Themes** after a rebuild.
 

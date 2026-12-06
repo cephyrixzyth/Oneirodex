@@ -348,7 +348,9 @@ The React admin page now serves Dashboard (including `/admin`), Ops, Art Studio,
 
 ### Attract mode
 
-The React admin page provides the complete Attract mode form even while the feature is disabled. It preserves idle timeout, library/genre/theme/year filters, autoplay and skip settings, and configuration preview. Save validates numeric bounds and year ordering. Failed loading offers Retry and blocks saving; a failed save keeps the draft. Member trailer/autoplay overrides continue using their existing endpoints.
+Attract mode shows playback settings alongside trailer filters on wider screens and stacks them on narrow screens. Genres and themes sit side by side, as do the release-year fields. The current status and **Save settings** sit below both groups.
+
+All controls are available while Attract mode is disabled. Save validates numeric bounds and year ordering. If loading fails, use **Retry loading settings**. A failed save keeps the draft. Members can still set their own trailer filters and autoplay preferences.
 
 ### IGDB metadata
 

@@ -1,0 +1,16 @@
+.od-rail-mascot {
+  display: block;
+  color: var(--od-accent);
+}
+
+.od-rail-mascot__open-eyes,
+.od-rail-mascot__open-mouth,
+.od-rail__brand:is(:hover, :focus-visible, :active) .od-rail-mascot__closed-eyes,
+.od-rail__brand:is(:hover, :active) .od-rail-mascot__closed-mouth {
+  visibility: hidden;
+}
+
+.od-rail__brand:is(:hover, :focus-visible, :active) .od-rail-mascot__open-eyes,
+.od-rail__brand:is(:hover, :active) .od-rail-mascot__open-mouth {
+  visibility: visible;
+}

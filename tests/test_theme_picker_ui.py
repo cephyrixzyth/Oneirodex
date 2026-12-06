@@ -90,12 +90,14 @@ def test_swatch_colours_are_the_only_hex_literals_in_form_components():
 def test_preferences_modal_renders_selectable_swatches():
     component = read(PREFERENCES)
 
-    assert 'themeSwatchGrid' in component
+    # The legacy document-level picker listens for clicks under this ID.
+    assert 'themeSwatchGrid' not in component
     assert 'data-theme-preview={theme.slug}' in component
     assert 'data.choices.themes.map' in component
     assert 'theme-card-preview' in component
     assert 'group.items.map' in component
-    assert 'values.theme === theme.slug' in component
+    assert 'aria-pressed={values.theme === theme.slug}' in component
+    assert 'od-preferences__theme-check' in component
 
 
 def test_preferences_look_offers_admin_reset_themes():

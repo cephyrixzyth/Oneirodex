@@ -13,6 +13,14 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 
 ## Open / recurring debts (human 2026-08-01 + prior)
 
+| UID-235 | Attract settings density | Full-width fields made the page scroll. | Grouped playback controls beside trailer filters and paired related fields. The complete form fit at 1280×720, 1024×600, and 390×844 in Chromium. | Admin / Experience | done |
+
+| UID-234 | Theme selection highlight | Theme cards appeared highlighted together during preview. | The selected card alone shows the accent border and checkmark. Chromium verified pointer selection, keyboard selection, and Cancel in member and admin Preferences. | Preferences | done |
+
+| UID-233 | Browser favicon | The tab icon kept the default green with other themes. | Recolor the mascot from the active accent. Scope React and legacy swatch controls separately so previews use the selected color. | Member / Admin chrome | done |
+
+| UID-232 | Admin guide, boards, and rail logo | Admin Help had shortcuts only. Health and Ops needed denser widgets and clearer layout controls. The rail logo needed expressions and a configurable home link. | Restored the guide topics, tightened the board, and added a grip and snapped preview for pointer changes. Populated Chromium replay covered warning-banner fit, drag, resize, cancel, desktop and mobile Help, and saving and resetting the logo URL across both shells. | Admin / Member rail | done |
+
 | UID-231 | Companion queue | An open queue still showed its old contents after a command succeeded | Reload the open queue on successful submission and discard superseded reads. | Game details | done |
 
 | UID-230 | 3D library room depth | Rooms need distinct architecture and session-length original games | Aurora Observatory and Moonfall passed disposable gameplay qualification at 32212680 (run 45220750752). The seven additional themed rooms passed browser qualification with 21 captures at 3c833a0e (run 45226122413). Seven games, GPU and headset qualification, and gameplay pacing review remain open. | Room benchmark | in_progress |

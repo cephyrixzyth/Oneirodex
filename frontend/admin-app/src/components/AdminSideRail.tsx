@@ -4,9 +4,10 @@ import { useLocation } from 'react-router-dom'
 
 import { ADMIN_NAV, findHubLink, railDestinations, type AdminNavSection } from './navConfig'
 import { RailIcon } from './railIcons'
-import { showToast, signOut } from '@oneirodex/ui'
+import { RailBrandMark, showToast, signOut } from '@oneirodex/ui'
 import { AdminLink } from './AdminLink'
 import { useLibrarySummary } from './libraries/useLibrarySummary'
+import { useRailLogoUrl } from '../hooks/useRailLogoUrl'
 
 // v2: the regrouped sections (2026-12). A new key so every operator starts
 // with only the section they are in unfolded, instead of seven open sections.
@@ -86,6 +87,7 @@ export function AdminSideRail({
   onCloseDrawer?: () => void
 }) {
   const { pathname, search } = useLocation()
+  const logoUrl = useRailLogoUrl()
   const iconOnly = railState === 'collapsed'
   const here = findHubLink(pathname, search)
   const ownedSection = here?.sectionId || null
@@ -144,10 +146,10 @@ export function AdminSideRail({
       </button>
       <AdminLink
         className="od-rail__brand od-rail__brand--mark-only"
-        to="/admin/dashboard"
+        to={logoUrl}
         onClick={onCloseDrawer}
       >
-        <span className="od-rail__mark od-brand-mark" aria-hidden="true" />
+        <RailBrandMark />
         <span className="od-rail__brand-text">Oneirodex Admin</span>
       </AdminLink>
 
