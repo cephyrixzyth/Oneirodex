@@ -35,16 +35,8 @@ import {
 import { prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
 
 /**
- * Draggable / resizable board shell (12-col grid) — Dashboard + Ops.
- *
- * The grip moves the widget. Its edge and corner handles resize it.
- * The outline shows the committed grid position before pointer release.
- *
- * Optional `storageKey` + `defaultLayout` switch the board onto a custom
- * persistence profile (Ops). Without them it keeps the Dashboard layout keys.
- *
- * Reset sits in the centre page slot (Users / member Library pattern).
- * Refresh sits in the trail; Updated appears as a hover popup on that control.
+ * Dashboard and Ops share a draggable 12-column grid. Ops supplies its own
+ * storage key and default layout.
  */
 export function DashboardBoard({
   widgets,
