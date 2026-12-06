@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
+from .query_compat import first_query_value
 from .request_auth import request_auth_context
 
 
@@ -159,7 +160,7 @@ def _browse_game_folder(request, flask_app, data, user, game_uuid):
     )
     if not game or not game.full_disk_path:
         return _error(404, 'not_found', 'Game folder unavailable')
-    relative = request.query_params.get('path', '')
+    relative = first_query_value(request.query_params, 'path', '')
     parts = PurePosixPath(relative).parts
     if len(relative) > 2048 or relative.startswith('/') or '\\' in relative or ':' in relative or '..' in parts or '\x00' in relative:
         return _error(400, 'bad_request', 'Choose a folder within this game')

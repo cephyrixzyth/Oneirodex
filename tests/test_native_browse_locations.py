@@ -140,6 +140,7 @@ def test_game_folder_browses_only_relative_to_accessible_game(runtime, tmp_path,
         {'name': 'updates', 'isDir': True}, {'name': 'example.rom', 'isDir': False},
     ]
     assert _request(app, f'{url}?path=updates', cookie=cookie).json()['items'] == []
+    assert _request(app, f'{url}?path=updates&path=missing', cookie=cookie).json()['items'] == []
     assert _request(app, f'{url}?path=../', cookie=cookie).status_code == 400
     game.full_disk_path = str(rom)
     assert _request(app, url, cookie=cookie).json()['items'] == [
