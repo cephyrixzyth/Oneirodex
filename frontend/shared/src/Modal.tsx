@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import './Modal.css'
 
 /**
  * `<Modal>` — the dialog shell every popup was hand-rolling.
@@ -65,8 +66,8 @@ export function Modal({
   onClose,
   labelledBy,
   label,
-  className = '',
-  panelClassName = '',
+  className = 'od-modal-default',
+  panelClassName = className === 'od-modal-default' ? 'od-modal-default__panel' : '',
   panelData,
   restoreFocusRef,
   initialFocusRef,

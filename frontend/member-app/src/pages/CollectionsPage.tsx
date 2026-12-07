@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { confirmAction, useResource, useShellConfig } from '@oneirodex/ui'
+import { confirmAction, showToast, useResource, useShellConfig } from '@oneirodex/ui'
 import { ContextBar, Popover } from '../chrome/ContextBar'
 import { createCollection, deleteCollection, fetchCollections } from '../api/collections'
 import { PageStatus } from '../components/PageStatus'
@@ -94,7 +94,7 @@ export function CollectionsPage() {
         (current || []).filter((row) => row.uuid !== collection.uuid),
       )
     } catch (deleteError: any) {
-      window.alert(deleteError.message || 'Unable to delete that collection.')
+      showToast(deleteError.message || 'Unable to delete that collection.', 'error')
     } finally {
       setDeletingUuid(null)
     }

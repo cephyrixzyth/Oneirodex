@@ -114,11 +114,7 @@ export function DetailsFactsSection({
           <>
             <dt>Save location</dt>
             <dd>
-              <SavePathsFact
-                paths={game.save_paths}
-                canOpen={Boolean(game.client_connected)}
-                onOpen={(path) => setPathModal({ label: 'Save folder', path })}
-              />
+              <SavePathsFact paths={game.save_paths} />
             </dd>
           </>
         ) : null}
