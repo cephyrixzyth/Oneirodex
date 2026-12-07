@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { OpenPathModal } from './OpenPathModal'
 
-vi.mock('../utils/toast', () => ({ showToast: vi.fn() }))
 afterEach(() => vi.unstubAllGlobals())
 
 test('browses only the registered game through the web app', async () => {
@@ -19,7 +18,9 @@ test('browses only the registered game through the web app', async () => {
   const user = userEvent.setup()
   render(<OpenPathModal open path="/games/demo" gameUuid="game-1" onClose={() => {}} />)
   await user.click(screen.getByRole('button', { name: 'Open in file explorer' }))
+  expect(screen.getByRole('region', { name: 'Game files' })).toHaveFocus()
   await user.click(await screen.findByRole('button', { name: 'Extras' }))
+  expect(screen.getByRole('region', { name: 'Extras' })).toHaveFocus()
   expect(await screen.findByText('manual.pdf')).toBeInTheDocument()
   expect(request).toHaveBeenLastCalledWith(
     '/api/games/game-1/folder?path=Extras',

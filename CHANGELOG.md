@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.8] — 2026-12-07
+
+### Fixed
+
+- Keep artwork and update-placement loading inside their panels.
+- Use themed dialogs for quality profiles and in-app collection error feedback.
+- Keep the game folder browser within the viewport, show accurate clipboard feedback, and distinguish the library folder from save paths.
+- Fit collapse controls inside stacked Health and Ops cards.
+
 ## [1.6.7] — 2026-12-06
 
 ### Changed

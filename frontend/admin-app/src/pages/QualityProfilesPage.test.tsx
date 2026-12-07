@@ -60,6 +60,28 @@ function jsonOk(body: any, status = 200) {
   }
 }
 
+test('new quality profiles use an in-app form and restore focus on cancel', async () => {
+  const user = userEvent.setup()
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = mockFetch([['/api/quality-profiles', () => jsonOk(SAMPLE_STORE)]])
+  try {
+    render(<QualityProfilesPage />)
+    await screen.findByRole('option', { name: 'Default (active)' })
+    const launch = screen.getByRole('button', { name: 'New', exact: true })
+    await user.click(launch)
+    expect(screen.getByRole('dialog', { name: 'New quality profile' })).toBeInTheDocument()
+    const name = screen.getByRole('textbox', { name: 'Profile name' })
+    expect(name).toHaveFocus()
+    await user.clear(name)
+    expect(screen.getByRole('button', { name: 'Create profile' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(launch).toHaveFocus()
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('QualityProfilesPage lists profiles and sets active', async () => {
   const user = userEvent.setup()
   const originalFetch = globalThis.fetch
@@ -111,8 +133,6 @@ test('QualityProfilesPage lists profiles and sets active', async () => {
 test('QualityProfilesPage creates a profile', async () => {
   const user = userEvent.setup()
   const originalFetch = globalThis.fetch
-  const originalPrompt = window.prompt
-  window.prompt = vi.fn(() => 'Household')
   let store = structuredClone(SAMPLE_STORE)
 
   globalThis.fetch = mockFetch([
@@ -145,6 +165,10 @@ test('QualityProfilesPage creates a profile', async () => {
     render(<QualityProfilesPage />)
     expect(await screen.findByRole('combobox', { name: 'Quality profiles' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'New' }))
+    const name = screen.getByRole('textbox', { name: 'Profile name' })
+    await user.clear(name)
+    await user.type(name, 'Household')
+    await user.click(screen.getByRole('button', { name: 'Create profile' }))
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenCalledWith(
         '/api/quality-profiles',
@@ -158,7 +182,6 @@ test('QualityProfilesPage creates a profile', async () => {
     expect(select.querySelector('option[value="p3"]')).toBeTruthy()
   } finally {
     globalThis.fetch = originalFetch
-    window.prompt = originalPrompt
   }
 })
 

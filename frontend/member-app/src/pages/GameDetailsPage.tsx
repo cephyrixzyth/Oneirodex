@@ -537,8 +537,7 @@ export function GameDetailsPage() {
         open={Boolean(pathModal)}
         path={pathModal?.path || ''}
         label={pathModal?.label || 'Path'}
-        gameUuid={game.uuid}
-        clientConnected={Boolean(game.client_connected)}
+        gameUuid={pathModal?.path === game.full_disk_path?.trim() ? game.uuid : undefined}
         onClose={() => setPathModal(null)}
       />
     </div>

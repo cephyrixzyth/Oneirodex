@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { confirmAction, useShellConfig } from '@oneirodex/ui'
+import { confirmAction, showToast, useShellConfig } from '@oneirodex/ui'
 import { ContextBar } from '../chrome/ContextBar'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -203,7 +203,7 @@ export function CollectionDetailPage() {
         }
       })
     } catch (removeError: any) {
-      window.alert(removeError.message || 'Unable to remove that game.')
+      showToast(removeError.message || 'Unable to remove that game.', 'error')
     } finally {
       setRemovingUuid(null)
     }
@@ -227,7 +227,7 @@ export function CollectionDetailPage() {
       const updated = await reorderCollectionItems(collectionUuid, gameUuids)
       setCollection(updated)
     } catch (reorderError: any) {
-      window.alert(reorderError.message || 'Unable to reorder games.')
+      showToast(reorderError.message || 'Unable to reorder games.', 'error')
     } finally {
       setReordering(false)
     }
@@ -251,7 +251,7 @@ export function CollectionDetailPage() {
       await deleteCollection(collectionUuid)
       navigate('/collections')
     } catch (deleteError: any) {
-      window.alert(deleteError.message || 'Unable to delete that collection.')
+      showToast(deleteError.message || 'Unable to delete that collection.', 'error')
       setDeleting(false)
     }
   }

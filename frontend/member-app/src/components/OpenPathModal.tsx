@@ -1,23 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { showToast } from '../utils/toast'
 import './OpenPathModal.css'
-import { Button, Modal, errorFromResponse } from '@oneirodex/ui'
-
-async function copyPath(path: any) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(path)
-    return
-  }
-  const input = document.createElement('textarea')
-  input.value = path
-  input.setAttribute('readonly', '')
-  input.style.position = 'fixed'
-  input.style.left = '-9999px'
-  document.body.appendChild(input)
-  input.select()
-  document.execCommand('copy')
-  document.body.removeChild(input)
-}
+import { Button, Modal, copyText, errorFromResponse } from '@oneirodex/ui'
 
 export function OpenPathModal({
   open,
@@ -28,9 +11,10 @@ export function OpenPathModal({
   onClose,
 }: LooseProps) {
   const titleId = useId()
-  const closeRef = useRef<any>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const filesRef = useRef<HTMLElement>(null)
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState<any>(null)
+  const [status, setStatus] = useState('')
 
   const [folder, setFolder] = useState<string | null>(null)
   const [items, setItems] = useState<Array<{ name: string; isDir: boolean }>>([])
@@ -39,12 +23,13 @@ export function OpenPathModal({
   useEffect(() => {
     if (!open) {
       setFolder(null)
-      setStatus(null)
+      setStatus('')
     }
   }, [open])
 
   useEffect(() => {
     if (!open || !gameUuid || folder === null) return
+    filesRef.current?.focus()
     const controller = new AbortController()
     setBusy(true)
     setItems([])
@@ -73,14 +58,8 @@ export function OpenPathModal({
   if (!open || !path) return null
 
   async function handleCopy() {
-    try {
-      await copyPath(path)
-      setStatus('Path copied to clipboard')
-      showToast('Path copied to clipboard', 'success')
-    } catch {
-      setStatus('Unable to copy path')
-      showToast('Unable to copy path', 'error')
-    }
+    const copied = await copyText(path)
+    setStatus(copied ? 'Path copied to clipboard' : 'Unable to copy path')
   }
 
   return (
@@ -126,7 +105,12 @@ export function OpenPathModal({
         )}
       </div>
       {folder !== null && (
-        <section aria-label="Game files">
+        <section
+          ref={filesRef}
+          tabIndex={-1}
+          aria-label={folder || 'Game files'}
+          className="od-open-path__files"
+        >
           {folder && (
             <Button onClick={() => setFolder(folder.split('/').slice(0, -1).join('/'))}>
               Parent folder
