@@ -94,6 +94,7 @@ Product modules default **on**. Disable during **setup → Features**, under **A
   - Leave empty when client and app share a filesystem view — unmapped paths pass through untouched.
   - When no mapping is set and a lookup fails, the preview reason now names the path it tried and points at this setting instead of just saying "not found".
 - **Quality / release profiles (P1-12):** `GlobalSettings.quality_profiles` (multi-profile JSON). Admin → **Quality profiles** SPA at `/admin/quality_profiles` (`QualityProfilesPage`: list · set active · new · delete · edit · score probe; the server returns the shared React shell). APIs: `GET/POST /api/quality-profiles`, `PUT /api/quality-profiles/active`, `GET/PUT/DELETE /api/quality-profiles/<id>`. Active profile scores Arr search and extends scan name-clean with blocked/excluded terms.
+  Select **New**, enter a profile name, and choose **Create profile**. If creation fails, the dialog keeps the name and shows the error.
 
 ## AI
 

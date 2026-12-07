@@ -1182,11 +1182,21 @@ body.od-shell-host .od-admin-main:has(.od-dash),
 }
 
 .od-dash__board--stacked .od-dash__item .od-dash__tools {
-  position: static;
-  order: -1;
-  align-self: flex-end;
+  right: 0.35rem;
   opacity: 1;
   pointer-events: auto;
+}
+
+.od-dash__board--stacked .od-dash__collapsed-label {
+  min-block-size: var(--od-dash-row);
+  padding-inline-end: 3rem;
+}
+
+.od-dash__board--stacked
+  .od-dash__body
+  > :is(.od-ops-metric, .od-ops-panel, .od-ops-status)
+  > :is(.od-ops-metric__label, h2, .od-ops-panel__head, .od-ops-status__head) {
+  padding-inline-end: 2.5rem;
 }
 
 .od-dash__board--stacked .od-dash__tool:not(.od-dash__tool--collapse) {

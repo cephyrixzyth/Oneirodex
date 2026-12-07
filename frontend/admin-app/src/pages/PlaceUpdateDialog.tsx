@@ -80,6 +80,7 @@ export function PlaceUpdateDialog({
         </form>
         <PageStatus
           loading={loading}
+          inline
           loadingMessage="Searching the library…"
           error={searchError ? 'Catalog search is unavailable.' : null}
         />

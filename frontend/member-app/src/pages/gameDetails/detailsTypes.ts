@@ -32,6 +32,7 @@ export interface AnticheatReport {
 export interface DetailsGame {
   uuid: string
   name: string
+  full_disk_path?: string | null
   summary?: string | null
   storyline?: string | null
   developer?: string | null

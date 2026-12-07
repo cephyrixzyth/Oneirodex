@@ -10,9 +10,10 @@ Changing the page or page size moves the catalog to the top. After opening a
 game from the catalog, use Browser Back or the **Catalog** breadcrumb to return
 to the same page and scroll position.
 
-**Open folder** on a game page opens the in-app file browser. It lists the
-game's files and subfolders when its storage is available. **Copy path** copies
-the registered path for use outside Oneirodex.
+On a game page, the registered library folder opens in Oneirodex’s file
+browser when its storage is available. Other paths can be copied for use
+outside Oneirodex. **Copy save path** copies the local template for its operating
+system.
 
 Under **More → VR**, **VR Apps** shows utilities with VR compatibility recorded
 in the catalog.

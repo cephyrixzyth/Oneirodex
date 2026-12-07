@@ -1,0 +1,23 @@
+.od-modal-default {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--od-bg) 82%, transparent);
+}
+
+.od-modal-default__panel {
+  box-sizing: border-box;
+  inline-size: min(40rem, 100%);
+  min-inline-size: 0;
+  max-block-size: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-xl);
+  background: var(--od-surface);
+  color: var(--od-text);
+  box-shadow: var(--od-shadow-lg);
+}

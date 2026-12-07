@@ -314,6 +314,7 @@ export function SystemMarksPanel() {
       {loading ? (
         <PageStatus
           loading
+          inline
           loadingMessage="Loading system marks catalog…"
           className="od-stock-picker__empty"
         />

@@ -33,7 +33,9 @@ test('aria-labelledby wins over label', () => {
       <h2 id="t">Real title</h2>
     </Modal>,
   )
-  expect(screen.getByRole('dialog', { name: 'Real title' })).toBeInTheDocument()
+  const modal = screen.getByRole('dialog', { name: 'Real title' })
+  expect(modal).toHaveClass('od-modal-default__panel')
+  expect(modal.parentElement).toHaveClass('od-modal-default')
 })
 
 test('Escape closes; backdrop click closes; panel click does not', () => {

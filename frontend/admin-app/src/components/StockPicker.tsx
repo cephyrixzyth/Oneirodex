@@ -260,7 +260,12 @@ export function StockPicker({
       </div>
 
       {loading ? (
-        <PageStatus loading loadingMessage="Loading catalog…" className="od-stock-picker__empty" />
+        <PageStatus
+          loading
+          inline
+          loadingMessage="Loading catalog…"
+          className="od-stock-picker__empty"
+        />
       ) : unavailable ? (
         <div className="od-stock-picker__empty" data-testid="stock-picker-unavailable">
           <p className="od-stock-picker__empty-title">Stock catalog coming online</p>

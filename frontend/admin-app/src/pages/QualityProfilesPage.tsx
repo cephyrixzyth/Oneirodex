@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, confirmAction, PageStatus } from '@oneirodex/ui'
+import { Button, confirmAction, Modal, PageStatus } from '@oneirodex/ui'
 import { deleteJson, getJson, postJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { Page } from '../components/Page'
@@ -86,6 +86,8 @@ export function QualityProfilesPage() {
   const [form, setForm] = useState<QualityProfileForm>(EMPTY_FORM)
   const [status, setStatus] = useState('Loading…')
   const [error, setError] = useState<string | null>(null)
+  const [newName, setNewName] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [probeTitle, setProbeTitle] = useState('')
   const [probeResult, setProbeResult] = useState<ProbeResult | null>(null)
@@ -164,22 +166,26 @@ export function QualityProfilesPage() {
     }
   }
 
-  async function createProfile() {
-    if (busy) return
-    const name = window.prompt('New profile name', 'Profile')
-    if (name == null) return
+  async function createProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !newName?.trim()) return
     setBusy(true)
-    setError(null)
+    setCreateError(null)
     try {
       const created = await postJson('/api/quality-profiles', {
-        name: String(name).trim() || 'Profile',
+        name: newName.trim(),
       })
-      await reload(created.id || '')
-      setStatus(`Created ${created.name || 'profile'}`)
+      const createdLabel = `Created ${created.name || 'profile'}`
+      try {
+        await reload(created.id || '')
+        setStatus(createdLabel)
+      } catch {
+        setStatus(`${createdLabel}. Reload this page to refresh the profile list.`)
+      }
+      setNewName(null)
     } catch (err) {
       const text = errorText(err) || 'Create failed'
-      setError(text)
-      setStatus(text)
+      setCreateError(text)
     } finally {
       setBusy(false)
     }
@@ -289,7 +295,13 @@ export function QualityProfilesPage() {
           <Button type="button" onClick={setActive} disabled={!selectedId || busy}>
             Set active
           </Button>
-          <Button onClick={createProfile} disabled={busy}>
+          <Button
+            onClick={() => {
+              setCreateError(null)
+              setNewName('Profile')
+            }}
+            disabled={busy}
+          >
             New
           </Button>
           <Button
@@ -300,6 +312,34 @@ export function QualityProfilesPage() {
             Delete
           </Button>
         </div>
+        <Modal
+          open={newName !== null}
+          label="New quality profile"
+          onClose={busy ? undefined : () => setNewName(null)}
+        >
+          <form className="od-admin-panel" onSubmit={createProfile}>
+            <h2 className="od-admin-panel-title">New quality profile</h2>
+            <label className="od-admin-field">
+              Profile name
+              <input
+                className="od-admin-input"
+                required
+                value={newName ?? ''}
+                disabled={busy}
+                onChange={(event) => setNewName(event.target.value)}
+              />
+            </label>
+            <PageStatus error={createError} />
+            <div className="od-admin-actions-row od-admin-actions-row--flush">
+              <Button type="submit" variant="primary" disabled={busy || !newName?.trim()}>
+                Create profile
+              </Button>
+              <Button type="button" disabled={busy} onClick={() => setNewName(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Modal>
         <p className="od-admin-lede od-admin-lede--flush" aria-live="polite">
           {status}
         </p>

@@ -14,6 +14,7 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 ## Open / recurring debts (human 2026-08-01 + prior)
 
 | UID-236 | Unmatched review and admin layout | Editing search left the page and stacked boards had no reorder controls. | Added in-page edit and review dialogs, a server folder browser, a separate stacked widget order, and collapse controls for dashboard widgets, Attract settings, and artwork management cards. Other admin cards still need coverage. | Admin | in_progress |
+| UID-237 | Dialog styling and feedback | Unstyled dialogs could render below the page. Collection errors and quality-profile creation used browser prompts. Nested artwork loaders covered the page. | Added a shared themed modal default and in-app feedback, contained nested loaders, and bounded the folder dialog on small viewports. | Shared UI | done |
 
 | UID-235 | Attract settings density | Full-width fields made the page scroll. | Grouped playback controls beside trailer filters and paired related fields. The complete form fit at 1280×720, 1024×600, and 390×844 in Chromium. | Admin / Experience | done |
 
