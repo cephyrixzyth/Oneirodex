@@ -67,7 +67,7 @@ test('new quality profiles use an in-app form and restore focus on cancel', asyn
   try {
     render(<QualityProfilesPage />)
     await screen.findByRole('option', { name: 'Default (active)' })
-    const launch = screen.getByRole('button', { name: 'New', exact: true })
+    const launch = screen.getByRole('button', { name: /^New$/ })
     await user.click(launch)
     expect(screen.getByRole('dialog', { name: 'New quality profile' })).toBeInTheDocument()
     const name = screen.getByRole('textbox', { name: 'Profile name' })
