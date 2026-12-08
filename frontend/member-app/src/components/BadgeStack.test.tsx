@@ -229,7 +229,6 @@ test('collectBadgeSignals includes MISSING ahead of NEW', () => {
   expect(badges.map((b) => b.kind)).toEqual(['MISSING', 'NEW'])
 })
 
-
 test('dismissing the last badge leaves no replacement and stays hidden on remount', () => {
   const game = { uuid: 'dismiss-last-badge', date_identified: '2026-07-20T00:00:00Z' }
   const { unmount } = render(<BadgeStack game={game} now={now} />)
