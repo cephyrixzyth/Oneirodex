@@ -74,6 +74,19 @@ from oneirodex.utils.library_paths import library_dir, static_write_dir
 
 
 BRAND_ARTWORK_ENGINE = 'oneirodex-studio-v4'
+# Covers an admin customized in Art Studio (headline, subtitle, size or provider
+# background). Rebrand generated artwork leaves these alone.
+CUSTOM_ARTWORK_ENGINE = 'oneirodex-studio-custom'
+
+
+def _recipe_is_custom(recipe) -> bool:
+    if not isinstance(recipe, dict):
+        return False
+    try:
+        scaled = abs(float(recipe.get('title_scale') or DEFAULT_TITLE_SCALE) - DEFAULT_TITLE_SCALE) > 1e-6
+    except (TypeError, ValueError):
+        scaled = False
+    return bool(recipe.get('reference') or recipe.get('headline') or recipe.get('subtitle') or scaled)
 
 SAFE_PACK_ID = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
 
@@ -551,16 +564,19 @@ def apply_pack_to_game(
     pack_dir = resolve_pack_dir(pack_id, package_root)
     if not pack_dir.is_dir() or not any(pack_dir.glob('tile_*')):
         raise FileNotFoundError('Pack not found')
+    manifest = {}
+    manifest_path = pack_dir / 'manifest.json'
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            manifest = {}
+        if not isinstance(manifest, dict):
+            manifest = {}
     if filename:
         src = safe_pack_file(pack_id, filename, package_root)
     else:
-        fmt = 'webp'
-        manifest_path = pack_dir / 'manifest.json'
-        if manifest_path.is_file():
-            import json
-
-            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-            fmt = (manifest.get('format') or 'webp').lower()
+        fmt = (manifest.get('format') or 'webp').lower()
         src = _pick_cover_file(pack_dir, fmt)
     ext = src.suffix.lower() or '.webp'
     file_name = secure_filename(f'{game_uuid}_cover_studio_{uuid.uuid4().hex[:10]}{ext}')
@@ -586,7 +602,7 @@ def apply_pack_to_game(
         download_url='',
         is_downloaded=True,
         is_generated=True,
-        generated_by=BRAND_ARTWORK_ENGINE,
+        generated_by=CUSTOM_ARTWORK_ENGINE if _recipe_is_custom(manifest.get('recipe')) else BRAND_ARTWORK_ENGINE,
     )
     db.session.add(image)
     try:

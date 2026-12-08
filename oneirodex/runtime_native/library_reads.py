@@ -317,9 +317,15 @@ class LibraryReadData:
             select(
                 ScanJob.library_uuid, ScanJob.status, ScanJob.last_run, ScanJob.next_run,
                 ScanJob.is_enabled, ScanJob.total_folders, ScanJob.folders_success,
-                ScanJob.folders_failed, ScanJob.error_message,
+                ScanJob.folders_failed, ScanJob.error_message, ScanJob.folders,
             ).where(ScanJob.library_uuid.in_(library_uuids))
         ).all()
+        # Queued match rechecks run through the scan queue but are not library
+        # scans; they belong on the Activity view, not in "last scan".
+        rows = [
+            row for row in rows
+            if not (isinstance(row.folders, dict) and row.folders.get('match_targets'))
+        ]
         active = {'Queued', 'Running', 'Stopping'}
         out: dict = {}
 

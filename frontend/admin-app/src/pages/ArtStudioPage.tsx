@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { ArtStudioSourceTools } from './artStudio/ArtStudioSourceTools'
 import { StockPicker } from '../components/StockPicker'
 import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
@@ -408,8 +408,16 @@ export function ArtStudioPage() {
   }, [missingCovers, batchSelected, systemForApi, composition])
 
   async function regenerateGenerated() {
-    if (!window.confirm('Replace all generated game artwork with the Oneirodex title treatment?'))
-      return
+    const ok = await confirmAction({
+      title: 'Rebrand generated artwork?',
+      body: [
+        'Covers and images Oneirodex generated with default settings get the current title design.',
+        'AI artwork and covers you customized in Art Studio (headline, subtitle, size or background) are kept.',
+      ],
+      confirmLabel: 'Rebrand artwork',
+      tone: 'neutral',
+    })
+    if (!ok) return
     previewReqId.current += 1
     setBusy('rebrand')
     setRebrandStatus('Working through the generated images…')

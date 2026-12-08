@@ -23,13 +23,33 @@ def _available(app, source, root, allowed):
         return False
 
 
+def _contains(base, source):
+    try:
+        return Path(source).resolve().is_relative_to(Path(base).resolve())
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def _job_root(library, source, allowed):
+    """The folder a match job runs under.
+
+    ``last_scan_folder`` moves whenever someone scans only a subfolder, so an
+    entry outside it falls back to the deepest configured location holding it.
+    """
+    last = (library.last_scan_folder or '').strip() if library else ''
+    if last and _contains(last, source):
+        return last
+    bases = [base for base in allowed if base and _contains(base, source)]
+    return max(bases, key=lambda base: len(str(Path(base).resolve()))) if bases else None
+
+
 def queue_match_jobs(app, row_ids, game_ids, *, user, database_scope=None):
     from oneirodex.utils.scan_queue import create_scan_job_row, drain_scan_queue
 
     allowed = get_allowed_base_directories(app)
     allowed_libraries = allowed_library_uuids(user)
     grouped = {}
-    skipped = 0
+    reasons = {'not_found': 0, 'not_eligible': 0, 'unavailable': 0}
     for model, kind, ids, key in (
         (UnmatchedFolder, 'folders', row_ids, UnmatchedFolder.id),
         (Game, 'games', game_ids, Game.uuid),
@@ -43,16 +63,16 @@ def queue_match_jobs(app, row_ids, game_ids, *, user, database_scope=None):
         if model is Game:
             statement = apply_game_access_filters(statement, user)
         found = db.session.execute(statement).scalars().all()
-        skipped += len(ids) - len(found)
+        reasons['not_found'] += len(ids) - len(found)
         for entry in found:
             library = db.session.get(Library, entry.library_uuid) if entry.library_uuid else None
             source = entry.folder_path if kind == 'folders' else entry.full_disk_path
-            root = library.last_scan_folder if library else None
             if kind == 'folders' and entry.status not in ('Unmatched', 'Pending', 'Duplicate'):
-                skipped += 1
+                reasons['not_eligible'] += 1
                 continue
+            root = _job_root(library, source, allowed) if library and source else None
             if not _available(app, source, root, allowed):
-                skipped += 1
+                reasons['unavailable'] += 1
                 continue
             targets = grouped.setdefault((library.uuid, root), {'folders': [], 'games': []})
             targets[kind].append(entry.id if kind == 'folders' else entry.uuid)
@@ -63,7 +83,11 @@ def queue_match_jobs(app, row_ids, game_ids, *, user, database_scope=None):
     if jobs:
         drain_scan_queue(app, database_scope=database_scope)
     count = sum(len(value) for targets in grouped.values() for value in targets.values())
-    return {'queued': count, 'skipped': skipped, 'job_ids': jobs}
+    return {
+        'queued': count, 'skipped': sum(reasons.values()),
+        'skipped_reasons': {key: value for key, value in reasons.items() if value},
+        'job_ids': jobs,
+    }
 
 
 def run_match_job(job, targets, app, *, database_scope=None):

@@ -30,6 +30,19 @@ def _write_rebranded_image(destination, kind, title, system, composition):
         artwork.save(output, 'WEBP', quality=88)
 
 
+def _remove_replaced_file(root, previous_url):
+    """Delete the file a rebranded row stopped using, when nothing else points at it."""
+    name = str(previous_url or '')
+    if not name or name != Path(name).name or name in ('.', '..'):
+        return
+    if db.session.scalar(select(Image.id).where(Image.url == name).limit(1)) is not None:
+        return
+    try:
+        (root / name).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 async def regenerate_batch(app, after, composition, limiter):
     rows = db.session.execute(
         select(Image.id, Image.game_uuid, Image.image_type, Image.url,
@@ -38,7 +51,13 @@ async def regenerate_batch(app, after, composition, limiter):
         .outerjoin(Library, Game.library_uuid == Library.uuid)
         .where(
             Image.id > after,
-            or_(Image.is_generated.is_(True), and_(
+            or_(and_(
+                Image.is_generated.is_(True),
+                # Only Oneirodex title art: AI artwork records its engine here and
+                # customized Art Studio covers record CUSTOM_ARTWORK_ENGINE.
+                or_(Image.generated_by.is_(None), Image.generated_by == BRAND_ARTWORK_ENGINE),
+            ), and_(
+                Image.is_generated.isnot(True),
                 Image.image_type == 'cover',
                 or_(Image.download_url.is_(None), Image.download_url == ''),
                 Image.url.contains(_LEGACY_STUDIO_PREFIX, autoescape=True),
@@ -68,6 +87,7 @@ async def regenerate_batch(app, after, composition, limiter):
                 raise LookupError('Artwork changed during regeneration')
             db.session.commit()
             applied += 1
+            _remove_replaced_file(root, previous_url)
         except Exception as exc:
             db.session.rollback()
             # Another request may have replaced the row while the image was rendering.
