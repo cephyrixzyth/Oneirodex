@@ -46,8 +46,11 @@ const preferenceResponse = {
 
 beforeEach(() => {
   const setTimeout = window.setTimeout.bind(window)
-  vi.spyOn(window, 'setTimeout').mockImplementation((handler, timeout, ...args) =>
-    (timeout === 650 ? 0 : setTimeout(handler, timeout, ...args)) as unknown as ReturnType<typeof globalThis.setTimeout>,
+  vi.spyOn(window, 'setTimeout').mockImplementation(
+    (handler, timeout, ...args) =>
+      (timeout === 650 ? 0 : setTimeout(handler, timeout, ...args)) as unknown as ReturnType<
+        typeof globalThis.setTimeout
+      >,
   )
 })
 
