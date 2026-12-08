@@ -30,15 +30,15 @@ python_dotenv==1.2.4
 psutil==7.2.2
 tenacity==9.2.1
 email_validator==2.4.0
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 aiofiles==25.1.0
 zipstream_new==1.1.8
 howlongtobeatpy==1.0.24
-authlib==1.9.10
+authlib==1.9.11
 # Authlib's Starlette client uses HTTPX2 at runtime (the Flask integration is
 # intentionally absent from the native image).
-httpx2==2.16.2
-cryptography==50.0.2
+httpx2==2.17.0
+cryptography==51.0.0
 py7zr==1.1.4
 rarfile==4.5
 watchdog==7.1.1
