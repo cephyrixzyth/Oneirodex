@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { deleteJson, getJson, postJson } from '../api/adminApi'
@@ -108,11 +109,7 @@ export function ScanFiltersPage() {
       {loadError ? (
         <Button onClick={() => setRevision((value) => value + 1)}>Retry loading filters</Button>
       ) : null}
-      <section
-        className="od-admin-panel od-scan-filter-help"
-        aria-labelledby="scan-filter-how-title"
-      >
-        <h2 id="scan-filter-how-title">How filters work</h2>
+      <CollapsibleAdminCard title="How filters work" className="od-scan-filter-help">
         <ul>
           <li>
             <strong>Name tag:</strong> plain text such as <code>GOG</code>; removes{' '}
@@ -131,9 +128,8 @@ export function ScanFiltersPage() {
             add protection; configure a library for each game leaf.
           </li>
         </ul>
-      </section>
-      <section className="od-admin-panel" aria-labelledby="scan-filter-add-title">
-        <h2 id="scan-filter-add-title">Add scanning filter</h2>
+      </CollapsibleAdminCard>
+      <CollapsibleAdminCard title="Add scanning filter">
         <div className="od-scan-filter-presets" role="group" aria-label="Common filter presets">
           {presets.map((preset) => (
             <Button
@@ -204,9 +200,8 @@ export function ScanFiltersPage() {
             {busy ? 'Working…' : 'Save filter'}
           </Button>
         </form>
-      </section>
-      <section className="od-admin-panel" aria-labelledby="scan-filter-existing-title">
-        <h2 id="scan-filter-existing-title">Existing filters ({rows.length})</h2>
+      </CollapsibleAdminCard>
+      <CollapsibleAdminCard title={`Existing filters (${rows.length})`}>
         {!loading && !loadError ? (
           <DataTable
             caption="Existing game scanning filters"
@@ -257,7 +252,7 @@ export function ScanFiltersPage() {
             ]}
           />
         ) : null}
-      </section>
+      </CollapsibleAdminCard>
       <AdminLink className="od-cbtn" to="/scan_management?active_tab=scan_filters">
         Back to Scan management
       </AdminLink>

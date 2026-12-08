@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { deleteJson, getJson, postJson } from '../api/adminApi'
@@ -352,13 +353,10 @@ export function ExtensionsPage() {
       ) : null}
 
       {sections.map((section) => {
-        if (!section.rows.length && section.id === 'other') return null
-        if (!section.rows.length && filter) return null
         if (!section.rows.length) return null
         return (
-          <section key={section.id} className="od-admin-panel od-ext-group">
+          <CollapsibleAdminCard key={section.id} title={section.label} className="od-ext-group">
             <header className="od-ext-group__head">
-              <h2 className="od-admin-panel-title">{section.label}</h2>
               <p className="od-admin-lede od-admin-lede--flush">{section.hint}</p>
             </header>
             <div className="od-ext-chip-row" role="list">
@@ -377,7 +375,7 @@ export function ExtensionsPage() {
                 </span>
               ))}
             </div>
-          </section>
+          </CollapsibleAdminCard>
         )
       })}
 

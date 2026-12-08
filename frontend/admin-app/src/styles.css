@@ -2510,8 +2510,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 }
 
 @media (max-width: 900px) {
-  .od-art-studio,
-  .od-art-studio--workspace {
+  .od-art-studio {
     grid-template-columns: 1fr;
   }
 

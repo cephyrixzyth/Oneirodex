@@ -53,12 +53,23 @@ export interface ModalProps {
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  'a[href], button, input:not([type="hidden"]), select, textarea, details > summary:first-of-type, [tabindex]'
 
 function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
-  )
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => {
+    if (element.matches(':disabled') || element.closest('[hidden], [inert], [aria-hidden="true"]'))
+      return false
+    if (element.hasAttribute('tabindex') && element.tabIndex < 0) return false
+    if (element.checkVisibility?.({ visibilityProperty: true }) === false) return false
+
+    // The summary remains available even when its disclosure is folded.
+    let details = element.closest('details:not([open])')
+    while (details) {
+      if (!details.querySelector(':scope > summary')?.contains(element)) return false
+      details = details.parentElement?.closest('details:not([open])') ?? null
+    }
+    return true
+  })
 }
 
 export function Modal({
