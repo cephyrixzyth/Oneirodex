@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useState } from 'react'
 import { Button, PageStatus, DataTable } from '@oneirodex/ui'
 import { Page } from '../components/Page'
@@ -66,8 +67,7 @@ export function FeaturesPage() {
         hint="Process settings may override module preferences. Each other module is switched on its own page: the Arr module and the challenge solver in Connections › Downloads, AI assist in Connections › Plugins & AI, Attract mode in Experience › Attract, updates and extras folders in Libraries › Rules, and the child voice lobby in Members › Community."
       />
       {process.length ? (
-        <section className="od-admin-panel" aria-labelledby="feature-process-title">
-          <h2 id="feature-process-title">Process settings</h2>
+        <CollapsibleAdminCard title="Process settings">
           <p className="od-admin-hint">
             These settings are read-only here. Update the deployment environment and restart to
             change them. Authentication and safety-sensitive features require explicit
@@ -94,12 +94,11 @@ export function FeaturesPage() {
               { key: 'on', label: 'State', render: (row) => (row.on ? 'On' : 'Off') },
             ]}
           />
-        </section>
+        </CollapsibleAdminCard>
       ) : null}
       <AmbientLightingPanel />
       {scanner ? (
-        <section className="od-admin-panel" aria-labelledby="feature-scanner-title">
-          <h2 id="feature-scanner-title">Malware scanner</h2>
+        <CollapsibleAdminCard title="Malware scanner">
           <dl>
             <dt>Module</dt>
             <dd>{scanner.enabled ? 'Enabled' : 'Disabled'}</dd>
@@ -128,7 +127,7 @@ export function FeaturesPage() {
             Filename heuristics do not establish malware certainty. ClamAV provides signature scans.
             Blocking skips files or folders when a heuristic warns or ClamAV finds a hit.
           </p>
-        </section>
+        </CollapsibleAdminCard>
       ) : null}
     </Page>
   )

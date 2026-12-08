@@ -1,19 +1,11 @@
-.od-themes-active,
-.od-themes-loading,
-.od-themes-upload,
-.od-themes-maintenance {
+:is(.od-themes-active, .od-themes-loading, .od-themes-upload, .od-themes-maintenance)
+  > .od-admin-card-fold__body {
   display: grid;
   gap: 1rem;
 }
-.od-themes-active {
+.od-themes-active > .od-admin-card-fold__body {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-}
-.od-themes-active h2,
-.od-themes-loading h2,
-.od-themes-upload h2,
-.od-themes-maintenance h2 {
-  margin-top: 0;
 }
 .od-themes-active p,
 .od-themes-loading p,
@@ -88,13 +80,12 @@
 .od-themes-default {
   color: var(--od-text-muted);
 }
-.od-themes-maintenance {
+.od-themes-maintenance > .od-admin-card-fold__body {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
 @media (max-width: 700px) {
-  .od-themes-active,
-  .od-themes-maintenance {
+  :is(.od-themes-active, .od-themes-maintenance) > .od-admin-card-fold__body {
     grid-template-columns: 1fr;
   }
   .od-themes-list li {

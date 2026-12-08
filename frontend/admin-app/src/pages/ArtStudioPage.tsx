@@ -471,48 +471,50 @@ export function ArtStudioPage() {
               </PageStatus>
             ) : null}
 
-            <section className="od-art-studio od-art-studio--workspace" aria-label="Cover studio">
-              <ArtStudioStage
-                activeVariant={activeVariant}
-                heroSrc={heroSrc}
-                previewArtistic={previewArtistic}
-                previewBusy={previewBusy}
-                previewChromeStyle={previewChromeStyle}
-                previews={previews}
-                setVariantKey={setVariantKey}
-                skin={skin}
-                systemText={systemText}
-                title={title}
-              />
+            <CollapsibleAdminCard title="Cover editor" className="od-art-studio--workspace">
+              <div className="od-art-studio">
+                <ArtStudioStage
+                  activeVariant={activeVariant}
+                  heroSrc={heroSrc}
+                  previewArtistic={previewArtistic}
+                  previewBusy={previewBusy}
+                  previewChromeStyle={previewChromeStyle}
+                  previews={previews}
+                  setVariantKey={setVariantKey}
+                  skin={skin}
+                  systemText={systemText}
+                  title={title}
+                />
 
-              <ArtStudioControls
-                composition={composition}
-                setComposition={setComposition}
-                applyFallback={applyFallback}
-                applyToGame={applyToGame}
-                busy={busy}
-                downloadZip={downloadZip}
-                gameUuid={gameUuid}
-                hasTitle={hasTitle}
-                headline={headline}
-                packId={packId}
-                previewBusy={previewBusy}
-                runGenerate={runGenerate}
-                runPreview={runPreview}
-                setGameUuid={setGameUuid}
-                setHeadline={setHeadline}
-                setSubtitle={setSubtitle}
-                setSystem={setSystem}
-                setTitle={setTitle}
-                setTitleScale={setTitleScale}
-                setVariantKey={setVariantKey}
-                subtitle={subtitle}
-                system={system}
-                title={title}
-                titleScale={titleScale}
-                variantKey={variantKey}
-              />
-            </section>
+                <ArtStudioControls
+                  composition={composition}
+                  setComposition={setComposition}
+                  applyFallback={applyFallback}
+                  applyToGame={applyToGame}
+                  busy={busy}
+                  downloadZip={downloadZip}
+                  gameUuid={gameUuid}
+                  hasTitle={hasTitle}
+                  headline={headline}
+                  packId={packId}
+                  previewBusy={previewBusy}
+                  runGenerate={runGenerate}
+                  runPreview={runPreview}
+                  setGameUuid={setGameUuid}
+                  setHeadline={setHeadline}
+                  setSubtitle={setSubtitle}
+                  setSystem={setSystem}
+                  setTitle={setTitle}
+                  setTitleScale={setTitleScale}
+                  setVariantKey={setVariantKey}
+                  subtitle={subtitle}
+                  system={system}
+                  title={title}
+                  titleScale={titleScale}
+                  variantKey={variantKey}
+                />
+              </div>
+            </CollapsibleAdminCard>
 
             <CollapsibleAdminCard
               title="Library default covers"

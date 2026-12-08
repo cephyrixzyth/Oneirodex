@@ -53,7 +53,7 @@ test('multipart upload uses shared csrf and shows the installed preview', async 
   expect(slug).toHaveValue('')
 })
 
-test('failed upload retains entered draft', async () => {
+test('folding and failed upload retain the entered draft', async () => {
   vi.mocked(getJson).mockResolvedValue(state)
   vi.stubGlobal(
     'fetch',
@@ -69,6 +69,14 @@ test('failed upload retains entered draft', async () => {
   fireEvent.change(screen.getByLabelText('Image'), {
     target: { files: [new File(['test'], 'review.png')] },
   })
+  const title = screen.getByText('Upload custom emoji', { selector: 'summary h2' })
+  fireEvent.click(title)
+  expect(title.closest('details')).not.toHaveAttribute('open')
+  expect(
+    screen.getByText(/^Installed/, { selector: 'summary h2' }).closest('details'),
+  ).toHaveAttribute('open')
+  fireEvent.click(title)
+  expect(slug).toHaveValue('review')
   fireEvent.submit(slug.closest('form')!)
   expect(await screen.findByRole('alert')).toHaveTextContent('Slug already exists')
   expect(slug).toHaveValue('review')

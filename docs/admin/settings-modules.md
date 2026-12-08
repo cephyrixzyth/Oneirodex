@@ -132,6 +132,9 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 
 ## Loading icons (admin lock / rotate)
 
+Themes and the theme authoring guide use independently collapsible cards.
+Folding a settings card keeps its current selections and any chosen upload.
+
 - DB: `GlobalSettings.loading_icon_mode` (`rotate` \| `lock`, default **rotate**), `loading_icon_id` (catalogue id or null).
 - Public bootstrap: `GET /api/loading-icon` (no admin auth — member/admin loading UIs).
 - Admin: `GET`/`PUT /api/admin/loading-icon/config` — lock requires a catalogue id; rotate clears id.
@@ -171,9 +174,10 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 
 ## Art studio (cover placeholders)
 
-Use the card headings to fold Library default covers, Backup & stock, and
-System marks in Art Studio, or Single title, Image queue, and Missing covers in
-the Images tools. Reopening a card restores its current selections.
+Use the card headings to fold the Cover editor, Library default covers,
+Backup & stock, and System marks in Art Studio, or Single title, Image queue,
+and Missing covers in the Images tools. Folding the editor preserves its draft
+and generated preview.
 
 - **Admin → Settings → Art studio** or `/admin/art_studio` (React; admin/ops only). Tabs: **Studio** · **Backup & stock** (`#stock`) · **System marks** (`#marks`) · **Pick & queue** (`#images`).
 - Local Pillow renderer — aurora tokens (`--od-*`), no paid cloud AI. Preview/generate use **artistic** compositions by default (`artistic: true` on `POST /admin/api/art-studio/preview`; optional `artistic: false` for legacy flat A/B). Idle **title scale is 1.3×** (floor 0.85×); the slider always posts `title_scale`.
@@ -366,9 +370,14 @@ The React admin page preserves the IGDB settings URL. Its direct page GET is ser
 
 ### Household chat emoji
 
+The upload and installed-emoji cards fold independently. Collapsing the upload
+card keeps the current draft and selected image ready to submit.
+
 The React admin page preserves the custom emoji URL and upload constraints. Each emoji image file is limited to 256 KiB and 4 megapixels. Installed emoji appear in a sortable, filterable table with image previews. Deletion requires confirmation; cancelling preserves the emoji. Failed loading offers Retry and prevents upload. Invalid uploads retain entered values.
 
 ### Features
+
+Process settings and Malware scanner can be folded independently.
 
 The React admin page preserves seven household preferences and reports process flags as read-only. Authentication, automatic AI apply, hardlink apply and other opt-in process settings cannot be enabled by this form. Challenge solver settings save separately; saving no longer automatically probes the connection. Test solver explicitly checks the saved enabled connection and is blocked while the draft differs from it. Failed saves keep the draft and failed loading offers Retry. Scanner status retains readiness diagnostics, with generic connection errors and no local socket path in browser state.
 
