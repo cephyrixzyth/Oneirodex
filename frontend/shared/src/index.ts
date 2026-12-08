@@ -44,6 +44,7 @@ export * from './themeFavicon.js'
 // old `api/tokens` / `utils/copyText` paths and re-exports openPreferencesModal
 // from `api/preferences`.
 export * from './copyText.js'
+export * from './rematchSkips.js'
 export * from './accountApi.js'
 export * from './accountSessionsApi.js'
 export * from './tokensApi.js'

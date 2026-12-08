@@ -386,8 +386,14 @@ def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, 
         game.date_identified = _naive(stamp)
         game.match_checked_at = _naive(stamp)
         if requested:
-            rows = db.session.execute(select(UnmatchedFolder).filter_by(
-                matched_game_uuid=old_uuid, library_uuid=game.library_uuid, status='Duplicate',
+            # Same guard as _release_duplicates_of: rows someone already reviewed keep
+            # their status and decision.
+            rows = db.session.execute(select(UnmatchedFolder).where(
+                UnmatchedFolder.matched_game_uuid == old_uuid,
+                UnmatchedFolder.library_uuid == game.library_uuid,
+                UnmatchedFolder.status == 'Duplicate',
+                UnmatchedFolder.review_decision.is_(None),
+                UnmatchedFolder.bad_match_reason.is_(None),
             )).scalars()
             for row in rows:
                 row.status = 'Unmatched'
