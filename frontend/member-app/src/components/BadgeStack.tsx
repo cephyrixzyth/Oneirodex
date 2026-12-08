@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react'
 import { capBadges, collectBadgeSignals, layoutBadgesByCorner } from '../utils/badgeSignals'
-import {
-  clearDismissedBadges,
-  dismissBadge,
-  filterDismissedBadges,
-  listDismissedKinds,
-} from '../utils/badgeDismiss'
+import { dismissBadge, filterDismissedBadges } from '../utils/badgeDismiss'
 
 /**
  * Cap flexible badges but always keep VR / MISSING visible (pinned).
@@ -64,8 +59,7 @@ export function BadgeStack({
   }
 
   const hasMain = corners.some((c) => c.badges.length > 0 || c.overflow > 0)
-  const dismissed = listDismissedKinds(game?.uuid).filter((kind) => !PINNED_BADGE_KINDS.has(kind))
-  if (!hasMain && !(dismissible && dismissed.length > 0)) {
+  if (!hasMain) {
     return null
   }
 
@@ -79,34 +73,6 @@ export function BadgeStack({
     event.stopPropagation()
     dismissBadge(game?.uuid, kind)
     setDismissTick((n) => n + 1)
-  }
-
-  function handleRestore(event: any) {
-    event.preventDefault()
-    event.stopPropagation()
-    clearDismissedBadges(game?.uuid)
-    setDismissTick((n) => n + 1)
-  }
-
-  if (!hasMain && dismissible && dismissed.length > 0) {
-    return (
-      <div className="od-badge-layers" role="group" aria-label="Game badges">
-        <div
-          className="od-badge-stack od-badge-stack--top-left od-badge-stack--interactive"
-          data-corner="top-left"
-        >
-          <button
-            type="button"
-            className="od-badge od-badge--restore"
-            title="Restore hidden badges"
-            aria-label="Restore badges"
-            onClick={handleRestore}
-          >
-            Badges
-          </button>
-        </div>
-      </div>
-    )
   }
 
   return (

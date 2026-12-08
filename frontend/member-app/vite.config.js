@@ -48,6 +48,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    execArgv: ['--no-webstorage'],
     setupFiles: './src/testSetup.ts',
     // userEvent interactions take ~9s on a network-mounted checkout; the 5s
     // default fails them spuriously while they pass fine given room to run.
