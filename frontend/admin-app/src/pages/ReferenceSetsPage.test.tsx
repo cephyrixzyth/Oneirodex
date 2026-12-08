@@ -44,6 +44,23 @@ test('empty upload keeps the action available and relies on the required file co
   expect(screen.getByRole('button', { name: 'Upload / replace' })).toBeEnabled()
 })
 
+test('folding a reference card preserves the selected DAT and leaves adjacent cards open', async () => {
+  vi.mocked(getJson).mockResolvedValue(state)
+  render(<ReferenceSetsPage />)
+  const input = (await selectFile()) as HTMLInputElement
+  const title = screen.getByText('Upload or replace a DAT', { selector: 'summary h2' })
+  const upload = title.closest('details')
+  const rehash = screen
+    .getByText('Rehash library ROMs', { selector: 'summary h2' })
+    .closest('details')
+  fireEvent.click(title)
+  expect(upload).not.toHaveAttribute('open')
+  expect(rehash).toHaveAttribute('open')
+  fireEvent.click(title)
+  expect(upload).toHaveAttribute('open')
+  expect(input.files?.[0]?.name).toBe('synthetic.xml')
+})
+
 test('upload sends multipart with shared CSRF and installs row', async () => {
   vi.mocked(getJson).mockResolvedValue(state)
   const fetcher = vi

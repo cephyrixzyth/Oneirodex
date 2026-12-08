@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction, errorFromBody } from '@oneirodex/ui'
 import { csrfHeaders, deleteJson, getJson } from '../api/adminApi'
@@ -134,75 +135,73 @@ export function ChatEmojiPage() {
       ) : null}
       {!loading ? (
         <>
-          <form className="od-admin-panel" onSubmit={upload}>
-            <fieldset
-              className="od-admin-fieldset"
-              disabled={busy || loadFailed || emojis.length >= maxCustom}
-            >
-              <legend>Upload custom emoji</legend>
-              <label className="od-admin-field">
-                Slug
-                <input
-                  className="od-admin-input"
-                  required
-                  pattern="[a-z0-9_-]{2,24}"
-                  minLength={2}
-                  maxLength={24}
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                />
-              </label>
-              <p className="od-admin-hint">
-                Use 2–24 lowercase letters, digits, underscores or hyphens.
-              </p>
-              <label className="od-admin-field">
-                Label
-                <input
-                  className="od-admin-input"
-                  maxLength={64}
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                />
-              </label>
-              <label className="od-admin-field">
-                Image
-                <input
-                  ref={fileRef}
-                  className="od-admin-input"
-                  type="file"
-                  required
-                  accept=".png,.webp,.jpg,.jpeg,image/png,image/webp,image/jpeg"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
-                />
-              </label>
-              <p className="od-admin-hint">
-                PNG, WebP or JPEG; up to {maxBytes / 1024} KB. Images are resized to fit {maxEdge}{' '}
-                px and stored as WebP.
-              </p>
-            </fieldset>
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={busy || loadFailed || emojis.length >= maxCustom}
-            >
-              {busy ? 'Working…' : 'Upload emoji'}
-            </Button>
-            {emojis.length >= maxCustom ? (
-              <p className="od-admin-hint">
-                The {maxCustom}-emoji limit is reached. Delete an installed emoji to add another.
-              </p>
-            ) : null}
-          </form>
+          <CollapsibleAdminCard title="Upload custom emoji">
+            <form onSubmit={upload}>
+              <fieldset
+                className="od-admin-fieldset"
+                disabled={busy || loadFailed || emojis.length >= maxCustom}
+              >
+                <label className="od-admin-field">
+                  Slug
+                  <input
+                    className="od-admin-input"
+                    required
+                    pattern="[a-z0-9_-]{2,24}"
+                    minLength={2}
+                    maxLength={24}
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                  />
+                </label>
+                <p className="od-admin-hint">
+                  Use 2–24 lowercase letters, digits, underscores or hyphens.
+                </p>
+                <label className="od-admin-field">
+                  Label
+                  <input
+                    className="od-admin-input"
+                    maxLength={64}
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                  />
+                </label>
+                <label className="od-admin-field">
+                  Image
+                  <input
+                    ref={fileRef}
+                    className="od-admin-input"
+                    type="file"
+                    required
+                    accept=".png,.webp,.jpg,.jpeg,image/png,image/webp,image/jpeg"
+                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                <p className="od-admin-hint">
+                  PNG, WebP or JPEG; up to {maxBytes / 1024} KB. Images are resized to fit {maxEdge}{' '}
+                  px and stored as WebP.
+                </p>
+              </fieldset>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={busy || loadFailed || emojis.length >= maxCustom}
+              >
+                {busy ? 'Working…' : 'Upload emoji'}
+              </Button>
+              {emojis.length >= maxCustom ? (
+                <p className="od-admin-hint">
+                  The {maxCustom}-emoji limit is reached. Delete an installed emoji to add another.
+                </p>
+              ) : null}
+            </form>
+          </CollapsibleAdminCard>
           {message ? (
             <PageStatus announcement="status" className="od-admin-hint">
               {message}
             </PageStatus>
           ) : null}
           {!loadFailed ? (
-            <section className="od-admin-panel">
-              <h2>
-                Installed ({emojis.length} / {maxCustom})
-              </h2>
+            <CollapsibleAdminCard title={`Installed (${emojis.length} / ${maxCustom})`}>
               <DataTable
                 caption="Installed household emoji"
                 scrollLabel="Custom emoji table"
@@ -239,7 +238,7 @@ export function ChatEmojiPage() {
                   },
                 ]}
               />
-            </section>
+            </CollapsibleAdminCard>
           ) : null}
           <AdminLink className="od-cbtn" to="/admin/integrations">
             Back to Integrations
