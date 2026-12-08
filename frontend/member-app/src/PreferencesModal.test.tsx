@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PreferencesModal } from '@oneirodex/ui'
 
 const preferenceResponse = {
@@ -44,7 +44,17 @@ const preferenceResponse = {
   is_admin: false,
 }
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  const setTimeout = window.setTimeout.bind(window)
+  vi.spyOn(window, 'setTimeout').mockImplementation((handler, timeout, ...args) =>
+    (timeout === 650 ? 0 : setTimeout(handler, timeout, ...args)) as unknown as ReturnType<typeof globalThis.setTimeout>,
+  )
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 it('loads unified choices and saves changed preferences through the JSON API', async () => {
   const fetchMock = vi
@@ -72,6 +82,7 @@ it('loads unified choices and saves changed preferences through the JSON API', a
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
   expect(screen.getByRole('status')).toHaveTextContent('Preferences saved.')
+  expect(window.setTimeout).toHaveBeenCalledWith(expect.any(Function), 650)
   const [, options] = fetchMock.mock.calls[1]
   expect(options.method).toBe('PUT')
   expect(JSON.parse(options.body)).toMatchObject({ items_per_page: '100', icon_pack: 'solid' })

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { BadgeStack } from './BadgeStack'
 import {
   collectBadgeSignals,
@@ -227,4 +227,15 @@ test('collectBadgeSignals includes MISSING ahead of NEW', () => {
     { now },
   )
   expect(badges.map((b) => b.kind)).toEqual(['MISSING', 'NEW'])
+})
+
+
+test('dismissing the last badge leaves no replacement and stays hidden on remount', () => {
+  const game = { uuid: 'dismiss-last-badge', date_identified: '2026-07-20T00:00:00Z' }
+  const { unmount } = render(<BadgeStack game={game} now={now} />)
+  fireEvent.click(screen.getByRole('button', { name: /hide new badge/i }))
+  expect(screen.queryByLabelText(/game badges/i)).toBeNull()
+  unmount()
+  render(<BadgeStack game={game} now={now} />)
+  expect(screen.queryByLabelText(/game badges/i)).toBeNull()
 })
