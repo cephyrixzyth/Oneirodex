@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 from contextlib import nullcontext
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
@@ -138,6 +138,9 @@ def create_browse_locations_router(
                 response = _error(401, 'unauthorized', 'Sign in to browse game files')
             elif auth.token is not None:
                 response = _error(403, 'forbidden', 'A browser session is required')
+            elif not _can_see_disk_paths(auth.user):
+                # Game details only show disk paths to librarians and admins.
+                response = _error(403, 'forbidden', 'Game files are available to librarians and admins')
             else:
                 response = _browse_game_folder(request, flask_app, data, auth.user, game_uuid)
                 if auth.should_set_session_cookie:
@@ -146,6 +149,12 @@ def create_browse_locations_router(
             return _finish(response, flask_app, request)
 
     return router
+
+
+def _can_see_disk_paths(user) -> bool:
+    from oneirodex.utils.role_catalog import role_at_least
+
+    return role_at_least(getattr(user, 'role', None), 'librarian')
 
 
 def _browse_game_folder(request, flask_app, data, user, game_uuid):
@@ -162,7 +171,11 @@ def _browse_game_folder(request, flask_app, data, user, game_uuid):
         return _error(404, 'not_found', 'Game folder unavailable')
     relative = first_query_value(request.query_params, 'path', '')
     parts = PurePosixPath(relative).parts
-    if len(relative) > 2048 or relative.startswith('/') or '\\' in relative or ':' in relative or '..' in parts or '\x00' in relative:
+    # Folder names may contain ':' (e.g. "Zelda: ..."), but never a drive or UNC anchor.
+    if (
+        len(relative) > 2048 or relative.startswith('/') or '\\' in relative or '..' in parts
+        or '\x00' in relative or any(PureWindowsPath(part).anchor for part in parts)
+    ):
         return _error(400, 'bad_request', 'Choose a folder within this game')
     try:
         root = Path(game.full_disk_path).resolve(strict=True)

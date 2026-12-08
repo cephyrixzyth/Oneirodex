@@ -1,4 +1,9 @@
-import { confirmAction } from '@oneirodex/ui'
+import {
+  type RematchSkipReasons,
+  addRematchSkips,
+  confirmAction,
+  rematchSkipText,
+} from '@oneirodex/ui'
 import { csrfHeaders, getJson, postJson } from '../api/adminApi'
 import { deleteDuplicateFolder, folderDeleteBlocker } from './duplicateResolve'
 import { type UnmatchedRow, entryLabel } from './scanUnmatchedTypes'
@@ -70,6 +75,7 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
       if (action === 'retry') {
         let queued = 0
         let skipped = 0
+        let reasons: RematchSkipReasons = {}
         const ready = new Set(ids)
         for (const row of selectedRowData) {
           const id = String(row.id)
@@ -84,8 +90,11 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
           const result = await postJson('/api/unmatched_folders/recheck', { ids })
           queued += Number(result?.queued) || 0
           skipped += Number(result?.skipped) || 0
+          reasons = addRematchSkips(reasons, result?.skipped_reasons)
         }
-        setActionStatus(`Sent ${queued} to the scan queue. ${skipped} skipped.`)
+        setActionStatus(
+          `Sent ${queued} to the scan queue. ${rematchSkipText(skipped, reasons)}`.trim(),
+        )
       } else if (action === 'clear') {
         let cleared = 0
         for (const batch of chunks) {
@@ -284,7 +293,13 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     try {
       const result = await postJson('/api/unmatched_folders/recheck', { ids: [String(row.id)] })
       setActionStatus(
-        result?.queued ? 'Sent to the scan queue.' : 'This entry could not be queued.',
+        result?.queued
+          ? 'Sent to the scan queue.'
+          : result?.skipped_reasons?.unavailable
+            ? 'This entry could not be queued: its folder is not reachable on disk.'
+            : result?.skipped_reasons?.not_eligible
+              ? 'This entry could not be queued: it is already resolved.'
+              : 'This entry could not be queued.',
       )
       setReloadKey((value) => value + 1)
     } catch (reason) {
