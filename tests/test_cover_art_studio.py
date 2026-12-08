@@ -367,3 +367,60 @@ def test_cover_font_scales_without_system_fonts(monkeypatch):
     small = cover_art_paint._load_font(18).getbbox('Cover title')
     large = cover_art_paint._load_font(54).getbbox('Cover title')
     assert large[2] - large[0] > 2 * (small[2] - small[0])
+
+
+def test_rebrand_skips_ai_and_customized_covers(tmp_path, db_session):
+    import asyncio
+    from types import SimpleNamespace
+
+    from anyio import CapacityLimiter
+
+    from oneirodex.models import Image
+    from oneirodex.utils.cover_art_regeneration import regenerate_batch
+    from oneirodex.utils.cover_art_studio import (
+        BRAND_ARTWORK_ENGINE, CUSTOM_ARTWORK_ENGINE, apply_pack_to_game, save_pack,
+    )
+
+    library = Library(name=f'ArtLib_{uuid4().hex[:6]}', platform=LibraryPlatform.PCWIN)
+    db_session.add(library)
+    db_session.flush()
+    games = [Game(uuid=str(uuid4()), name=f'Rebrand {index}', library_uuid=library.uuid)
+             for index in range(3)]
+    db_session.add_all(games)
+    db_session.commit()
+
+    gen_root = tmp_path / 'generated'
+    img_root = tmp_path / 'images'
+    img_root.mkdir()
+    with patch('oneirodex.utils.cover_art_studio.generated_root', return_value=gen_root):
+        plain = save_pack('Rebrand plain', pack_id='rebrandplain01')
+        custom = save_pack('Rebrand custom', pack_id='rebrandcustom1', headline_override='MINE')
+        apply_pack_to_game(plain['pack_id'], games[0].uuid, image_save_path=img_root)
+        apply_pack_to_game(custom['pack_id'], games[1].uuid, image_save_path=img_root)
+    ai_file = img_root / 'ai_cover.webp'
+    ai_file.write_bytes(b'ai')
+    db_session.add(Image(game_uuid=games[2].uuid, image_type='cover', url=ai_file.name,
+                         is_downloaded=True, is_generated=True, generated_by='comfyui'))
+    db_session.commit()
+
+    rows = {row.game_uuid: row for row in db_session.query(Image).filter(
+        Image.game_uuid.in_([game.uuid for game in games])).all()}
+    assert rows[games[0].uuid].generated_by == BRAND_ARTWORK_ENGINE
+    assert rows[games[1].uuid].generated_by == CUSTOM_ARTWORK_ENGINE
+    before = {uuid: row.url for uuid, row in rows.items()}
+    first_id = min(row.id for row in rows.values()) - 1
+
+    app = SimpleNamespace(config={'IMAGE_SAVE_PATH': str(img_root)},
+                          logger=SimpleNamespace(warning=lambda *_a, **_k: None))
+    result = asyncio.run(regenerate_batch(app, first_id, 'branded', CapacityLimiter(1)))
+
+    db_session.expire_all()
+    after = {row.game_uuid: row.url for row in db_session.query(Image).filter(
+        Image.game_uuid.in_([game.uuid for game in games])).all()}
+    assert result['applied'] == 1
+    assert after[games[0].uuid] != before[games[0].uuid]
+    assert not (img_root / before[games[0].uuid]).exists()
+    assert (img_root / after[games[0].uuid]).is_file()
+    assert after[games[1].uuid] == before[games[1].uuid]
+    assert after[games[2].uuid] == before[games[2].uuid]
+    assert ai_file.is_file()

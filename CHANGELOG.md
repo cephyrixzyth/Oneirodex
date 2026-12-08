@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Rebrand generated artwork keeps the art you chose.** It now replaces only covers Oneirodex generated with default settings. AI artwork and covers customized in Art Studio (headline, subtitle, title size or provider background) stay as they are, the replaced files are removed, and the confirmation uses the themed dialog.
+- **Only librarians and admins can browse a game's files**, matching who can see its disk path. Folders with a colon in their name, such as "Zelda: Extras", now open.
+- **Queue rematch respects reviewed duplicates** and no longer turns a reviewed or flagged duplicate back into Unmatched.
+- **Queue rematch works after a subfolder scan.** Entries outside the last scanned folder run under their configured scan location instead of being skipped, and skipped entries say why.
+- **Queued rematches no longer show as a library's last scan** in the Libraries table.
+
 ## [1.6.9] — 2026-12-07
 
 ### Fixed

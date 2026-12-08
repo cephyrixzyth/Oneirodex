@@ -150,6 +150,35 @@ def test_game_folder_browses_only_relative_to_accessible_game(runtime, tmp_path,
     assert _request(app, url, cookie=cookie).status_code == 404
 
 
+def test_game_folder_allows_colon_names_and_requires_librarian(runtime, tmp_path, monkeypatch):
+    from oneirodex.runtime_native import db_session
+
+    app, flask_app, data, cookie = runtime
+    root = tmp_path / 'game'
+    (root / 'Zelda: Extras').mkdir(parents=True)
+    (root / 'Zelda: Extras' / 'manual.pdf').touch()
+    game = SimpleNamespace(full_disk_path=str(root))
+    execute = db_session.native_db.session.execute
+    monkeypatch.setattr(db_session, 'native_db', SimpleNamespace(
+        session=SimpleNamespace(scalar=lambda _query: game, execute=execute),
+    ))
+    monkeypatch.setattr(data, 'allowed_bases', lambda _app: [str(tmp_path)])
+    monkeypatch.setattr(data, 'is_safe_path', lambda path, bases, _logger: (
+        os.path.commonpath([path, bases[0]]) == bases[0], None,
+    ))
+    url = '/api/games/example/folder'
+    nested = _request(app, f'{url}?{httpx.QueryParams({"path": "Zelda: Extras"})}', cookie=cookie)
+    assert nested.status_code == 200
+    assert nested.json()['items'] == [{'name': 'manual.pdf', 'isDir': False}]
+    assert _request(app, f'{url}?path=C:', cookie=cookie).status_code == 400
+
+    user = flask_app.login_manager._user_callback('7:x')
+    user.role = 'user'
+    assert _request(app, url, cookie=cookie).status_code == 403
+    user.role = 'librarian'
+    assert _request(app, url, cookie=cookie).status_code == 200
+
+
 def test_roots_requires_admin_and_returns_availability(runtime):
     app, _flask_app, _data, cookie = runtime
 
