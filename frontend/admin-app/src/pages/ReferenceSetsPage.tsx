@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, DataTable, PageStatus, confirmAction, errorFromBody } from '@oneirodex/ui'
 import { csrfHeaders, deleteJson, getJson, postJson } from '../api/adminApi'
@@ -265,58 +266,58 @@ export function ReferenceSetsPage() {
       ) : null}
       {!loading ? (
         <>
-          <form className="od-admin-panel" onSubmit={upload}>
-            <fieldset className="od-admin-fieldset" disabled={disabled}>
-              <legend>Upload or replace a DAT</legend>
-              {platformSelect('Library platform', platform, setPlatform)}
-              <label className="od-admin-field">
-                Region
-                <select
-                  className="od-admin-input"
-                  aria-label="Upload region"
-                  value={region}
-                  onChange={(event) => setRegion(event.target.value)}
-                >
-                  {regions.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="od-admin-field">
-                Source
-                <select
-                  className="od-admin-input"
-                  aria-label="DAT source"
-                  value={source}
-                  onChange={(event) => setSource(event.target.value)}
-                >
-                  {sources.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="od-admin-field">
-                DAT file
-                <input
-                  ref={fileInput}
-                  className="od-admin-input"
-                  type="file"
-                  required
-                  accept=".dat,.xml,text/xml,application/xml"
-                  onChange={(event) => setFile(event.target.files?.[0] || null)}
-                />
-              </label>
-              <p className="od-admin-hint">
-                Maximum 32 MiB. Uploading for an installed platform and region replaces its entries
-                after confirmation.
-              </p>
-            </fieldset>
-            <Button type="submit" variant="primary" disabled={disabled || !platform}>
-              Upload / replace
-            </Button>
-          </form>
-          <section className="od-admin-panel">
-            <h2>Rehash library ROMs</h2>
+          <CollapsibleAdminCard title="Upload or replace a DAT">
+            <form onSubmit={upload}>
+              <fieldset className="od-admin-fieldset" disabled={disabled}>
+                {platformSelect('Library platform', platform, setPlatform)}
+                <label className="od-admin-field">
+                  Region
+                  <select
+                    className="od-admin-input"
+                    aria-label="Upload region"
+                    value={region}
+                    onChange={(event) => setRegion(event.target.value)}
+                  >
+                    {regions.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="od-admin-field">
+                  Source
+                  <select
+                    className="od-admin-input"
+                    aria-label="DAT source"
+                    value={source}
+                    onChange={(event) => setSource(event.target.value)}
+                  >
+                    {sources.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="od-admin-field">
+                  DAT file
+                  <input
+                    ref={fileInput}
+                    className="od-admin-input"
+                    type="file"
+                    required
+                    accept=".dat,.xml,text/xml,application/xml"
+                    onChange={(event) => setFile(event.target.files?.[0] || null)}
+                  />
+                </label>
+                <p className="od-admin-hint">
+                  Maximum 32 MiB. Uploading for an installed platform and region replaces its
+                  entries after confirmation.
+                </p>
+              </fieldset>
+              <Button type="submit" variant="primary" disabled={disabled || !platform}>
+                Upload / replace
+              </Button>
+            </form>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard title="Rehash library ROMs">
             <p className="od-admin-hint">
               Compute CRC, MD5 and SHA1 for matching. This reads library files and can take time.
             </p>
@@ -343,9 +344,8 @@ export function ReferenceSetsPage() {
                 {rehashStatus}
               </PageStatus>
             ) : null}
-          </section>
-          <section className="od-admin-panel">
-            <h2>DAT repair preview</h2>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard title="DAT repair preview">
             <p className="od-admin-hint">
               Compare names and hashes with the installed set. This is a dry run: nothing is
               renamed, moved or marked. Rehash first to populate hash comparisons.
@@ -426,9 +426,8 @@ export function ReferenceSetsPage() {
                 ))}
               </div>
             ) : null}
-          </section>
-          <section className="od-admin-panel">
-            <h2>Licensed catalog</h2>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard title="Licensed catalog">
             <p className="od-admin-hint">
               Refresh one platform from IGDB regional release dates. This contacts IGDB; an empty
               cache means it has not been fetched. Native PC libraries are excluded.
@@ -455,9 +454,8 @@ export function ReferenceSetsPage() {
             >
               Refresh catalog
             </Button>
-          </section>
-          <section className="od-admin-panel">
-            <h2>Installed sets ({sets.length})</h2>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard title={`Installed sets (${sets.length})`}>
             <DataTable
               caption="Installed ROM reference sets"
               scrollLabel="Installed reference sets table"
@@ -486,7 +484,7 @@ export function ReferenceSetsPage() {
                 },
               ]}
             />
-          </section>
+          </CollapsibleAdminCard>
           <AdminLink to="/admin/integrations">Back to Integrations</AdminLink>
         </>
       ) : null}

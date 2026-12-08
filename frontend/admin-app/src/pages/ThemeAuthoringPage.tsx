@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { Page } from '../components/Page'
 import './ThemeAuthoringPage.css'
 
@@ -10,8 +11,7 @@ export function ThemeAuthoringPage() {
       title="Creating Your Own Theme"
       lede="Package a ZIP with theme.json and CSS at the archive root, then upload it from Manage Themes."
     >
-      <section className="od-admin-panel">
-        <h2>Theme structure</h2>
+      <CollapsibleAdminCard title="Theme structure">
         <p>A theme pack includes:</p>
         <ul>
           <li>A ZIP file containing the theme files</li>
@@ -25,10 +25,9 @@ export function ThemeAuthoringPage() {
             Optional image files in an <code>images</code> folder
           </li>
         </ul>
-      </section>
+      </CollapsibleAdminCard>
 
-      <section className="od-admin-panel">
-        <h2>theme.json format</h2>
+      <CollapsibleAdminCard title="theme.json format">
         <pre className="od-admin-output">
           <code>{`{
   "name": "Your Theme Name",
@@ -38,18 +37,16 @@ export function ThemeAuthoringPage() {
   "release_date": "YYYY-MM-DD"
 }`}</code>
         </pre>
-      </section>
+      </CollapsibleAdminCard>
 
-      <section className="od-admin-panel">
-        <h2>CSS files</h2>
+      <CollapsibleAdminCard title="CSS files">
         <p>
           Place CSS in the <code>css</code> folder. The main file is <code>base.css</code>;
           additional files can be organized in subfolders.
         </p>
-      </section>
+      </CollapsibleAdminCard>
 
-      <section className="od-admin-panel">
-        <h2>Creating the ZIP file</h2>
+      <CollapsibleAdminCard title="Creating the ZIP file">
         <p>
           <strong>Important:</strong> Put theme files at the archive root, not inside an extra
           folder.
@@ -90,15 +87,14 @@ export function ThemeAuthoringPage() {
     ├── css/
     └── js/`}</code>
         </pre>
-      </section>
+      </CollapsibleAdminCard>
 
-      <section className="od-admin-panel">
-        <h2>Uploading your theme</h2>
+      <CollapsibleAdminCard title="Uploading your theme">
         <p>Use the ZIP upload form on the Manage Themes page to install your theme.</p>
         <AdminLink className="od-btn" to="/admin/themes">
           Back to Themes
         </AdminLink>
-      </section>
+      </CollapsibleAdminCard>
     </Page>
   )
 }

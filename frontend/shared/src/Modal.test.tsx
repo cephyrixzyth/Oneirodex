@@ -112,6 +112,31 @@ test('Tab wraps inside the panel in both directions', () => {
   expect(document.activeElement).toBe(a)
 })
 
+test('focus skips hidden descendants and includes a disclosure summary', () => {
+  render(
+    <Modal open label="Preferences">
+      <div hidden>
+        <button type="button">Hidden first</button>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <button type="button">Hidden in disclosure</button>
+      </details>
+      <button type="button">Done</button>
+      <div inert>
+        <button type="button">Unavailable</button>
+      </div>
+    </Modal>,
+  )
+  const summary = screen.getByText('Advanced')
+  const done = screen.getByRole('button', { name: 'Done' })
+  expect(summary).toHaveFocus()
+  fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+  expect(done).toHaveFocus()
+  fireEvent.keyDown(document, { key: 'Tab' })
+  expect(summary).toHaveFocus()
+})
+
 test('focus returns to the opener on close', () => {
   function Host() {
     const [open, setOpen] = useState(false)

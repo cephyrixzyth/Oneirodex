@@ -148,6 +148,12 @@ test('title input triggers live preview fetch', async () => {
     )
     expect(await screen.findByAltText(/Chrono Trigger preview/i)).toBeInTheDocument()
     expect(screen.getByText('Generated preview')).toBeInTheDocument()
+    const heading = screen.getByText('Cover editor', { selector: 'summary h2' })
+    await user.click(heading)
+    expect(heading.closest('details')).not.toHaveAttribute('open')
+    await user.click(heading)
+    expect(titleInput).toHaveValue('Chrono Trigger')
+    expect(screen.getByAltText(/Chrono Trigger preview/i)).toBeInTheDocument()
   } finally {
     globalThis.fetch = originalFetch
   }

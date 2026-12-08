@@ -277,6 +277,9 @@ Depth does not recursively walk whole trees per title; per-game stalls were from
 
 ## Scan / match policy (W20-4)
 
+On **Reference Sets**, select a card heading to fold or expand its tools.
+Folding the upload card keeps the selected DAT file ready to upload.
+
 **Done (uncommitted):** Admin → **Settings → Scan / match policy** (`/admin/scan_match`) + Settings hub · React `ScanMatchSettingsPage` · vitest **7/7** claimed · BE `GET|PUT /api/admin/scan-match/config` live (scoring / dupe / peel wired · pytest claimed **13+21**). Persists on `GlobalSettings` (`settings.scan_match` JSON + `propose_only_scan`). Unset keys use defaults: `match_high_threshold` **0.92**, `match_ambiguous_gap` **0.08**, `dupe_title_threshold` **0.85**, peel `conservative`.
 
 | Knob | Effect |
@@ -299,6 +302,9 @@ Two register items from the capability harvest were sized in H1 and deliberately
 | **INSP-7 — community ROM metadata as a Class D source** | Region art, manuals and arcade-era metadata from a community database with an operator account, for titles where IGDB is thin (arcade, obscure home computers). | Class D (account, ToS-bound) sources are opt-in only and each one is a `SourceSpec` plus a key to place; the hash service already proxies an IGDB id for most dumps, and the Art Studio stock packs cover the art gap for the themed rooms. Nothing in the current inventory is blocked on it. | An operator with the account asking for it, with the ToS read (scrape-free API, key in hand). Then: one `SourceSpec` in `metadata_cascade.py`, `CONSOLE_ORDER` only, plugin + inventory rows, `None` on any failure — the H1a shape. |
 
 ## Scanning filters
+
+Click a card heading to fold the filter guide, the add form, or the existing
+filters table. A folded form keeps its draft.
 
 Admin → **Libraries & scans → Scan filters** (`/admin/edit_filters`) or the Scan management → **Scan Filters** tab. The direct route now uses the shared React manager with an admin-only JSON API. Legacy form POSTs still redirect with validation/status messages. The former `/delete_filter/<id>` GET link no longer removes data; use the confirmed Remove action, which sends an authenticated DELETE. One list, three behaviors:
 

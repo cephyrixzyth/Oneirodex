@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, PageStatus, confirmAction, openPreferencesModal } from '@oneirodex/ui'
 import { LOADING_MOTIF_IDS, LoadingMotif } from '@oneirodex/ui/loadingMotifs'
@@ -178,9 +179,8 @@ export function ThemesPage() {
       ) : null}
       {inventory ? (
         <>
-          <section className="od-admin-panel od-themes-active" aria-label="Current theme">
+          <CollapsibleAdminCard title="Current theme" className="od-themes-active">
             <div>
-              <h2>Current theme</h2>
               <p>
                 {activeTheme?.name || inventory.active_theme || 'Default'} is active for your
                 account.
@@ -189,14 +189,10 @@ export function ThemesPage() {
             <Button variant="secondary" onClick={() => void openPreferencesModal()}>
               Choose your theme in Preferences
             </Button>
-          </section>
+          </CollapsibleAdminCard>
 
-          <section
-            className="od-admin-panel od-themes-loading"
-            aria-labelledby="loading-motif-title"
-          >
+          <CollapsibleAdminCard title="Loading motif" className="od-themes-loading">
             <div>
-              <h2 id="loading-motif-title">Loading motif</h2>
               <p>
                 Animated motifs appear on Auto Scan and other loading surfaces. Rotate picks a
                 random motif per session; lock pins one for everyone.
@@ -294,11 +290,10 @@ export function ThemesPage() {
                 </PageStatus>
               ) : null}
             </div>
-          </section>
+          </CollapsibleAdminCard>
 
-          <section className="od-admin-panel od-themes-upload" aria-labelledby="upload-theme-title">
+          <CollapsibleAdminCard title="Upload a theme pack" className="od-themes-upload">
             <div>
-              <h2 id="upload-theme-title">Upload a theme pack</h2>
               <p>
                 Upload a ZIP containing theme.json and a CSS folder. Maximum archive size: 25 MB.
               </p>
@@ -317,10 +312,9 @@ export function ThemesPage() {
                 Upload theme
               </Button>
             </form>
-          </section>
+          </CollapsibleAdminCard>
 
-          <section className="od-admin-panel" aria-labelledby="installed-themes-title">
-            <h2 id="installed-themes-title">Installed themes</h2>
+          <CollapsibleAdminCard title="Installed themes">
             {inventory.themes.length ? (
               <ul className="od-themes-list">
                 {inventory.themes.map((theme) => (
@@ -360,11 +354,10 @@ export function ThemesPage() {
             ) : (
               <p>No installed themes were found.</p>
             )}
-          </section>
+          </CollapsibleAdminCard>
 
-          <section className="od-admin-panel od-themes-maintenance">
+          <CollapsibleAdminCard title="Default theme files" className="od-themes-maintenance">
             <div>
-              <h2>Default theme files</h2>
               <p>
                 After updating the bundled theme files, reset them to sync the installed defaults.
                 Uploaded theme packs are retained.
@@ -378,7 +371,7 @@ export function ThemesPage() {
                 Theme authoring guide
               </AdminLink>
             </div>
-          </section>
+          </CollapsibleAdminCard>
         </>
       ) : null}
     </Page>

@@ -37,10 +37,7 @@ export function ArtStudioBatch({
       {batchOpen ? (
         <>
           <p className="od-admin-lede">
-            Loads the library health sample, then applies procedural covers for checked titles via{' '}
-            <code>POST /admin/api/art-studio/batch-generate</code>, falling back to{' '}
-            <code>covers/batch/apply</code> (<code>policy=generate_only</code>) then per-title
-            generate/apply.
+            Load titles missing covers, then select the ones that should get generated placeholders.
           </p>
           <div className="od-admin-actions-row">
             <Button type="button" disabled={busy === 'missing'} onClick={loadMissing}>
@@ -65,7 +62,7 @@ export function ArtStudioBatch({
                       checked={batchSelected.has(g.uuid)}
                       onChange={() => toggleBatch(g.uuid)}
                     />
-                    {g.name} <code className="od-mono">{g.uuid}</code>
+                    {g.name}
                   </label>
                 </li>
               ))}
