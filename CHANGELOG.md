@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.9] — 2026-12-07
+
+### Fixed
+
+- Improve keyboard focus in dialogs and preserve drafts when folding admin cards.
+- Update Python, Rust, npm, and GitHub Actions dependencies.
+
 ## [1.6.8] — 2026-12-07
 
 ### Fixed
