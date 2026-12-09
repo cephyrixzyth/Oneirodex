@@ -368,7 +368,11 @@ class ScanUnmatchedMutationData:
                 raise MutationProblem('The matching game folder is outside this library scan root') from exc
             created_game_root = False
         else:
-            game_root = library_root / safe_name
+            from oneirodex.utils.disk_rename import new_game_root
+
+            game_root = new_game_root(
+                library_root, safe_name, scan_depth=getattr(library, 'scan_depth', 1),
+            )
             safe, _ = is_safe_path_strict(str(game_root), allowed, logger=flask_app.logger)
             if not safe:
                 raise MutationProblem('The destination is outside the configured library paths')
@@ -411,9 +415,18 @@ class ScanUnmatchedMutationData:
             raise MutationProblem('Could not place the update folder', code='internal', status=500) from exc
         return {
             'placed': True, 'game_root_name': safe_name,
+            'game_root_relative': _relative_label(game_root, library_root),
             'created_game_root': created_game_root,
             'matched_game_uuid': existing.uuid if existing else None,
         }
+
+
+def _relative_label(path, root):
+    """A library-relative folder label for messages; never an absolute path."""
+    try:
+        return Path(path).relative_to(root).as_posix()
+    except ValueError:
+        return Path(path).name
 
 
 def _apply_soft_amend(folder, payload):
