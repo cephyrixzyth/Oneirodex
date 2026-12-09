@@ -6,6 +6,7 @@ import {
   revokeAccountLoginSession,
   revokeAllAccountLoginSessions,
 } from '../api/sessions'
+import { CompanionDownload } from '../components/CompanionDownload'
 import { PageStatus } from '../components/PageStatus'
 import { copyText } from '../utils/copyText'
 import { showToast } from '../utils/toast'
@@ -236,6 +237,8 @@ export function TokensPage() {
         last <code>-</code>. Copy prefers HTTPS; on plain HTTP LAN, use Copy or select the field and
         Ctrl+C / ⌘C.
       </p>
+
+      <CompanionDownload />
 
       {error ? (
         <PageStatus
