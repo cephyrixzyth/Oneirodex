@@ -203,7 +203,27 @@ export function ScanUnmatchedTable({
                   {isGarbageScaffolding(row) ? <span>Garbage</span> : null}
                 </div>
                 {row.matched_game?.name ? (
-                  <small>Matched title: {row.matched_game.name}</small>
+                  <small className="od-scan-unmatched__match-target">
+                    {row.status === 'Duplicate' ? 'Duplicate of' : 'Matched title'}:{' '}
+                    {row.matched_game.uuid ? (
+                      <a
+                        href={`/game_details/${encodeURIComponent(row.matched_game.uuid)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={row.matched_game.path || undefined}
+                      >
+                        {row.matched_game.name}
+                      </a>
+                    ) : (
+                      row.matched_game.name
+                    )}
+                    {row.matched_game.path ? (
+                      <span className="od-scan-unmatched__match-path">
+                        {' '}
+                        · {row.matched_game.path.split(/[\\/]/).filter(Boolean).at(-1)}
+                      </span>
+                    ) : null}
+                  </small>
                 ) : null}
                 {row.transforms?.length || row.stage_e_candidates?.length ? (
                   <details className="od-scan-unmatched__details">
@@ -255,6 +275,23 @@ export function ScanUnmatchedTable({
                     {row.status === 'Pending' ? 'Waiting for match review.' : 'No reason recorded.'}
                   </small>
                 )}
+                {row.status !== 'Duplicate' && (row.search_name || row.suggested_search_name) ? (
+                  <small className="od-scan-unmatched__why">
+                    Searched as: {row.search_name || row.suggested_search_name}
+                  </small>
+                ) : null}
+                {row.match_candidates?.length && !row.matched_game?.name ? (
+                  <small className="od-scan-unmatched__why">
+                    Closest catalog matches:{' '}
+                    {row.match_candidates
+                      .map((hit) =>
+                        hit.score != null && hit.score > 0
+                          ? `${hit.name} (${Math.round(hit.score * 100)}%)`
+                          : hit.name,
+                      )
+                      .join(', ')}
+                  </small>
+                ) : null}
                 {row.suggested_candidate_name && !row.matched_game?.name ? (
                   <small className="od-scan-unmatched__why">
                     Candidate: {row.suggested_candidate_name}

@@ -43,8 +43,10 @@ Work proceeds in phases, one pull request each, starting with these.
   had recorded unmatched folders. The folders now stay for review.
 - Fixed (phase 1): Libraries > Scan opened the folder picker behind the scan
   drawer.
-- Match repair: fixing a wrong match is hard, and duplicate and unmatched
-  entries do not show which title or source they are matching against.
+- Improved (phase 4): unmatched rows show the name searched and up to three
+  closest catalog matches with scores, stored in the database so read-only
+  mounts no longer hide them; duplicates link to the game they duplicate.
+  Open: a one-click "use this candidate" from the row.
 - Partly fixed (phase 3): Unmatched rows lost their link to Manual identify
   (IGDB ID and store searches) in 1.6.7; "Identify by ID or store" restores
   it, and Manual identify now searches all sources by default. Open: direct

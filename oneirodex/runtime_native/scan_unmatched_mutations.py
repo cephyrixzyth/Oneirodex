@@ -294,8 +294,14 @@ class ScanUnmatchedMutationData:
                 db.session.commit()
                 return {'matched': True, 'game_uuid': game.uuid, 'name': game.name,
                         'search_name': search_name}
+            from oneirodex.utils.match_proposal import take_pending_hint
+
+            tried = take_pending_hint(raw_path) or {}
+            if tried.get('match_candidates') is not None:
+                folder.match_candidates = tried['match_candidates']
             db.session.commit()
-            return {'matched': False, 'search_name': search_name}
+            return {'matched': False, 'search_name': search_name,
+                    'match_candidates': folder.match_candidates or []}
         except Exception as exc:
             db.session.rollback()
             flask_app.logger.warning('unmatched retry failed for row %s: %s', folder_id, type(exc).__name__)

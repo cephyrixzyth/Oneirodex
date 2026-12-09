@@ -64,6 +64,7 @@ from oneirodex.utils.secondary_scrapers import (
 )
 from oneirodex.utils.metadata_enrichment import apply_enriched_metadata
 from oneirodex.utils.scanning import log_unmatched_folder, delete_game_images
+from oneirodex.utils.match_proposal import remember_proposal_hint
 from oneirodex.utils.event_logging import log_system_event
 from oneirodex.utils.duplicate_check import (
     explain_duplicate_match,
@@ -1128,6 +1129,7 @@ def retrieve_and_save_game(
                     'disagreed': catalog.get('disagreed') or [],
                     'agreed': catalog.get('agreed') or [],
                 }
+                remember_proposal_hint(full_disk_path, proposal)
                 if write_match_proposal(full_disk_path, proposal):
                     logger.info(
                         f"📝 [W34] Wrote catalog-disagreement proposal for '{variant_base}' "
@@ -1169,6 +1171,7 @@ def retrieve_and_save_game(
                     'sources_agreeing': agreement_count(catalog),
                     'agreed': catalog.get('agreed') or [],
                 }
+                remember_proposal_hint(full_disk_path, proposal)
                 write_match_proposal(full_disk_path, proposal)
             except Exception as proposal_err:
                 logger.info(
@@ -1214,6 +1217,7 @@ def retrieve_and_save_game(
                 reason_code = fandom_match_reason(variant_base)
                 if reason_code:
                     proposal['match_reason'] = reason_code
+            remember_proposal_hint(full_disk_path, proposal)
             if write_match_proposal(full_disk_path, proposal):
                 logger.info(
                     f"📝 [PROPOSE-ONLY] Wrote high-confidence match proposal for '{successful_search_name}' "
@@ -1547,6 +1551,7 @@ def retrieve_and_save_game(
                 )
             except Exception as stage_e_err:
                 logger.warning(f"⚠️ [Stage E] Propose enrich failed for {full_disk_path}: {stage_e_err}")
+            remember_proposal_hint(full_disk_path, proposal)
             if write_match_proposal(full_disk_path, proposal):
                 body = proposal.get('proposal', {}) or {}
                 soft_n = len(body.get('software_candidates') or [])
