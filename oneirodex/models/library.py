@@ -141,6 +141,9 @@ class UnmatchedFolder(db.Model):
     # W21-BE-2b: Stage E propose-only hints denormalized from proposal sidecar (list — no N+1)
     stage_e_candidates = db.Column(db.JSON, nullable=True)
     stage_e = db.Column(db.JSON, nullable=True)
+    # Closest catalog candidates the scan rejected ([{name, igdb_id, score}]),
+    # kept in the database because read-only mounts cannot hold the sidecar.
+    match_candidates = db.Column(db.JSON, nullable=True)
     # Wave 17: soft librarian naming (no disk rename / folder_path change)
     search_name = db.Column(db.String(255), nullable=True)
     display_name = db.Column(db.String(255), nullable=True)

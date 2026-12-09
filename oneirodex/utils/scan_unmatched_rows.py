@@ -111,6 +111,9 @@ def _stage_e_fields(folder: UnmatchedFolder) -> dict:
     meta = getattr(folder, 'stage_e', None)
     if isinstance(meta, dict) and meta:
         out['stage_e'] = meta
+    match_candidates = getattr(folder, 'match_candidates', None)
+    if isinstance(match_candidates, list) and match_candidates:
+        out['match_candidates'] = match_candidates
     return out
 
 
