@@ -9,6 +9,24 @@ import {
 import { MatchReview } from './MatchReview'
 import type { BadMatchReason, UnmatchedRow } from './scanUnmatchedTypes'
 
+/** Manual identify for this folder: IGDB ID lookup and every metadata source. */
+export function identifyHref(row: UnmatchedRow) {
+  return `/add_game_manual?${new URLSearchParams({
+    full_disk_path: String(row.folder_path || ''),
+    library_uuid: String(row.library_uuid || ''),
+    name: String(
+      row.search_name ||
+        row.suggested_search_name ||
+        row.folder_name ||
+        String(row.folder_path || '')
+          .split(/[\\/]/)
+          .pop() ||
+        '',
+    ),
+    from_unmatched: 'true',
+  })}`
+}
+
 /**
  * One unmatched folder's Actions menu, in the shared ActionMenu. It used to be
  * a `<details>` disclosure holding a wrap of full-size buttons; now it is the
@@ -134,6 +152,12 @@ export function UnmatchedRowMenu({
     [
       { key: 'path', label: 'Open path', icon: 'folder', onSelect: onOpenPath },
       { key: 'fix', label: 'Fix search', icon: 'edit', onSelect: onFixSearch },
+      {
+        key: 'identify',
+        label: 'Identify by ID or store',
+        icon: 'search',
+        href: identifyHref(row),
+      },
     ],
     resolve,
     [
