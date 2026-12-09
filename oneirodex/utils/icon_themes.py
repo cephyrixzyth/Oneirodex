@@ -103,19 +103,19 @@ BUILTIN_PACKS: list[dict[str, Any]] = [
     {
         'id': 'sprout',
         'name': 'Sprout',
-        'description': 'Soft strokes with washed-in shapes and a leaf off the corner (Mosslight).',
+        'description': 'Soft strokes with washed-in shapes (Mosslight).',
         'style': 'mask',
     },
     {
         'id': 'hairline',
         'name': 'Hairline',
-        'description': 'Drafting hairlines with square ends and registration ticks (Graphite Studio).',
+        'description': 'Drafting hairlines with square ends (Graphite Studio).',
         'style': 'mask',
     },
     {
         'id': 'dial',
         'name': 'Dial',
-        'description': 'Each glyph cut out of a solid instrument dial (Signal Room).',
+        'description': 'Bold instrument-inspired glyphs (Signal Room).',
         'style': 'mask',
     },
     {
@@ -127,7 +127,7 @@ BUILTIN_PACKS: list[dict[str, Any]] = [
     {
         'id': 'orbit',
         'name': 'Orbit',
-        'description': 'Fine glyphs inside a tilted orbit ring (Deep Space Media).',
+        'description': 'Fine glyphs with lightly filled shapes (Deep Space Media).',
         'style': 'mask',
     },
     {

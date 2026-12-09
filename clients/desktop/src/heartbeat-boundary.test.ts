@@ -19,6 +19,47 @@ afterEach(() => {
 })
 
 describe('heartbeat identity and access boundaries', () => {
+  it('dispatches a download with its selected version and acknowledges success', async () => {
+    vi.useFakeTimers()
+    const requests: { url: string; body: any }[] = []
+    const onCommands = vi.fn().mockResolvedValue('ok')
+    const scheduler = startClientHeartbeat(authForA(), {
+      deviceId: 'device-a',
+      fetchImpl: async (url, init) => {
+        const request = { url: String(url), body: JSON.parse(String(init?.body || '{}')) }
+        requests.push(request)
+        if (request.url.endsWith('/heartbeat')) {
+          return Response.json({
+            commands: [
+              {
+                id: 'command-a',
+                game_uuid: 'game-a',
+                action: 'download',
+                kind: 'update',
+                version_uuid: 'version-a',
+              },
+            ],
+          })
+        }
+        return Response.json({ removed: 1 })
+      },
+      onCommands,
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    scheduler.stop()
+    expect(onCommands).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'command-a',
+        action: 'download',
+        game_uuid: 'game-a',
+        kind: 'update',
+        version_uuid: 'version-a',
+      }),
+    )
+    expect(requests).toHaveLength(2)
+    expect(requests[1].url).toContain('ack')
+    expect(requests[1].body).toEqual(expect.objectContaining({ ids: ['command-a'] }))
+  })
   it('keeps HTTP denial authoritative when its body contains a network-error phrase', async () => {
     vi.useFakeTimers()
     const onFailure = vi.fn()
