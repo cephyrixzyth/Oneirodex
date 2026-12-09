@@ -250,6 +250,24 @@ class ScanUnmatchedMutationData:
             'full_disk_path': game.full_disk_path,
         }
 
+    def keep_matches(self, game_uuids, actor_id=None):
+        """Mark reviewed matches as person-chosen, so audits and the review list skip them."""
+        from sqlalchemy import select
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game
+        from oneirodex.utils.event_logging import log_system_event
+
+        games = db.session.execute(select(Game).where(Game.uuid.in_(game_uuids))).scalars().all()
+        for game in games:
+            game.match_locked = True
+        db.session.commit()
+        if games:
+            log_system_event(
+                f'Kept {len(games)} reviewed match(es): ' + ', '.join(g.name or g.uuid for g in games[:10]),
+                event_type='match_review', event_level='information', audit_user=actor_id,
+            )
+        return {'kept': [game.uuid for game in games]}
+
     def retry_match(self, flask_app, folder_id, *, job=None, database_scope=None):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import Game, Library, UnmatchedFolder
@@ -507,6 +525,19 @@ def create_scan_unmatched_mutations_router(
     @router.api_route('/api/unmatched_folders/{folder_id:str}/mark_kind', methods=['POST'])
     async def mark_kind(folder_id: str, request: Request):
         return await _run(request, **options, handler=_mark_kind, folder_id=folder_id, privilege='admin')
+
+    @router.post('/api/unmatched_folders/suspected_mismatches/keep')
+    async def keep_matches(request: Request):
+        async def keep(request, _app, data, auth, **_):
+            payload = await _json_dict(request)
+            ids = payload.get('game_uuids')
+            if not isinstance(ids, list) or not ids or len(ids) > 100 or any(
+                not isinstance(value, str) or not value or len(value) > 36 for value in ids
+            ):
+                raise MutationProblem('Provide between 1 and 100 valid game IDs')
+            return _ok(data.keep_matches(ids, getattr(auth.user, 'id', None)))
+
+        return await _run(request, **options, handler=keep, privilege='librarian')
 
     @router.post('/api/unmatched_folders/recheck')
     async def queue_recheck(request: Request):

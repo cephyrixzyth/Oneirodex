@@ -1,0 +1,89 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { getJson, postJson } from '../api/adminApi'
+import { SuspectedMismatchesPage } from './SuspectedMismatchesPage'
+
+vi.mock('../api/adminApi', () => ({
+  getJson: vi.fn(),
+  postJson: vi.fn(),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+})
+
+const row = {
+  game_uuid: 'game-1',
+  name: 'Star Trek: Armada',
+  igdb_id: 42,
+  folder_name: 'Star Trek Deep Space Nine Dominion Wars',
+  folder_title: 'Star Trek Deep Space Nine Dominion Wars',
+  score: 0.41,
+  library_uuid: 'lib-1',
+  library_name: 'PC',
+}
+
+test('lists suspected mismatches and keeps or re-checks one', async () => {
+  let listed = [row]
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return [{ uuid: 'lib-1', name: 'PC' }]
+    return { items: listed, total: listed.length }
+  })
+  vi.mocked(postJson).mockImplementation(async (url) => {
+    if (String(url).endsWith('/keep')) listed = []
+    return {}
+  })
+  render(
+    <MemoryRouter>
+      <SuspectedMismatchesPage />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByRole('link', { name: 'Star Trek: Armada' })).toHaveAttribute(
+    'href',
+    '/game_details/game-1',
+  )
+  expect(screen.getByText('41%')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Change match' })).toHaveAttribute(
+    'href',
+    '/game_edit/game-1',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-check' }))
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/recheck', {
+      game_uuids: ['game-1'],
+    }),
+  )
+  expect(await screen.findByText(/Re-check queued for Star Trek: Armada/)).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Keep match' }))
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/suspected_mismatches/keep', {
+      game_uuids: ['game-1'],
+    }),
+  )
+  expect(await screen.findByText('No suspected mismatches.')).toBeInTheDocument()
+})
+
+test('filters by library', async () => {
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return [{ uuid: 'lib-1', name: 'PC' }]
+    return { items: [], total: 0 }
+  })
+  render(
+    <MemoryRouter>
+      <SuspectedMismatchesPage />
+    </MemoryRouter>,
+  )
+  await screen.findByText('No suspected mismatches.')
+  await screen.findByRole('option', { name: 'PC' })
+  fireEvent.change(screen.getByLabelText('Library'), { target: { value: 'lib-1' } })
+  await waitFor(() =>
+    expect(getJson).toHaveBeenCalledWith(
+      '/api/unmatched_folders/suspected_mismatches?limit=100&offset=0&library_uuid=lib-1',
+    ),
+  )
+})

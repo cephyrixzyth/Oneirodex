@@ -73,6 +73,10 @@ class FakeUnmatchedData:
         self.calls.append(('fix_logs', limit))
         return self.logs[:limit]
 
+    def suspected_mismatch_payloads(self, library_uuid=None):
+        self.calls.append(('mismatches', library_uuid))
+        return [{'game_uuid': f'g{n}', 'name': f'Game {n}', 'score': n / 10} for n in range(3)]
+
 
 @pytest.fixture
 def runtime():
@@ -236,3 +240,21 @@ def test_admin_bearer_requires_explicit_admin_scope(runtime):
     response = asyncio.run(bearer_request())
     assert response.status_code == 403
     assert response.json()['error_code'] == 'forbidden'
+
+
+def test_suspected_mismatches_are_admin_only_and_paged(runtime):
+    app, _flask_app, data, _users, _tokens, cookies = runtime
+    member = _request(app, '/api/unmatched_folders/suspected_mismatches', cookie=cookies['member'])
+    page = _request(
+        app, '/api/unmatched_folders/suspected_mismatches?library_uuid=lib-1&limit=2&offset=1',
+        cookie=cookies['admin'],
+    )
+    bad = _request(app, '/api/unmatched_folders/suspected_mismatches?limit=x', cookie=cookies['admin'])
+
+    assert member.status_code == 403
+    assert page.status_code == 200
+    payload = page.json()
+    assert payload['total'] == 3 and payload['count'] == 2 and payload['offset'] == 1
+    assert [item['game_uuid'] for item in payload['items']] == ['g1', 'g2']
+    assert ('mismatches', 'lib-1') in data.calls
+    assert bad.status_code == 400

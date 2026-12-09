@@ -19,6 +19,9 @@ because it appears here.
 - Suspected mismatches: give operators an explainable way to find and review
   potentially incorrect existing game and system assignments, including entries
   already matched. Preserve manually chosen matches until deliberately changed.
+  Phase 9: Unmatched › Suspected mismatches lists PC games whose folder name
+  disagrees with their title, with keep, re-check and change actions. Open:
+  ROM libraries and system (platform) assignment review.
 - Search and name parsing: improve extraction and lookup from real file and folder
   names while protecting meaningful title, system, release and version details.
 - Automatic update organization: identify updates and move unambiguous matches to
