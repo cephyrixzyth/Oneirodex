@@ -933,3 +933,55 @@ test.each([true, false])(
     ).toBeInTheDocument()
   },
 )
+
+test('Search all sources merges IGDB and store results and applies a store pick', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/admin/manual-identify/options'))
+      return response({
+        libraries: [{ uuid: 'lib-1', name: 'PC', platform_name: 'PC Windows' }],
+        taxonomies: {
+          genres: [],
+          game_modes: [],
+          themes: [],
+          platforms: [],
+          player_perspectives: [],
+        },
+        categories: [],
+        statuses: [],
+      }) as any
+    if (url.startsWith('/api/search_igdb_by_name?'))
+      return response({ results: [{ id: 123, name: 'Lantern Route' }] }) as any
+    if (url.startsWith('/api/search_metadata?') && url.includes('source=steam'))
+      return response({
+        results: [
+          { id: 220, name: 'Lantern Route Deluxe', url: 'https://example.invalid/app/220' },
+        ],
+      }) as any
+    if (url.startsWith('/api/search_metadata?')) return response({ results: [] }) as any
+    if (url === '/api/get_next_custom_igdb_id') return response({ next_id: 2000000777 }) as any
+    return response({}) as any
+  })
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(
+    <MemoryRouter initialEntries={['/add_game_manual?name=Lantern+Route']}>
+      <Routes>
+        <Route path="/add_game_manual" element={<ManualIdentifyPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Search all sources' }))
+
+  expect(await screen.findByText('Lantern Route · IGDB #123')).toBeInTheDocument()
+  expect(screen.getByText('Lantern Route Deluxe · Steam #220')).toBeInTheDocument()
+  const searched = fetchMock.mock.calls.map(([input]) => String(input))
+  expect(searched.filter((url) => url.startsWith('/api/search_metadata?'))).toHaveLength(6)
+
+  const steamRow = screen
+    .getByText('Lantern Route Deluxe · Steam #220')
+    .closest('li') as HTMLElement
+  fireEvent.click(steamRow.querySelector('button') as HTMLButtonElement)
+  expect(await screen.findByLabelText('IGDB ID')).toHaveValue(2000000777)
+  expect(await screen.findByRole('status')).toHaveTextContent('Applied STEAM match')
+})

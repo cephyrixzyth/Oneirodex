@@ -115,6 +115,10 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   expect(screen.getByRole('menuitem', { name: 'Export JSON' })).toHaveAttribute('href')
   fireEvent.keyDown(document, { key: 'Escape' })
   fireEvent.click(within(screen.getByRole('row', { name: /page-0/ })).getByText('Actions'))
+  expect(screen.getByRole('menuitem', { name: 'Identify by ID or store' })).toHaveAttribute(
+    'href',
+    '/add_game_manual?full_disk_path=%2Fstorage%2Freview%2Fpage-0&library_uuid=library-1&name=page-0&from_unmatched=true',
+  )
   fireEvent.click(screen.getByRole('menuitem', { name: 'Fix search' }))
   expect(screen.getByRole('dialog', { name: 'Fix search' })).toBeInTheDocument()
   fireEvent.click(

@@ -1,7 +1,7 @@
 import { Button, PageStatus } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 import './ManualIdentifyPage.css'
-import { TAXONOMIES, providerName } from './manualIdentifyTypes'
+import { METADATA_SOURCES, TAXONOMIES, providerName } from './manualIdentifyTypes'
 import { useManualIdentify } from './useManualIdentify'
 
 export function ManualIdentifyPage() {
@@ -35,6 +35,7 @@ export function ManualIdentifyPage() {
     nameInputRef,
     setField,
     search,
+    searchAll,
     searchProvider,
     chooseProvider,
     choose,
@@ -174,7 +175,7 @@ export function ManualIdentifyPage() {
           className="od-manual-identify__search"
           onSubmit={(event) => {
             event.preventDefault()
-            void search()
+            void searchAll()
           }}
         >
           <label className="od-admin-field">
@@ -191,10 +192,19 @@ export function ManualIdentifyPage() {
             role="group"
             aria-label="Metadata provider searches"
           >
-            <Button variant="primary" size="lg" type="submit" disabled={customIdMode || searchBusy}>
-              {searchBusy ? `Searching ${searchSource}…` : 'Search IGDB'}
+            <Button variant="primary" size="lg" type="submit" disabled={searchBusy}>
+              {searchBusy ? `Searching ${searchSource}…` : 'Search all sources'}
             </Button>
-            {['steam', 'gog', 'meta_quest', 'rawg', 'mobygames', 'thegamesdb'].map((source) => (
+            <Button
+              variant="primary"
+              size="lg"
+              type="button"
+              onClick={() => void search()}
+              disabled={customIdMode || searchBusy}
+            >
+              Search IGDB
+            </Button>
+            {METADATA_SOURCES.map((source) => (
               <Button
                 key={source}
                 variant="primary"
@@ -221,13 +231,17 @@ export function ManualIdentifyPage() {
         {candidates.length ? (
           <ul className="od-manual-identify__results" aria-label={`${searchSource} matches`}>
             {candidates.map((row) => (
-              <li key={row.id || row.url || row.name}>
+              <li key={`${row.source_label || searchSource}-${row.id || row.url || row.name}`}>
                 <span>
-                  {row.name} · {searchSource} {row.id ? `#${row.id}` : ''}
+                  {row.name} · {row.source_label || searchSource} {row.id ? `#${row.id}` : ''}
                 </span>
                 <Button
                   type="button"
-                  onClick={() => (searchSource === 'IGDB' ? choose(row) : void chooseProvider(row))}
+                  onClick={() =>
+                    (row.source_label || searchSource) === 'IGDB'
+                      ? choose(row)
+                      : void chooseProvider(row)
+                  }
                 >
                   Use this match
                 </Button>
