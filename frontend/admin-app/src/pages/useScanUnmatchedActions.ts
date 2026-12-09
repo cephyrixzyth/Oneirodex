@@ -320,8 +320,8 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
       )
       setActionStatus(
         result?.created_game_root
-          ? `Created ${result.game_root_name} and moved the update into it.`
-          : `Moved the update into ${result.game_root_name || targetName.trim()}.`,
+          ? `Created ${result.game_root_relative || result.game_root_name} and moved the update into it.`
+          : `Moved the update into ${result.game_root_relative || result.game_root_name || targetName.trim()}.`,
       )
       setReloadKey((value) => value + 1)
       return true
