@@ -42,6 +42,28 @@ def letter_bucket_for_title(title: str) -> str:
     return '_#'
 
 
+def new_game_root(library_root: Path | str, folder_name: str, *, scan_depth: int | None = 1) -> Path:
+    """Where a new game folder belongs under a library scan root.
+
+    A library whose games sit in letter buckets (scan depth 2, or a root that
+    already holds ``_a`` … ``_z`` / ``_#`` folders) gets the new folder inside
+    the matching bucket, reusing an existing bucket's spelling. Otherwise the
+    folder goes directly under the root.
+    """
+    root = Path(library_root)
+    existing_buckets: dict[str, str] = {}
+    try:
+        for entry in root.iterdir():
+            if entry.is_dir() and not entry.is_symlink() and LETTER_BUCKET_RE.match(entry.name):
+                existing_buckets[entry.name.lower()] = entry.name
+    except OSError:
+        pass
+    if int(scan_depth or 1) < 2 and not existing_buckets:
+        return root / folder_name
+    bucket = letter_bucket_for_title(folder_name)
+    return root / existing_buckets.get(bucket, bucket) / folder_name
+
+
 def build_rename_plan(
     game_root: str,
     *,
