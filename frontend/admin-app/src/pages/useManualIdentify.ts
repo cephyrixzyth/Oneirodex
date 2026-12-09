@@ -2,7 +2,7 @@ import { confirmAction } from '@oneirodex/ui'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getJson, postJson, putJson } from '../api/adminApi'
-import { Candidate, Options, providerName } from './manualIdentifyTypes'
+import { Candidate, METADATA_SOURCES, Options, providerName } from './manualIdentifyTypes'
 type ManualIdentifyForm = {
   igdb_id: string | number
   name: string
@@ -181,6 +181,49 @@ export function useManualIdentify() {
     }
   }
 
+  /** Default search: IGDB plus every store/database source, tagged per row. */
+  async function searchAll() {
+    const term = String(form.name || '').trim()
+    if (searchBusy) return
+    setSearchSource('All sources')
+    setSaveError('')
+    setCandidates([])
+    setProviderError('')
+    if (!term) {
+      setProviderNotice('Enter a game name first')
+      return
+    }
+    setSearchBusy(true)
+    setProviderNotice('')
+    const tagged = (rows: unknown, label: string): Candidate[] =>
+      (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, source_label: label }))
+    const requests: Array<Promise<Candidate[]>> = [
+      ...(customIdMode
+        ? []
+        : [
+            getJson(`/api/search_igdb_by_name?${new URLSearchParams({ name: term })}`).then(
+              (data) => tagged(data.results, 'IGDB'),
+            ),
+          ]),
+      ...METADATA_SOURCES.map((source) =>
+        getJson(`/api/search_metadata?${new URLSearchParams({ name: term, source })}`).then(
+          (data) => tagged(data.results, providerName(source)),
+        ),
+      ),
+    ]
+    try {
+      const settled = await Promise.allSettled(requests)
+      const rows = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+      const failed = settled.filter((result) => result.status === 'rejected').length
+      setCandidates(rows)
+      if (!rows.length)
+        setProviderNotice('No matches from any source. You can still enter the metadata manually.')
+      if (failed) setProviderError(`${failed} of ${requests.length} sources could not be searched.`)
+    } finally {
+      setSearchBusy(false)
+    }
+  }
+
   async function searchProvider(source: string) {
     const term = String(form.name || '').trim()
     if (searchBusy) return
@@ -217,8 +260,9 @@ export function useManualIdentify() {
     setProviderError('')
     try {
       const data = await getJson('/api/get_next_custom_igdb_id')
+      const label = String(row.source_label || searchSource)
       const providerKeys: Record<string, string> = { epic: 'epicgames', 'meta quest': 'meta_quest' }
-      const provider = providerKeys[searchSource.toLowerCase()] || searchSource.toLowerCase()
+      const provider = providerKeys[label.toLowerCase()] || label.toLowerCase()
       setForm((current) => ({
         ...current,
         igdb_id: data.next_id,
@@ -230,9 +274,7 @@ export function useManualIdentify() {
         provider_urls: { ...current.provider_urls, [provider]: row.url || '' },
       }))
       setCandidates([])
-      setProviderNotice(
-        `Applied ${searchSource.toUpperCase()} match (custom IGDB ID). Save to keep.`,
-      )
+      setProviderNotice(`Applied ${label.toUpperCase()} match (custom IGDB ID). Save to keep.`)
     } catch (error) {
       setSaveError(
         error instanceof Error ? error.message : 'Could not allocate a custom catalog ID.',
@@ -425,6 +467,7 @@ export function useManualIdentify() {
     providerError,
     searchBusy,
     searchSource,
+    searchAll,
     form,
     saving,
     saveError,

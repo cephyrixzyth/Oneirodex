@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-On Unmatched, **Fix search** opens a dialog on the current page. **Review catalog match** shows the scan reason and any existing match, then searches titles in the same library. **Open path** browses the mounted server folders inside Admin.
+On Unmatched, **Fix search** opens a dialog on the current page that sets a soft search name. **Identify by ID or store** opens Manual identify for the folder, where you can enter an IGDB ID or search by name. Its default **Search all sources** queries IGDB and every store and database source (Steam, GOG, Meta Quest, RAWG, MobyGames, TheGamesDB) at once and labels each result with its source; the single-source buttons remain. **Review catalog match** shows the scan reason and any existing match, then searches titles in the same library. **Open path** browses the mounted server folders inside Admin.
 
 > 🎬 Watch (narrated): [libraries & scans](../media/video/howto/howto-admin-libraries.mp4) · [ops health](../media/video/howto/howto-admin-ops.mp4) — [all how-to videos, with transcripts](../media/video/howto/README.md)
 

@@ -16,6 +16,9 @@ export const TAXONOMIES = [
   ['player_perspectives', 'Player perspectives', 'player_perspective_ids'],
 ] as const
 
+/** Non-IGDB sources the manual identify page can search by name. */
+export const METADATA_SOURCES = ['steam', 'gog', 'meta_quest', 'rawg', 'mobygames', 'thegamesdb']
+
 export function providerName(source: string) {
   const names: Record<string, string> = {
     steam: 'Steam',
