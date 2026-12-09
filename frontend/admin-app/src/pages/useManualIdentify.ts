@@ -394,6 +394,17 @@ export function useManualIdentify() {
       setSearchBusy(false)
     }
   }
+  // A candidate picked on the Unmatched page arrives as ?igdb_id=…&load_igdb=1:
+  // load that IGDB entry once the taxonomy options exist, so the form opens
+  // filled in and only needs a review and Save.
+  const autoLoaded = useRef(false)
+  useEffect(() => {
+    if (editing || autoLoaded.current || !options || query.get('load_igdb') !== '1') return
+    autoLoaded.current = true
+    void loadIgdbId()
+    // loadIgdbId reads the current form; it only needs to run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, options, query])
   async function addNonCatalogGame() {
     try {
       const data = await getJson('/api/get_next_custom_igdb_id')

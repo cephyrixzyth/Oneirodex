@@ -549,9 +549,16 @@ test('shows what an unmatched folder searched for and what a duplicate matched',
   )
 
   expect(await screen.findByText('Searched as: Lantern Route')).toBeInTheDocument()
-  expect(
-    screen.getByText('Closest catalog matches: Lantern Route Deluxe (62%), Lantern (41%)'),
-  ).toBeInTheDocument()
+  const useDeluxe = screen.getByRole('link', { name: 'Lantern Route Deluxe (62%)' })
+  expect(useDeluxe.closest('small')).toHaveTextContent(
+    'Closest catalog matches: Lantern Route Deluxe (62%), Lantern (41%)',
+  )
+  const href = new URL(useDeluxe.getAttribute('href') || '', 'http://oneirodex.test')
+  expect(href.pathname).toBe('/add_game_manual')
+  expect(href.searchParams.get('igdb_id')).toBe('11')
+  expect(href.searchParams.get('load_igdb')).toBe('1')
+  expect(href.searchParams.get('full_disk_path')).toBe('/storage/review/Lantern Route')
+  expect(href.searchParams.get('from_unmatched')).toBe('true')
   const duplicateLink = screen.getByRole('link', { name: 'Moss Lantern' })
   expect(duplicateLink).toHaveAttribute('href', '/game_details/game-9')
   expect(duplicateLink.closest('small')).toHaveTextContent('Duplicate of: Moss Lantern')

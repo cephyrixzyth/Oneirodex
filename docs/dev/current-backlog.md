@@ -46,7 +46,7 @@ Work proceeds in phases, one pull request each, starting with these.
 - Improved (phase 4): unmatched rows show the name searched and up to three
   closest catalog matches with scores, stored in the database so read-only
   mounts no longer hide them; duplicates link to the game they duplicate.
-  Open: a one-click "use this candidate" from the row.
+  Phase 6: each candidate links to Manual identify with its IGDB entry loaded.
 - Partly fixed (phase 3): Unmatched rows lost their link to Manual identify
   (IGDB ID and store searches) in 1.6.7; "Identify by ID or store" restores
   it, and Manual identify now searches all sources by default. Open: direct
