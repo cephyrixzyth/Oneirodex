@@ -45,9 +45,14 @@ Work proceeds in phases, one pull request each, starting with these.
   drawer.
 - Match repair: fixing a wrong match is hard, and duplicate and unmatched
   entries do not show which title or source they are matching against.
-- Scan identifiers: scans no longer accept an explicit IGDB, GOG or Steam ID.
-- Scan sources: scans default to IGDB only; they should query all configured
-  sources.
+- Partly fixed (phase 3): Unmatched rows lost their link to Manual identify
+  (IGDB ID and store searches) in 1.6.7; "Identify by ID or store" restores
+  it, and Manual identify now searches all sources by default. Open: direct
+  lookup by a Steam app ID or GOG product ID (store searches are by name),
+  and IDs typed into Fix search.
+- Scan sources: automatic scans already fall back to Steam, GOG and Epic after
+  an IGDB miss (Admin > Metadata providers). Revisit if specific titles still
+  miss.
 - Companion download (requested 2026-12-09): members should be able to
   download the desktop companion app from the web UI.
 
