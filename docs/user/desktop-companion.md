@@ -6,6 +6,10 @@ The Game Details and Updates pages can queue commands for a full companion that 
 
 Optional **Tauri** client under `clients/desktop/` for Install / Update / Uninstall / Play on your PC. The web UI still downloads archives to the browser; the companion extracts and launches locally.
 
+## Download
+
+Open **Account → API tokens** (`/tokens`). **Get the desktop companion** links the Windows installer, the macOS disk image, and the Linux AppImage and `.deb` from the release that matches the server's version. The entry for the device you are using is listed first. The links come from the server's source URL (`ONEIRODEX_SOURCE_URL`) when it points at a GitHub repository. Otherwise the page asks you to get the installer from your server admin.
+
 ## Connect
 
 1. Open **Account → API tokens** (`/tokens`) — or create via `POST /api/tokens` if you prefer the API.
