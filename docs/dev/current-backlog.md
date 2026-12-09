@@ -27,6 +27,9 @@ because it appears here.
 - Automatic update organization: identify updates and move unambiguous matches to
   their game folders. Design and test permissions, read-only mounts, collisions,
   containment, ambiguity, auditability, and recovery before production use.
+  Design written (phase 10): docs/dev/update-organization.md. Code follows
+  in three phases: read-only plan, approved moves with undo, opt-in automatic
+  mode.
 - Onei artwork story: develop the night-city lantern-route story, consistent
   locations, persistent world changes, scenes and suitable cover backdrops.
   Existing direction: docs/admin/settings-modules.md, Onei scene direction.
