@@ -1,5 +1,5 @@
 import { PlaceUpdateDialog } from './PlaceUpdateDialog'
-import { UnmatchedRowMenu } from './UnmatchedRowMenu'
+import { UnmatchedRowMenu, identifyHref } from './UnmatchedRowMenu'
 import { useState } from 'react'
 import { Button, Modal } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
@@ -283,13 +283,27 @@ export function ScanUnmatchedTable({
                 {row.match_candidates?.length && !row.matched_game?.name ? (
                   <small className="od-scan-unmatched__why">
                     Closest catalog matches:{' '}
-                    {row.match_candidates
-                      .map((hit) =>
+                    {row.match_candidates.map((hit, index) => {
+                      const label =
                         hit.score != null && hit.score > 0
                           ? `${hit.name} (${Math.round(hit.score * 100)}%)`
-                          : hit.name,
+                          : hit.name
+                      return (
+                        <span key={`${hit.igdb_id ?? hit.name}-${index}`}>
+                          {index > 0 ? ', ' : ''}
+                          {hit.igdb_id && hit.igdb_id > 0 && row.status !== 'Duplicate' ? (
+                            <a
+                              href={identifyHref(row, hit.igdb_id)}
+                              title={`Use ${hit.name} for this folder: opens Manual identify filled in from IGDB ${hit.igdb_id}`}
+                            >
+                              {label}
+                            </a>
+                          ) : (
+                            label
+                          )}
+                        </span>
                       )
-                      .join(', ')}
+                    })}
                   </small>
                 ) : null}
                 {row.suggested_candidate_name && !row.matched_game?.name ? (
