@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 from datetime import datetime, timezone
 
 from oneirodex.utils.match_scoring import rank_candidates
@@ -67,7 +68,55 @@ def empty_kind_hint() -> dict:
         'suggested_candidate_name': None,
         'stage_e_candidates': None,
         'stage_e': None,
+        'match_candidates': None,
     }
+
+
+MATCH_CANDIDATE_LIMIT = 3
+_PENDING_HINTS: dict[str, dict] = {}
+_PENDING_LIMIT = 2048
+_pending_lock = threading.Lock()
+
+
+def _normalize_match_candidates(raw) -> list | None:
+    """Top catalog candidates from a proposal body, trimmed for the list API."""
+    if not isinstance(raw, list):
+        return None
+    out = []
+    for hit in raw:
+        if not isinstance(hit, dict):
+            continue
+        name = str(hit.get('name') or '').strip()
+        if not name:
+            continue
+        try:
+            score = round(float(hit.get('score') or 0), 3)
+        except (TypeError, ValueError):
+            score = 0.0
+        out.append({'name': name[:255], 'igdb_id': hit.get('igdb_id'), 'score': score})
+        if len(out) >= MATCH_CANDIDATE_LIMIT:
+            break
+    return out or None
+
+
+def remember_proposal_hint(folder_path: str, proposal: dict | None) -> None:
+    """Hold a proposal's hint fields until log_unmatched_folder records the row.
+
+    The sidecar write fails on read-only mounts, which used to leave the
+    Unmatched row with no record of what the scan tried to match.
+    """
+    if not folder_path or not isinstance(proposal, dict):
+        return
+    hint = hint_fields_from_proposal(proposal)
+    with _pending_lock:
+        if len(_PENDING_HINTS) >= _PENDING_LIMIT:
+            _PENDING_HINTS.clear()
+        _PENDING_HINTS[folder_path] = hint
+
+
+def take_pending_hint(folder_path: str) -> dict | None:
+    with _pending_lock:
+        return _PENDING_HINTS.pop(folder_path, None)
 
 
 def _normalize_stage_e_candidates(raw) -> list | None:
@@ -172,6 +221,7 @@ def hint_fields_from_proposal(proposal: dict | None) -> dict:
     stage_e_meta = _normalize_stage_e_meta(body.get('stage_e'))
     out['stage_e_candidates'] = stage_e_candidates
     out['stage_e'] = stage_e_meta
+    out['match_candidates'] = _normalize_match_candidates(body.get('candidates'))
     if not out.get('suggested_candidate_name'):
         stage_name = (body.get('suggested_candidate_name') or '').strip() or None
         if not stage_name and stage_e_candidates:
@@ -226,6 +276,7 @@ def sync_unmatched_kind_hint(folder_path: str, proposal: dict | None = None) -> 
     # Soft-clear when proposal has no Stage E (avoid stale chips after re-propose).
     folder.stage_e_candidates = hint.get('stage_e_candidates')
     folder.stage_e = hint.get('stage_e')
+    folder.match_candidates = hint.get('match_candidates')
     try:
         db.session.commit()
     except Exception:
