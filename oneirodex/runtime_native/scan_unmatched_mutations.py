@@ -338,7 +338,9 @@ class ScanUnmatchedMutationData:
         except (OSError, ValueError) as exc:
             raise MutationProblem('The folder is outside this library scan root') from exc
         from oneirodex.utils.disk_rename import sanitize_fs_name
-        from oneirodex.utils.game_name_parse import looks_like_patch_package, parse_game_label
+        from oneirodex.utils.game_name_parse import (
+            looks_like_patch_package, parse_game_label, update_package_title,
+        )
 
         parsed = parse_game_label(source.name)
         if not (looks_like_patch_package(source.name) or parsed.get('is_bare_update_package')):
@@ -350,7 +352,12 @@ class ScanUnmatchedMutationData:
             )
             if existing is None or not existing.full_disk_path:
                 raise MutationProblem('The selected game folder is unavailable in this library')
-        requested_name = str((existing.name if existing else game_root_name) or parsed.get('cleaned_name') or '').strip()
+        requested_name = str(
+            (existing.name if existing else game_root_name)
+            or update_package_title(source.name)
+            or parsed.get('cleaned_name')
+            or ''
+        ).strip()
         if not requested_name:
             raise MutationProblem('A game folder name is required')
         safe_name = sanitize_fs_name(requested_name)

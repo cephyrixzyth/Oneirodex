@@ -58,3 +58,38 @@ def test_place_update_creates_new_game_folder_inside_letter_bucket(app, db_sessi
     assert (game_root / 'updates' / source.name / 'patch.bin').read_bytes() == b'update'
     assert not (root / 'Aliens Fireteam Elite 2').exists()
     assert not source.exists()
+
+
+def test_place_update_accepts_a_scene_dotted_package_and_derives_the_game(app, db_session, tmp_path):
+    """A dotted scene name is recognized, and an empty name falls back to the game it updates."""
+    from oneirodex.models import Library, UnmatchedFolder
+    from oneirodex.platform import LibraryPlatform
+    from oneirodex.runtime_native.scan_unmatched_mutations import ScanUnmatchedMutationData
+    from oneirodex.utils.scan_unmatched_rows import _unmatched_list_row
+
+    root = tmp_path / '_PC'
+    (root / '_a').mkdir(parents=True)
+    source = root / 'Aliens.Fireteam.Elite.2.Update.v1.2-GRP'
+    source.mkdir()
+    (source / 'patch.bin').write_bytes(b'update')
+    library = Library(name='PC scene test', platform=LibraryPlatform.PCWIN, last_scan_folder=str(root))
+    db_session.add(library)
+    db_session.commit()
+    folder = UnmatchedFolder(folder_path=str(source), status='Unmatched', library_uuid=library.uuid)
+    db_session.add(folder)
+    db_session.commit()
+
+    row = _unmatched_list_row(folder, library.name, None, app=app)
+    assert row['is_bare_update_package'] is True
+    assert row['suggested_search_name'] == 'Aliens Fireteam Elite 2'
+
+    previous = {key: app.config.get(key) for key in ('DATA_FOLDER_GAMES', 'BASE_FOLDER_POSIX', 'BASE_FOLDER_WINDOWS')}
+    app.config.update(DATA_FOLDER_GAMES=str(tmp_path), BASE_FOLDER_POSIX=str(tmp_path), BASE_FOLDER_WINDOWS=str(tmp_path))
+    try:
+        result = ScanUnmatchedMutationData().place_update(app, folder.id, '')
+    finally:
+        app.config.update(previous)
+
+    game_root = root / '_a' / 'Aliens Fireteam Elite 2'
+    assert result['game_root_relative'] == '_a/Aliens Fireteam Elite 2'
+    assert (game_root / 'updates' / source.name / 'patch.bin').read_bytes() == b'update'
