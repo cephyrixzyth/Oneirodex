@@ -32,12 +32,28 @@ class MetadataSearchData:
 
         mobygames_key_present = False
         thegamesdb_key_present = False
+        from oneirodex.utils.store_id_lookup import (
+            gog_hit_for_product_id, gog_product_id_from_term, gog_search_term,
+            steam_app_id_from_term, steam_hit_for_app_id,
+        )
+
         if source == 'steam':
-            results = search_steam_games(name, limit=limit, include_software=include_software)
+            # An app ID or store link is looked up directly; the name search
+            # still runs, since "1942" is also a title.
+            app_id = steam_app_id_from_term(name)
+            direct = steam_hit_for_app_id(app_id) if app_id else None
+            term = name if not app_id or name.strip().isdigit() else ''
+            results = search_steam_games(term, limit=limit, include_software=include_software) if term else []
+            if direct:
+                results = [direct] + [hit for hit in results if hit.get('steam_app_id') != app_id][: limit - 1]
         elif source == 'rawg':
             results = search_rawg_games(name, api_key=config.get('RAWG_API_KEY') or None, limit=limit)
         elif source == 'gog':
-            results = search_gog_games(name, limit=limit)
+            product_id = gog_product_id_from_term(name)
+            direct = gog_hit_for_product_id(product_id) if product_id else None
+            results = search_gog_games(gog_search_term(name), limit=limit)
+            if direct:
+                results = [direct] + [hit for hit in results if hit.get('gog_id') != product_id][: limit - 1]
         elif source == 'epic':
             results = search_epic_games(name, limit=limit)
         elif source == 'itch':
