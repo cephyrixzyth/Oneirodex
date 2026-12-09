@@ -498,6 +498,39 @@ _PATCH_PACKAGE_RE = re.compile(
 )
 
 
+# Scene-style release names use dots for spaces: "Title.Update.v1.2-GRP".
+_SCENE_DOT_RE = re.compile(r'(?<!\d)\.|\.(?!\d)')
+
+
+def _patch_label(raw: str) -> str:
+    """Basename with underscores, and scene-style dots, read as spaces.
+
+    A dot between two digits is a version separator and stays: "v1.2.3".
+    Dots only count as spaces when the name has no spaces of its own.
+    """
+    label = _basename_only(raw).replace('_', ' ').strip()
+    if ' ' not in label and label.count('.') >= 2:
+        label = _SCENE_DOT_RE.sub(' ', label)
+        label = re.sub(r'\s+', ' ', label).strip()
+    return label
+
+
+def update_package_title(raw: str | None) -> str | None:
+    """The game title in front of an update package's version marker.
+
+    "Aliens.Fireteam.Elite.2.Update.v1.2-GRP" gives "Aliens Fireteam Elite 2".
+    None when the name is not a patch package or nothing precedes the marker.
+    """
+    if not raw or not isinstance(raw, str):
+        return None
+    label = _INCLUDES_UPDATE_RE.sub('', _patch_label(raw))
+    match = _PATCH_PACKAGE_RE.search(label)
+    if not match:
+        return None
+    title = label[: match.start()].strip(' -_.')
+    return title or None
+
+
 def looks_like_patch_package(raw: str | None) -> bool:
     """True when the folder name is a standalone update/patch package.
 
@@ -509,7 +542,7 @@ def looks_like_patch_package(raw: str | None) -> bool:
     """
     if not raw or not isinstance(raw, str):
         return False
-    label = _basename_only(raw).replace('_', ' ')
+    label = _patch_label(raw)
     # "(Incl. Update 5)" describes a full release that bundles updates.
     label = _INCLUDES_UPDATE_RE.sub('', label)
     return bool(_PATCH_PACKAGE_RE.search(label))
