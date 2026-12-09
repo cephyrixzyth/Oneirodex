@@ -179,6 +179,41 @@ test('prefills identify fields from the existing direct-entry query contract', a
   expect(screen.getByLabelText('IGDB ID')).toHaveValue(123)
 })
 
+test('loads a candidate picked on the Unmatched page from its IGDB ID', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.includes('/api/search_igdb_by_id'))
+      return response({ id: 11, name: 'Lantern Route Deluxe', summary: 'Night city route.' })
+    return response({
+      libraries: [{ uuid: 'lib-1', name: 'PC', platform_name: 'PC' }],
+      taxonomies: {
+        genres: [],
+        game_modes: [],
+        themes: [],
+        platforms: [],
+        player_perspectives: [],
+      },
+      categories: [],
+      statuses: [],
+    })
+  })
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(
+    <MemoryRouter
+      initialEntries={[
+        '/add_game_manual?name=Lantern+Route&igdb_id=11&load_igdb=1&from_unmatched=true&library_uuid=lib-1&full_disk_path=%2Fgames%2FLantern+Route',
+      ]}
+    >
+      <ManualIdentifyPage />
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Lantern Route Deluxe'))
+  const lookups = fetchMock.mock.calls.filter(([input]) =>
+    String(input).includes('/api/search_igdb_by_id?igdb_id=11'),
+  )
+  expect(lookups).toHaveLength(1)
+})
+
 test('hides scan-return navigation for direct manual identify entry', async () => {
   globalThis.fetch = vi.fn(async () =>
     response({

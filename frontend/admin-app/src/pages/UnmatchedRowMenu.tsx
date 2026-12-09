@@ -10,7 +10,9 @@ import { MatchReview } from './MatchReview'
 import type { BadMatchReason, UnmatchedRow } from './scanUnmatchedTypes'
 
 /** Manual identify for this folder: IGDB ID lookup and every metadata source. */
-export function identifyHref(row: UnmatchedRow) {
+export function identifyHref(row: UnmatchedRow, igdbId?: number | null) {
+  const pick: Record<string, string> =
+    igdbId && igdbId > 0 ? { igdb_id: String(igdbId), load_igdb: '1' } : {}
   return `/add_game_manual?${new URLSearchParams({
     full_disk_path: String(row.folder_path || ''),
     library_uuid: String(row.library_uuid || ''),
@@ -24,6 +26,7 @@ export function identifyHref(row: UnmatchedRow) {
         '',
     ),
     from_unmatched: 'true',
+    ...pick,
   })}`
 }
 
