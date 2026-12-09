@@ -8,7 +8,14 @@ import { showToast } from '../utils/toast'
 
 vi.mock('@oneirodex/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@oneirodex/ui')>()
-  return { ...actual, confirmAction: vi.fn(() => Promise.resolve(true)) }
+  return {
+    ...actual,
+    confirmAction: vi.fn(() => Promise.resolve(true)),
+    useShellConfig: () => ({
+      sourceUrl: 'https://github.com/example/oneirodex',
+      appVersion: '1.6.9',
+    }),
+  }
 })
 
 vi.mock('../api/tokens', () => ({

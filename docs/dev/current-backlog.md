@@ -55,8 +55,9 @@ Work proceeds in phases, one pull request each, starting with these.
 - Scan sources: automatic scans already fall back to Steam, GOG and Epic after
   an IGDB miss (Admin > Metadata providers). Revisit if specific titles still
   miss.
-- Companion download (requested 2026-12-09): members should be able to
-  download the desktop companion app from the web UI.
+- Done (phase 5): members can download the desktop companion from Account >
+  API tokens, using installers from the release that matches the server
+  version. Open: thin-client installers are not offered there yet.
 
 ## Existing backlog
 
