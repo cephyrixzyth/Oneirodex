@@ -391,7 +391,10 @@ async def _suspected_mismatches(request, _flask_app, data):
         offset = max(int(_query_first(request, 'offset') or 0), 0)
     except (TypeError, ValueError):
         return _error(400, 'bad_request', 'limit and offset must be numbers')
-    items = data.suspected_mismatch_payloads(library_uuid)
+    from starlette.concurrency import run_in_threadpool
+
+    # Scores every PC game in Python; keep it off the event loop.
+    items = await run_in_threadpool(data.suspected_mismatch_payloads, library_uuid)
     page = items[offset:offset + limit]
     return JSONResponse({
         'items': page, 'total': len(items), 'limit': limit, 'offset': offset, 'count': len(page),
