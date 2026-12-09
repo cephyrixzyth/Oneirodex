@@ -36,6 +36,7 @@ In **Look → Themes**, compact cards show each theme's preview, name and descri
 
 - Preferences → **Icon pack**: Outline, Filled, Duotone, Pixel, Soft, Mono block, Sprout, Hairline, Dial, Bubble, Orbit and Engraved.
 - Outline is the default stroke set. Drawing packs supply 17 shared icons, including the download/downloads alias. Other shared icons keep their standard outline shape. Preferences chips preview the five primary-rail drawings.
+- Sprout, Hairline, Dial, and Orbit use their own glyph treatments without decorative marks around the icons.
 - Packs use `currentColor`, so they work with **any** color theme (e.g. Mosslight + Pixel). Presets pair with Sprout (Mosslight), Pixel (Afterglow), Hairline (Graphite), Dial (Signal), Bubble (Tape Deck), Orbit (Deep Space) and Engraved (Tideglass).
 - A preset can also set the icon *silhouette* — stroke weight, corner style, and whether glyphs are outlined or solid. A glyph drawn as a solid shape (the Favorites heart, the play triangle) stays visible under the outline presets rather than being erased by them.
 
