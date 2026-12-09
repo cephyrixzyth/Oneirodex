@@ -38,6 +38,7 @@ export type UnmatchedRow = {
   suggested_search_name?: string | null
   transforms?: Array<{ stage?: string; before?: string; after?: string; reason?: string }>
   stage_e_candidates?: Array<{ name?: string; source?: string; match_mode?: string }>
+  match_candidates?: Array<{ name: string; igdb_id?: number | null; score?: number | null }>
 }
 export type LibraryOption = { uuid: string; name: string; platform?: string }
 export type LibraryApiRow = Partial<LibraryOption> & { platform_name?: string }

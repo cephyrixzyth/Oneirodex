@@ -278,7 +278,24 @@ def log_unmatched_folder(
     suggested_candidate_name=None,
     stage_e_candidates=None,
     stage_e=None,
+    match_candidates=None,
 ):
+    # A proposal built during this scan wins over an older sidecar, and still
+    # applies when the sidecar could not be written (read-only mounts).
+    from oneirodex.utils.match_proposal import take_pending_hint
+
+    pending = take_pending_hint(folder_path)
+    if pending:
+        if suggested_kind is None:
+            suggested_kind = pending.get('suggested_kind')
+        if suggested_candidate_name is None:
+            suggested_candidate_name = pending.get('suggested_candidate_name')
+        if stage_e_candidates is None:
+            stage_e_candidates = pending.get('stage_e_candidates')
+        if stage_e is None:
+            stage_e = pending.get('stage_e')
+        if match_candidates is None:
+            match_candidates = pending.get('match_candidates')
     # Denormalize proposal hint at log time (one sidecar read) so list API stays cheap.
     if (
         suggested_kind is None
@@ -303,6 +320,8 @@ def log_unmatched_folder(
                 suggested_candidate_name = hint.get('suggested_candidate_name')
                 stage_e_candidates = hint.get('stage_e_candidates')
                 stage_e = hint.get('stage_e')
+                if match_candidates is None:
+                    match_candidates = hint.get('match_candidates')
             if match_reason is None:
                 path = resolve_proposal_path(folder_path)
                 if path:
@@ -336,6 +355,7 @@ def log_unmatched_folder(
             suggested_candidate_name=suggested_candidate_name,
             stage_e_candidates=stage_e_candidates,
             stage_e=stage_e,
+            match_candidates=match_candidates,
         )
         try:
             db.session.add(unmatched_folder)
@@ -388,6 +408,8 @@ def log_unmatched_folder(
             existing_unmatched_folder.stage_e_candidates = stage_e_candidates
         if stage_e is not None:
             existing_unmatched_folder.stage_e = stage_e
+        if match_candidates is not None:
+            existing_unmatched_folder.match_candidates = match_candidates
         if (
             matched_status in ('Duplicate', 'Unmatched')
             or match_reason
@@ -395,6 +417,7 @@ def log_unmatched_folder(
             or suggested_candidate_name is not None
             or stage_e_candidates is not None
             or stage_e is not None
+            or match_candidates is not None
         ):
             try:
                 db.session.commit()

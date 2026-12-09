@@ -508,3 +508,51 @@ test('bulk delete removes only duplicate folders that have a separate library co
     keep_game_uuid: 'game-1',
   })
 })
+
+test('shows what an unmatched folder searched for and what a duplicate matched', async () => {
+  const rows = [
+    {
+      id: 'folder-a',
+      folder_path: '/storage/review/Lantern Route',
+      status: 'Unmatched',
+      library_uuid: 'library-1',
+      library_name: 'Review Library',
+      platform_name: 'PCWIN',
+      suggested_search_name: 'Lantern Route',
+      match_candidates: [
+        { name: 'Lantern Route Deluxe', igdb_id: 11, score: 0.62 },
+        { name: 'Lantern', igdb_id: 12, score: 0.41 },
+      ],
+    },
+    {
+      id: 'folder-b',
+      folder_path: '/storage/review/Moss Lantern (copy)',
+      status: 'Duplicate',
+      library_uuid: 'library-1',
+      library_name: 'Review Library',
+      platform_name: 'PCWIN',
+      matched_game: { uuid: 'game-9', name: 'Moss Lantern', path: '/storage/games/Moss Lantern' },
+    },
+  ]
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    const value = String(url)
+    if (value === '/api/get_libraries')
+      return [{ uuid: 'library-1', name: 'Review Library', platform_name: 'PCWIN' }]
+    const params = new URL(value, 'http://oneirodex.test').searchParams
+    if (params.get('paginate') === '0') return rows
+    return { items: rows, total: rows.length, count: rows.length }
+  })
+  render(
+    <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
+      <ScanUnmatchedPage />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText('Searched as: Lantern Route')).toBeInTheDocument()
+  expect(
+    screen.getByText('Closest catalog matches: Lantern Route Deluxe (62%), Lantern (41%)'),
+  ).toBeInTheDocument()
+  const duplicateLink = screen.getByRole('link', { name: 'Moss Lantern' })
+  expect(duplicateLink).toHaveAttribute('href', '/game_details/game-9')
+  expect(duplicateLink.closest('small')).toHaveTextContent('Duplicate of: Moss Lantern')
+})
