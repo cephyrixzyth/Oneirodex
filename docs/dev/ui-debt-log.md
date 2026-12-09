@@ -13,6 +13,7 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 
 ## Open / recurring debts (human 2026-08-01 + prior)
 
+| UID-239 | Theme icon edge artwork | Detached artwork in icon and button boundaries looks like a leftover design. | Removed leaves, registration marks, orbit artwork and instrument dials from the generated icon packs; visual review across the app and themes remains open. | Theme icons / controls | in_progress |
 | UID-238 | Tile badge dismissal | Hiding the last badge replaced it with a Badges button. | Removed the replacement; component tests cover dismissal and remount. | Library | done |
 | UID-236 | Unmatched review and admin layout | Editing search left the page and stacked boards had no reorder controls. | Added in-page edit and review dialogs, a server folder browser, and stacked widget reordering. Shared collapse controls now cover dashboards, artwork, Attract, Themes, Scan Filters, Features, extension groups, Reference Sets, and Custom Emoji. Other admin cards still need coverage. | Admin | in_progress |
 | UID-237 | Dialog styling and feedback | Unstyled dialogs could render below the page. Collection errors and quality-profile creation used browser prompts. Nested artwork loaders covered the page. | Added a shared themed modal default and in-app feedback, contained nested loaders, and bounded the folder dialog on small viewports. Chromium verified keyboard traversal around folded sections and focus restoration after dismissal. | Shared UI | done |

@@ -1,0 +1,73 @@
+# Oneirodex current backlog
+
+> **Doc status:** Active
+
+Updated: 2026-12-08
+
+This is a planning snapshot. Check current code, the private rebuild task ledger,
+and saved decisions before starting work. Unlisted historical research and open
+review findings are not automatically complete. Do not start a feature solely
+because it appears here.
+
+## New requests
+
+- Game and system lookup: improve matching across supported systems and data
+  sources. Preserve sequel, region, language, edition, disc, and version identity;
+  evaluate ambiguous cases rather than silently assigning an uncertain title.
+  Title scoring now keeps non-Latin letters and normalizes equivalent Unicode
+  spellings; full coverage and provider behavior remain open.
+- Suspected mismatches: give operators an explainable way to find and review
+  potentially incorrect existing game and system assignments, including entries
+  already matched. Preserve manually chosen matches until deliberately changed.
+- Search and name parsing: improve extraction and lookup from real file and folder
+  names while protecting meaningful title, system, release and version details.
+- Automatic update organization: identify updates and move unambiguous matches to
+  their game folders. Design and test permissions, read-only mounts, collisions,
+  containment, ambiguity, auditability, and recovery before production use.
+- Onei artwork story: develop the night-city lantern-route story, consistent
+  locations, persistent world changes, scenes and suitable cover backdrops.
+  Existing direction: docs/admin/settings-modules.md, Onei scene direction.
+- Theme icon and button artwork: remove stray decoration from boundaries across
+  themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
+  around their glyphs (UID-239); full visual review across themes remains.
+
+## Reported issues (2026-12-08, not started)
+
+- Update placement ignores placement rules: applying an update creates a new
+  folder at the games root instead of following the admin-configurable
+  placement rules. Example: "Aliens Fireteam Elite 2" should land under
+  `_PC/_a`. Related to automatic update organization above.
+- Activity: "Clear completed" returns an error instead of clearing finished
+  entries.
+- Libraries > Scan: the folder-picker popup opens behind the active window
+  instead of in front of it.
+- Match repair: fixing a wrong match is hard, and duplicate and unmatched
+  entries do not show which title or source they are matching against.
+- Scan identifiers: scans no longer accept an explicit IGDB, GOG or Steam ID.
+- Scan sources: scans default to IGDB only; they should query all configured
+  sources.
+
+## Existing backlog
+
+- Native recomp catalog and launch support (RECOMP-01).
+- Heroic architecture and contract research (HEROIC-REA-01).
+- Assess local install profiles, provider acquisition, update authority, PC save
+  sync and its UI, store discovery, support diagnostics, companion self-update,
+  launch links, uninstall save retention, package import, command delivery,
+  DRM/offline reporting, external game registration and provider achievements.
+  See the private rebuild ledger for HEROIC task IDs and dependencies.
+- Independent review: reconcile the separate review program and remaining
+  security, runtime, accessibility and platform acceptance evidence.
+- Steam Deck acceptance (DECK-01) and Mac standalone acceptance (DESK-04) need
+  actual devices. Release adoption remains separate from source changes.
+
+## Retired direction
+
+- The owner confirmed the 1:1 comparison was completed and directed that it not
+  continue. QA-UI-01 is deferred in the historical ledger. Do not restart parity
+  work from its old acceptance text. Separate accessibility issues remain valid.
+
+## Status and safety
+
+No production deploy or game-file move is authorized by this backlog. Mark work
+complete only with evidence. Preserve saved owner decisions and private records.
