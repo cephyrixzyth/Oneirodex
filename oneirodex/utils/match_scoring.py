@@ -2,6 +2,7 @@
 
 from difflib import SequenceMatcher
 import re
+import unicodedata
 
 from oneirodex.utils.fandom_alias import fandom_soft_score_boost
 
@@ -30,11 +31,15 @@ _ROMAN_TOKEN_RE = re.compile(r'\b(ii|iii|iv|vi|vii|viii|ix)\b')
 
 
 def normalize_for_score(name: str) -> str:
-    """Lowercase alphanumeric-only form for similarity comparison."""
+    """Case-folded Unicode alphanumeric form for similarity comparison."""
     if not name:
         return ''
-    lowered = _ROMAN_TOKEN_RE.sub(lambda m: _ROMAN_SEQUELS[m.group(1)], name.lower())
-    return re.sub(r'[^a-z0-9]+', '', lowered)
+    lowered = unicodedata.normalize('NFC', name.casefold())
+    lowered = _ROMAN_TOKEN_RE.sub(lambda m: _ROMAN_SEQUELS[m.group(1)], lowered)
+    return ''.join(
+        character for character in lowered
+        if character.isalnum() or unicodedata.category(character).startswith('M')
+    )
 
 
 def _sequel_asymmetry_cap(left: str, right: str, score: float) -> float:

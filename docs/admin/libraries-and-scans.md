@@ -30,6 +30,8 @@ The legacy `POST /scan_manual_folder` compatibility form now returns to the Manu
 
 If listing candidates fails because local metadata write permission is missing, the Manual identify page explains the permission requirement and links to Server Settings where the metadata-write option can be disabled. When Manual identify opens with `full_disk_path` but no `name`, the Name field starts with the path's final segment. Supported ROM/archive suffixes are removed; a supplied `name` query value takes precedence, and dotted directory names that do not end in a supported suffix stay intact.
 
+Candidate title scoring retains letters and digits from non-Latin scripts and normalizes equivalent Unicode spellings. It still uses the normal confidence and ambiguity checks; a title score alone does not verify the system, region, or edition.
+
 The library selector and platform summary use the readable platform label (for example, `PC Windows`) rather than the internal platform key (`PCWIN`).
 
 ## Where can a library point?

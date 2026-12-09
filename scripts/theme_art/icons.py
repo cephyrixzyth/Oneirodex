@@ -166,43 +166,18 @@ def render_outline(name, glyph):
 
 
 def render_sprout(name, glyph):
-    """Mosslight: soft strokes, closed shapes washed in, a leaf sprouting off the corner."""
-    leaf = ('<path d="M17.6 6.4c.4-2.6 2.4-4.3 5-4.4-.1 2.6-1.8 4.6-4.4 5" fill="#000" fill-opacity="0.85"/>'
-            '<path d="M17.4 6.6l2.6-2.6" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>')
-    return _svg(_stroke_group(glyph, width=1.9, fill_closed=0.22, transform='translate(-0.6 0.6) scale(0.95)') + leaf)
+    """Mosslight: soft strokes and washed-in closed shapes."""
+    return _svg(_stroke_group(glyph, width=1.9, fill_closed=0.22))
 
 
 def render_hairline(name, glyph):
-    """Graphite Studio: drafting hairlines, square ends, registration ticks."""
-    ticks = ''.join(
-        f'<path d="{d}"/>' for d in (
-            'M0.6 3.2V0.6h2.6', 'M20.8 0.6h2.6v2.6', 'M23.4 20.8v2.6h-2.6', 'M3.2 23.4H0.6v-2.6',
-        )
-    )
-    return _svg(
-        _stroke_group(glyph, width=1.15, cap='square', join='miter', transform='translate(1.2 1.2) scale(0.9)')
-        + f'<g fill="none" stroke="#000" stroke-width="0.7">{ticks}</g>'
-    )
+    """Graphite Studio: drafting hairlines with square ends."""
+    return _svg(_stroke_group(glyph, width=1.15, cap='square', join='miter'))
 
 
 def render_badge(name, glyph):
-    """Signal Room: the glyph cut out of a solid instrument dial with a tick ring."""
-    ticks = ''.join(
-        '<line x1="{:.2f}" y1="{:.2f}" x2="{:.2f}" y2="{:.2f}"/>'.format(
-            12 + 10.4 * math.cos(math.radians(a)), 12 + 10.4 * math.sin(math.radians(a)),
-            12 + 11.6 * math.cos(math.radians(a)), 12 + 11.6 * math.sin(math.radians(a)),
-        )
-        for a in range(0, 360, 30)
-    )
-    cut = _stroke_group(glyph, width=2.4, transform='translate(4.2 4.2) scale(0.65)').replace('#000', '#fff')
-    return _svg(
-        '<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">'
-        '<rect width="24" height="24" fill="#fff"/>'
-        + cut.replace('stroke="#fff"', 'stroke="#000"').replace('fill="#fff"', 'fill="#000"')
-        + '</mask></defs>'
-        '<circle cx="12" cy="12" r="9.6" fill="#000" mask="url(#m)"/>'
-        f'<g stroke="#000" stroke-width="0.9" stroke-linecap="round">{ticks}</g>'
-    )
+    """Signal Room: bold instrument-inspired glyphs."""
+    return _svg(_stroke_group(glyph, width=2.4, cap='square', join='miter'))
 
 
 def render_bubble(name, glyph):
@@ -211,11 +186,8 @@ def render_bubble(name, glyph):
 
 
 def render_orbit(name, glyph):
-    """Deep Space Media: a fine glyph with a tilted orbit ring and a moon."""
-    ring = ('<ellipse cx="12" cy="12" rx="11.2" ry="4.2" transform="rotate(-24 12 12)" fill="none" '
-            'stroke="#000" stroke-width="0.8" stroke-opacity="0.55"/>'
-            '<circle cx="21.4" cy="7.4" r="1.25" fill="#000"/>')
-    return _svg(ring + _stroke_group(glyph, width=1.5, fill_closed=0.18, transform='translate(2 2) scale(0.833)'))
+    """Deep Space Media: fine strokes and lightly filled shapes."""
+    return _svg(_stroke_group(glyph, width=1.5, fill_closed=0.18))
 
 
 def render_engraved(name, glyph):
