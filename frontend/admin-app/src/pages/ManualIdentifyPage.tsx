@@ -185,8 +185,13 @@ export function ManualIdentifyPage() {
               value={form.name}
               ref={nameInputRef}
               onChange={(event) => setField('name', event.target.value)}
+              aria-describedby="od-manual-identify-name-help"
             />
           </label>
+          <span id="od-manual-identify-name-help" className="od-admin-lede od-admin-lede--flush">
+            Steam and GOG also accept a store ID or link, such as steam:220, a Steam store link, or
+            gog:1207658924.
+          </span>
           <div
             className="od-manual-identify__providers"
             role="group"

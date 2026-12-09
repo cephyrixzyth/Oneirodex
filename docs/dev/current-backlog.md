@@ -50,9 +50,9 @@ Work proceeds in phases, one pull request each, starting with these.
   Phase 6: each candidate links to Manual identify with its IGDB entry loaded.
 - Partly fixed (phase 3): Unmatched rows lost their link to Manual identify
   (IGDB ID and store searches) in 1.6.7; "Identify by ID or store" restores
-  it, and Manual identify now searches all sources by default. Open: direct
-  lookup by a Steam app ID or GOG product ID (store searches are by name),
-  and IDs typed into Fix search.
+  it, and Manual identify now searches all sources by default. Phase 8:
+  Manual identify's Steam and GOG searches accept a Steam app ID or store
+  link and a GOG product ID. Open: IDs typed into Fix search.
 - Scan sources: automatic scans already fall back to Steam, GOG and Epic after
   an IGDB miss (Admin > Metadata providers). Revisit if specific titles still
   miss.
