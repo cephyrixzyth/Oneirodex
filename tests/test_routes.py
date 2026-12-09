@@ -598,6 +598,29 @@ class TestMainBlueprint:
         assert job_count == 0
 
     @patch('flask_login.current_user')
+    def test_clear_completed_scan_jobs_keeps_unmatched_folders(
+        self, mock_current_user, client, app, db_session, admin_user, test_scan_job, test_unmatched_folder,
+    ):
+        """A job that recorded unmatched folders can be cleared; the folders stay for review."""
+        mock_current_user.is_authenticated = True
+        mock_current_user.role = 'admin'
+        test_unmatched_folder.scan_job_id = test_scan_job.id
+        db_session.commit()
+        folder_id = test_unmatched_folder.id
+
+        with client.session_transaction() as sess:
+            sess['_user_id'] = str(admin_user.id)
+
+        response = client.post('/clear_scan_jobs', data={'status': 'Completed'})
+        assert response.status_code == 302
+
+        db.session.expire_all()
+        assert db.session.scalar(select(func.count(ScanJob.id))) == 0
+        kept = db.session.get(UnmatchedFolder, folder_id)
+        assert kept is not None
+        assert kept.scan_job_id is None
+
+    @patch('flask_login.current_user')
     def test_update_unmatched_folder_status_ajax(self, mock_current_user, client, app, db_session, 
                                                 admin_user, test_unmatched_folder):
         """Test updating unmatched folder status via AJAX."""

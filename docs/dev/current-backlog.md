@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 This is a planning snapshot. Check current code, the private rebuild task ledger,
 and saved decisions before starting work. Unlisted historical research and open
@@ -31,21 +31,25 @@ because it appears here.
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
   around their glyphs (UID-239); full visual review across themes remains.
 
-## Reported issues (2026-12-08, not started)
+## Reported issues (2026-12-08)
+
+Work proceeds in phases, one pull request each, starting with these.
 
 - Update placement ignores placement rules: applying an update creates a new
   folder at the games root instead of following the admin-configurable
   placement rules. Example: "Aliens Fireteam Elite 2" should land under
   `_PC/_a`. Related to automatic update organization above.
-- Activity: "Clear completed" returns an error instead of clearing finished
-  entries.
-- Libraries > Scan: the folder-picker popup opens behind the active window
-  instead of in front of it.
+- Fixed (phase 1): Activity "Clear completed" failed when a cleared scan job
+  had recorded unmatched folders. The folders now stay for review.
+- Fixed (phase 1): Libraries > Scan opened the folder picker behind the scan
+  drawer.
 - Match repair: fixing a wrong match is hard, and duplicate and unmatched
   entries do not show which title or source they are matching against.
 - Scan identifiers: scans no longer accept an explicit IGDB, GOG or Steam ID.
 - Scan sources: scans default to IGDB only; they should query all configured
   sources.
+- Companion download (requested 2026-12-09): members should be able to
+  download the desktop companion app from the web UI.
 
 ## Existing backlog
 
