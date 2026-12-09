@@ -37,8 +37,9 @@ Work proceeds in phases, one pull request each, starting with these.
 
 - Fixed (phase 2): Place update created a new game folder at the library
   root. It now follows the library's letter-bucket layout, so "Aliens
-  Fireteam Elite 2" lands in `_PC/_a`. Open: scene-style dotted names such as
-  `Title.Update.v1.2-GRP` are not yet recognized as update packages.
+  Fireteam Elite 2" lands in `_PC/_a`. Phase 7: scene-style dotted names such as
+  `Title.Update.v1.2-GRP` are recognized as update packages, and Place
+  update suggests the game in front of the version marker.
 - Fixed (phase 1): Activity "Clear completed" failed when a cleared scan job
   had recorded unmatched folders. The folders now stay for review.
 - Fixed (phase 1): Libraries > Scan opened the folder picker behind the scan
