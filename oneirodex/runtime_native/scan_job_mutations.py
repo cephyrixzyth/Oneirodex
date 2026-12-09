@@ -39,6 +39,7 @@ class ScanJobMutationData:
         job = db.session.get(ScanJob, job_id)
         if job is None:
             return False
+        _detach_unmatched_folders(db, ScanJob.id == job_id)
         db.session.delete(job)
         db.session.commit()
         return True
@@ -50,19 +51,17 @@ class ScanJobMutationData:
         from oneirodex.models import ScanJob
 
         if status is None:
-            result = db.session.execute(
-                delete(ScanJob).where(
-                    ScanJob.status.in_(('Completed', 'Failed', 'Cancelled')),
-                ),
-            )
+            condition = ScanJob.status.in_(('Completed', 'Failed', 'Cancelled'))
+            _detach_unmatched_folders(db, condition)
+            result = db.session.execute(delete(ScanJob).where(condition))
             message = (
                 'completed/failed/cancelled scan jobs '
                 '(Running/Stopping/Queued/Scheduled kept)'
             )
         else:
-            result = db.session.execute(
-                delete(ScanJob).where(ScanJob.status == status),
-            )
+            condition = ScanJob.status == status
+            _detach_unmatched_folders(db, condition)
+            result = db.session.execute(delete(ScanJob).where(condition))
             message = f'{status} scan jobs'
         db.session.commit()
         return int(result.rowcount or 0), message
@@ -78,6 +77,25 @@ class ScanJobMutationData:
             job_id, queue_policy=queue_policy, allow_force=True,
             app=app, database_scope=database_scope,
         )
+
+
+def _detach_unmatched_folders(db, job_condition):
+    """Keep unmatched review rows when their scan job history is removed.
+
+    ``unmatched_folders.scan_job_id`` references ``scan_jobs`` without a
+    delete rule, so deleting a job that found unmatched folders violated the
+    foreign key and the whole clear action failed.
+    """
+    from sqlalchemy import select, update
+
+    from oneirodex.models import ScanJob, UnmatchedFolder
+
+    db.session.execute(
+        update(UnmatchedFolder)
+        .where(UnmatchedFolder.scan_job_id.in_(select(ScanJob.id).where(job_condition)))
+        .values(scan_job_id=None)
+        .execution_options(synchronize_session=False),
+    )
 
 
 def create_scan_job_mutation_router(
