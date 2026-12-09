@@ -192,6 +192,55 @@ class ScanUnmatchedReadsData:
             payload.append(row_module._duplicate_compare_payload(folder, matched, app=flask_app))
         return payload
 
+    def suspected_mismatch_payloads(self, library_uuid=None):
+        """Identified games whose folder name disagrees with their title.
+
+        Same test the post-scan match audit uses (``match_disagreement``), but
+        listed for a person to review instead of re-identified automatically,
+        and regardless of when the game was last re-checked. Matches a person
+        chose or kept (``match_locked``) are left out.
+        """
+        from sqlalchemy import select
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game, Library
+        from oneirodex.utils.helpers.platforms import is_pc_family_library
+        from oneirodex.utils.match_audit import SUSPECT_SCORE, match_disagreement
+
+        libraries = db.session.execute(select(Library)).scalars().all()
+        pc_libraries = {
+            lib.uuid: lib for lib in libraries
+            if is_pc_family_library(lib.platform) and (not library_uuid or lib.uuid == library_uuid)
+        }
+        if not pc_libraries:
+            return []
+        games = db.session.execute(
+            select(Game)
+            .where(Game.library_uuid.in_(list(pc_libraries)))
+            .where(Game.match_locked.is_(False))
+            .where(Game.full_disk_path.is_not(None))
+            .order_by(Game.name.asc())
+        ).scalars().all()
+        items = []
+        for game in games:
+            forms = match_disagreement(game, requested=True)
+            if forms is None or forms['score'] >= SUSPECT_SCORE:
+                continue
+            library = pc_libraries[game.library_uuid]
+            checked = getattr(game, 'match_checked_at', None)
+            items.append({
+                'game_uuid': game.uuid,
+                'name': game.name,
+                'igdb_id': game.igdb_id,
+                'folder_name': forms['label'],
+                'folder_title': forms['base'],
+                'score': round(float(forms['score']), 3),
+                'library_uuid': library.uuid,
+                'library_name': library.name,
+                'match_checked_at': checked.isoformat() if checked else None,
+            })
+        items.sort(key=lambda item: (item['score'], item['name'].casefold()))
+        return items
+
     def fix_log_payloads(self, limit):
         from sqlalchemy import select
         from oneirodex.runtime_native.db_session import native_db as db
@@ -244,6 +293,10 @@ def create_scan_unmatched_reads_router(
     @router.api_route('/api/unmatched_folders/fix_logs', methods=['GET', 'HEAD'])
     async def duplicate_fix_logs(request: Request):
         return await _run(request, **options, handler=_fix_logs)
+
+    @router.api_route('/api/unmatched_folders/suspected_mismatches', methods=['GET', 'HEAD'])
+    async def suspected_mismatches(request: Request):
+        return await _run(request, **options, handler=_suspected_mismatches)
 
     @router.api_route('/api/unmatched_folders/export', methods=['GET', 'HEAD'])
     async def export_unmatched(request: Request):
@@ -327,6 +380,22 @@ async def _list_rows(request, flask_app, data):
             'offset': offset, 'count': len(result),
         })
     return JSONResponse(result)
+
+
+async def _suspected_mismatches(request, _flask_app, data):
+    library_uuid = (_query_first(request, 'library_uuid') or '').strip() or None
+    if library_uuid and len(library_uuid) > 36:
+        return _error(400, 'bad_request', 'Invalid library')
+    try:
+        limit = min(max(int(_query_first(request, 'limit') or DEFAULT_LIMIT), 1), MAX_LIMIT)
+        offset = max(int(_query_first(request, 'offset') or 0), 0)
+    except (TypeError, ValueError):
+        return _error(400, 'bad_request', 'limit and offset must be numbers')
+    items = data.suspected_mismatch_payloads(library_uuid)
+    page = items[offset:offset + limit]
+    return JSONResponse({
+        'items': page, 'total': len(items), 'limit': limit, 'offset': offset, 'count': len(page),
+    })
 
 
 async def _duplicates(_request, flask_app, data):

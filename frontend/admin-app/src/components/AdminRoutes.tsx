@@ -14,6 +14,7 @@ import { NewsletterPage } from '../pages/NewsletterPage'
 import { DownloadsPage } from '../pages/DownloadsPage'
 import { StatisticsPage } from '../pages/StatisticsPage'
 import { ScanUnmatchedPage } from '../pages/ScanUnmatchedPage'
+import { SuspectedMismatchesPage } from '../pages/SuspectedMismatchesPage'
 import { ManualIdentifyPage } from '../pages/ManualIdentifyPage'
 import { EditGameImagesPage } from '../pages/EditGameImagesPage'
 import { ScansPage } from '../pages/ScansPage'
@@ -67,6 +68,7 @@ function ScanManagementRoute() {
   if (tab === 'manual' || hash === '#manual-identify') return <ScanControlsPage />
   if (tab === 'tools' || tab === 'libraries') return <Navigate replace to="/libraries" />
   if (tab === 'unmatched') return <ScanUnmatchedPage />
+  if (tab === 'mismatches') return <SuspectedMismatchesPage />
   if (tab === 'scan_filters') return <Navigate replace to="/admin/edit_filters" />
   if (tab === 'file_extensions') return <Navigate replace to="/admin/extensions" />
   if (tab === 'image_queue') return <ImagesPage />
