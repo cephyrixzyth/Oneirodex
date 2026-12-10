@@ -1,32 +1,63 @@
+import { useState } from 'react'
 import { useShellConfig } from '@oneirodex/ui'
 import './CompanionDownload.css'
 
 type Platform = 'windows' | 'mac' | 'linux'
+export type Flavor = 'full' | 'thin'
+
+/** Release asset prefixes, from productName in tauri.conf.json and tauri.thin.conf.json. */
+const PRODUCT: Record<Flavor, string> = { full: 'Oneirodex', thin: 'OneirodexThin' }
+
+const FLAVORS: Array<{ flavor: Flavor; label: string; summary: string; token: string }> = [
+  {
+    flavor: 'full',
+    label: 'Full companion',
+    summary: 'Downloads, installs, updates and plays games from this library on this computer.',
+    token: 'Desktop companion',
+  },
+  {
+    flavor: 'thin',
+    label: 'Thin client',
+    summary:
+      'Browse, social and Big Picture only. It never downloads or installs games, so it suits a shared or lounge PC.',
+    token: 'Thin client',
+  },
+]
 
 const INSTALLERS: Array<{
   platform: Platform
   label: string
-  files: Array<{ label: string; asset: (version: string) => string }>
+  files: Array<{ label: string; asset: (product: string, version: string) => string }>
 }> = [
   {
     platform: 'windows',
     label: 'Windows',
-    files: [{ label: 'Installer (.exe)', asset: (v) => `Oneirodex_${v}_x64-setup.exe` }],
+    files: [{ label: 'Installer (.exe)', asset: (p, v) => `${p}_${v}_x64-setup.exe` }],
   },
   {
     platform: 'mac',
     label: 'macOS',
-    files: [{ label: 'Disk image (.dmg)', asset: (v) => `Oneirodex_${v}_universal.dmg` }],
+    files: [{ label: 'Disk image (.dmg)', asset: (p, v) => `${p}_${v}_universal.dmg` }],
   },
   {
     platform: 'linux',
     label: 'Linux',
     files: [
-      { label: 'AppImage', asset: (v) => `Oneirodex_${v}_amd64.AppImage` },
-      { label: 'Debian package (.deb)', asset: (v) => `Oneirodex_${v}_amd64.deb` },
+      { label: 'AppImage', asset: (p, v) => `${p}_${v}_amd64.AppImage` },
+      { label: 'Debian package (.deb)', asset: (p, v) => `${p}_${v}_amd64.deb` },
     ],
   },
 ]
+
+/** Installer URL for one flavor, platform file and version under a release base. */
+export function installerUrl(
+  base: string,
+  flavor: Flavor,
+  asset: (p: string, v: string) => string,
+  version: string,
+) {
+  return `${base}/${asset(PRODUCT[flavor], version)}`
+}
 
 export function detectPlatform(userAgent: string): Platform | null {
   const agent = String(userAgent || '').toLowerCase()
@@ -52,12 +83,13 @@ export function companionReleaseBase(sourceUrl: string, appVersion: string): str
 }
 
 /**
- * Installer links for the desktop companion that matches this server's
- * version. Files come from the project's GitHub release, so the companion and
- * server versions stay in step.
+ * Installer links for the desktop apps that match this server's version: the
+ * full companion and the thin client. Files come from the project's GitHub
+ * release, so the app and server versions stay in step.
  */
 export function CompanionDownload() {
   const config = useShellConfig()
+  const [flavor, setFlavor] = useState<Flavor>('full')
   const sourceUrl = String(config.sourceUrl || '')
   const appVersion = String(config.appVersion || '')
   const base = companionReleaseBase(sourceUrl, appVersion)
@@ -66,16 +98,30 @@ export function CompanionDownload() {
   const ordered = [...INSTALLERS].sort(
     (a, b) => Number(b.platform === current) - Number(a.platform === current),
   )
+  const chosen = FLAVORS.find((entry) => entry.flavor === flavor) || FLAVORS[0]
   return (
     <section className="od-companion-download" aria-labelledby="od-companion-download-heading">
-      <h2 id="od-companion-download-heading">Get the desktop companion</h2>
+      <h2 id="od-companion-download-heading">Get a desktop app</h2>
       {base ? (
         <>
           <p>
-            Install the companion on your computer to download, install, update and play games from
-            this library. Version {version} matches this server.
+            Both apps connect to this library with a token. Version {version} matches this server.
           </p>
-          <ul className="od-companion-download__list">
+          <div className="od-companion-download__flavors" role="group" aria-label="Desktop app">
+            {FLAVORS.map((entry) => (
+              <button
+                key={entry.flavor}
+                type="button"
+                className="od-companion-download__flavor"
+                aria-pressed={flavor === entry.flavor}
+                onClick={() => setFlavor(entry.flavor)}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+          <p className="od-companion-download__summary">{chosen.summary}</p>
+          <ul className="od-companion-download__list" aria-label={`${chosen.label} installers`}>
             {ordered.map((entry) => (
               <li key={entry.platform} className="od-companion-download__platform">
                 <strong>
@@ -86,7 +132,7 @@ export function CompanionDownload() {
                   <a
                     key={file.label}
                     className="od-companion-download__link"
-                    href={`${base}/${file.asset(version)}`}
+                    href={installerUrl(base, flavor, file.asset, version)}
                     rel="noreferrer"
                   >
                     {file.label}
@@ -96,14 +142,14 @@ export function CompanionDownload() {
             ))}
           </ul>
           <p className="od-companion-download__next">
-            After installing, create a <strong>Desktop companion</strong> token below and paste it
-            into the companion&apos;s Connect screen.
+            After installing, create a <strong>{chosen.token}</strong> token below and paste it into
+            the app&apos;s Connect screen.
           </p>
         </>
       ) : (
         <p>
-          Companion installers are published with each Oneirodex release. Ask your server admin
-          where to get the version that matches this server.
+          Desktop companion and thin client installers are published with each Oneirodex release.
+          Ask your server admin where to get the version that matches this server.
         </p>
       )}
     </section>

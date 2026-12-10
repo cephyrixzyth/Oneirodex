@@ -44,6 +44,10 @@ An installed seat is still a *browser* seat: it heartbeats as `browser`, not as
 `thin`, so it has no install ACLs to lose. If you want the seat to show up in
 the operator's device list as a thin client, use the shell below.
 
+## Download
+
+Open **Account → API tokens** (`/tokens`), choose **Thin client** under **Get a desktop app**, and pick the installer for your platform. The links point at the release that matches the server's version, so the thin client and server stay in step. See [desktop-companion.md](desktop-companion.md#download) for when the links are shown.
+
 ## Build (unsigned)
 
 ```bash
