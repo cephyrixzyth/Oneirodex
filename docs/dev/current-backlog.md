@@ -23,9 +23,9 @@ because it appears here.
   disagrees with their title, with keep, re-check and change actions. It now
   covers every library: ROM file names are read with the console peel, and a
   game whose catalog entry lists other systems but not the library's own is
-  flagged, with the reason shown. Open: Master System and PC Engine libraries
-  still search IGDB under the TurboGrafx-16 and SuperGrafx platform IDs
-  (oneirodex/utils/helpers/platforms.py), which needs its own migration.
+  flagged, with the reason shown. Master System and PC Engine libraries now
+  search IGDB under their own platforms (64 and 86, not TurboGrafx-16 and
+  SuperGrafx); old wrong matches show up there as other-system matches.
 - Search and name parsing: improve extraction and lookup from real file and folder
   names while protecting meaningful title, system, release and version details.
 - Automatic update organization: identify updates and move unambiguous matches to
