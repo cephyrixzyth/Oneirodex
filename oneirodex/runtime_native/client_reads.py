@@ -177,8 +177,12 @@ def create_client_reads_router(
     def open_database_scope():
         return database_scope(flask_app) if database_scope else nullcontext()
 
-    def queue_response(request, command_id=None):
-        from oneirodex.utils.client_commands import cancel_queued_command, list_command_status
+    def queue_response(request, command_id=None, *, retry=False):
+        from oneirodex.utils.client_commands import (
+            cancel_queued_command,
+            list_command_status,
+            retry_failed_command,
+        )
         from .oidc_status import _set_session_cookie
 
         with open_database_scope():
@@ -203,12 +207,17 @@ def create_client_reads_router(
                 response = None
                 if auth.token is None:
                     response = csrf_error_response(request, auth.session_data, flask_app.config)
-                if response is None:
+                if response is None and retry:
+                    if retry_failed_command(auth.user.id, command_id) == 'retried':
+                        response, _ = api_ok({'retried': True})
+                    else:
+                        response, _ = api_error('Failed command not found.', code='not_found')
+                elif response is None:
                     outcome = cancel_queued_command(auth.user.id, command_id)
                     if outcome == 'in_flight':
                         response, _ = api_error('The companion already claimed this command.', code='conflict')
                     elif outcome == 'not_found':
-                        response, _ = api_error('Pending command not found.', code='not_found')
+                        response, _ = api_error('Queued command not found.', code='not_found')
                     else:
                         response, _ = api_ok({'cancelled': True})
             if auth.user is not None and auth.should_set_session_cookie:
@@ -223,6 +232,10 @@ def create_client_reads_router(
     @router.delete('/api/client/queue/{command_id}')
     def client_queue_cancel(command_id: str, request: Request):
         return queue_response(request, command_id)
+
+    @router.post('/api/client/queue/{command_id}/retry')
+    def client_queue_retry(command_id: str, request: Request):
+        return queue_response(request, command_id, retry=True)
 
     @router.api_route('/api/client/capabilities', methods=['GET', 'HEAD'])
     def client_capabilities(request: Request):

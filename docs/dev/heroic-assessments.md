@@ -1,7 +1,9 @@
 # Heroic comparison: assessments and decisions (design)
 
 > **Doc status:** Active (design; the owner accepted every recommendation on
-> 2026-12-10). Phase 1, uninstall that keeps saves, is implemented.
+> 2026-12-10). Phase 1, uninstall that keeps saves, is implemented. Phase 2,
+> command delivery, is implemented: device claims, leases and backoff were
+> already in place, and failed commands can now be retried or dismissed.
 
 **Audience:** Backend · Desktop companion · Product
 **Related:** [current-backlog.md](current-backlog.md) · [launcher-import-plan.md](launcher-import-plan.md) · [desktop-companion.md](../user/desktop-companion.md) · [library-and-systems.md](../user/library-and-systems.md) (Ownership)

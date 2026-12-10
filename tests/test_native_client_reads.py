@@ -173,6 +173,33 @@ def test_queue_lists_owner_work_without_leasing_and_cancels_pending(tmp_path, mo
     assert client_commands.list_command_status(27) == []
 
 
+def test_queue_retries_and_dismisses_failed_commands(tmp_path, monkeypatch):
+    from oneirodex.utils import client_commands
+
+    monkeypatch.setattr(client_commands, '_library_root', lambda: str(tmp_path))
+    command = client_commands.enqueue_client_command(27, 'game-1', 'install', target_device_id='pc-1')
+    claimed = client_commands.claim_pending_commands(27, device_id='pc-1')
+    assert client_commands.finish_leased_command(
+        27, command['id'], 'pc-1', claimed[0]['lease_id'], 'error') == 1
+    headers = {'Authorization': f'Bearer {RAW_TOKEN}'}
+    client = make_client()
+
+    row = client.get('/api/client/queue', headers=headers).json()['commands'][0]
+    assert row['status'] == 'failed' and row['result'] == 'error' and row['attempts'] == 1
+    assert client.post('/api/client/queue/missing/retry', headers=headers).status_code == 404
+    assert client.post(f"/api/client/queue/{command['id']}/retry", headers=headers).status_code == 200
+    row = client_commands.list_command_status(27)[0]
+    assert row['status'] == 'pending' and row['attempts'] == 0 and row['result'] is None
+    assert row['target_device_id'] == 'pc-1'
+    # A pending command cannot be "retried"; only failed ones.
+    assert client.post(f"/api/client/queue/{command['id']}/retry", headers=headers).status_code == 404
+    again = client_commands.claim_pending_commands(27, device_id='pc-1')
+    assert [item['id'] for item in again] == [command['id']]
+    client_commands.finish_leased_command(27, command['id'], 'pc-1', again[0]['lease_id'], 'error')
+    assert client.delete(f"/api/client/queue/{command['id']}", headers=headers).status_code == 200
+    assert client_commands.list_command_status(27) == []
+
+
 def test_capabilities_requires_login_and_uses_first_device_kind_value():
     client = make_client()
     response = client.get('/api/client/capabilities?device_kind=thin&device_kind=browser')
