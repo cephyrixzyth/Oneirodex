@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { getJson, postJson } from '../api/adminApi'
-import { SuspectedMismatchesPage } from './SuspectedMismatchesPage'
+import { SuspectedMismatchesPage, mismatchReasons } from './SuspectedMismatchesPage'
 
 vi.mock('../api/adminApi', () => ({
   getJson: vi.fn(),
@@ -45,7 +45,7 @@ test('lists suspected mismatches and keeps or re-checks one', async () => {
     'href',
     '/game_details/game-1',
   )
-  expect(screen.getByText('41%')).toBeInTheDocument()
+  expect(screen.getByText('Name fits 41%')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Change match' })).toHaveAttribute(
     'href',
     '/game_edit/game-1',
@@ -86,4 +86,27 @@ test('filters by library', async () => {
       '/api/unmatched_folders/suspected_mismatches?limit=100&offset=0&library_uuid=lib-1',
     ),
   )
+})
+
+test('explains a match for another system', () => {
+  expect(
+    mismatchReasons({
+      ...row,
+      name: 'Super Mario Advance 2',
+      score: 0.97,
+      reasons: ['system'],
+      other_systems: ['Game Boy Advance'],
+      library_name: 'SNES',
+      library_platform: 'Super Nintendo Entertainment System (SNES)',
+    }),
+  ).toEqual([
+    'Catalog lists it on Game Boy Advance, not Super Nintendo Entertainment System (SNES)',
+  ])
+  expect(
+    mismatchReasons({ ...row, score: null, reasons: ['system'], other_systems: ['Arcade'] }),
+  ).toEqual(['Catalog lists it on Arcade, not this library’s system'])
+  expect(mismatchReasons({ ...row, reasons: ['system', 'name'], other_systems: ['Wii'] })).toEqual([
+    'Catalog lists it on Wii, not this library’s system',
+    'Name fits 41%',
+  ])
 })

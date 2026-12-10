@@ -20,8 +20,12 @@ because it appears here.
   potentially incorrect existing game and system assignments, including entries
   already matched. Preserve manually chosen matches until deliberately changed.
   Phase 9: Unmatched › Suspected mismatches lists PC games whose folder name
-  disagrees with their title, with keep, re-check and change actions. Open:
-  ROM libraries and system (platform) assignment review.
+  disagrees with their title, with keep, re-check and change actions. It now
+  covers every library: ROM file names are read with the console peel, and a
+  game whose catalog entry lists other systems but not the library's own is
+  flagged, with the reason shown. Open: Master System and PC Engine libraries
+  still search IGDB under the TurboGrafx-16 and SuperGrafx platform IDs
+  (oneirodex/utils/helpers/platforms.py), which needs its own migration.
 - Search and name parsing: improve extraction and lookup from real file and folder
   names while protecting meaningful title, system, release and version details.
 - Automatic update organization: identify updates and move unambiguous matches to
