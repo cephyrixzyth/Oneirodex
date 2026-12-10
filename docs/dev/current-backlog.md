@@ -29,7 +29,8 @@ because it appears here.
   containment, ambiguity, auditability, and recovery before production use.
   Design written (phase 10): docs/dev/update-organization.md. Code follows
   in three phases: read-only plan, approved moves with undo, opt-in automatic
-  mode.
+  mode. Phase 11: the read-only plan is built (Unmatched › Organize updates);
+  nothing moves yet.
 - Onei artwork story: develop the night-city lantern-route story, consistent
   locations, persistent world changes, scenes and suitable cover backdrops.
   Existing direction: docs/admin/settings-modules.md, Onei scene direction.

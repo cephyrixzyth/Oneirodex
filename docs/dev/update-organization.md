@@ -1,6 +1,6 @@
 # Automatic update organization (design)
 
-> **Doc status:** Active (design, not implemented)
+> **Doc status:** Active (design; phase 1, the read-only plan, is implemented)
 
 **Audience:** Backend · Admin UI · Ops
 **Related:** [libraries-and-scans.md](../admin/libraries-and-scans.md) (Place update) · [current-backlog.md](current-backlog.md)
@@ -156,9 +156,13 @@ have no separate backup, so every move must stay a reversible rename.
 
 ## Delivery phases
 
-1. **Plan (read-only):** detection, classification, preflight, plan tables and
-   migration, read API, Organize updates page showing the plan.
-2. **Execute:** approve, run, audit, undo, crash reconciliation.
+1. **Plan (read-only):** detection, classification, preflight, read API,
+   Organize updates page showing the plan. *Implemented* in
+   `oneirodex/utils/update_organize.py` and `GET /api/unmatched_folders/update_plan`
+   (admin only). The plan is computed on each request and not stored; the plan
+   tables and migration move to phase 2, where approval first needs them.
+2. **Execute:** plan tables and migration, approve, run, audit, undo, crash
+   reconciliation, and the freshness check.
 3. **Automatic mode:** library setting and post-scan hook.
 
 ## Decisions (owner, 2026-12-09)
