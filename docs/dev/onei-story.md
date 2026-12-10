@@ -1,0 +1,140 @@
+# Onei and the lantern route (story and scene design)
+
+> **Doc status:** Active (design proposal). A story bible draft plus the choices that shape
+> the scene system. Nothing is built. Each **Decision** needs the owner's pick.
+
+**Audience:** Art · Member UI · Backend
+**Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
+
+## What exists
+
+- **Onei** is the Oneirodex mark: an abyssal crab titan with a domed shell,
+  three crest spikes and two great claws, drawn in
+  `oneirodex/static/newstyle/oneirodex_mark.svg` and redrawn in Pillow for
+  placeholder covers.
+- The **startup terminal** already tells a fragment of story: Onei stirs
+  "beneath the black-water stone", lifts the **launch gate** when the server
+  is ready, and waits at the gate with field notes when startup fails.
+- The **scene direction** asks for a recurring place and a job: in chapter one
+  Onei keeps a lantern route through a night city; a missing lamp changes the
+  route; a restored lamp stays lit. Target scale is about 3,000 scene records
+  (12 neighborhoods x 10 chapters x 25 beats), with lighting and weather as
+  separate variations, and matching cover backdrops where they fit.
+
+## Story bible (draft)
+
+**Premise.** Every game in the household is a dream the city keeps. At night
+the dreams need light to be found again, so the lamps of the city mark where
+each one sleeps. Onei, too large to live among the streets, rises from the
+harbor each evening and walks the lantern route, tending lamps from the
+rooftops with the tips of its claws. It is gentle, slow and careful. It never
+steps on a street, only on the stone causeways built for it long ago.
+
+**Rules of the world.**
+
+1. Onei is always the same size: taller than the houses, shorter than the
+   observatory. The camera never shows its whole body in close scenes.
+2. Onei never speaks. It shows intent through its claws, the glow of its crest
+   and the lamps.
+3. Lamps are the world's memory. A lit lamp stays lit in every later scene
+   until the story says otherwise.
+4. The route changes only for a reason the player can see: a dark lamp, a
+   flooded causeway, a new street.
+5. Nothing bad happens to the residents. Tension comes from darkness, weather
+   and lost things, not danger.
+
+**Recurring residents** (small, simple silhouettes):
+
+- **The Tram Keeper**, who runs the last night tram and rings a bell when Onei
+  passes.
+- **Wick**, a child who leaves paper notes on lamp posts for Onei to find.
+- **The Moth Courier**, a cloud of moths that carries light between lamps
+  when Onei cannot reach.
+
+**Neighborhoods** (twelve, so the geography is learnable; the first three
+form chapter one):
+
+| # | Neighborhood | Landmark | Lamp role |
+|---|---|---|---|
+| 1 | Black-water Harbor | The stone where Onei sleeps | Start of the route |
+| 2 | Launch Gate | The great gate from the startup screen | Opens the city each night |
+| 3 | Archive Steps | Stairs of shelved boxes | Lamps for older games |
+| 4 | Arcade Row | Neon cabinets, shuttered by day | Lamps that flicker in colors |
+| 5 | Tram Yard | The last tram's depot | The Tram Keeper's home |
+| 6 | Moss Market | Covered stalls under fern roofs | Lamps grown, not built |
+| 7 | Observatory Hill | The one thing taller than Onei | View of the whole route |
+| 8 | Tidal Library | Reading rooms that flood at high tide | Lamps on floating shelves |
+| 9 | Paper Docks | Folded boats and Wick's notes | Messages arrive here |
+| 10 | Signal Grove | Radio masts in a pine wood | Lamps that hum |
+| 11 | Orchard Roofs | Fruit trees on rooftops | Lamps hung like fruit |
+| 12 | Quiet Lighthouse | End of the causeway | Last lamp of the route |
+
+**Chapter one: The Missing Lamp.** Onei wakes, lifts the gate, and walks the
+first three neighborhoods. One lamp on Archive Steps is dark, so the route
+bends around it and Wick's notes start appearing. Over the chapter the moths
+carry a spark to the dark lamp, Onei relights it, and the route straightens.
+That lamp stays lit for the rest of the story.
+
+Chapters two to ten each open one or two neighborhoods and leave one lasting
+change behind (a new causeway, a repaired tram line, a lamp in a new color).
+
+## Scene system
+
+A **scene record** is data, not a picture: location, beat, Onei's pose and
+position, resident props, which lamps are lit, and a caption. Lighting (dusk,
+night, before dawn) and weather (clear, rain, fog, snow) are variations applied
+on top, so they do not count toward the 3,000.
+
+A scene is rendered by layering: the neighborhood's background plate, the
+route and lamps (lit state from the world record), Onei, residents and props,
+then the lighting and weather pass. Twelve plates and a modest sprite set can
+then produce thousands of distinct, consistent scenes.
+
+## Decisions for the owner
+
+1. **Where scenes appear first.**
+   (a) An idle screen (the app shows the city after a few minutes untouched,
+   and in Big Picture between selections).
+   (b) Empty states and loading panels (empty library, no results, first run).
+   (c) Backdrops behind placeholder covers.
+   (d) A dedicated "City" page.
+   **Recommend (a) and (b) first**, then (c) once the plates exist. A dedicated
+   page invites "what is this for?"; ambient placement keeps it a delight.
+2. **Onei's scale and manner.** (a) Giant gentle titan, as above, consistent
+   with the mark and startup art. (b) A small companion-sized Onei that walks
+   the streets. **Recommend (a).**
+3. **How the art is made.** (a) Code-drawn vector layers in the same geometry
+   language as the mark, recolored by theme tokens. (b) Hand-painted raster
+   plates (commissioned or drawn), with vector sprites on top. (c) A mix:
+   painted plates for the 12 neighborhoods, vector for everything that moves.
+   **Recommend (a) to start**: it matches the existing mark and placeholder
+   pipeline, follows all eight themes, and keeps files small. Move to (c) if
+   the plates feel too flat.
+4. **What moves the story forward.** (a) The clock only: a beat per real night,
+   paced like a visit-by-clock game. (b) Household activity: new games scanned
+   light new lamps, playtime and milestones open chapters. (c) Both: the clock
+   drives the nightly routine, household milestones make the lasting changes.
+   **Recommend (c).** It ties the city to the library ("every game is a lamp")
+   while still giving a reason to look on quiet days.
+5. **Whose world it is.** (a) One city per household, shared by all members.
+   (b) One city per member. **Recommend (a):** it is cheaper to store and makes
+   lit lamps a shared household memory.
+6. **First build size.** (a) Chapter one only: three neighborhoods, about 75
+   beats. (b) The full 3,000-record plan. **Recommend (a)** to prove the
+   layering, persistence and placement before scaling.
+
+## Phases (after decisions)
+
+1. Story bible sign-off and three neighborhood plates, Onei poses and lamp
+   sprites; scene record schema and a renderer for one panel size.
+2. World state per household (lit lamps, chapter), chapter one beats, idle
+   screen and empty-state placement.
+3. Lighting and weather passes; theme recoloring checked across all themes.
+4. Cover backdrops; then the next chapters in batches.
+
+## Guardrails
+
+- Scenes are decoration: they never block a page, delay loading or carry
+  controls. Reduced motion shows a still frame.
+- Captions are short and optional; screen readers get one line per scene.
+- No scene depicts a real game's characters or art.

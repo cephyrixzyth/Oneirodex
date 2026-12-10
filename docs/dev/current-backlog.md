@@ -39,6 +39,7 @@ because it appears here.
 - Onei artwork story: develop the night-city lantern-route story, consistent
   locations, persistent world changes, scenes and suitable cover backdrops.
   Existing direction: docs/admin/settings-modules.md, Onei scene direction.
+  Story and scene design with open decisions: docs/dev/onei-story.md.
 - Theme icon and button artwork: remove stray decoration from boundaries across
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
   around their glyphs (UID-239); full visual review across themes remains.
@@ -76,13 +77,15 @@ Work proceeds in phases, one pull request each, starting with these.
 
 ## Existing backlog
 
-- Native recomp catalog and launch support (RECOMP-01).
+- Native recomp catalog and launch support (RECOMP-01). Design with open
+  decisions: docs/dev/recomp-support.md.
 - Heroic architecture and contract research (HEROIC-REA-01).
 - Assess local install profiles, provider acquisition, update authority, PC save
   sync and its UI, store discovery, support diagnostics, companion self-update,
   launch links, uninstall save retention, package import, command delivery,
   DRM/offline reporting, external game registration and provider achievements.
   See the private rebuild ledger for HEROIC task IDs and dependencies.
+  Grouping and open decisions: docs/dev/heroic-assessments.md.
 - Independent review: reconcile the separate review program and remaining
   security, runtime, accessibility and platform acceptance evidence.
 - Steam Deck acceptance (DECK-01) and Mac standalone acceptance (DESK-04) need
