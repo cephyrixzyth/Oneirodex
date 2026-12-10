@@ -974,6 +974,23 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
     except SQLAlchemyError as e:
         logger.error(f"Database error when finalizing ScanJob: {str(e)}")
 
+    # Organize updates after a finished scan, when the library opts in. Runs
+    # after the job is no longer Running, so it is not blocked by its own scan.
+    if scan_job_entry.status in ('Completed', 'Scheduled') and (
+        getattr(library, 'organize_updates_mode', 'off') or 'off'
+    ) != 'off':
+        try:
+            from oneirodex.utils.security import get_allowed_base_directories
+            from oneirodex.utils.services.update_moves import organize_after_scan
+
+            organize_after_scan(
+                db.session, library, update_folder_name=update_folder_name,
+                allowed_bases=get_allowed_base_directories(app),
+            )
+        except Exception as exc:  # noqa: BLE001 — never fail a finished scan
+            db.session.rollback()
+            logger.warning(f"Organize updates after scan failed: {type(exc).__name__}")
+
     # FIFO: promote next Queued scan once this job is no longer Running/Stopping.
     _drain_scan_queue_safe(app, database_scope)
     return scan_job_id

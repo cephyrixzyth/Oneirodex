@@ -249,6 +249,82 @@ def _log_run(library, summary, actor_id):
         logger.warning('Could not write the Organize updates activity entry')
 
 
+ORGANIZE_MODES = ('off', 'plan', 'move')
+
+
+def has_reviewed_run(session, library_uuid) -> bool:
+    """A person has moved updates in this library before (the gate for automatic moves)."""
+    from oneirodex.models import UpdateMove
+
+    return bool(session.scalar(
+        select(UpdateMove.id)
+        .where(UpdateMove.library_uuid == library_uuid)
+        .where(UpdateMove.created_by.is_not(None))
+        .where(UpdateMove.state.in_(('moved', 'undone')))
+        .limit(1)
+    ))
+
+
+def organize_after_scan(session, library, *, update_folder_name, allowed_bases):
+    """Scan tail for a library's Organize updates mode. Never raises.
+
+    ``plan`` writes the plan's counts to Activity. ``move`` also moves every
+    ready item, logged and undoable like a person's run, but only once a
+    person has completed a run in this library; until then it acts as ``plan``.
+    """
+    mode = getattr(library, 'organize_updates_mode', None) or 'off'
+    if mode not in ('plan', 'move'):
+        return None
+    try:
+        from oneirodex.utils.helpers.platforms import is_pc_family_library
+
+        root_value = (library.last_scan_folder or '').strip()
+        if not root_value:
+            return None
+        folders, games = _library_inputs(session, library)
+        folders = {k: v for k, v in folders.items() if plan.is_update_package(Path(v.folder_path or '').name)}
+        if not folders:
+            return {'mode': mode, 'ready': 0}
+        result = plan.build_library_plan(
+            library_root=root_value, scan_depth=library.scan_depth, update_folder_name=update_folder_name,
+            folders=[plan.FolderRow(row.id, row.folder_path or '') for row in folders.values()],
+            games=[plan.GameRow(g.uuid, g.name or '', g.full_disk_path) for g in games.values()],
+            allowed_bases=allowed_bases, pc_library=is_pc_family_library(library.platform),
+        )
+        ready = [item for item in result['items'] if item['class'] != plan.AMBIGUOUS and not item['blocked']]
+        counts = plan.plan_counts(result['items'])
+        if mode == 'move' and ready and has_reviewed_run(session, library.uuid):
+            summary = execute_moves(
+                session, library=library,
+                requested=[{'id': i['id'], 'destination_relative': i['destination_relative']} for i in ready[:RUN_CAP]],
+                update_folder_name=update_folder_name, allowed_bases=allowed_bases, actor_id=None,
+            )
+            return {'mode': mode, 'ready': len(ready), 'moved': len(summary['moved'])}
+        waiting = mode == 'move' and ready
+        _log_text(
+            f'Organize updates plan for {library.name} after scan: {counts["ready"]} ready, '
+            f'{counts["blocked"]} blocked, {counts["ambiguous"]} skipped.'
+            + (' Automatic moves start after a person has moved updates in this library once.' if waiting else ''),
+        )
+        return {'mode': mode, 'ready': len(ready), 'moved': 0}
+    except UpdateMoveBlocked as exc:
+        _log_text(f'Organize updates after scan skipped for {library.name}: {exc.message}')
+        return None
+    except Exception:
+        session.rollback()
+        logger.exception('Organize updates after scan failed')
+        return None
+
+
+def _log_text(text):
+    try:
+        from oneirodex.utils.event_logging import log_system_event
+
+        log_system_event(text, event_type='update_organize', event_level='information')
+    except Exception:
+        logger.warning('Could not write the Organize updates activity entry')
+
+
 def undo_move(session, *, move_id, allowed_bases, actor_id=None):
     """Move one update back. Refuses rather than overwrites."""
     from oneirodex.models import GameUpdate, Library, UnmatchedFolder, UpdateMove

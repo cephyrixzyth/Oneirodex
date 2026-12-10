@@ -45,6 +45,15 @@ type MoveSummary = {
   stopped?: string | null
 }
 
+type OrganizeMode = 'off' | 'plan' | 'move'
+type ModeState = { mode: OrganizeMode; reviewed_run: boolean }
+
+const MODE_LABEL: Record<OrganizeMode, string> = {
+  off: 'Do nothing',
+  plan: 'Write the plan to Activity',
+  move: 'Move ready updates automatically',
+}
+
 const STATE_LABEL: Record<UpdateMoveRow['state'], string> = {
   moving: 'In progress',
   moved: 'Moved',
@@ -86,6 +95,40 @@ export function OrganizeUpdatesPage() {
   const [moves, setMoves] = useState<UpdateMoveRow[]>([])
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [modeState, setModeState] = useState<ModeState | null>(null)
+
+  useEffect(() => {
+    let live = true
+    setModeState(null)
+    if (!library) return
+    getJson(`/api/unmatched_folders/update_plan/mode?library_uuid=${encodeURIComponent(library)}`)
+      .then((data) => {
+        if (live) setModeState({ mode: data.mode, reviewed_run: !!data.reviewed_run })
+      })
+      .catch(() => {
+        if (live) setModeState(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [library, reloadKey])
+
+  async function changeMode(mode: OrganizeMode) {
+    setBusy(true)
+    try {
+      const data = await postJson('/api/unmatched_folders/update_plan/mode', {
+        library_uuid: library,
+        mode,
+      })
+      setModeState({ mode: data.mode, reviewed_run: !!data.reviewed_run })
+      setStatus(`After each scan: ${MODE_LABEL[data.mode as OrganizeMode] ?? data.mode}.`)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save the setting.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     getJson('/api/get_libraries')
@@ -216,6 +259,35 @@ export function OrganizeUpdatesPage() {
             ))}
           </select>
         </label>
+        {library && modeState ? (
+          <label className="od-admin-field">
+            After each scan of this library
+            <select
+              className="od-admin-input"
+              value={modeState.mode}
+              disabled={busy}
+              onChange={(event) => void changeMode(event.target.value as OrganizeMode)}
+            >
+              {(Object.keys(MODE_LABEL) as OrganizeMode[]).map((mode) => (
+                <option key={mode} value={mode}>
+                  {MODE_LABEL[mode]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {library && modeState?.mode === 'move' && !modeState.reviewed_run ? (
+          <p role="note">
+            Automatic moves start after you have moved updates in this library yourself once. Until
+            then each scan only writes the plan to Activity.
+          </p>
+        ) : null}
+        {library && modeState?.mode === 'move' && modeState.reviewed_run ? (
+          <p role="note">
+            Each scan moves the ready updates on its own. Skipped and blocked ones wait here, and
+            every automatic move shows in Recent moves with Undo.
+          </p>
+        ) : null}
       </section>
       {loading ? <PageStatus announcement="status">Building the plan…</PageStatus> : null}
       {status ? <PageStatus announcement="status">{status}</PageStatus> : null}
