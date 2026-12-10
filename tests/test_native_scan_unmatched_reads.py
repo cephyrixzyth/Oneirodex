@@ -73,6 +73,10 @@ class FakeUnmatchedData:
         self.calls.append(('fix_logs', limit))
         return self.logs[:limit]
 
+    def update_plan_payloads(self, flask_app, library_uuid=None):
+        self.calls.append(('update_plan', library_uuid))
+        return [{'library_uuid': 'lib-1', 'items': [], 'counts': {}}]
+
     def suspected_mismatch_payloads(self, library_uuid=None):
         self.calls.append(('mismatches', library_uuid))
         return [{'game_uuid': f'g{n}', 'name': f'Game {n}', 'score': n / 10} for n in range(3)]
@@ -257,4 +261,18 @@ def test_suspected_mismatches_are_admin_only_and_paged(runtime):
     assert payload['total'] == 3 and payload['count'] == 2 and payload['offset'] == 1
     assert [item['game_uuid'] for item in payload['items']] == ['g1', 'g2']
     assert ('mismatches', 'lib-1') in data.calls
+    assert bad.status_code == 400
+
+
+def test_update_plan_is_admin_only_and_read_only(runtime):
+    app, _flask_app, data, _users, _tokens, cookies = runtime
+    member = _request(app, '/api/unmatched_folders/update_plan', cookie=cookies['member'])
+    plan = _request(app, '/api/unmatched_folders/update_plan?library_uuid=lib-1', cookie=cookies['admin'])
+    bad = _request(app, '/api/unmatched_folders/update_plan?library_uuid=' + 'x' * 40, cookie=cookies['admin'])
+
+    assert member.status_code == 403
+    assert plan.status_code == 200
+    assert plan.json()['moves_files'] is False
+    assert plan.json()['libraries'][0]['library_uuid'] == 'lib-1'
+    assert ('update_plan', 'lib-1') in data.calls
     assert bad.status_code == 400

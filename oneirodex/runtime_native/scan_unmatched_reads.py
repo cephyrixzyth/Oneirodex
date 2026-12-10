@@ -241,6 +241,65 @@ class ScanUnmatchedReadsData:
         items.sort(key=lambda item: (item['score'], item['name'].casefold()))
         return items
 
+    def update_plan_payloads(self, flask_app, library_uuid=None):
+        """Read-only Organize updates plan: where each update folder would go.
+
+        Builds the plan on every request and stores nothing; see
+        ``docs/dev/update-organization.md``. No path in the result is absolute.
+        """
+        from sqlalchemy import select
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game, Library, UnmatchedFolder
+        from oneirodex.utils.global_settings import global_settings_row
+        from oneirodex.utils.helpers.platforms import is_pc_family_library
+        from oneirodex.utils.security import get_allowed_base_directories
+        from oneirodex.utils import update_organize as plan
+
+        query = select(Library).order_by(Library.name.asc())
+        if library_uuid:
+            query = query.where(Library.uuid == library_uuid)
+        libraries = db.session.execute(query).scalars().all()
+        settings = global_settings_row()
+        update_name = getattr(settings, 'update_folder_name', None) or 'updates'
+        allowed = get_allowed_base_directories(flask_app)
+        payload = []
+        for library in libraries:
+            folders = [
+                plan.FolderRow(row.id, row.folder_path or '')
+                for row in db.session.execute(
+                    select(UnmatchedFolder)
+                    .where(UnmatchedFolder.library_uuid == library.uuid)
+                    .where(UnmatchedFolder.status == 'Unmatched')
+                ).scalars()
+            ]
+            folders = [row for row in folders if plan.is_update_package(_basename(row.folder_path))]
+            if not folders:
+                continue
+            games = [
+                plan.GameRow(uuid, name or '', path)
+                for uuid, name, path in db.session.execute(
+                    select(Game.uuid, Game.name, Game.full_disk_path)
+                    .where(Game.library_uuid == library.uuid)
+                ).all()
+            ]
+            root = (library.last_scan_folder or '').strip()
+            result = plan.build_library_plan(
+                library_root=root, scan_depth=library.scan_depth, update_folder_name=update_name,
+                folders=folders, games=games, allowed_bases=allowed,
+                pc_library=is_pc_family_library(library.platform),
+            ) if root else {'available': False, 'read_only': False, 'items': [],
+                            'note': 'The library has not been scanned yet'}
+            payload.append({
+                'library_uuid': library.uuid,
+                'library_name': library.name,
+                'available': result['available'],
+                'read_only': result['read_only'],
+                'note': result['note'],
+                'counts': plan.plan_counts(result['items']),
+                'items': result['items'],
+            })
+        return payload
+
     def fix_log_payloads(self, limit):
         from sqlalchemy import select
         from oneirodex.runtime_native.db_session import native_db as db
@@ -297,6 +356,10 @@ def create_scan_unmatched_reads_router(
     @router.api_route('/api/unmatched_folders/suspected_mismatches', methods=['GET', 'HEAD'])
     async def suspected_mismatches(request: Request):
         return await _run(request, **options, handler=_suspected_mismatches)
+
+    @router.api_route('/api/unmatched_folders/update_plan', methods=['GET', 'HEAD'])
+    async def update_plan(request: Request):
+        return await _run(request, **options, handler=_update_plan)
 
     @router.api_route('/api/unmatched_folders/export', methods=['GET', 'HEAD'])
     async def export_unmatched(request: Request):
@@ -399,6 +462,21 @@ async def _suspected_mismatches(request, _flask_app, data):
     return JSONResponse({
         'items': page, 'total': len(items), 'limit': limit, 'offset': offset, 'count': len(page),
     })
+
+
+async def _update_plan(request, flask_app, data):
+    library_uuid = (_query_first(request, 'library_uuid') or '').strip() or None
+    if library_uuid and len(library_uuid) > 36:
+        return _error(400, 'bad_request', 'Invalid library')
+    from starlette.concurrency import run_in_threadpool
+
+    # Walks library folders on disk; keep it off the event loop.
+    libraries = await run_in_threadpool(data.update_plan_payloads, flask_app, library_uuid)
+    return JSONResponse({'libraries': libraries, 'moves_files': False})
+
+
+def _basename(path):
+    return (path or '').replace('\\', '/').rstrip('/').rsplit('/', 1)[-1]
 
 
 async def _duplicates(_request, flask_app, data):

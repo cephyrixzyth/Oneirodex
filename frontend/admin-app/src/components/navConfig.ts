@@ -84,6 +84,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
       panels: [
         { href: '/scan_management?active_tab=manual', label: 'Manual identify' },
         { href: '/scan_management?active_tab=mismatches', label: 'Suspected mismatches' },
+        { href: '/scan_management?active_tab=organize_updates', label: 'Organize updates' },
       ],
       match: ['/admin/unmatched', '/scan_manual_folder', '/add_game_manual'],
     },
