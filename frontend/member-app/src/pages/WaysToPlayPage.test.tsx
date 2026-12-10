@@ -28,6 +28,10 @@ test('links catalog play paths and Systems', () => {
     'href',
     '/library?play_mode=catalog',
   )
+  expect(screen.getByRole('link', { name: /^Native port/ })).toHaveAttribute(
+    'href',
+    '/library?play_mode=port',
+  )
   expect(screen.getByRole('link', { name: /^Systems/ })).toHaveAttribute('href', '/systems')
   expect(screen.queryByRole('link', { name: /^VR Headset titles/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Plays in VR/ })).not.toBeInTheDocument()

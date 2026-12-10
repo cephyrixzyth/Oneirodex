@@ -24,6 +24,12 @@ const PLAY_PATHS = [
     title: 'Catalog',
     body: 'On the shelf only. No fake Play for systems this box cannot run.',
   },
+  {
+    id: 'port',
+    to: '/library?play_mode=port',
+    title: 'Native port',
+    body: 'A recompiled PC version of the game exists. Bring your own ROM; Oneirodex links the project.',
+  },
 ]
 
 export function WaysToPlayPage() {

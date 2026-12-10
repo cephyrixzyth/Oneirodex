@@ -388,6 +388,7 @@ export function FilterBar({
             <option value="browser">{t('Browser')}</option>
             <option value="companion">{t('Companion')}</option>
             <option value="catalog">{t('Catalog')}</option>
+            <option value="port">{t('Native port')}</option>
           </select>
         </label>
         <label>

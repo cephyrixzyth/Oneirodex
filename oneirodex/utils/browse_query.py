@@ -142,6 +142,24 @@ def run_browse_query(args, user) -> BrowseQueryResult:
         if not matching:
             return BrowseQueryResult.empty(page)
         query = query.filter(Game.library.has(Library.platform.in_(matching)))
+    elif play_mode == "port":
+        # RECOMP-01: titles a curated native port recompiles, on that port's system.
+        from oneirodex.utils.native_ports import port_title_filters
+
+        clauses = []
+        for platform_name, titles in port_title_filters().items():
+            platform_enum = LibraryPlatform.__members__.get(platform_name)
+            if platform_enum is None or not titles:
+                continue
+            clauses.append(
+                and_(
+                    Game.library.has(Library.platform == platform_enum),
+                    func.lower(Game.name).in_(sorted(titles)),
+                )
+            )
+        if not clauses:
+            return BrowseQueryResult.empty(page)
+        query = query.filter(or_(*clauses))
     if igdb_platform:
         query = query.filter(Game.platforms.any(Platform.name == igdb_platform))
     if category:
