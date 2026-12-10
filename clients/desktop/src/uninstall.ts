@@ -13,6 +13,7 @@ import {
 } from './install-store.js'
 import type { GameLifecycleState, LifecycleRegistry } from './lifecycle.js'
 import { assertValidGameUuid } from './paths.js'
+import { discardKeptSaves, keepSaveFolders } from './save-retention.js'
 
 async function removeLocalPath(path: string | undefined | null): Promise<void> {
   if (!path || !isTauriRuntime()) {
@@ -66,7 +67,13 @@ async function removeSupersededBestEffort(
 export async function kickoffUninstall(
   registry: LifecycleRegistry,
   gameUuid: string,
-  options: { removeArchive?: boolean } = {},
+  options: {
+    removeArchive?: boolean
+    /** Install-relative save folders to keep (see save-retention.ts). */
+    keepSaves?: string[]
+    /** Delete in-folder saves too, including any an earlier uninstall kept. */
+    deleteSaves?: boolean
+  } = {},
 ): Promise<GameLifecycleState> {
   assertValidGameUuid(gameUuid)
   const state = registry.get(gameUuid)
@@ -87,10 +94,16 @@ export async function kickoffUninstall(
     // `installed`, and a second Uninstall simply tries again. Every removal is a
     // no-op for a path that is already gone.
     if (record.extractPath) {
+      // Keep known in-folder saves before the folder goes. A failed copy
+      // throws here, before anything is removed, so nothing is lost.
+      if (!options.deleteSaves && state !== 'downloaded' && options.keepSaves?.length) {
+        await keepSaveFolders(gameUuid, record.extractPath, options.keepSaves)
+      }
       // Update staging dirs may remain after a failed rename — clean them too.
       await removeLocalPath(`${record.extractPath}.staging`)
       if (state !== 'downloaded') await removeLocalPath(record.extractPath)
     }
+    if (options.deleteSaves) await discardKeptSaves(gameUuid)
     await removeLocalPath(record.archivePath)
     // An earlier archive-retaining uninstall (or a reinstall from its snapshot)
     // left a snapshot behind; this is the "remove everything" path.

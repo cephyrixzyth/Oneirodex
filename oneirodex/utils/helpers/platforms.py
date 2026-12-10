@@ -10,11 +10,11 @@ __all__ = ["PLATFORM_IDS", "PLATFORM_IDS_UNMAPPED", "igdb_platform_id_for"]
 # Sources: IGDB platform dump (gist josefnpat) + tonkatsu-collections 220-id table.
 # Identify and licensed-catalog refresh both read this map.
 #
-# Historical values kept (live identify already keyed to them — do not swap
-# without a dedicated migration):
-#   SEGA_MS 86 is IGDB TurboGrafx-16/PC Engine HuCard (canonical Master System is 64).
-#   PCE 128 is IGDB SuperGrafx (canonical HuCard is 86). SUPERGRAFX is also 128.
-#   NEOGEO 79 is IGDB Neo Geo MVS (canonical AES is 80).
+# Master System is 64 and PC Engine (HuCard) is 86. Earlier versions used
+# 86 and 128, so Master System libraries searched IGDB's TurboGrafx-16 list and
+# PC Engine libraries its SuperGrafx list; migration a7c3e9f1b2d4 drops the
+# release cache rows fetched under the old ids.
+#   NEOGEO 79 is IGDB Neo Geo MVS (canonical AES is 80); most cartridges are on both.
 PLATFORM_IDS = {
     "PCWIN": 6,
     "PCDOS": 13,
@@ -44,7 +44,7 @@ PLATFORM_IDS = {
     "PSVITA": 46,
     "VB": 87,
     "SEGA_MD": 29,
-    "SEGA_MS": 86,
+    "SEGA_MS": 64,
     "SEGA_CD": 78,
     "LYNX": 61,
     "SEGA_32X": 30,
@@ -56,7 +56,7 @@ PLATFORM_IDS = {
     "ATARI_7800": 60,
     "ATARI_5200": 66,
     "ATARI_2600": 59,
-    "PCE": 128,
+    "PCE": 86,
     "SUPERGRAFX": 128,
     "PCE_CD": 150,
     "PCFX": 274,

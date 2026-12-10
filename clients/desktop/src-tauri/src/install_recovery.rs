@@ -103,6 +103,134 @@ fn retain_entries(
     Ok(())
 }
 
+/// One install-relative path the uninstall keeps, or `None` when it is not a
+/// plain relative path (absolute, empty, `..`, a drive or root prefix).
+fn plain_relative(rel: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    let path = Path::new(rel.trim());
+    if rel.trim().is_empty() {
+        return None;
+    }
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    if out.as_os_str().is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+/// Copy the named install-relative save folders (or files) from `from` into
+/// `to`, keeping their relative layout. Paths that are not plain relative
+/// paths, do not exist, or pass through a link are skipped. Returns the
+/// relative paths that were kept.
+pub fn keep_subpaths(
+    from: &Path,
+    rel_paths: &[String],
+    to: &Path,
+) -> std::io::Result<(Vec<String>, RetainSummary)> {
+    let mut kept = Vec::new();
+    let mut summary = RetainSummary::default();
+    for rel in rel_paths {
+        let Some(relative) = plain_relative(rel) else {
+            continue;
+        };
+        // Refuse a path whose any step is a link: the data it names is not
+        // the game's, and following it could copy anything.
+        let mut probe = from.to_path_buf();
+        let mut linked = false;
+        for part in relative.components() {
+            probe.push(part);
+            match fs::symlink_metadata(&probe) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    linked = true;
+                    break;
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        if linked {
+            summary.skipped_links.push(probe);
+            continue;
+        }
+        let source = from.join(&relative);
+        let Ok(meta) = fs::symlink_metadata(&source) else {
+            continue;
+        };
+        let target = to.join(&relative);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        if meta.is_dir() {
+            if !target.exists() {
+                fs::create_dir(&target)?;
+            }
+            retain_entries(
+                &source,
+                &target,
+                &std::collections::BTreeSet::new(),
+                &mut summary,
+            )?;
+        } else if meta.is_file() {
+            fs::copy(&source, &target)?;
+        } else {
+            continue;
+        }
+        kept.push(relative.to_string_lossy().replace('\\', "/"));
+    }
+    Ok((kept, summary))
+}
+
+/// Copy every file from `from` into `to`, replacing files of the same name:
+/// kept saves win over the defaults a fresh archive ships. Links are never
+/// followed or written through.
+pub fn overlay_files(from: &Path, to: &Path) -> std::io::Result<RetainSummary> {
+    let mut summary = RetainSummary::default();
+    overlay_entries(from, to, &mut summary)?;
+    Ok(summary)
+}
+
+fn overlay_entries(from: &Path, to: &Path, summary: &mut RetainSummary) -> std::io::Result<()> {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let source = entry.path();
+        let target = to.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            summary.skipped_links.push(source);
+            continue;
+        }
+        if let Ok(metadata) = fs::symlink_metadata(&target) {
+            if metadata.file_type().is_symlink() {
+                summary.skipped_links.push(target);
+                continue;
+            }
+            if kind.is_dir() {
+                if metadata.is_dir() {
+                    overlay_entries(&source, &target, summary)?;
+                }
+                continue;
+            }
+            if kind.is_file() && metadata.is_file() {
+                fs::copy(&source, &target)?;
+            }
+        } else if kind.is_dir() {
+            fs::create_dir(&target)?;
+            overlay_entries(&source, &target, summary)?;
+        } else if kind.is_file() {
+            fs::copy(&source, &target)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,6 +373,54 @@ mod tests {
         );
         assert!(retain_missing(&linked, &new).is_err());
         assert!(retain_missing(&real, &linked).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn keep_subpaths_copies_only_named_save_folders() {
+        let root = scratch();
+        let game = root.join("game");
+        fs::create_dir_all(game.join("Saves/slot1")).unwrap();
+        fs::write(game.join("Saves/slot1/a.sav"), b"save").unwrap();
+        fs::write(game.join("game.exe"), b"exe").unwrap();
+        fs::write(game.join("settings.ini"), b"ini").unwrap();
+        let kept_dir = root.join("kept");
+        fs::create_dir(&kept_dir).unwrap();
+        let (kept, _) = keep_subpaths(
+            &game,
+            &[
+                "Saves".into(),
+                "settings.ini".into(),
+                "../outside".into(),
+                "/etc".into(),
+                "missing".into(),
+            ],
+            &kept_dir,
+        )
+        .unwrap();
+        assert_eq!(kept, vec!["Saves".to_string(), "settings.ini".to_string()]);
+        assert_eq!(
+            fs::read(kept_dir.join("Saves/slot1/a.sav")).unwrap(),
+            b"save"
+        );
+        assert_eq!(fs::read(kept_dir.join("settings.ini")).unwrap(), b"ini");
+        assert!(!kept_dir.join("game.exe").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn overlay_files_lets_kept_saves_win() {
+        let root = scratch();
+        let kept = root.join("kept");
+        let fresh = root.join("fresh");
+        fs::create_dir_all(kept.join("Saves")).unwrap();
+        fs::create_dir_all(fresh.join("Saves")).unwrap();
+        fs::write(kept.join("Saves/a.sav"), b"player").unwrap();
+        fs::write(fresh.join("Saves/a.sav"), b"default").unwrap();
+        fs::write(fresh.join("game.exe"), b"exe").unwrap();
+        overlay_files(&kept, &fresh).unwrap();
+        assert_eq!(fs::read(fresh.join("Saves/a.sav")).unwrap(), b"player");
+        assert_eq!(fs::read(fresh.join("game.exe")).unwrap(), b"exe");
         fs::remove_dir_all(root).unwrap();
     }
 }
