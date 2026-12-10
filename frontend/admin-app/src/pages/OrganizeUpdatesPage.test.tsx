@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { getJson } from '../api/adminApi'
+import { getJson, postJson } from '../api/adminApi'
 import { OrganizeUpdatesPage } from './OrganizeUpdatesPage'
 
 vi.mock('../api/adminApi', () => ({
@@ -56,11 +56,16 @@ const plan = {
   ],
 }
 
-test('shows the plan grouped by class without any move controls', async () => {
+function mockApi(moves: unknown[] = []) {
   vi.mocked(getJson).mockImplementation(async (url) => {
     if (String(url) === '/api/get_libraries') return [{ uuid: 'lib-1', name: 'PC' }]
+    if (String(url).startsWith('/api/unmatched_folders/update_moves')) return { moves }
     return { libraries: [plan], moves_files: false }
   })
+}
+
+test('shows the plan grouped by class', async () => {
+  mockApi()
   render(
     <MemoryRouter>
       <OrganizeUpdatesPage />
@@ -75,12 +80,60 @@ test('shows the plan grouped by class without any move controls', async () => {
     'href',
     '/scan_management?active_tab=unmatched',
   )
-  expect(screen.queryByRole('button', { name: /move/i })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Move selected (2)' })).toBeEnabled()
+})
+
+test('moves the selected ready updates after confirming', async () => {
+  mockApi()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(postJson).mockResolvedValue({ moved: [{ id: 'u1' }], failed: [], skipped: [] })
+  render(
+    <MemoryRouter>
+      <OrganizeUpdatesPage />
+    </MemoryRouter>,
+  )
+  fireEvent.click(
+    await screen.findByRole('checkbox', { name: 'Move Brand New Game Update v1.0.1' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Move selected (1)' }))
+
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/update_plan/move', {
+      library_uuid: 'lib-1',
+      items: [{ id: 'u1', destination_relative: 'Grim Dawn/updates/Grim Dawn Update v1.2.3' }],
+    }),
+  )
+  expect(await screen.findByText(/Moved 1\./)).toBeInTheDocument()
+})
+
+test('undoes a completed move', async () => {
+  mockApi([
+    {
+      id: 'm1',
+      library_uuid: 'lib-1',
+      folder_name: 'Grim Dawn Update v1.2.3',
+      source_relative: 'incoming/Grim Dawn Update v1.2.3',
+      destination_relative: 'Grim Dawn/updates/Grim Dawn Update v1.2.3',
+      state: 'moved',
+    },
+  ])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(postJson).mockResolvedValue({ move_id: 'm1', state: 'undone' })
+  render(
+    <MemoryRouter>
+      <OrganizeUpdatesPage />
+    </MemoryRouter>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/update_moves/m1/undo'),
+  )
 })
 
 test('says so when no update folders are waiting', async () => {
   vi.mocked(getJson).mockImplementation(async (url) => {
     if (String(url) === '/api/get_libraries') return []
+    if (String(url).startsWith('/api/unmatched_folders/update_moves')) return { moves: [] }
     return { libraries: [], moves_files: false }
   })
   render(

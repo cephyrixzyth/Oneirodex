@@ -2,7 +2,7 @@
   "review_id": "R1994",
   "title": "Classify public and private game collections during account deletion",
   "policy_source": "ADR 0013 and owner policy.",
-  "schema_basis": "Inventory declaration extended for original room-game progress through Alembic 6a7b8c9d0e1f; 53 user foreign-key columns across 87 current ORM tables. Original R1994 evidence remains in its historical commit. The added relation passed real PostgreSQL inventory/cascade checks in disposable CI run 45104376838 at dc6e10047d0771386fce56b33eee3dacbcfeaf17; this does not requalify unrelated historical acceptance.",
+  "schema_basis": "Inventory declaration extended for original room-game progress through Alembic 6a7b8c9d0e1f, and for the Organize updates move log through Alembic e5a1c9d3f7b2; 54 user foreign-key columns. Original R1994 evidence remains in its historical commit. The added relation passed real PostgreSQL inventory/cascade checks in disposable CI run 45104376838 at dc6e10047d0771386fce56b33eee3dacbcfeaf17; this does not requalify unrelated historical acceptance.",
   "relations": [
     {
       "foreign_key": "room_game_progress.user_id",
@@ -276,6 +276,13 @@
       "on_delete": "SET NULL",
       "disposition": "retain_shared_row_clear_user_reference",
       "policy": "Retain shared, historical, or household content and clear the departing account attribution reference.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "update_moves.created_by",
+      "on_delete": "SET NULL",
+      "disposition": "retain_shared_row_clear_user_reference",
+      "policy": "Retain the library's update move log, which undo depends on, and clear who started the move.",
       "synthetic_fixture": "covered"
     },
     {

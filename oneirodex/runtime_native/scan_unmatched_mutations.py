@@ -17,6 +17,7 @@ from .request_auth import request_auth_context
 
 UNMATCHED_BATCH_ID_CAP = 100
 VALID_DUPLICATE_FIX_ACTIONS = {'merge', 'keep', 'ignore'}
+_BLOCKED_STATUS = {'conflict': 409, 'bad_request': 400, 'not_found': 404, 'internal': 500}
 _ITEM_KIND_ALIASES = {'app', 'utility', 'utilities', 'software', 'emu', 'experiences'}
 
 
@@ -325,6 +326,46 @@ class ScanUnmatchedMutationData:
             flask_app.logger.warning('unmatched retry failed for row %s: %s', folder_id, type(exc).__name__)
             raise MutationProblem('Could not retry metadata matching', code='internal', status=500) from exc
 
+    def organize_updates_move(self, flask_app, library_uuid, items, actor_id=None):
+        """Move approved Organize updates plan items (rename only, logged, undoable)."""
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Library
+        from oneirodex.utils.global_settings import global_settings_row
+        from oneirodex.utils.security import get_allowed_base_directories
+        from oneirodex.utils.services.update_moves import UpdateMoveBlocked, execute_moves
+
+        library = db.session.get(Library, library_uuid)
+        if library is None:
+            raise MutationProblem('Library not found', code='not_found', status=404)
+        settings = global_settings_row()
+        try:
+            return execute_moves(
+                db.session, library=library, requested=items,
+                update_folder_name=getattr(settings, 'update_folder_name', None) or 'updates',
+                allowed_bases=get_allowed_base_directories(flask_app), actor_id=actor_id,
+            )
+        except UpdateMoveBlocked as exc:
+            raise MutationProblem(exc.message, code=exc.code, status=_BLOCKED_STATUS.get(exc.code, 409)) from exc
+
+    def organize_updates_undo(self, flask_app, move_id, actor_id=None):
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.utils.security import get_allowed_base_directories
+        from oneirodex.utils.services.update_moves import UpdateMoveBlocked, undo_move
+
+        try:
+            return undo_move(
+                db.session, move_id=move_id, allowed_bases=get_allowed_base_directories(flask_app),
+                actor_id=actor_id,
+            )
+        except UpdateMoveBlocked as exc:
+            raise MutationProblem(exc.message, code=exc.code, status=_BLOCKED_STATUS.get(exc.code, 409)) from exc
+
+    def organize_updates_history(self, library_uuid=None):
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.utils.services.update_moves import recent_moves
+
+        return {'moves': recent_moves(db.session, library_uuid=library_uuid)}
+
     def place_update(self, flask_app, folder_id, game_root_name, *, game_uuid=None):
         """Exact guarded source->Updates move; callers never supply a filesystem path."""
         from sqlalchemy import select
@@ -568,6 +609,50 @@ def create_scan_unmatched_mutations_router(
             ), status=202)
 
         return await _run(request, **options, handler=queue, privilege='librarian')
+
+    @router.post('/api/unmatched_folders/update_plan/move')
+    async def organize_updates_move(request: Request):
+        async def move(request, app, data, auth, **_):
+            payload = await _json_dict(request)
+            library_uuid = payload.get('library_uuid')
+            items = payload.get('items')
+            if not isinstance(library_uuid, str) or not library_uuid or len(library_uuid) > 36:
+                raise MutationProblem('Choose a library')
+            if not isinstance(items, list) or not items or len(items) > 200 or any(
+                not isinstance(item, dict)
+                or not isinstance(item.get('id'), str) or not item['id'] or len(item['id']) > 36
+                or not isinstance(item.get('destination_relative'), str)
+                or len(item['destination_relative']) > 2048
+                for item in items
+            ):
+                raise MutationProblem('Provide between 1 and 200 plan items')
+            clean = [{'id': i['id'], 'destination_relative': i['destination_relative']} for i in items]
+            return _ok(await run_in_threadpool(
+                data.organize_updates_move, app, library_uuid, clean, getattr(auth.user, 'id', None),
+            ))
+
+        return await _run(request, **options, handler=move, privilege='admin')
+
+    @router.post('/api/unmatched_folders/update_moves/{move_id:str}/undo')
+    async def organize_updates_undo(move_id: str, request: Request):
+        async def undo(_request, app, data, auth, **_):
+            if len(move_id) > 36:
+                raise MutationProblem('Invalid move')
+            return _ok(await run_in_threadpool(
+                data.organize_updates_undo, app, move_id, getattr(auth.user, 'id', None),
+            ))
+
+        return await _run(request, **options, handler=undo, privilege='admin')
+
+    @router.get('/api/unmatched_folders/update_moves')
+    async def organize_updates_history(request: Request):
+        async def history(request, _app, data, _auth, **_):
+            library_uuid = (request.query_params.get('library_uuid') or '').strip() or None
+            if library_uuid and len(library_uuid) > 36:
+                raise MutationProblem('Invalid library')
+            return _ok(data.organize_updates_history(library_uuid))
+
+        return await _run(request, **options, handler=history, privilege='admin')
 
     @router.api_route('/api/unmatched_folders/{folder_id:str}/retry_match', methods=['POST'])
     async def retry_match(folder_id: str, request: Request):

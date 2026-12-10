@@ -174,6 +174,21 @@ class FakeMutationData:
             raise MutationProblem('Unmatched folder not found', code='not_found', status=404)
         return {'matched': True, 'game_uuid': 'game-1', 'name': 'Matched', 'search_name': 'Clean Name'}
 
+    def organize_updates_move(self, _app, library_uuid, items, actor_id=None):
+        self.calls.append(('organize_move', library_uuid, items))
+        if library_uuid == 'busy':
+            raise MutationProblem('A scan is running; move updates after it finishes', code='conflict', status=409)
+        return {'run_id': 'r1', 'moved': [{'id': items[0]['id'], 'move_id': 'm1'}],
+                'failed': [], 'skipped': [], 'stopped': None}
+
+    def organize_updates_undo(self, _app, move_id, actor_id=None):
+        self.calls.append(('organize_undo', move_id))
+        return {'move_id': move_id, 'state': 'undone'}
+
+    def organize_updates_history(self, library_uuid=None):
+        self.calls.append(('organize_history', library_uuid))
+        return {'moves': []}
+
     def place_update(self, _app, folder_id, name):
         self.calls.append(('place_update', folder_id, name))
         if folder_id == 'missing':
@@ -562,3 +577,34 @@ def test_mark_kind_retry_and_placement_are_adapter_backed(runtime):
     assert invalid_schema.status_code == 422
     assert ('place_update', '10', 'Game') in data.calls
     assert not any(call[0] == 'filesystem' for call in data.calls)
+
+
+def test_organize_updates_move_undo_and_history_are_admin_only(runtime):
+    app, _flask_app, data, _users, cookies = runtime
+    item = {'id': 'u1', 'destination_relative': 'Game/updates/Game Update v1.2'}
+    librarian = _request(
+        app, '/api/unmatched_folders/update_plan/move', cookie=cookies['librarian'], method='POST',
+        json={'library_uuid': 'lib-1', 'items': [item]},
+    )
+    moved = _request(
+        app, '/api/unmatched_folders/update_plan/move', cookie=cookies['admin'], method='POST',
+        json={'library_uuid': 'lib-1', 'items': [item]},
+    )
+    empty = _request(
+        app, '/api/unmatched_folders/update_plan/move', cookie=cookies['admin'], method='POST',
+        json={'library_uuid': 'lib-1', 'items': []},
+    )
+    busy = _request(
+        app, '/api/unmatched_folders/update_plan/move', cookie=cookies['admin'], method='POST',
+        json={'library_uuid': 'busy', 'items': [item]},
+    )
+    undone = _request(app, '/api/unmatched_folders/update_moves/m1/undo', cookie=cookies['admin'], method='POST')
+    history = _request(app, '/api/unmatched_folders/update_moves?library_uuid=lib-1', cookie=cookies['admin'])
+
+    assert librarian.status_code in (302, 403)
+    assert moved.status_code == 200 and moved.json()['moved'][0]['move_id'] == 'm1'
+    assert ('organize_move', 'lib-1', [item]) in data.calls
+    assert empty.status_code == 400
+    assert busy.status_code == 409 and 'scan' in busy.json()['error']
+    assert undone.json()['state'] == 'undone'
+    assert history.status_code == 200 and history.json()['moves'] == []
