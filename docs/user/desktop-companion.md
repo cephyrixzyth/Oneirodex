@@ -8,7 +8,7 @@ Optional **Tauri** client under `clients/desktop/` for Install / Update / Uninst
 
 ## Download
 
-Open **Account → API tokens** (`/tokens`). **Get the desktop companion** links the Windows installer, the macOS disk image, and the Linux AppImage and `.deb` from the release that matches the server's version. The entry for the device you are using is listed first. The links come from the server's source URL (`ONEIRODEX_SOURCE_URL`) when it points at a GitHub repository. Otherwise the page asks you to get the installer from your server admin.
+Open **Account → API tokens** (`/tokens`). **Get a desktop app** links the Windows installer, the macOS disk image, and the Linux AppImage and `.deb` from the release that matches the server's version. Pick **Full companion** for this app, or **Thin client** for the connect-only shell ([thin-client.md](thin-client.md)). The entry for the device you are using is listed first. The links come from the server's source URL (`ONEIRODEX_SOURCE_URL`) when it points at a GitHub repository. Otherwise the page asks you to get the installer from your server admin.
 
 ## Connect
 
