@@ -148,7 +148,11 @@ test('says so when no update folders are waiting', async () => {
 
 test('saves the after-scan setting for one library and explains the first-run gate', async () => {
   mockApi()
-  vi.mocked(postJson).mockResolvedValue({ library_uuid: 'lib-1', mode: 'move', reviewed_run: false })
+  vi.mocked(postJson).mockResolvedValue({
+    library_uuid: 'lib-1',
+    mode: 'move',
+    reviewed_run: false,
+  })
   render(
     <MemoryRouter>
       <OrganizeUpdatesPage />
@@ -169,5 +173,7 @@ test('saves the after-scan setting for one library and explains the first-run ga
       mode: 'move',
     }),
   )
-  expect(await screen.findByText(/after you have moved updates in this library yourself once/)).toBeInTheDocument()
+  expect(
+    await screen.findByText(/after you have moved updates in this library yourself once/),
+  ).toBeInTheDocument()
 })
