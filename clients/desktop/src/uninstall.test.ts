@@ -25,10 +25,16 @@ vi.mock('./download.js', () => ({
   downloadGameArchive: vi.fn(),
 }))
 
+vi.mock('./save-retention.js', () => ({
+  keepSaveFolders: vi.fn(),
+  discardKeptSaves: vi.fn(),
+}))
+
 import { invoke } from '@tauri-apps/api/core'
 import { downloadGameArchive } from './download.js'
 import { extractInstallArchive, getInstallRecord } from './install.js'
 import { loadInstallsFromDisk, saveInstallsToDisk } from './install-store.js'
+import { discardKeptSaves, keepSaveFolders } from './save-retention.js'
 
 describe('uninstall helper', () => {
   beforeEach(() => {
@@ -38,6 +44,69 @@ describe('uninstall helper', () => {
     vi.mocked(getInstallRecord).mockReset()
     vi.mocked(extractInstallArchive).mockReset()
     vi.mocked(downloadGameArchive).mockReset()
+    vi.mocked(keepSaveFolders).mockReset()
+    vi.mocked(discardKeptSaves).mockReset()
+  })
+
+  it('keeps known save folders before removing the game folder', async () => {
+    const registry = createLifecycleRegistry()
+    registry.apply('game-7', 'download')
+    registry.apply('game-7', 'install')
+    const order: string[] = []
+    vi.mocked(getInstallRecord).mockResolvedValue({
+      archivePath: '/appdata/downloads/game-7.zip',
+      extractPath: '/appdata/installs/game-7',
+    })
+    vi.mocked(loadInstallsFromDisk).mockResolvedValue({})
+    vi.mocked(keepSaveFolders).mockImplementation(async () => {
+      order.push('keep')
+      return ['Saves']
+    })
+    vi.mocked(invoke).mockImplementation(async (_cmd, args) => {
+      order.push(`remove ${(args as { path: string }).path}`)
+      return undefined
+    })
+
+    await kickoffUninstall(registry, 'game-7', { keepSaves: ['Saves'] })
+
+    expect(keepSaveFolders).toHaveBeenCalledWith('game-7', '/appdata/installs/game-7', ['Saves'])
+    expect(order[0]).toBe('keep')
+    expect(order).toContain('remove /appdata/installs/game-7')
+    expect(discardKeptSaves).not.toHaveBeenCalled()
+  })
+
+  it('a failed save copy stops the uninstall before anything is removed', async () => {
+    const registry = createLifecycleRegistry()
+    registry.apply('game-7', 'download')
+    registry.apply('game-7', 'install')
+    vi.mocked(getInstallRecord).mockResolvedValue({
+      archivePath: '/appdata/downloads/game-7.zip',
+      extractPath: '/appdata/installs/game-7',
+    })
+    vi.mocked(keepSaveFolders).mockRejectedValue(new Error('disk full'))
+
+    await expect(kickoffUninstall(registry, 'game-7', { keepSaves: ['Saves'] })).rejects.toThrow(
+      'disk full',
+    )
+    expect(invoke).not.toHaveBeenCalled()
+    expect(registry.get('game-7')).toBe('installed')
+  })
+
+  it('delete saves skips the copy and discards saves kept earlier', async () => {
+    const registry = createLifecycleRegistry()
+    registry.apply('game-7', 'download')
+    registry.apply('game-7', 'install')
+    vi.mocked(getInstallRecord).mockResolvedValue({
+      archivePath: '/appdata/downloads/game-7.zip',
+      extractPath: '/appdata/installs/game-7',
+    })
+    vi.mocked(loadInstallsFromDisk).mockResolvedValue({})
+    vi.mocked(invoke).mockResolvedValue(undefined)
+
+    await kickoffUninstall(registry, 'game-7', { keepSaves: ['Saves'], deleteSaves: true })
+
+    expect(keepSaveFolders).not.toHaveBeenCalled()
+    expect(discardKeptSaves).toHaveBeenCalledWith('game-7')
   })
 
   it('removes extract path, staging, and archive then clears registry to not_downloaded', async () => {

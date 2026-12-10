@@ -15,6 +15,8 @@ import { canLaunchGame, kickoffLaunch, stopAllLaunchWatchers } from './launch.js
 import { launchProfileBinding } from './launch-profile.js'
 import { launchRecovery } from './launch-recovery.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
+import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
+import { installRelativeSavePaths } from './save-retention.js'
 import { kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
 import {
   fetchModsSummaryGameUuids,
@@ -893,10 +895,28 @@ async function runApplyModPackAction(uuid: string): Promise<void> {
   }
   await runApplyModPackCommand(uuid)
 }
+/** Install-relative save folders the community manifest knows for a game. */
+async function knownInFolderSaves(
+  api: ReturnType<typeof createDesktopApi>,
+  uuid: string,
+): Promise<string[]> {
+  try {
+    const details = await api.game.details(uuid)
+    return installRelativeSavePaths(details.save_paths)
+  } catch {
+    return []
+  }
+}
 async function runGameAction(
   action: LifecycleAction,
   uuid: string,
-  options: { kind?: 'base' | 'update' | 'extra'; versionUuid?: string } = {},
+  options: {
+    kind?: 'base' | 'update' | 'extra'
+    versionUuid?: string
+    /** Uninstall only: the member's choice; a server command keeps saves. */
+    uninstall?: UninstallChoice
+    keepSaves?: string[]
+  } = {},
 ): Promise<'ok' | 'busy' | 'error'> {
   const registry = lifecycle
   if (!registry) {
@@ -968,8 +988,19 @@ async function runGameAction(
       setStatus(`Updated ${uuid}.`, 'success')
     } else if (action === 'uninstall') {
       setGameActivity(uuid, 'Removing local files…')
-      await kickoffUninstall(registry, uuid)
-      setStatus(`Uninstalled ${uuid}.`, 'success')
+      const deleteSaves = options.uninstall === 'delete'
+      const keepSaves = deleteSaves
+        ? []
+        : (options.keepSaves ?? (await knownInFolderSaves(api, uuid)))
+      await kickoffUninstall(registry, uuid, { keepSaves, deleteSaves })
+      setStatus(
+        deleteSaves
+          ? `Uninstalled ${uuid} and deleted its saves.`
+          : keepSaves.length
+            ? `Uninstalled ${uuid}. Its saves were kept and come back if you install it again.`
+            : `Uninstalled ${uuid}.`,
+        'success',
+      )
     }
   } catch (error) {
     outcome = 'error'
@@ -1108,6 +1139,19 @@ function handleLibraryClick(event: Event): void {
   }
   void (async () => {
     try {
+      if (action === 'uninstall') {
+        if (busyGames.has(uuid)) return
+        const keepSaves = await knownInFolderSaves(createDesktopApi(auth), uuid)
+        const game = libraryGames.find((item) => item.uuid === uuid)
+        const name = typeof game?.name === 'string' ? game.name : uuid
+        const choice = await promptForUninstall(name, keepSaves)
+        if (!choice) {
+          setStatus('Uninstall canceled.', 'info')
+          return
+        }
+        await runGameAction(action, uuid, { uninstall: choice, keepSaves })
+        return
+      }
       await runGameAction(action, uuid)
     } catch (error) {
       const message = formatDesktopApiError(error)
