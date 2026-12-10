@@ -1,6 +1,6 @@
 # Automatic update organization (design)
 
-> **Doc status:** Active (design; phase 1, the read-only plan, is implemented)
+> **Doc status:** Active (design; phases 1 and 2, the plan and approved moves with undo, are implemented)
 
 **Audience:** Backend · Admin UI · Ops
 **Related:** [libraries-and-scans.md](../admin/libraries-and-scans.md) (Place update) · [current-backlog.md](current-backlog.md)
@@ -161,8 +161,20 @@ have no separate backup, so every move must stay a reversible rename.
    `oneirodex/utils/update_organize.py` and `GET /api/unmatched_folders/update_plan`
    (admin only). The plan is computed on each request and not stored; the plan
    tables and migration move to phase 2, where approval first needs them.
-2. **Execute:** plan tables and migration, approve, run, audit, undo, crash
-   reconciliation, and the freshness check.
+2. **Execute:** approve, run, audit, undo, crash reconciliation, and the
+   freshness check. *Implemented* in `oneirodex/utils/services/update_moves.py`
+   (admin only: `POST /api/unmatched_folders/update_plan/move`,
+   `POST /api/unmatched_folders/update_moves/<id>/undo`,
+   `GET /api/unmatched_folders/update_moves`). Differences from the sections
+   above: one `update_moves` table is both the write-ahead record and the
+   audit log (no separate plan table, since the plan is recomputed); the
+   person approves by selecting items, and each item is re-planned before it
+   moves and skipped if its destination or checks changed since they saw it;
+   runs are synchronous with the 200-item cap rather than a background job;
+   one run per library at a time is enforced in-process, and a running scan
+   blocks a run (checked before each item) rather than holding a lock; the
+   recovery runs in the periodic file-cleanup worker and leaves `moving` rows
+   younger than 10 minutes alone.
 3. **Automatic mode:** library setting and post-scan hook.
 
 ## Decisions (owner, 2026-12-09)
