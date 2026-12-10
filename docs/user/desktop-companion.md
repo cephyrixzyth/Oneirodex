@@ -96,7 +96,7 @@ retain this upstream dependency risk; Windows tests do not resolve it.
 | Download | Streams archive into the companion downloads folder (chunked append). When a title has more than one version, an in-window picker (arrow keys / Enter, Escape to cancel) chooses base vs. update/extra; a single version downloads straight away. |
 | Install | Extracts ZIP into a staged installs generation and promotes it after success. Progress appears on the game card; **Cancel install** discards the stage and preserves any previous generation. |
 | Update | Prepares a separate generation, carries forward missing base/save files, then atomically selects the new install. The generation it replaced is kept until the next update, then removed |
-| Uninstall | Removes the install folder, then the archive, then forgets the game (a failed removal can simply be retried). No snapshot is copied unless an archive-retaining uninstall is requested |
+| Uninstall | Asks first. Keeps save folders known to sit inside the game folder, then removes the install folder and the archive, then forgets the game (a failed removal can simply be retried). Installing the game again puts the kept saves back |
 | Play | Launches detected / stored exe |
 | Cheat staging | Before RetroArch companion launch, downloads library `.cht` into `app_data/cheats/{gameUuid}/` **only when** launch/payload `cheat_surface=retroarch` (Wave 19 GM lock). Never stages for PCWIN/PCDOS/MAC/OTHER (`pc_wand` / soft-hide). Tauri ACL allows `downloads` + `cheats`. |
 | Translation patch apply | When `ENABLE_ROM_PATCH_APPLY=true` and `FLIPS_PATH` is set, stages `.ips`/`.bps` under `app_data/patches/` and runs Flips CLI — [translation-patches.md](translation-patches.md) |
@@ -119,8 +119,18 @@ kept until the next update (or until the game is uninstalled) and then removed, 
 most one extra copy of the game is on disk. No game-specific save-conflict merge is
 attempted.
 
-Uninstall removes the install folder, then the archive, and only then forgets the game.
-Nothing is copied first, so it needs no spare disk space and cannot fail for lack of it.
+**Uninstall** asks before it removes anything. Saves in your own folders (Documents,
+AppData, `~/.local/share` and the like) are never touched. When the community save
+manifest says the game keeps saves inside its game folder, the dialog lists those folders
+and **Uninstall, keep saves** (the default) copies just them to `<uuid>.kept-saves` beside
+the installs before the game folder goes. Installing the same game again puts them back,
+replacing the archive's default files, and removes the kept copy. **Uninstall and delete
+saves** skips the copy and also removes saves an earlier uninstall kept. An uninstall
+queued from the web keeps saves the same way, without asking. A failed copy stops the
+uninstall before anything is removed. Saves the manifest does not know are removed with
+the game folder; the dialog says when none are known.
+
+Uninstall then removes the install folder, then the archive, and only then forgets the game.
 If a file is locked (a running game, an antivirus scan) the uninstall stops with an error,
 the game still shows as installed, and running **Uninstall** again resumes where it
 stopped. A superseded update generation, and any snapshot left by an earlier

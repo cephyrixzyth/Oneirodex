@@ -1,7 +1,7 @@
 # Heroic comparison: assessments and decisions (design)
 
-> **Doc status:** Active (design proposal following HEROIC-REA-01). Nothing here is
-> approved. Each **Decision** needs the owner's pick before any task starts.
+> **Doc status:** Active (design; the owner accepted every recommendation on
+> 2026-12-10). Phase 1, uninstall that keeps saves, is implemented.
 
 **Audience:** Backend · Desktop companion · Product
 **Related:** [current-backlog.md](current-backlog.md) · [launcher-import-plan.md](launcher-import-plan.md) · [desktop-companion.md](../user/desktop-companion.md) · [library-and-systems.md](../user/library-and-systems.md) (Ownership)

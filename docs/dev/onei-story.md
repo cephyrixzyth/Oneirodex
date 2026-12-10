@@ -1,7 +1,7 @@
 # Onei and the lantern route (story and scene design)
 
-> **Doc status:** Active (design proposal). A story bible draft plus the choices that shape
-> the scene system. Nothing is built. Each **Decision** needs the owner's pick.
+> **Doc status:** Active (design; the owner accepted every recommendation on
+> 2026-12-10). A story bible draft plus the scene system choices. Nothing is built yet.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)

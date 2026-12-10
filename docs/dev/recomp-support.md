@@ -1,7 +1,7 @@
 # Native recomp catalog and launch support (design)
 
-> **Doc status:** Active (design proposal for RECOMP-01; nothing is built). Each choice
-> marked **Decision** needs the owner's pick before code starts.
+> **Doc status:** Active (design for RECOMP-01; the owner accepted every
+> recommendation on 2026-12-10). Nothing is built yet.
 
 **Audience:** Backend · Member UI · Desktop companion
 **Related:** [current-backlog.md](current-backlog.md) · [browser-play.md](../user/browser-play.md) · [controllers-and-vr.md](../user/controllers-and-vr.md) (headset records, the same "record and link" pattern) · [desktop-companion.md](../user/desktop-companion.md)

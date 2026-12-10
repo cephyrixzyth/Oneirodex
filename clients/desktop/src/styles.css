@@ -266,3 +266,12 @@ button:disabled {
 .od-version-cancel {
   background: var(--od-surface-2);
 }
+
+.od-uninstall-saves {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.od-uninstall-saves code {
+  overflow-wrap: anywhere;
+}
