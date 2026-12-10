@@ -727,6 +727,73 @@ fn restore_install_snapshot(
     })
 }
 
+/// Uninstall that keeps saves: copy the game's known install-relative save
+/// folders into `backup_path` (a new directory beside the installs) before the
+/// game folder is removed. Returns the relative paths that were kept; an empty
+/// list leaves no backup directory behind.
+#[tauri::command]
+fn keep_save_folders(
+    app: tauri::AppHandle,
+    path: String,
+    rel_paths: Vec<String>,
+    backup_path: String,
+) -> Result<Vec<String>, String> {
+    let root = installs_root(&app)?;
+    let source = PathBuf::from(&path);
+    let backup = PathBuf::from(&backup_path);
+    ensure_path_under_root(&source, &root)?;
+    ensure_path_under_root(&backup, &root)?;
+    if !source.exists() || rel_paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let source = source.canonicalize().map_err(|error| error.to_string())?;
+    let backup = canonicalize_path(&backup, &root)?;
+    if source == root.canonicalize().map_err(|error| error.to_string())?
+        || backup.starts_with(&source)
+        || source.starts_with(&backup)
+    {
+        return Err("Invalid save backup destination".into());
+    }
+    let fresh = !backup.exists();
+    if fresh {
+        fs::create_dir(&backup).map_err(|error| error.to_string())?;
+    }
+    let (kept, summary) = install_recovery::keep_subpaths(&source, &rel_paths, &backup)
+        .map_err(|error| error.to_string())?;
+    log_skipped_links("keep saves", &summary);
+    if kept.is_empty() && fresh {
+        let _ = fs::remove_dir(&backup);
+    }
+    Ok(kept)
+}
+
+/// Put saves kept by an earlier uninstall back into a fresh install, replacing
+/// the archive's default files, then remove the kept copy. Returns false when
+/// nothing was kept for this game.
+#[tauri::command]
+fn restore_kept_saves(app: tauri::AppHandle, from: String, to: String) -> Result<bool, String> {
+    let root = installs_root(&app)?;
+    let source = PathBuf::from(&from);
+    let destination = PathBuf::from(&to);
+    ensure_path_under_root(&source, &root)?;
+    ensure_path_under_root(&destination, &root)?;
+    if !source.is_dir() {
+        return Ok(false);
+    }
+    let source = source.canonicalize().map_err(|error| error.to_string())?;
+    let destination = destination
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    if destination.starts_with(&source) || source.starts_with(&destination) {
+        return Err("Kept saves and the install must be separate".into());
+    }
+    let summary = install_recovery::overlay_files(&source, &destination)
+        .map_err(|error| error.to_string())?;
+    log_skipped_links("restore saves", &summary);
+    remove_path_within_roots(&source, &[root.as_path()])?;
+    Ok(true)
+}
+
 /// Strip the Win32 verbatim prefix from a drive path (`\\?\C:\x` -> `C:\x`) or a
 /// UNC path (`\\?\UNC\host\share` -> `\\host\share`, the form the OS itself reports
 /// for a redirected profile folder). Every other shape is returned as is.
@@ -2532,6 +2599,8 @@ pub fn run() {
             retain_install_files,
             preserve_install_files,
             restore_install_snapshot,
+            keep_save_folders,
+            restore_kept_saves,
             get_app_subdir,
             write_file_bytes,
             append_file_bytes,
