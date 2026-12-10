@@ -650,7 +650,7 @@ def create_scan_unmatched_mutations_router(
             library_uuid = (request.query_params.get('library_uuid') or '').strip() or None
             if library_uuid and len(library_uuid) > 36:
                 raise MutationProblem('Invalid library')
-            return _ok(data.organize_updates_history(library_uuid))
+            return _ok(await run_in_threadpool(data.organize_updates_history, library_uuid))
 
         return await _run(request, **options, handler=history, privilege='admin')
 
