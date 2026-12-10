@@ -72,7 +72,7 @@ Work proceeds in phases, one pull request each, starting with these.
   miss.
 - Done (phase 5): members can download the desktop companion from Account >
   API tokens, using installers from the release that matches the server
-  version. Open: thin-client installers are not offered there yet.
+  version. Phase C: the same panel offers the thin-client installers.
 
 ## Existing backlog
 

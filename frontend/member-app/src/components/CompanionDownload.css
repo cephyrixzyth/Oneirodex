@@ -2,6 +2,40 @@
   margin: 0 0 1.5rem;
 }
 
+.od-companion-download__flavors {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 0.25rem 0;
+  padding: 0.2rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface);
+}
+
+.od-companion-download__flavor {
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: calc(var(--od-radius-md) - 2px);
+  background: transparent;
+  color: var(--od-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.od-companion-download__flavor[aria-pressed='true'] {
+  background: var(--od-accent);
+  color: var(--od-accent-contrast);
+}
+
+.od-companion-download__flavor:focus-visible {
+  outline: 2px solid var(--od-accent);
+  outline-offset: 2px;
+}
+
+.od-companion-download__summary {
+  margin: 0.5rem 0 0;
+}
+
 .od-companion-download__list {
   display: flex;
   flex-wrap: wrap;
