@@ -192,3 +192,81 @@ def test_reconcile_leaves_recent_moves_alone(setup, db_session):
     db_session.commit()
     moves.reconcile_update_moves(db_session)
     assert db_session.get(UpdateMove, move.id).state == 'moving'
+
+
+def _set_mode(db_session, library, mode):
+    library.organize_updates_mode = mode
+    db_session.commit()
+
+
+def _after_scan(db_session, library, root):
+    return moves.organize_after_scan(
+        db_session, library, update_folder_name='updates', allowed_bases=[str(root)],
+    )
+
+
+def test_after_scan_off_does_nothing(setup, db_session):
+    library, _game, root = setup
+    source = root / 'incoming' / 'Grim Dawn Update v1.2.3'
+    _unmatched(db_session, library, source)
+    assert _after_scan(db_session, library, root) is None
+    assert source.exists()
+
+
+def test_after_scan_plan_only_logs_and_moves_nothing(setup, db_session):
+    library, _game, root = setup
+    source = root / 'incoming' / 'Grim Dawn Update v1.2.3'
+    _unmatched(db_session, library, source)
+    _set_mode(db_session, library, 'plan')
+    with mock.patch('oneirodex.utils.event_logging.log_system_event') as log:
+        result = _after_scan(db_session, library, root)
+    assert result == {'mode': 'plan', 'ready': 1, 'moved': 0}
+    assert source.exists()
+    assert '1 ready' in log.call_args[0][0]
+
+
+def test_after_scan_move_waits_for_a_reviewed_run(setup, db_session):
+    library, _game, root = setup
+    source = root / 'incoming' / 'Grim Dawn Update v1.2.3'
+    _unmatched(db_session, library, source)
+    _set_mode(db_session, library, 'move')
+    with mock.patch('oneirodex.utils.event_logging.log_system_event') as log:
+        result = _after_scan(db_session, library, root)
+    assert result['moved'] == 0 and source.exists()
+    assert 'after a person has moved updates' in log.call_args[0][0]
+
+
+def test_after_scan_move_moves_ready_updates_after_a_reviewed_run(setup, db_session):
+    from datetime import datetime, timezone
+
+    from oneirodex.models import UpdateMove, User
+
+    library, _game, root = setup
+    person = User(name='organizer', email='organizer@example.test', user_id='organizer-1', role='admin', state=True)
+    person.set_password('synthetic organize-updates fixture password')
+    db_session.add(person)
+    db_session.commit()
+    db_session.add(UpdateMove(
+        run_id='earlier', library_uuid=library.uuid, folder_name='x', source_relative='incoming/x',
+        destination_relative='Grim Dawn/updates/x', state='undone', created_by=person.id,
+        created_at=datetime.now(timezone.utc),
+    ))
+    db_session.commit()
+    ready = root / 'incoming' / 'Grim Dawn Update v1.2.3'
+    _unmatched(db_session, library, ready)
+    from oneirodex.models import Game
+
+    (root / 'Alan Wake').mkdir()
+    db_session.add(Game(name='Alan Wake', library_uuid=library.uuid, full_disk_path=str(root / 'Alan Wake')))
+    db_session.commit()
+    skipped = root / 'incoming' / 'Alan Wake 2 update 1.2.8 - 1.2.10'
+    _unmatched(db_session, library, skipped)
+    _set_mode(db_session, library, 'move')
+
+    result = _after_scan(db_session, library, root)
+
+    assert result == {'mode': 'move', 'ready': 1, 'moved': 1}
+    assert not ready.exists() and (root / 'Grim Dawn/updates/Grim Dawn Update v1.2.3').exists()
+    assert skipped.exists()
+    automatic = db_session.query(UpdateMove).filter_by(library_uuid=library.uuid, state='moved').one()
+    assert automatic.created_by is None

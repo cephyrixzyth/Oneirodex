@@ -361,6 +361,32 @@ class ScanUnmatchedMutationData:
         except UpdateMoveBlocked as exc:
             raise MutationProblem(exc.message, code=exc.code, status=_BLOCKED_STATUS.get(exc.code, 409)) from exc
 
+    def organize_updates_mode(self, library_uuid, mode=None, actor_id=None):
+        """Read, or with ``mode`` set, the library's Organize updates mode after scans."""
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Library
+        from oneirodex.utils.services.update_moves import ORGANIZE_MODES, has_reviewed_run
+
+        library = db.session.get(Library, library_uuid)
+        if library is None:
+            raise MutationProblem('Library not found', code='not_found', status=404)
+        if mode is not None:
+            if mode not in ORGANIZE_MODES:
+                raise MutationProblem('Mode must be off, plan or move')
+            library.organize_updates_mode = mode
+            db.session.commit()
+            from oneirodex.utils.event_logging import log_system_event
+
+            log_system_event(
+                f'Organize updates after scan set to {mode} for {library.name}',
+                event_type='update_organize', event_level='information', audit_user=actor_id,
+            )
+        return {
+            'library_uuid': library.uuid,
+            'mode': library.organize_updates_mode or 'off',
+            'reviewed_run': has_reviewed_run(db.session, library.uuid),
+        }
+
     def organize_updates_history(self, library_uuid=None):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.utils.services.update_moves import recent_moves
@@ -644,6 +670,24 @@ def create_scan_unmatched_mutations_router(
             ))
 
         return await _run(request, **options, handler=undo, privilege='admin')
+
+    @router.api_route('/api/unmatched_folders/update_plan/mode', methods=['GET', 'POST'])
+    async def organize_updates_mode(request: Request):
+        async def mode(request, _app, data, auth, **_):
+            if request.method == 'POST':
+                payload = await _json_dict(request)
+                library_uuid, value = payload.get('library_uuid'), payload.get('mode')
+                if not isinstance(value, str):
+                    raise MutationProblem('Mode must be off, plan or move')
+            else:
+                library_uuid, value = first_query_value(request.query_params, 'library_uuid'), None
+            if not isinstance(library_uuid, str) or not library_uuid or len(library_uuid) > 36:
+                raise MutationProblem('Choose a library')
+            return _ok(await run_in_threadpool(
+                data.organize_updates_mode, library_uuid, value, getattr(auth.user, 'id', None),
+            ))
+
+        return await _run(request, **options, handler=mode, privilege='admin')
 
     @router.get('/api/unmatched_folders/update_moves')
     async def organize_updates_history(request: Request):

@@ -29,6 +29,8 @@ class Library(db.Model):
     watch_enabled = db.Column(db.Boolean, nullable=True, default=None)
     # Optional operator grouping (hidden in the table until any library uses it).
     group_name = db.Column(db.String(80), nullable=True, index=True)
+    # Organize updates after each scan: off | plan | move (see utils/services/update_moves).
+    organize_updates_mode = db.Column(db.String(16), nullable=False, default='off', server_default='off')
     games = db.relationship('Game', backref='library', lazy=True)
     unmatched_folders = relationship("UnmatchedFolder", backref='library', cascade="all, delete-orphan")
 
