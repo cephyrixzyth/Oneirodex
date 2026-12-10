@@ -1,7 +1,10 @@
 # Native recomp catalog and launch support (design)
 
 > **Doc status:** Active (design for RECOMP-01; the owner accepted every
-> recommendation on 2026-12-10). Nothing is built yet.
+> recommendation on 2026-12-10). Phase 1 is implemented: the seed list
+> (`oneirodex/data/native_ports.json`), `oneirodex/utils/native_ports.py`, the
+> details-page line and the `play_mode=port` filter. Librarian-added ports are
+> not built yet.
 
 **Audience:** Backend · Member UI · Desktop companion
 **Related:** [current-backlog.md](current-backlog.md) · [browser-play.md](../user/browser-play.md) · [controllers-and-vr.md](../user/controllers-and-vr.md) (headset records, the same "record and link" pattern) · [desktop-companion.md](../user/desktop-companion.md)

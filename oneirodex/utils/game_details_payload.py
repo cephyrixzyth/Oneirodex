@@ -251,6 +251,15 @@ def _pick_backdrop(candidates: dict, screenshots: list) -> str | None:
     return screenshots[0] if screenshots else None
 
 
+def _native_ports(game):
+    try:
+        from oneirodex.utils.native_ports import native_ports_for
+
+        return native_ports_for(game)
+    except Exception:  # noqa: BLE001 -- a row never breaks the details page
+        return []
+
+
 def _save_paths(game):
     try:
         from oneirodex.utils.save_paths import save_paths_for
@@ -578,6 +587,8 @@ def build_game_details_payload(game, user) -> dict:
         'vr_profiles': [row.to_dict() for row in (getattr(game, 'vr_profiles', None) or [])],
         # INSP-1 -- where the saves live (templated paths; the companion expands them)
         'save_paths': _save_paths(game),
+        # RECOMP-01 -- recompiled native ports for this ROM (project links only)
+        'native_ports': _native_ports(game),
         **web_lifecycle_fields(
             game,
             updates_count=len(updates),
