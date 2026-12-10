@@ -2,7 +2,7 @@ import { PlaceUpdateDialog } from './PlaceUpdateDialog'
 import { UnmatchedRowMenu, identifyHref } from './UnmatchedRowMenu'
 import { parseLookupId } from './lookupId'
 import { useState } from 'react'
-import { Button, Modal } from '@oneirodex/ui'
+import { Button, Modal, PageStatus } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import {
   detectLeafType,
@@ -405,10 +405,10 @@ export function ScanUnmatchedTable({
                 />
               </label>
               {draftId ? (
-                <p className="od-scan-unmatched__why" role="status">
+                <PageStatus announcement="status" className="od-scan-unmatched__why">
                   That is {draftId.kind === 'igdb' ? 'an' : 'a'} {draftId.label}, not a name. Scans
                   search by name, so look it up in Manual identify instead.
-                </p>
+                </PageStatus>
               ) : null}
               {draftId ? (
                 <a
