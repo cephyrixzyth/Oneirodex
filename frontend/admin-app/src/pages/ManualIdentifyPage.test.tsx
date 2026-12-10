@@ -1020,3 +1020,51 @@ test('Search all sources merges IGDB and store results and applies a store pick'
   expect(await screen.findByLabelText('IGDB ID')).toHaveValue(2000000777)
   expect(await screen.findByRole('status')).toHaveTextContent('Applied STEAM match')
 })
+
+test('searches the stores straight away for a Steam ID sent from Fix search', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/admin/manual-identify/options'))
+      return response({
+        libraries: [{ uuid: 'lib-1', name: 'PC', platform_name: 'PC Windows' }],
+        taxonomies: {
+          genres: [],
+          game_modes: [],
+          themes: [],
+          platforms: [],
+          player_perspectives: [],
+        },
+        categories: [],
+        statuses: [],
+      }) as any
+    if (url.startsWith('/api/search_metadata?') && url.includes('source=steam'))
+      return response({
+        results: [{ id: 220, name: 'Lantern Route', url: 'https://example.invalid/app/220' }],
+      }) as any
+    if (url.startsWith('/api/search_metadata?')) return response({ results: [] }) as any
+    return response({}) as any
+  })
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(
+    <MemoryRouter
+      initialEntries={[
+        '/add_game_manual?name=steam%3A220&auto_search=1&from_unmatched=true&library_uuid=lib-1&full_disk_path=%2Fgames%2FLantern+Route',
+      ]}
+    >
+      <Routes>
+        <Route path="/add_game_manual" element={<ManualIdentifyPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText('Lantern Route · Steam #220')).toBeInTheDocument()
+  expect(screen.getByLabelText('Name')).toHaveValue('steam:220')
+  const searched = fetchMock.mock.calls.map(([input]) => String(input))
+  expect(searched.filter((url) => url.startsWith('/api/search_igdb_by_name?'))).toHaveLength(0)
+  expect(searched.filter((url) => url.startsWith('/api/search_metadata?'))).toHaveLength(6)
+  expect(
+    searched.filter(
+      (url) => url.startsWith('/api/search_metadata?') && url.includes('steam%3A220'),
+    ),
+  ).toHaveLength(6)
+})
