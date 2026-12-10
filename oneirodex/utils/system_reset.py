@@ -98,6 +98,9 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'unmatched_folders',
         'scan_jobs',
         'duplicate_fix_logs',
+        # Logged update-folder moves (Organize updates). Catalog scope: undo
+        # only makes sense while the games and folders it points at exist.
+        'update_moves',
         'pc_cheats',
         'developers',
         'publishers',
