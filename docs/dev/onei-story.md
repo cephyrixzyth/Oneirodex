@@ -1,7 +1,10 @@
 # Onei and the lantern route (story and scene design)
 
 > **Doc status:** Active (design; the owner accepted every recommendation on
-> 2026-12-10). A story bible draft plus the scene system choices. Nothing is built yet.
+> 2026-12-10). Phase 1 is implemented in `frontend/member-app/src/onei/`: the
+> 75 chapter-one scene records, the layered SVG renderer and the empty-library
+> placement. Night progress is kept per browser until phase 2 moves it to the
+> household.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
@@ -70,7 +73,7 @@ form chapter one):
 | 12 | Quiet Lighthouse | End of the causeway | Last lamp of the route |
 
 **Chapter one: The Missing Lamp.** Onei wakes, lifts the gate, and walks the
-first three neighborhoods. One lamp on Archive Steps is dark, so the route
+first three neighborhoods. The top lamp on Archive Steps is dark, so the route
 bends around it and Wick's notes start appearing. Over the chapter the moths
 carry a spark to the dark lamp, Onei relights it, and the route straightens.
 That lamp stays lit for the rest of the story.
