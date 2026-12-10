@@ -431,7 +431,7 @@ def list_command_status(user_id: int, *, game_uuid: str | None = None) -> list[d
     path = _store_path(user_id)
     with locked(path):
         rows = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
-    fields = ('id', 'action', 'status', 'target_device_id', 'retry_at', 'attempts')
+    fields = ('id', 'action', 'status', 'target_device_id', 'retry_at', 'attempts', 'result')
     if game_uuid is None:
         fields += ('game_uuid',)
     return [{key: row.get(key) for key in fields}
@@ -443,7 +443,7 @@ def command_status_for_game(user_id: int, game_uuid: str) -> list[dict[str, Any]
 
 
 def cancel_queued_command(user_id: int, command_id: str) -> Literal['cancelled', 'not_found', 'in_flight']:
-    """Cancel work before a companion claims it, under the claim lock."""
+    """Cancel work before a companion claims it, or dismiss a failed command, under the claim lock."""
     path = _store_path(user_id)
     with locked(path):
         queue = _reclaim_stale(_read_queue(path), now=datetime.now(timezone.utc))
@@ -452,11 +452,28 @@ def cancel_queued_command(user_id: int, command_id: str) -> Literal['cancelled',
                 continue
             if row.get('status') == 'in_flight':
                 return 'in_flight'
-            if row.get('status') != 'pending':
+            if row.get('status') not in {'pending', 'failed'}:
                 break
             del queue[index]
             _write_queue(path, queue)
             return 'cancelled'
+    return 'not_found'
+
+
+def retry_failed_command(user_id: int, command_id: str) -> Literal['retried', 'not_found']:
+    """Put a failed command back in the queue for the same device, with a fresh attempt count."""
+    path = _store_path(user_id)
+    with locked(path):
+        queue = _read_queue(path)
+        for row in queue:
+            if row.get('id') != command_id or row.get('status') != 'failed':
+                continue
+            row['status'] = 'pending'
+            row['attempts'] = 0
+            for key in ('retry_at', 'result', 'claimed_at', 'lease_id', 'claimed_device_id'):
+                row.pop(key, None)
+            _write_queue(path, queue)
+            return 'retried'
     return 'not_found'
 
 

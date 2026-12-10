@@ -56,9 +56,15 @@
   color: var(--od-text-muted);
 }
 
-.od-companion-queue__cancel {
+.od-companion-queue__cancel,
+.od-companion-queue__actions {
   grid-column: 2;
   grid-row: 1 / span 2;
+}
+
+.od-companion-queue__actions {
+  display: flex;
+  gap: var(--od-space-2);
 }
 
 .od-companion-queue__empty {

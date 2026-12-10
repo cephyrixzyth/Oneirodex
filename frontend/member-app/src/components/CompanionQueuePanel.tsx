@@ -4,6 +4,7 @@ import {
   cancelCompanionCommand,
   fetchCompanionDevices,
   fetchCompanionQueue,
+  retryCompanionCommand,
   type CommandStatus,
 } from '../api/clientCommands'
 import { PageStatus } from './PageStatus'
@@ -11,6 +12,22 @@ import './CompanionQueuePanel.css'
 
 function rowTitle(row: CommandStatus) {
   return row.game_name || (row.action === 'open_path' ? 'Folder' : 'Unavailable title')
+}
+
+function failureReason(row: CommandStatus) {
+  if (row.result === 'busy') return 'the companion stayed busy'
+  if (row.result === 'error') return 'the companion reported an error'
+  return row.result ? row.result.replaceAll('_', ' ') : 'unknown reason'
+}
+
+function statusLabel(row: CommandStatus) {
+  if (row.status === 'failed') return `failed (${failureReason(row)})`
+  if (row.status === 'pending' && row.retry_at) {
+    const when = new Date(row.retry_at)
+    if (!Number.isNaN(when.getTime()))
+      return `retrying after ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+  }
+  return row.status.replaceAll('_', ' ')
 }
 
 export function CompanionQueuePanel() {
@@ -78,6 +95,30 @@ export function CompanionQueuePanel() {
     }
   }
 
+  async function retry(row: CommandStatus) {
+    setBusy(row.id)
+    try {
+      await retryCompanionCommand(row.id)
+      refresh()
+    } catch (failure) {
+      setError(failure)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function dismiss(row: CommandStatus) {
+    setBusy(row.id)
+    try {
+      await cancelCompanionCommand(row.id)
+      setRows((current) => current?.filter((item) => item.id !== row.id) ?? null)
+    } catch (failure) {
+      setError(failure)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <details className="od-companion-queue" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="od-companion-queue__summary">Companion queue</summary>
@@ -100,7 +141,7 @@ export function CompanionQueuePanel() {
                   <li key={row.id} className="od-companion-queue__row">
                     <span className="od-companion-queue__title">{rowTitle(row)}</span>
                     <span className="od-companion-queue__meta">
-                      {row.action.replaceAll('_', ' ')} · {row.status.replaceAll('_', ' ')} ·{' '}
+                      {row.action.replaceAll('_', ' ')} · {statusLabel(row)} ·{' '}
                       {deviceLabel(row.target_device_id)}
                     </span>
                     {row.status === 'pending' && (
@@ -113,6 +154,28 @@ export function CompanionQueuePanel() {
                       >
                         Cancel
                       </button>
+                    )}
+                    {row.status === 'failed' && (
+                      <span className="od-companion-queue__actions">
+                        <button
+                          type="button"
+                          className="od-cbtn"
+                          aria-label={`Retry failed command for ${rowTitle(row)}`}
+                          disabled={busy !== null}
+                          onClick={() => void retry(row)}
+                        >
+                          Retry
+                        </button>
+                        <button
+                          type="button"
+                          className="od-cbtn"
+                          aria-label={`Dismiss failed command for ${rowTitle(row)}`}
+                          disabled={busy !== null}
+                          onClick={() => void dismiss(row)}
+                        >
+                          Dismiss
+                        </button>
+                      </span>
                     )}
                   </li>
                 ))}
