@@ -10,7 +10,10 @@ export type CommandStatus = {
   status: string
   game_name?: string | null
   target_device_id?: string
-  retry_at?: string
+  retry_at?: string | null
+  attempts?: number | null
+  /** Why a failed command stopped: the companion's last outcome. */
+  result?: string | null
 }
 
 export async function fetchCompanionQueue(
@@ -27,6 +30,13 @@ export async function fetchCompanionQueue(
 export async function cancelCompanionCommand(commandId: string) {
   await deleteJson('/api/client/queue/' + encodeURIComponent(commandId), undefined, {
     label: 'cancel companion command',
+  })
+}
+
+/** Put a failed command back in the queue for the same device. */
+export async function retryCompanionCommand(commandId: string) {
+  await postJson('/api/client/queue/' + encodeURIComponent(commandId) + '/retry', undefined, {
+    label: 'retry companion command',
   })
 }
 
