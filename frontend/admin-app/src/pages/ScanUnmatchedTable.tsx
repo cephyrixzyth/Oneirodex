@@ -1,7 +1,8 @@
 import { PlaceUpdateDialog } from './PlaceUpdateDialog'
 import { UnmatchedRowMenu, identifyHref } from './UnmatchedRowMenu'
+import { parseLookupId } from './lookupId'
 import { useState } from 'react'
-import { Button, Modal } from '@oneirodex/ui'
+import { Button, Modal, PageStatus } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import {
   detectLeafType,
@@ -67,6 +68,7 @@ export function ScanUnmatchedTable({
   const [updateRow, setUpdateRow] = useState<UnmatchedRow | null>(null)
   const [fixRow, setFixRow] = useState<UnmatchedRow | null>(null)
   const [draft, setDraft] = useState('')
+  const draftId = parseLookupId(draft)
   return (
     <div
       className="od-scan-unmatched__table-wrap"
@@ -385,6 +387,7 @@ export function ScanUnmatchedTable({
             <form
               onSubmit={(event) => {
                 event.preventDefault()
+                if (draftId) return
                 void saveSearchName(fixRow, draft).then((saved) => {
                   if (!saved) return
                   setSearchNames((current) => ({ ...current, [String(fixRow.id)]: draft.trim() }))
@@ -401,9 +404,28 @@ export function ScanUnmatchedTable({
                   onChange={(event) => setDraft(event.target.value)}
                 />
               </label>
-              <Button type="submit" disabled={busyId !== null || !draft.trim()}>
-                Save search name
-              </Button>
+              {draftId ? (
+                <PageStatus announcement="status" className="od-scan-unmatched__why">
+                  That is {draftId.kind === 'igdb' ? 'an' : 'a'} {draftId.label}, not a name. Scans
+                  search by name, so look it up in Manual identify instead.
+                </PageStatus>
+              ) : null}
+              {draftId ? (
+                <a
+                  className="od-cbtn od-cbtn--primary"
+                  href={
+                    draftId.kind === 'igdb'
+                      ? identifyHref(fixRow, draftId.id)
+                      : identifyHref(fixRow, null, draftId.term)
+                  }
+                >
+                  Look up {draftId.label}
+                </a>
+              ) : (
+                <Button type="submit" disabled={busyId !== null || !draft.trim()}>
+                  Save search name
+                </Button>
+              )}
               <Button onClick={() => setFixRow(null)}>Cancel</Button>
             </form>
           </section>

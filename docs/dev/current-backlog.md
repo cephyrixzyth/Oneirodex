@@ -56,11 +56,13 @@ Work proceeds in phases, one pull request each, starting with these.
   closest catalog matches with scores, stored in the database so read-only
   mounts no longer hide them; duplicates link to the game they duplicate.
   Phase 6: each candidate links to Manual identify with its IGDB entry loaded.
-- Partly fixed (phase 3): Unmatched rows lost their link to Manual identify
+- Fixed (phase 3): Unmatched rows lost their link to Manual identify
   (IGDB ID and store searches) in 1.6.7; "Identify by ID or store" restores
   it, and Manual identify now searches all sources by default. Phase 8:
   Manual identify's Steam and GOG searches accept a Steam app ID or store
-  link and a GOG product ID. Open: IDs typed into Fix search.
+  link and a GOG product ID. An IGDB, Steam or GOG ID typed into Fix search
+  now opens Manual identify with that entry looked up, instead of being
+  saved as a search name.
 - Scan sources: automatic scans already fall back to Steam, GOG and Epic after
   an IGDB miss (Admin > Metadata providers). Revisit if specific titles still
   miss.
