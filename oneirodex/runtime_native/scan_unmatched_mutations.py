@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import HTMLResponse, JSONResponse
 
 from .form_compat import first_form_value
+from .query_compat import first_query_value
 from .request_auth import request_auth_context
 
 UNMATCHED_BATCH_ID_CAP = 100
@@ -647,7 +648,7 @@ def create_scan_unmatched_mutations_router(
     @router.get('/api/unmatched_folders/update_moves')
     async def organize_updates_history(request: Request):
         async def history(request, _app, data, _auth, **_):
-            library_uuid = (request.query_params.get('library_uuid') or '').strip() or None
+            library_uuid = (first_query_value(request.query_params, 'library_uuid') or '').strip() or None
             if library_uuid and len(library_uuid) > 36:
                 raise MutationProblem('Invalid library')
             return _ok(await run_in_threadpool(data.organize_updates_history, library_uuid))
