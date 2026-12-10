@@ -2,6 +2,7 @@ import { confirmAction } from '@oneirodex/ui'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getJson, postJson, putJson } from '../api/adminApi'
+import { parseLookupId } from './lookupId'
 import { Candidate, METADATA_SOURCES, Options, providerName } from './manualIdentifyTypes'
 type ManualIdentifyForm = {
   igdb_id: string | number
@@ -197,8 +198,10 @@ export function useManualIdentify() {
     setProviderNotice('')
     const tagged = (rows: unknown, label: string): Candidate[] =>
       (Array.isArray(rows) ? rows : []).map((row) => ({ ...row, source_label: label }))
+    // A Steam or GOG ID means nothing to IGDB's name search; only the stores look it up.
+    const storeId = parseLookupId(term)?.kind === 'store'
     const requests: Array<Promise<Candidate[]>> = [
-      ...(customIdMode
+      ...(customIdMode || storeId
         ? []
         : [
             getJson(`/api/search_igdb_by_name?${new URLSearchParams({ name: term })}`).then(
@@ -403,6 +406,16 @@ export function useManualIdentify() {
     autoLoaded.current = true
     void loadIgdbId()
     // loadIgdbId reads the current form; it only needs to run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, options, query])
+  // Fix search sends a typed Steam or GOG ID here as ?name=steam:220&auto_search=1:
+  // search every source once the options exist, so the store entry is listed.
+  const autoSearched = useRef(false)
+  useEffect(() => {
+    if (editing || autoSearched.current || !options || query.get('auto_search') !== '1') return
+    autoSearched.current = true
+    void searchAll()
+    // searchAll reads the current form; it only needs to run once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, options, query])
   async function addNonCatalogGame() {
