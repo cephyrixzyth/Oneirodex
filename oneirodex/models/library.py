@@ -158,6 +158,33 @@ class UnmatchedFolder(db.Model):
         db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True,
     )
 
+class UpdateMove(db.Model):
+    """One Organize updates move: the audit log, the write-ahead record and the undo source.
+
+    Paths are relative to the library scan root. ``state`` is ``moving`` while
+    a rename is in flight (reconciled at startup), then ``moved``, ``failed``
+    or ``undone``.
+    """
+    __tablename__ = 'update_moves'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    run_id = db.Column(db.String(36), nullable=False, index=True)
+    library_uuid = db.Column(
+        db.String(36), ForeignKey('libraries.uuid', ondelete='CASCADE'), nullable=False, index=True,
+    )
+    game_uuid = db.Column(db.String(36), nullable=True)
+    game_name = db.Column(db.String(255), nullable=True)
+    folder_name = db.Column(db.String(512), nullable=False)
+    source_relative = db.Column(db.Text, nullable=False)
+    destination_relative = db.Column(db.Text, nullable=False)
+    new_game_relative = db.Column(db.Text, nullable=True)
+    state = db.Column(db.String(16), nullable=False, index=True)
+    error = db.Column(db.String(255), nullable=True)
+    created_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    moved_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    undone_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
 class CatalogMatchReview(db.Model):
     """Manual choices survive retiring or recreating an individual scan result."""
     __tablename__ = 'catalog_match_reviews'
@@ -384,6 +411,7 @@ __all__ = [
     "DownloadRequest",
     "ScanJob",
     "UnmatchedFolder",
+    "UpdateMove",
     "DuplicateFixLog",
     "EmulatorSave",
     "EmulatorSaveGeneration",
