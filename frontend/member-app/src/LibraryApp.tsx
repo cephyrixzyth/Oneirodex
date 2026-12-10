@@ -31,6 +31,7 @@ import { useLibrarySelection } from './library/useLibrarySelection'
 import type { BrowseResult } from './library/libraryTypes'
 import { CATALOG_LAYOUTS, useCatalogLayout } from './utils/catalogLayout'
 import { readLibraryFilters, writeLibraryFilters } from './utils/cookies'
+import { OneiTonight } from './onei/OneiScene'
 
 /**
  * Why the catalog is empty — three situations, three sentences (UID-043).
@@ -47,11 +48,15 @@ import { readLibraryFilters, writeLibraryFilters } from './utils/cookies'
 function EmptyState({ initialConfig, t }: LooseProps) {
   if (initialConfig.libraryCount === 0) {
     return (
-      <p>
-        {initialConfig.isAdmin
-          ? t('No libraries found. Add a library to get started.')
-          : t('No libraries are available.')}
-      </p>
+      <>
+        {/* Onei keeps the lantern route while the shelves are empty. */}
+        <OneiTonight />
+        <p>
+          {initialConfig.isAdmin
+            ? t('No libraries found. Add a library to get started.')
+            : t('No libraries are available.')}
+        </p>
+      </>
     )
   }
 
@@ -73,7 +78,12 @@ function EmptyState({ initialConfig, t }: LooseProps) {
         </p>
       )
     }
-    return <p>{t('No games found in your libraries.')}</p>
+    return (
+      <>
+        <OneiTonight />
+        <p>{t('No games found in your libraries.')}</p>
+      </>
+    )
   }
 
   return <p>{t('No games match the current filters.')}</p>
