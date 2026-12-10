@@ -60,6 +60,8 @@ function mockApi(moves: unknown[] = []) {
   vi.mocked(getJson).mockImplementation(async (url) => {
     if (String(url) === '/api/get_libraries') return [{ uuid: 'lib-1', name: 'PC' }]
     if (String(url).startsWith('/api/unmatched_folders/update_moves')) return { moves }
+    if (String(url).startsWith('/api/unmatched_folders/update_plan/mode'))
+      return { library_uuid: 'lib-1', mode: 'off', reviewed_run: false }
     return { libraries: [plan], moves_files: false }
   })
 }
@@ -142,4 +144,30 @@ test('says so when no update folders are waiting', async () => {
     </MemoryRouter>,
   )
   expect(await screen.findByText('No update folders are waiting in Unmatched.')).toBeInTheDocument()
+})
+
+test('saves the after-scan setting for one library and explains the first-run gate', async () => {
+  mockApi()
+  vi.mocked(postJson).mockResolvedValue({ library_uuid: 'lib-1', mode: 'move', reviewed_run: false })
+  render(
+    <MemoryRouter>
+      <OrganizeUpdatesPage />
+    </MemoryRouter>,
+  )
+
+  expect(screen.queryByLabelText('After each scan of this library')).not.toBeInTheDocument()
+  await screen.findByRole('option', { name: 'PC' })
+  fireEvent.change(screen.getByLabelText('Library'), { target: { value: 'lib-1' } })
+  const setting = await screen.findByLabelText('After each scan of this library')
+  expect(setting).toHaveValue('off')
+
+  fireEvent.change(setting, { target: { value: 'move' } })
+
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/update_plan/mode', {
+      library_uuid: 'lib-1',
+      mode: 'move',
+    }),
+  )
+  expect(await screen.findByText(/after you have moved updates in this library yourself once/)).toBeInTheDocument()
 })

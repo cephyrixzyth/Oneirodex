@@ -175,7 +175,17 @@ have no separate backup, so every move must stay a reversible rename.
    blocks a run (checked before each item) rather than holding a lock; the
    recovery runs in the periodic file-cleanup worker and leaves `moving` rows
    younger than 10 minutes alone.
-3. **Automatic mode:** library setting and post-scan hook.
+3. **Automatic mode:** library setting and post-scan hook. *Implemented*:
+   `libraries.organize_updates_mode` (`off` | `plan` | `move`, default `off`),
+   read and set through `GET`/`POST /api/unmatched_folders/update_plan/mode`
+   (admin only) from the Organize updates page, and
+   `organize_after_scan` in `update_moves.py`, called at the end of a
+   completed scan once the job is no longer running. `plan` writes the counts
+   to Activity; `move` runs the phase 2 executor on every ready item (up to
+   the 200-item cap) with no actor. The "reviewed run" gate is a `moved` or
+   `undone` row in `update_moves` with a person as `created_by`; without one,
+   `move` behaves as `plan` and says so in Activity. A failure never fails the
+   scan.
 
 ## Decisions (owner, 2026-12-09)
 
