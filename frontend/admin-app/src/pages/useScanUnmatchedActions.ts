@@ -6,6 +6,7 @@ import {
 } from '@oneirodex/ui'
 import { csrfHeaders, getJson, postJson } from '../api/adminApi'
 import { deleteDuplicateFolder, folderDeleteBlocker } from './duplicateResolve'
+import { parseLookupId } from './lookupId'
 import { type UnmatchedRow, entryLabel } from './scanUnmatchedTypes'
 import type { useScanUnmatchedData } from './useScanUnmatchedData'
 export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatchedData>) {
@@ -266,6 +267,14 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     ).trim()
     if (!value) {
       setActionStatus('Enter a search name.')
+      return false
+    }
+    const lookup = parseLookupId(value)
+    if (lookup) {
+      // Scans search by name, so a saved "steam:220" would never match anything.
+      setActionStatus(
+        `${lookup.label} is an ID, not a name. Open Fix search or Identify by ID or store to look it up.`,
+      )
       return false
     }
     setBusyId(row.id)

@@ -9,15 +9,21 @@ import {
 import { MatchReview } from './MatchReview'
 import type { BadMatchReason, UnmatchedRow } from './scanUnmatchedTypes'
 
-/** Manual identify for this folder: IGDB ID lookup and every metadata source. */
-export function identifyHref(row: UnmatchedRow, igdbId?: number | null) {
+/**
+ * Manual identify for this folder: IGDB ID lookup and every metadata source.
+ * `storeTerm` (a Steam or GOG ID or link) opens the page with that term in the
+ * name field and searches every source straight away.
+ */
+export function identifyHref(row: UnmatchedRow, igdbId?: number | null, storeTerm?: string) {
   const pick: Record<string, string> =
     igdbId && igdbId > 0 ? { igdb_id: String(igdbId), load_igdb: '1' } : {}
+  if (storeTerm) pick.auto_search = '1'
   return `/add_game_manual?${new URLSearchParams({
     full_disk_path: String(row.folder_path || ''),
     library_uuid: String(row.library_uuid || ''),
     name: String(
-      row.search_name ||
+      storeTerm ||
+        row.search_name ||
         row.suggested_search_name ||
         row.folder_name ||
         String(row.folder_path || '')

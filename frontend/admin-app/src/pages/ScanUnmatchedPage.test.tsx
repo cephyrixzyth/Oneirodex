@@ -459,6 +459,68 @@ test('saves the soft search name when Enter is pressed in its field', async () =
   expect(await screen.findByText(/folder on disk was not renamed/i)).toBeInTheDocument()
 })
 
+test('sends an ID typed into Fix search to Manual identify instead of saving it as a name', async () => {
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return []
+    return {
+      items: [
+        {
+          id: 'folder-id',
+          folder_path: '/storage/review/Lantern Route',
+          folder_name: 'Lantern Route',
+          library_uuid: 'lib-1',
+          status: 'Unmatched',
+        },
+      ],
+      total: 1,
+      count: 1,
+    }
+  })
+
+  render(
+    <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
+      <ScanUnmatchedPage />
+    </MemoryRouter>,
+  )
+  const nameInput = await screen.findByRole('textbox', { name: 'Search name' })
+  fireEvent.change(nameInput, { target: { value: 'steam:220' } })
+  fireEvent.keyDown(nameInput, { key: 'Enter', code: 'Enter' })
+  expect(await screen.findByText(/Steam app 220 is an ID, not a name/)).toBeInTheDocument()
+  expect(postJson).not.toHaveBeenCalled()
+
+  fireEvent.click(within(screen.getByRole('row', { name: /Lantern Route/ })).getByText('Actions'))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Fix search' }))
+  const dialog = screen.getByRole('dialog', { name: 'Fix search' })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Search name' }), {
+    target: { value: 'https://store.steampowered.com/app/220/' },
+  })
+  expect(within(dialog).queryByRole('button', { name: 'Save search name' })).toBeNull()
+  const steamLink = within(dialog).getByRole('link', { name: 'Look up Steam app 220' })
+  const steamHref = new URL(steamLink.getAttribute('href') || '', 'http://admin.test')
+  expect(steamHref.pathname).toBe('/add_game_manual')
+  expect(steamHref.searchParams.get('name')).toBe('steam:220')
+  expect(steamHref.searchParams.get('auto_search')).toBe('1')
+  expect(steamHref.searchParams.get('full_disk_path')).toBe('/storage/review/Lantern Route')
+  expect(steamHref.searchParams.get('library_uuid')).toBe('lib-1')
+
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Search name' }), {
+    target: { value: 'igdb:1942' },
+  })
+  const igdbHref = new URL(
+    within(dialog).getByRole('link', { name: 'Look up IGDB ID 1942' }).getAttribute('href') || '',
+    'http://admin.test',
+  )
+  expect(igdbHref.searchParams.get('igdb_id')).toBe('1942')
+  expect(igdbHref.searchParams.get('load_igdb')).toBe('1')
+  expect(igdbHref.searchParams.get('auto_search')).toBeNull()
+
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Search name' }), {
+    target: { value: '1942' },
+  })
+  expect(within(dialog).getByRole('button', { name: 'Save search name' })).toBeInTheDocument()
+  expect(postJson).not.toHaveBeenCalled()
+})
+
 test('bulk delete removes only duplicate folders that have a separate library copy', async () => {
   const rows = [
     {
