@@ -11,6 +11,7 @@ import {
 
 import type { GameLifecycleState, LifecycleRegistry } from './lifecycle.js'
 import { assertValidGameUuid } from './paths.js'
+import { restoreKeptSaves } from './save-retention.js'
 
 interface ExtractZipResult {
   extract_path: string
@@ -114,7 +115,12 @@ export async function kickoffInstall(
     throw new Error(`No local archive found for ${gameUuid}`)
   }
 
-  await extractInstallArchive(gameUuid, record, options)
+  const installed = await extractInstallArchive(gameUuid, record, options)
+  // A snapshot reinstall already carries its saves; a fresh extract gets back
+  // the saves an earlier uninstall kept.
+  if (!record.retainedPath && installed.extractPath) {
+    await restoreKeptSaves(gameUuid, installed.extractPath)
+  }
 
   return registry.apply(gameUuid, 'install')
 }
