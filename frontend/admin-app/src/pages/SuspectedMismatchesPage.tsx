@@ -8,20 +8,36 @@ export type SuspectedMismatch = {
   name: string
   igdb_id?: number | null
   folder_name: string
-  folder_title?: string
-  score: number
+  folder_title?: string | null
+  score: number | null
+  reasons?: Array<'system' | 'name'>
+  other_systems?: string[]
   library_uuid: string
   library_name: string
+  library_platform?: string | null
   match_checked_at?: string | null
 }
 type LibraryOption = { uuid: string; name: string }
 const PAGE_SIZE = 100
 
+/** Why a row is listed, in words. */
+export function mismatchReasons(row: SuspectedMismatch): string[] {
+  const reasons: string[] = []
+  if (row.other_systems?.length)
+    reasons.push(
+      `Catalog lists it on ${row.other_systems.join(', ')}, not ${row.library_platform || 'this library’s system'}`,
+    )
+  if (row.score !== null && (row.reasons ? row.reasons.includes('name') : true))
+    reasons.push(`Name fits ${Math.round(row.score * 100)}%`)
+  return reasons
+}
+
 /**
- * Identified PC games whose folder name disagrees with their title. Scans
- * already re-check these on their own and only change a match that clearly
- * fits better; this page lets a person look at the rest: keep a correct
- * match, queue a re-check, or change it in Manual identify.
+ * Identified games whose match looks wrong: the folder or ROM file name does
+ * not fit the title, or the catalog entry is for another system. PC scans
+ * already re-check name mismatches on their own and only change a match that
+ * clearly fits better; this page lets a person look at the rest: keep a
+ * correct match, queue a re-check, or change it in Manual identify.
  */
 export function SuspectedMismatchesPage() {
   const [libraries, setLibraries] = useState<LibraryOption[]>([])
@@ -85,7 +101,7 @@ export function SuspectedMismatchesPage() {
     try {
       await postJson('/api/unmatched_folders/recheck', { game_uuids: [row.game_uuid] })
       setStatus(
-        `Re-check queued for ${row.name}. It changes only if another title fits the folder clearly better; see Activity.`,
+        `Re-check queued for ${row.name}. It changes only if another title fits the folder clearly better, or fits as well and is on this library’s system; see Activity.`,
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to queue a re-check.')
@@ -97,7 +113,7 @@ export function SuspectedMismatchesPage() {
   return (
     <Page
       title="Suspected mismatches"
-      lede="Identified PC games whose folder name does not fit their title. Keep the ones that are right; re-check or change the others."
+      lede="Identified games whose folder or file name does not fit their title, or whose catalog entry is for another system. Keep the ones that are right; re-check or change the others."
       className="od-suspected-mismatches"
     >
       <section className="od-admin-panel" aria-label="Suspected mismatch filters">
@@ -133,7 +149,7 @@ export function SuspectedMismatchesPage() {
             <tr>
               <th scope="col">Matched title</th>
               <th scope="col">Folder</th>
-              <th scope="col">Fit</th>
+              <th scope="col">Why</th>
               <th scope="col">Library</th>
               <th scope="col">Actions</th>
             </tr>
@@ -157,7 +173,11 @@ export function SuspectedMismatchesPage() {
                     <small> · read as {row.folder_title}</small>
                   ) : null}
                 </td>
-                <td>{Math.round(row.score * 100)}%</td>
+                <td>
+                  {mismatchReasons(row).map((reason) => (
+                    <div key={reason}>{reason}</div>
+                  ))}
+                </td>
                 <td>{row.library_name}</td>
                 <td>
                   <Button
