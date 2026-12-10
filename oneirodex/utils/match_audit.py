@@ -71,14 +71,36 @@ def folder_label(game) -> str:
     return os.path.basename((getattr(game, 'full_disk_path', None) or '').rstrip('\\/'))
 
 
-def folder_title_forms(label: str, *, peel_profile: str | None = None) -> dict:
-    """Cleaned name, VR form and parse result for a folder label."""
+def folder_title_forms(label: str, *, peel_profile: str | None = None, platform=None) -> dict:
+    """Cleaned name, VR form and parse result for a folder label.
+
+    In a console library a ROM file name ("Legend of Zelda, The (USA).sfc") or
+    a dump-tagged folder is read the way scans read it, with the console peel.
+    """
     from oneirodex.utils.game_name_parse import parse_game_label
 
+    parsed = _console_rom_parse(label, platform)
+    if parsed is not None:
+        return {'parsed': parsed, 'base': (parsed.get('cleaned_name') or '').strip(), 'vr_form': ''}
     parsed = parse_game_label(label, peel_profile=peel_profile)
     base = (parsed.get('cleaned_name') or '').strip()
     vr_form = (parsed.get('vr_title_form') or '').strip() if parsed.get('vr_title') else ''
     return {'parsed': parsed, 'base': base, 'vr_form': vr_form}
+
+
+def _console_rom_parse(label: str, platform) -> dict | None:
+    from oneirodex.utils.rom_name_peel import (
+        CONSOLE_ROM_PEEL_PILOT_PLATFORMS,
+        ROM_EXT_RE,
+        looks_like_console_rom_dump_label,
+        parse_console_rom_label,
+    )
+
+    if platform not in CONSOLE_ROM_PEEL_PILOT_PLATFORMS:
+        return None
+    if not ROM_EXT_RE.search(label) and not looks_like_console_rom_dump_label(label, platform=platform):
+        return None
+    return parse_console_rom_label(label, platform=platform)
 
 
 def folder_fit(forms: dict, title: str | None) -> float:
@@ -104,7 +126,9 @@ def is_person_chosen(game, *, allowed_bases=None) -> bool:
     return bool(isinstance(meta, dict) and meta.get('manually_verified'))
 
 
-def match_disagreement(game, *, peel_profile: str | None = None, now=None, requested=False) -> dict | None:
+def match_disagreement(
+    game, *, peel_profile: str | None = None, now=None, requested=False, platform=None,
+) -> dict | None:
     """Folder forms and score when ``game``'s folder disagrees with its title, else None."""
     if not getattr(game, 'full_disk_path', None) or not getattr(game, 'name', None):
         return None
@@ -116,7 +140,7 @@ def match_disagreement(game, *, peel_profile: str | None = None, now=None, reque
     label = folder_label(game)
     if not label:
         return None
-    forms = folder_title_forms(label, peel_profile=peel_profile)
+    forms = folder_title_forms(label, peel_profile=peel_profile, platform=platform)
     parsed = forms['parsed']
     if not forms['base'] or parsed.get('bare_franchise') or parsed.get('propose_only'):
         return None
@@ -200,6 +224,12 @@ def resolve_folder_identity(game, library, forms: dict, *, match_policy: dict | 
         logger.warning('Match check skipped for %r: IGDB unavailable (%s)', game.name, exc)
         return UNCHECKED
 
+    from oneirodex.utils.rom_name_peel import CONSOLE_ROM_PEEL_PILOT_PLATFORMS
+
+    if library.platform in CONSOLE_ROM_PEEL_PILOT_PLATFORMS:
+        # Store catalogues hold PC releases; a console ROM is only looked up on IGDB.
+        return None
+
     meta_app_id = parsed.get('meta_app_id')
     if not meta_app_id:
         try:
@@ -256,6 +286,22 @@ def _result_name(result: dict) -> str:
     if result['kind'] == 'igdb':
         return (result['payload'].get('name') or '').strip()
     return (result['candidate'].get('name') or '').strip()
+
+
+def _on_system_replacement(forms: dict, result: dict, library) -> bool:
+    """For a match listed on another system: a result on the library's own system
+    that fits the folder at least as well replaces it."""
+    if result['kind'] != 'igdb' or library is None:
+        return False
+    from oneirodex.utils.platform_fit import accepted_families, igdb_platform_family
+
+    accepted = accepted_families(library.platform)
+    on_system = any(
+        igdb_platform_family(platform.get('name') if isinstance(platform, dict) else platform) in accepted
+        for platform in result['payload'].get('platforms') or ()
+    )
+    new_score = folder_fit(forms, _result_name(result))
+    return on_system and new_score >= max(REPLACEMENT_MIN_SCORE, forms['score'])
 
 
 def _better_fit(forms: dict, game, result: dict) -> bool:
@@ -350,17 +396,24 @@ def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, 
     """Re-check one game. Returns ``{'old', 'new', 'released'}`` when it was re-matched."""
     forms = match_disagreement(
         game, peel_profile=(match_policy or {}).get('peel_profile'), now=now, requested=requested,
+        platform=getattr(library, 'platform', None),
     )
     if forms is None:
         return None
     if is_person_chosen(game, allowed_bases=allowed_bases):
         return None
+    from oneirodex.utils.platform_fit import game_other_system_names
+
+    off_system = game_other_system_names(game, getattr(library, 'platform', None))
     result = resolve_folder_identity(game, library, forms, match_policy=match_policy)
     if result is UNCHECKED:
         # Nothing was learned; try again on the next scan.
         return None
     stamp = now or _now()
-    if result is None or _same_identity(game, result) or not _better_fit(forms, game, result):
+    if result is None or _same_identity(game, result) or not (
+        _better_fit(forms, game, result)
+        or (off_system and _on_system_replacement(forms, result, library))
+    ):
         game.match_checked_at = _naive(stamp)
         db.session.commit()
         return None

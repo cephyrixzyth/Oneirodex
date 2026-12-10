@@ -193,52 +193,71 @@ class ScanUnmatchedReadsData:
         return payload
 
     def suspected_mismatch_payloads(self, library_uuid=None):
-        """Identified games whose folder name disagrees with their title.
+        """Identified games whose match looks wrong, for a person to review.
 
-        Same test the post-scan match audit uses (``match_disagreement``), but
-        listed for a person to review instead of re-identified automatically,
-        and regardless of when the game was last re-checked. Matches a person
-        chose or kept (``match_locked``) are left out.
+        Two local checks, no network:
+
+        - **name**: the folder or ROM file name fits the title below the audit
+          threshold (``match_disagreement``, the test post-scan checks use; ROM
+          files are read with the console peel, as scans read them).
+        - **system**: the catalogue entry lists other systems we recognize and
+          not the library's own (``platform_fit``), e.g. a Game Boy Advance
+          title in a Super Nintendo library.
+
+        Matches a person chose or kept (``match_locked``) are left out.
         """
         from sqlalchemy import select
+        from sqlalchemy.orm import selectinload
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import Game, Library
-        from oneirodex.utils.helpers.platforms import is_pc_family_library
-        from oneirodex.utils.match_audit import SUSPECT_SCORE, match_disagreement
+        from oneirodex.utils.match_audit import SUSPECT_SCORE, folder_label, match_disagreement
+        from oneirodex.utils.platform_fit import game_other_system_names
 
-        libraries = db.session.execute(select(Library)).scalars().all()
-        pc_libraries = {
-            lib.uuid: lib for lib in libraries
-            if is_pc_family_library(lib.platform) and (not library_uuid or lib.uuid == library_uuid)
-        }
-        if not pc_libraries:
+        statement = select(Library)
+        if library_uuid:
+            statement = statement.where(Library.uuid == library_uuid)
+        libraries = {lib.uuid: lib for lib in db.session.execute(statement).scalars().all()}
+        if not libraries:
             return []
         games = db.session.execute(
             select(Game)
-            .where(Game.library_uuid.in_(list(pc_libraries)))
+            .options(selectinload(Game.platforms))
+            .where(Game.library_uuid.in_(list(libraries)))
             .where(Game.match_locked.is_(False))
             .where(Game.full_disk_path.is_not(None))
             .order_by(Game.name.asc())
         ).scalars().all()
         items = []
         for game in games:
-            forms = match_disagreement(game, requested=True)
-            if forms is None or forms['score'] >= SUSPECT_SCORE:
+            library = libraries[game.library_uuid]
+            platform = getattr(library, 'platform', None)
+            forms = match_disagreement(game, requested=True, platform=platform)
+            other_systems = game_other_system_names(game, platform)
+            name_off = forms is not None and forms['score'] < SUSPECT_SCORE
+            if not name_off and not other_systems:
                 continue
-            library = pc_libraries[game.library_uuid]
             checked = getattr(game, 'match_checked_at', None)
+            folder_name = forms['label'] if forms else folder_label(game)
             items.append({
                 'game_uuid': game.uuid,
                 'name': game.name,
                 'igdb_id': game.igdb_id,
-                'folder_name': forms['label'],
-                'folder_title': forms['base'],
-                'score': round(float(forms['score']), 3),
+                'folder_name': folder_name,
+                'folder_title': forms['base'] if forms else None,
+                'score': round(float(forms['score']), 3) if forms else None,
+                'reasons': [key for key, on in (('system', other_systems), ('name', name_off)) if on],
+                'other_systems': other_systems or [],
                 'library_uuid': library.uuid,
                 'library_name': library.name,
+                'library_platform': getattr(platform, 'value', None),
                 'match_checked_at': checked.isoformat() if checked else None,
             })
-        items.sort(key=lambda item: (item['score'], item['name'].casefold()))
+        # A match for another system first, then the worst name fits.
+        items.sort(key=lambda item: (
+            0 if item['other_systems'] else 1,
+            item['score'] if item['score'] is not None else 1.0,
+            (item['name'] or '').casefold(),
+        ))
         return items
 
     def update_plan_payloads(self, flask_app, library_uuid=None):
