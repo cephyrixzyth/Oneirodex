@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { PageStatus } from '@oneirodex/ui'
-import { getJson } from '../api/adminApi'
+import { Button, PageStatus } from '@oneirodex/ui'
+import { getJson, postJson } from '../api/adminApi'
 import { Page } from '../components/Page'
 
 export type UpdatePlanItem = {
@@ -27,6 +27,34 @@ export type UpdatePlanLibrary = {
   items: UpdatePlanItem[]
 }
 type LibraryOption = { uuid: string; name: string }
+export type UpdateMoveRow = {
+  id: string
+  library_uuid: string
+  game_name?: string | null
+  folder_name: string
+  source_relative: string
+  destination_relative: string
+  state: 'moving' | 'moved' | 'failed' | 'undone'
+  error?: string | null
+  created_at?: string | null
+}
+type MoveSummary = {
+  moved: unknown[]
+  failed: { id: string; reason: string }[]
+  skipped: { id: string; reason: string }[]
+  stopped?: string | null
+}
+
+const STATE_LABEL: Record<UpdateMoveRow['state'], string> = {
+  moving: 'In progress',
+  moved: 'Moved',
+  failed: 'Failed',
+  undone: 'Undone',
+}
+
+function isReady(item: UpdatePlanItem) {
+  return item.class !== 'ambiguous' && !item.blocked && !!item.destination_relative
+}
 
 const GROUPS: { key: UpdatePlanItem['class']; title: string; empty: string }[] = [
   { key: 'unambiguous', title: 'Matches one game', empty: 'No update matches exactly one game.' },
@@ -43,9 +71,9 @@ const GROUPS: { key: UpdatePlanItem['class']; title: string; empty: string }[] =
 ]
 
 /**
- * Read-only plan for organizing standalone update folders (phase 1 of
- * docs/dev/update-organization.md). Shows where each update in Unmatched
- * would move and why some are skipped or blocked. Nothing moves from here.
+ * Organize updates (docs/dev/update-organization.md): shows where each update
+ * folder in Unmatched would move and why some are skipped or blocked, moves
+ * the ready ones a person selects, and lists recent moves with Undo.
  */
 export function OrganizeUpdatesPage() {
   const [libraries, setLibraries] = useState<LibraryOption[]>([])
@@ -53,6 +81,11 @@ export function OrganizeUpdatesPage() {
   const [plans, setPlans] = useState<UpdatePlanLibrary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [moves, setMoves] = useState<UpdateMoveRow[]>([])
+  const [busy, setBusy] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     getJson('/api/get_libraries')
@@ -69,7 +102,9 @@ export function OrganizeUpdatesPage() {
     getJson(`/api/unmatched_folders/update_plan${query ? `?${query}` : ''}`)
       .then((data) => {
         if (!live) return
-        setPlans(Array.isArray(data.libraries) ? data.libraries : [])
+        const next: UpdatePlanLibrary[] = Array.isArray(data.libraries) ? data.libraries : []
+        setPlans(next)
+        setSelected(new Set(next.flatMap((plan) => plan.items.filter(isReady).map((i) => i.id))))
         setError('')
       })
       .catch((err) => {
@@ -81,12 +116,88 @@ export function OrganizeUpdatesPage() {
     return () => {
       live = false
     }
-  }, [library])
+  }, [library, reloadKey])
+
+  useEffect(() => {
+    let live = true
+    const query = library ? `?library_uuid=${encodeURIComponent(library)}` : ''
+    getJson(`/api/unmatched_folders/update_moves${query}`)
+      .then((data) => {
+        if (live) setMoves(Array.isArray(data.moves) ? data.moves : [])
+      })
+      .catch(() => {
+        if (live) setMoves([])
+      })
+    return () => {
+      live = false
+    }
+  }, [library, reloadKey])
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function moveSelected(plan: UpdatePlanLibrary) {
+    const items = plan.items.filter((item) => isReady(item) && selected.has(item.id))
+    if (items.length === 0) return
+    const noun = items.length === 1 ? 'update folder' : 'update folders'
+    if (
+      !window.confirm(
+        `Move ${items.length} ${noun} in ${plan.library_name}? Each move is a rename inside the library and can be undone.`,
+      )
+    )
+      return
+    setBusy(true)
+    setStatus('')
+    try {
+      const result = (await postJson('/api/unmatched_folders/update_plan/move', {
+        library_uuid: plan.library_uuid,
+        items: items.map((item) => ({
+          id: item.id,
+          destination_relative: item.destination_relative,
+        })),
+      })) as MoveSummary
+      const parts = [`Moved ${result.moved.length}`]
+      if (result.failed.length) parts.push(`${result.failed.length} failed`)
+      if (result.skipped.length) parts.push(`${result.skipped.length} skipped`)
+      let message = `${parts.join(', ')}.`
+      if (result.stopped) message += ` Stopped: ${result.stopped}.`
+      const firstProblem = result.failed[0] || result.skipped[0]
+      if (firstProblem) message += ` First problem: ${firstProblem.reason}.`
+      setStatus(`${message} Scan the library to register new game folders.`)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to move the updates.')
+    } finally {
+      setBusy(false)
+      setReloadKey((value) => value + 1)
+    }
+  }
+
+  async function undo(row: UpdateMoveRow) {
+    if (!window.confirm(`Move ${row.folder_name} back to ${row.source_relative}?`)) return
+    setBusy(true)
+    try {
+      await postJson(`/api/unmatched_folders/update_moves/${encodeURIComponent(row.id)}/undo`)
+      setStatus(`Moved ${row.folder_name} back. It is listed in Unmatched again.`)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to undo this move.')
+    } finally {
+      setBusy(false)
+      setReloadKey((value) => value + 1)
+    }
+  }
 
   return (
     <Page
       title="Organize updates"
-      lede="Where each update folder in Unmatched would go, and why some are skipped. This page only shows the plan; nothing is moved. Use Place update in Unmatched to move one now."
+      lede="Where each update folder in Unmatched would go, and why some are skipped. Select the ready ones and move them; every move is a rename inside the library and can be undone below."
       className="od-organize-updates"
     >
       <section className="od-admin-panel" aria-label="Organize updates filters">
@@ -107,6 +218,7 @@ export function OrganizeUpdatesPage() {
         </label>
       </section>
       {loading ? <PageStatus announcement="status">Building the plan…</PageStatus> : null}
+      {status ? <PageStatus announcement="status">{status}</PageStatus> : null}
       {error ? <PageStatus announcement="alert">{error}</PageStatus> : null}
       {!loading && !error && plans.length === 0 ? (
         <PageStatus announcement="status">No update folders are waiting in Unmatched.</PageStatus>
@@ -128,6 +240,20 @@ export function OrganizeUpdatesPage() {
           {plan.read_only ? (
             <p role="note">This library is mounted read-only, so nothing in it can be moved.</p>
           ) : null}
+          {(plan.counts.ready ?? 0) > 0 ? (
+            <div className="od-admin-actions-row">
+              <Button
+                type="button"
+                className="od-organize-updates__move"
+                disabled={
+                  busy || !plan.items.some((item) => isReady(item) && selected.has(item.id))
+                }
+                onClick={() => void moveSelected(plan)}
+              >
+                Move selected ({plan.items.filter((i) => isReady(i) && selected.has(i.id)).length})
+              </Button>
+            </div>
+          ) : null}
           {GROUPS.map((group) => {
             const rows = plan.items.filter((item) => item.class === group.key)
             return (
@@ -138,6 +264,7 @@ export function OrganizeUpdatesPage() {
                   </caption>
                   <thead>
                     <tr>
+                      {group.key === 'ambiguous' ? null : <th scope="col">Move</th>}
                       <th scope="col">Update folder</th>
                       <th scope="col">Game</th>
                       <th scope="col">
@@ -149,6 +276,17 @@ export function OrganizeUpdatesPage() {
                   <tbody>
                     {rows.map((item) => (
                       <tr key={item.id}>
+                        {group.key === 'ambiguous' ? null : (
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={`Move ${item.folder_name}`}
+                              disabled={!isReady(item) || busy}
+                              checked={isReady(item) && selected.has(item.id)}
+                              onChange={() => toggle(item.id)}
+                            />
+                          </td>
+                        )}
                         <td>
                           {item.folder_name}
                           {item.source_relative !== item.folder_name ? (
@@ -188,7 +326,7 @@ export function OrganizeUpdatesPage() {
                     ))}
                     {rows.length === 0 ? (
                       <tr>
-                        <td colSpan={group.key === 'ambiguous' ? 3 : 4}>{group.empty}</td>
+                        <td colSpan={group.key === 'ambiguous' ? 3 : 5}>{group.empty}</td>
                       </tr>
                     ) : null}
                   </tbody>
@@ -198,6 +336,52 @@ export function OrganizeUpdatesPage() {
           })}
         </section>
       ))}
+      <section className="od-admin-panel" aria-label="Recent update moves">
+        <div className="od-admin-table-wrap">
+          <table className="od-data-table">
+            <caption>Recent moves ({moves.length})</caption>
+            <thead>
+              <tr>
+                <th scope="col">Update folder</th>
+                <th scope="col">From</th>
+                <th scope="col">To</th>
+                <th scope="col">State</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {moves.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.folder_name}</td>
+                  <td>{row.source_relative}</td>
+                  <td>{row.destination_relative}</td>
+                  <td>
+                    {STATE_LABEL[row.state] ?? row.state}
+                    {row.error ? <small> · {row.error}</small> : null}
+                  </td>
+                  <td>
+                    {row.state === 'moved' ? (
+                      <Button
+                        type="button"
+                        className="od-organize-updates__undo"
+                        disabled={busy}
+                        onClick={() => void undo(row)}
+                      >
+                        Undo
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+              {moves.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>No updates have been moved yet.</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </Page>
   )
 }

@@ -350,6 +350,15 @@ def start_file_cleanup_worker(app, *, interval_seconds: int = 60):
                 native_db.session.rollback()
                 app.logger.warning('Game disk deletion recovery failed (%s)', type(exc).__name__)
             try:
+                from oneirodex.utils.services.update_moves import reconcile_update_moves
+
+                review = reconcile_update_moves(native_db.session)
+                if review:
+                    app.logger.warning('Organize updates: %s interrupted move(s) need review', review)
+            except Exception as exc:
+                native_db.session.rollback()
+                app.logger.warning('Organize updates recovery failed (%s)', type(exc).__name__)
+            try:
                 remaining = process_pending_file_jobs(native_db.session)
                 if remaining:
                     app.logger.warning('Account deletion file cleanup remains pending (%s jobs)', remaining)
