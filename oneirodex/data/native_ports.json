@@ -1,0 +1,42 @@
+{
+  "_comment": "Curated recompiled native ports (RECOMP-01, docs/dev/recomp-support.md). Project metadata and accepted ROM hashes only: never binaries, never game data. Every entry requires the player's own copy. Hashes are lowercase hex of the .z64 (big-endian) dump.",
+  "version": 1,
+  "ports": [
+    {
+      "slug": "zelda64recomp",
+      "name": "Zelda 64: Recompiled",
+      "platform": "N64",
+      "titles": ["The Legend of Zelda: Majora's Mask", "Legend of Zelda, The - Majora's Mask"],
+      "project_url": "https://github.com/Mr-Wiseguy/Zelda64Recomp",
+      "license": "GPL-3.0",
+      "requires": "USA ROM",
+      "accepted_hashes": [{"algo": "md5", "value": "2a0a8acb61538235bc1094d297fb6556", "region": "USA"}],
+      "rom_handoff": "picker",
+      "os": ["windows", "linux", "macos"]
+    },
+    {
+      "slug": "starfox64recomp",
+      "name": "Starfox 64: Recompiled",
+      "platform": "N64",
+      "titles": ["Star Fox 64", "Starfox 64"],
+      "project_url": "https://github.com/sonicdcer/Starfox64Recomp",
+      "license": "GPL-3.0",
+      "requires": "USA 1.1 ROM",
+      "accepted_hashes": [],
+      "rom_handoff": "picker",
+      "os": ["windows", "linux", "macos"]
+    },
+    {
+      "slug": "banjorecomp",
+      "name": "Banjo: Recompiled",
+      "platform": "N64",
+      "titles": ["Banjo-Kazooie"],
+      "project_url": "https://github.com/BanjoRecomp",
+      "license": null,
+      "requires": "USA 1.0 ROM",
+      "accepted_hashes": [{"algo": "md5", "value": "b29599651a13f681c9923d69354bf4a3", "region": "USA", "revision": "1.0"}],
+      "rom_handoff": "picker",
+      "os": ["windows", "linux", "macos"]
+    }
+  ]
+}

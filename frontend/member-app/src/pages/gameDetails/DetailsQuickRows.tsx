@@ -5,6 +5,7 @@ import { ExternalStoreLinks } from '../../components/ExternalStoreLinks'
 import { Button } from '@oneirodex/ui'
 import { VrWayToPlayLine } from '../../components/VrWayToPlay'
 import { VrProfileEditor } from '../../components/VrProfileEditor'
+import { NativePortLine } from '../../components/NativePortLine'
 
 /** The three quick rows under the action bar: play/core, collections, freshness. */
 export function DetailsQuickRows({
@@ -74,6 +75,8 @@ export function DetailsQuickRows({
 
       {/* Rider R3: how this plays in VR, when known; INSP-40: the record behind it. */}
       <VrWayToPlayLine vrCompat={game.vr_compat} profiles={game.vr_profiles} />
+      {/* RECOMP-01: a recompiled native port of this ROM, when one is known. */}
+      <NativePortLine ports={game.native_ports} />
       {game.can_edit ? (
         <VrProfileEditor gameUuid={game.uuid} initial={game.vr_profiles || []} />
       ) : null}

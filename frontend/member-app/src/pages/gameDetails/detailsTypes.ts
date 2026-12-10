@@ -84,6 +84,8 @@ export interface DetailsGame {
     notes: string
     source: 'librarian' | 'community'
   }[]
+  /** RECOMP-01 — recompiled native ports for this ROM; project links only. */
+  native_ports?: NativePort[] | null
   /** INSP-1 — where the saves live; templated paths the companion expands. null = manifest silent. */
   save_paths?: SavePath[] | null
   /** INSP-35 — community anti-cheat reports; null when the list is silent. */
@@ -169,4 +171,15 @@ export interface VersionActions {
     label?: string
   }) => Promise<void>
   handleCleanupOrphans: () => Promise<void>
+}
+
+export interface NativePort {
+  slug: string
+  name: string
+  project_url: string
+  license: string | null
+  requires: string | null
+  os: string[]
+  /** verified: this dump is the one the port accepts; mismatch: it is not; unverified: unknown. */
+  rom_status: 'verified' | 'mismatch' | 'unverified'
 }
