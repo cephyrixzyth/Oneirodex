@@ -48,6 +48,9 @@ private rebuild ledger and saved owner decisions before scheduling work.
 | Test harness (maintainers) | [dev/test-harness-2026-09-10.md](dev/test-harness-2026-09-10.md) — per-test SAVEPOINT isolation · savepoint-restart listener · `database` / `slow` markers. Older harness notes and the 2026-09-16 failure list are in [dev/archive/](dev/archive/README.md) |
 | Template retirement and runtime migration (maintainers) | [dev/admin-jinja-inventory.md](dev/admin-jinja-inventory.md) — template/render census and runtime dependency boundary |
 | Update organization (maintainers) | [dev/update-organization.md](dev/update-organization.md) — design for planning, moving and undoing placement of recognized update folders |
+| Native ports (maintainers) | [dev/recomp-support.md](dev/recomp-support.md) — proposed design for recompiled native ports as a way to play a ROM, with open decisions |
+| Heroic comparison (maintainers) | [dev/heroic-assessments.md](dev/heroic-assessments.md) — the fifteen Heroic-derived candidates grouped, with open decisions |
+| Onei story (art) | [dev/onei-story.md](dev/onei-story.md) — lantern-route story bible draft and scene system decisions |
 | Writing an API route (maintainers) | [dev/pydantic-adoption.md](dev/pydantic-adoption.md) — `@validate_body` request models · which routes are migrated · adoption backlog |
 | Maintainers / browser engines | [dev/browser-play-engines.md](dev/browser-play-engines.md) — WebRetro · Nostalgist/koin · EmulatorJS · webЯcade sidecar · [runbooks/emulatorjs.md](runbooks/emulatorjs.md) (bundled engine B) |
 | OIDC / Authentik SSO | [runbooks/oidc-sso.md](runbooks/oidc-sso.md), [runbooks/oidc-authentik-unraid.md](runbooks/oidc-authentik-unraid.md) |
