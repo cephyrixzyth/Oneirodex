@@ -1,0 +1,150 @@
+/* Onei scenes (docs/dev/onei-story.md). Theme tokens only, so every theme
+   recolors the city; the fallbacks keep it legible without a theme. */
+.od-onei {
+  margin: 0 auto 1rem;
+  max-width: 34rem;
+  color: var(--od-text-muted);
+}
+
+.od-onei svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--od-radius-lg);
+  border: 1px solid var(--od-border);
+}
+
+.od-onei figcaption {
+  margin-top: 0.5rem;
+  font-size: var(--od-font-sm);
+  text-align: center;
+}
+
+.od-onei__sky {
+  fill: var(--od-bg);
+}
+
+.od-onei__stars circle {
+  fill: var(--od-text);
+  opacity: 0.6;
+  animation: od-onei-twinkle 4s ease-in-out infinite alternate;
+}
+
+.od-onei__stars circle:nth-child(3n) {
+  animation-delay: -2s;
+}
+
+.od-onei__far {
+  fill: var(--od-surface);
+}
+
+.od-onei__water {
+  fill: color-mix(in srgb, var(--od-surface) 90%, var(--od-accent) 10%);
+}
+
+.od-onei__ground,
+.od-onei__stone,
+.od-onei__gate {
+  fill: var(--od-surface-2);
+}
+
+.od-onei__steps {
+  fill: color-mix(in srgb, var(--od-surface-2) 85%, var(--od-text) 15%);
+}
+
+.od-onei__box {
+  fill: var(--od-border);
+}
+
+.od-onei__crest {
+  fill: var(--od-accent-2, var(--od-info));
+  stroke: var(--od-accent-2, var(--od-info));
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.od-onei__shell,
+.od-onei__claw {
+  fill: var(--od-accent);
+}
+
+.od-onei__claw {
+  opacity: 0.9;
+}
+
+.od-onei__eyes {
+  fill: none;
+  stroke: var(--od-bg);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+
+.od-onei__eyes-open circle {
+  fill: var(--od-bg);
+}
+
+.od-onei__post {
+  fill: var(--od-text-muted);
+}
+
+.od-onei__lamp.is-lit .od-onei__bulb {
+  fill: var(--od-warning);
+}
+
+.od-onei__lamp.is-dark .od-onei__bulb {
+  fill: var(--od-surface-2);
+  stroke: var(--od-text-muted);
+  stroke-width: 0.6;
+}
+
+.od-onei__glow {
+  fill: var(--od-warning);
+  opacity: 0.22;
+}
+
+.od-onei__prop {
+  fill: var(--od-text-muted);
+}
+
+.od-onei__window {
+  fill: var(--od-warning);
+}
+
+.od-onei__note {
+  fill: var(--od-text);
+}
+
+.od-onei__moths circle,
+.od-onei__spark {
+  fill: var(--od-warning);
+}
+
+.od-onei__light {
+  pointer-events: none;
+  fill: transparent;
+}
+
+.od-onei--dusk .od-onei__light {
+  fill: var(--od-accent);
+  opacity: 0.06;
+}
+
+.od-onei--predawn .od-onei__light {
+  fill: var(--od-info);
+  opacity: 0.08;
+}
+
+@keyframes od-onei-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-onei__stars circle {
+    animation: none;
+  }
+}
