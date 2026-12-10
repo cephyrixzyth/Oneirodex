@@ -166,6 +166,14 @@ def test_platform_ids_leftover_consoles_and_gbc():
     assert PLATFORM_IDS.get('NGPC') == 120
     assert PLATFORM_IDS.get('PCE_CD') == 150
     assert PLATFORM_IDS.get('SUPERGRAFX') == 128
+
+
+def test_platform_ids_master_system_and_pc_engine_are_their_own_igdb_platforms():
+    # IGDB 64 is Sega Master System/Mark III, 86 TurboGrafx-16/PC Engine,
+    # 128 PC Engine SuperGrafx. These once read 86 and 128.
+    assert PLATFORM_IDS.get('SEGA_MS') == 64
+    assert PLATFORM_IDS.get('PCE') == 86
+    assert PLATFORM_IDS.get('SEGA_MS') != PLATFORM_IDS.get('PCE')
     assert PLATFORM_IDS.get('ASTROCADE') == 91
     assert PLATFORM_IDS.get('SUPERVISION') == 415
     assert PLATFORM_IDS.get('GX4000') == 506
