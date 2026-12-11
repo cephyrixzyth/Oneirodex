@@ -64,6 +64,8 @@
 
     "allow-launch-game",
 
+    "allow-launch-links",
+
     "allow-reveal-path-in-os",
 
     "allow-trusted-shares",

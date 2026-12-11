@@ -14,6 +14,7 @@ import { readInstalledShelf } from './installed-shelf.js'
 import { canLaunchGame, kickoffLaunch, stopAllLaunchWatchers } from './launch.js'
 import { launchProfileBinding } from './launch-profile.js'
 import { launchRecovery } from './launch-recovery.js'
+import { confirmLinkLaunch, startLaunchLinks } from './launch-links.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { installRelativeSavePaths } from './save-retention.js'
@@ -699,6 +700,29 @@ async function forgetAccount(): Promise<void> {
 /** The game most recently launched from this seat — the overlay's subject (INSP-45). */
 let lastPlayedGameUuid: string | null = null
 
+/** An oneirodex://launch link: only an installed game, and only after the user confirms. */
+async function handleLaunchLink(uuid: string): Promise<void> {
+  const registry = await ensureLifecycleRegistry()
+  const game = libraryGames.find((item) => item.uuid === uuid)
+  if (!game || !localInstalls[uuid] || !canLaunchGame(registry.get(uuid))) {
+    setStatus('That launch link is for a game that is not installed on this PC.', 'error')
+    return
+  }
+  const name = typeof game.name === 'string' && game.name ? game.name : 'this game'
+  if (!(await confirmLinkLaunch(name))) {
+    setStatus('Launch canceled.', 'info')
+    return
+  }
+  try {
+    await runPlayAction(uuid)
+  } catch (error) {
+    const message = formatDesktopApiError(error)
+    setGameActivity(uuid, `Error: ${message}`)
+    renderLibrary()
+    setStatus(message, 'error')
+  }
+}
+
 async function runPlayAction(uuid: string): Promise<void> {
   if (!lifecycle || busyGames.has(uuid)) {
     return
@@ -1355,6 +1379,9 @@ export async function mountApp(root: HTMLElement): Promise<void> {
     localInstalls = {}
   }
   renderLibrary()
+  void startLaunchLinks((uuid) => void handleLaunchLink(uuid)).catch((error) => {
+    console.warn('[launch-links]', error)
+  })
   // Keep a hydrate failure (refused saved URL, keyring error) on screen.
   if (els.status.dataset.tone !== 'error' && !sessionActive) {
     setStatus('Enter credentials and click Connect.', 'info')
