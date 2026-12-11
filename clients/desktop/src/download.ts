@@ -333,6 +333,10 @@ export async function streamDownloadToFile(
     if (!body) throw new Error('Game archive response did not provide a readable body')
 
     const etag = response.headers.get('ETag') || ''
+    const publishedHeader = (response.headers.get('X-Oneirodex-Package-Sha256') || '').toLowerCase()
+    if (publishedHeader && !/^[0-9a-f]{64}$/.test(publishedHeader))
+      throw new Error('The server sent a malformed package digest')
+    const publishedSha256 = publishedHeader || null
     const resumable = checkpoint && /^"sha256-[0-9a-f]{64}"$/.test(etag) && totalBytes !== null
     const offset = response.status === 206 && checkpoint ? checkpoint.offset : 0
     const total = totalBytes === null ? null : totalBytes + offset
@@ -372,6 +376,7 @@ export async function streamDownloadToFile(
       checkArchive()
       if (totalBytes !== null && received !== totalBytes)
         throw new Error('Incomplete archive transfer')
+      let verifiedSha256: string | null = null
       if (resumable) {
         const verified = await invoke<{ size: number; sha256: string }>('archive_checkpoint', {
           path: target,
@@ -380,6 +385,23 @@ export async function streamDownloadToFile(
         if (verified.size !== total || '"sha256-' + verified.sha256 + '"' !== etag) {
           checkpoint.forget()
           throw new Error('Downloaded archive failed integrity verification')
+        }
+        verifiedSha256 = verified.sha256
+      }
+      // HEROIC-UPDATE-01: the operator published a digest for this package and
+      // the server already checked its copy; check what arrived before promoting it.
+      if (publishedSha256) {
+        if (verifiedSha256 === null) {
+          const verified = await invoke<{ size: number; sha256: string | null }>(
+            'archive_checkpoint',
+            { path: target, verify: true },
+          )
+          verifiedSha256 = verified.sha256
+        }
+        if (verifiedSha256 !== publishedSha256) {
+          checkpoint?.forget()
+          if (resumable) await invoke('remove_path', { path: target }).catch(() => undefined)
+          throw new Error('Downloaded package does not match its published SHA-256')
         }
       }
       if (checkpoint) {
