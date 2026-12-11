@@ -86,6 +86,8 @@ export interface DetailsGame {
   }[]
   /** RECOMP-01 — recompiled native ports for this ROM; project links only. */
   native_ports?: NativePort[] | null
+  /** HEROIC-LAUNCH-01: this member's companions that report the game installed. */
+  installed_on?: InstalledDevice[] | null
   /** INSP-1 — where the saves live; templated paths the companion expands. null = manifest silent. */
   save_paths?: SavePath[] | null
   /** INSP-35 — community anti-cheat reports; null when the list is silent. */
@@ -183,3 +185,5 @@ export interface NativePort {
   /** verified: this dump is the one the port accepts; mismatch: it is not; unverified: unknown. */
   rom_status: 'verified' | 'mismatch' | 'unverified'
 }
+
+export type InstalledDevice = { device_id: string; device_name?: string | null }

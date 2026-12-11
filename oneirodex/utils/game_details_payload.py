@@ -251,6 +251,30 @@ def _pick_backdrop(candidates: dict, screenshots: list) -> str | None:
     return screenshots[0] if screenshots else None
 
 
+def _installed_on(user_id, game_uuid):
+    """This member's companions that report the game installed, newest report first."""
+    if user_id is None:
+        return []
+    try:
+        from oneirodex.models import ClientDevice
+        from oneirodex.utils.client_lifecycle import installed_device_ids
+
+        device_ids = installed_device_ids(user_id, game_uuid)
+        if not device_ids:
+            return []
+        names = dict(db.session.execute(
+            select(ClientDevice.device_id, ClientDevice.device_name).where(
+                ClientDevice.user_id == user_id, ClientDevice.device_id.in_(device_ids),
+            )
+        ).all())
+        return [
+            {'device_id': device_id, 'device_name': names.get(device_id) or None}
+            for device_id in device_ids
+        ]
+    except Exception:  # noqa: BLE001 -- a row never breaks the details page
+        return []
+
+
 def _native_ports(game):
     try:
         from oneirodex.utils.native_ports import native_ports_for
@@ -589,6 +613,7 @@ def build_game_details_payload(game, user) -> dict:
         'save_paths': _save_paths(game),
         # RECOMP-01 -- recompiled native ports for this ROM (project links only)
         'native_ports': _native_ports(game),
+        'installed_on': _installed_on(user_id, game.uuid),
         **web_lifecycle_fields(
             game,
             updates_count=len(updates),

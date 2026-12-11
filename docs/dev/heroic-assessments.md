@@ -4,6 +4,10 @@
 > 2026-12-10). Phase 1, uninstall that keeps saves, is implemented. Phase 2,
 > command delivery, is implemented: device claims, leases and backoff were
 > already in place, and failed commands can now be retried or dismissed.
+> Phase 3, device-scoped install records, is implemented: each companion files
+> its install states under its device ID, the web shows a game installed on any
+> device as installed and names those PCs, and the old per-member map stays as
+> the last-seen state until a device reports that game.
 
 **Audience:** Backend · Desktop companion · Product
 **Related:** [current-backlog.md](current-backlog.md) · [launcher-import-plan.md](launcher-import-plan.md) · [desktop-companion.md](../user/desktop-companion.md) · [library-and-systems.md](../user/library-and-systems.md) (Ownership)

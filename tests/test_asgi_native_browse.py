@@ -1013,11 +1013,11 @@ class FakeClientReadData:
             'denies': ['download', 'install', 'native_play', 'uninstall', 'update'],
         }
 
-    def lifecycle(self, user_id):
+    def lifecycle(self, user_id, device_id=None):
         assert user_id == 7
         return {'records': [{'game_uuid': 'game-7', 'state': 'installed'}]}
 
-    def save_lifecycle(self, user_id, records, *, replace=False):
+    def save_lifecycle(self, user_id, records, *, replace=False, device_id=None):
         assert (user_id, records, replace) == (7, [], False)
         return {'records': []}
 

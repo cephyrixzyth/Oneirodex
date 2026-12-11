@@ -52,19 +52,22 @@ class ClientReadData:
 
         return resolve_client_capabilities(device_kind, api_token=token, user=user)
 
-    def lifecycle(self, user_id):
-        from oneirodex.utils.client_lifecycle import load_lifecycle_map
+    def lifecycle(self, user_id, device_id=None):
+        from oneirodex.utils.client_lifecycle import load_device_lifecycle_map, load_lifecycle_map
 
-        mapping = load_lifecycle_map(user_id)
+        if device_id:
+            mapping = load_device_lifecycle_map(user_id, device_id)
+        else:
+            mapping = load_lifecycle_map(user_id)
         return {'records': [
             {'game_uuid': game_uuid, 'state': state}
             for game_uuid, state in mapping.items()
         ]}
 
-    def save_lifecycle(self, user_id, records, *, replace=False):
+    def save_lifecycle(self, user_id, records, *, replace=False, device_id=None):
         from oneirodex.utils.client_lifecycle import save_lifecycle_records
 
-        mapping = save_lifecycle_records(user_id, records, replace=replace)
+        mapping = save_lifecycle_records(user_id, records, replace=replace, device_id=device_id)
         return {'records': [
             {'game_uuid': game_uuid, 'state': state}
             for game_uuid, state in mapping.items()
@@ -556,7 +559,15 @@ def create_client_reads_router(
                 )
                 response = _from_flask_response(flask_response, status)
             else:
-                response = JSONResponse(data.lifecycle(auth.user.id))
+                from oneirodex.utils.client_lifecycle import clean_device_id
+
+                try:
+                    device_id = clean_device_id(first_query_value(request.query_params, 'device_id'))
+                except ValueError as exc:
+                    flask_response, status = api_error(str(exc), code='bad_request')
+                    response = _from_flask_response(flask_response, status)
+                else:
+                    response = JSONResponse(data.lifecycle(auth.user.id, device_id))
                 if auth.should_set_session_cookie:
                     from .oidc_status import _set_session_cookie
 
@@ -627,9 +638,12 @@ def create_client_reads_router(
                     )
                     response = _from_flask_response(flask_response, status)
                 else:
+                    from oneirodex.utils.client_lifecycle import clean_device_id
+
                     try:
                         payload = data.save_lifecycle(
-                            auth.user.id, body.records, replace=bool(body.replace)
+                            auth.user.id, body.records, replace=bool(body.replace),
+                            device_id=clean_device_id(body.device_id),
                         )
                     except ValueError as exc:
                         flask_response, status = api_error(str(exc), code='bad_request')
