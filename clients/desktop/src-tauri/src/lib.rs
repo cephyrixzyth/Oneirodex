@@ -18,6 +18,7 @@ use zip::ZipArchive;
 #[cfg(any(target_os = "macos", test))]
 mod app_bundle;
 mod install_recovery;
+mod launch_links;
 mod launch_supervisor;
 mod launch_tracking;
 mod mod_profile;
@@ -2576,6 +2577,28 @@ pub fn run() {
         std::process::exit(code);
     }
     tauri::Builder::default()
+        // Must be first: a second launch (a clicked link) hands its arguments
+        // to the running companion instead of starting another one.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            launch_links::forward(app, argv);
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .manage(launch_links::PendingLaunchLink::default())
+        .setup(|app| {
+            use tauri_plugin_deep_link::DeepLinkExt;
+            // Installers register the scheme on Windows and Linux; this keeps a
+            // portable or AppImage copy working too.
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = app.deep_link().register_all();
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                launch_links::forward(&handle, event.urls().iter().map(|url| url.as_str()));
+            });
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                launch_links::forward(app.handle(), urls.iter().map(|url| url.as_str()));
+            }
+            Ok(())
+        })
         .manage(ManagedProcessRegistry::default())
         .manage(launch_tracking::TrackingClaims::default())
         .manage(GameArchiveInstallOperations::default())
@@ -2609,6 +2632,7 @@ pub fn run() {
             extract_zip_archive,
             cancel_game_archive_install,
             launch_game,
+            launch_links::take_pending_deep_link,
             reveal_path_in_os,
             load_trusted_shares,
             save_trusted_shares,

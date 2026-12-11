@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-launch-links"
+description = "Allows the main window to collect an oneirodex://launch link that arrived before it was listening."
+commands.allow = ["take_pending_deep_link"]

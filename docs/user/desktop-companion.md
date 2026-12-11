@@ -152,6 +152,12 @@ yourself.
 
 Browser WebRetro still applies cheats via the in-page Emscripten FS bridge when `cheat_surface=retroarch`; use the companion path for heavy/native RetroArch systems when the browser FS cannot write. Author or upload `.cht` files on game details → **Cheats** (same library the play bar lists). PC / native (`PCWIN`/`PCDOS`/`MAC`/`OTHER`): notes or BYO trainer only — companion never stages `.cht`.
 
+## Launch links
+
+The companion opens links of the form `oneirodex://launch/<game-id>`. You can paste one into a desktop shortcut, a Stream Deck button or a launcher such as Playnite to start a game installed on this PC. The installer registers the link type on Windows and Linux. A portable or AppImage copy registers it the first time it runs, and macOS registers it when the app is installed.
+
+A link only asks. If the companion is closed it starts, or if it is already running it comes to the front. It launches only a game that is installed on this PC, and it always asks **Launch <game>?** first, with **Cancel** focused, so a link on a web page cannot start a game by itself. A link for a game that isn't installed here shows a message and does nothing. Only a starting game ID is accepted: any extra path, query or option in the link is refused.
+
 ## Open path (Explorer / Finder)
 
 The browser cannot open Unraid/host paths. When the companion is Online:
