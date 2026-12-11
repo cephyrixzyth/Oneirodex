@@ -24,3 +24,5 @@ class ClientLifecycleBody(BaseModel):
 
     records: list[Any]
     replace: Any = False
+    # The reporting companion's device ID; absent from companions older than 1.7.
+    device_id: str | None = None

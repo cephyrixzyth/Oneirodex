@@ -47,12 +47,13 @@ class FakeData:
         self.capability_calls.append((device_kind, token))
         return {'device_kind': device_kind or 'companion', 'allows': ['browse'], 'denies': []}
 
-    def lifecycle(self, user_id):
-        self.lifecycle_calls.append(('read', user_id))
+    def lifecycle(self, user_id, device_id=None):
+        self.lifecycle_calls.append(('read', user_id) + ((device_id,) if device_id else ()))
         return {'records': [{'game_uuid': 'game-1', 'state': 'installed'}]}
 
-    def save_lifecycle(self, user_id, records, *, replace=False):
-        self.lifecycle_calls.append(('write', user_id, records, replace))
+    def save_lifecycle(self, user_id, records, *, replace=False, device_id=None):
+        self.lifecycle_calls.append(
+            ('write', user_id, records, replace) + ((device_id,) if device_id else ()))
         return {'records': [{'game_uuid': row['game_uuid'], 'state': row['state']} for row in records]}
 
     def heartbeat(
@@ -602,3 +603,20 @@ def test_ack_and_nack_require_lifecycle_scope_and_return_legacy_counts():
     assert client.data.command_calls == [
         ('ack', 27, ['one', '2']), ('nack', 27, ['three'])
     ]
+
+
+def test_lifecycle_routes_pass_the_reporting_device():
+    client = make_client(scopes=('read:library', 'write:download'))
+    headers = {'Authorization': f'Bearer {RAW_TOKEN}'}
+    assert client.get('/api/client/lifecycle?device_id=den-pc', headers=headers).status_code == 200
+    saved = client.post(
+        '/api/client/lifecycle', headers=headers,
+        json={'records': [{'game_uuid': 'game-2', 'state': 'installed'}], 'device_id': 'den-pc'},
+    )
+    assert saved.status_code == 200
+    assert client.data.lifecycle_calls == [
+        ('read', 27, 'den-pc'),
+        ('write', 27, [{'game_uuid': 'game-2', 'state': 'installed'}], False, 'den-pc'),
+    ]
+    too_long = client.get('/api/client/lifecycle?device_id=' + 'x' * 200, headers=headers)
+    assert too_long.status_code == 400

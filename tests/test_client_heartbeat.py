@@ -181,3 +181,26 @@ def test_browse_games_sets_client_connected_with_recent_heartbeat(client, app, d
     payload = response.get_json()
     matched = next(item for item in payload['games'] if item['uuid'] == game.uuid)
     assert matched['client_connected'] is True
+
+
+def test_details_name_the_pcs_that_report_a_game_installed(db_session, user, tmp_path, monkeypatch):
+    from oneirodex.utils import client_lifecycle
+    from oneirodex.utils.game_details_payload import _installed_on
+
+    monkeypatch.setattr(client_lifecycle, '_library_root', lambda: str(tmp_path))
+    db_session.add(ClientDevice(user_id=user.id, device_id='den', device_name='Den PC',
+                                command_eligible=True, last_seen_at=datetime.now(timezone.utc)))
+    db_session.commit()
+    client_lifecycle.save_lifecycle_records(
+        user.id, [{'game_uuid': 'g', 'state': 'installed'}], device_id='den')
+    client_lifecycle.save_lifecycle_records(
+        user.id, [{'game_uuid': 'g', 'state': 'update_available'}], device_id='unnamed')
+    client_lifecycle.save_lifecycle_records(
+        user.id, [{'game_uuid': 'g', 'state': 'downloaded'}], device_id='office')
+
+    rows = _installed_on(user.id, 'g')
+    assert sorted(rows, key=lambda row: row['device_id']) == [
+        {'device_id': 'den', 'device_name': 'Den PC'},
+        {'device_id': 'unnamed', 'device_name': None},
+    ]
+    assert _installed_on(None, 'g') == [] and _installed_on(user.id, 'other') == []
