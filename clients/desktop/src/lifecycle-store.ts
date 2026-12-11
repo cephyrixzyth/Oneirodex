@@ -11,6 +11,7 @@ import {
   type LifecycleRegistry,
 } from './lifecycle.js'
 import { isTauriRuntime } from './config-store.js'
+import { getOrCreateDeviceId } from './heartbeat.js'
 
 interface RawLifecycleRecord {
   game_uuid: string
@@ -62,11 +63,15 @@ export async function saveLifecycleRegistryToDisk(records: GameLifecycleRecord[]
   })
 }
 
-/** Push local install states so the web library can show Install/Installed/filter. */
+/**
+ * Push local install states so the web library can show Install/Installed/filter.
+ * States are filed under this device, so two PCs never overwrite each other.
+ */
 export async function syncLifecycleRegistryToServer(
   auth: AuthStore,
   records: GameLifecycleRecord[],
   fetchImpl: typeof fetch = fetch,
+  deviceId: string = getOrCreateDeviceId(),
 ): Promise<void> {
   const baseUrl = auth.getBaseUrl()
   const token = auth.getToken()
@@ -82,7 +87,7 @@ export async function syncLifecycleRegistryToServer(
         Authorization: formatBearerAuthorization(token),
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ records: toRawRecords(records) }),
+      body: JSON.stringify({ records: toRawRecords(records), device_id: deviceId }),
     })
     if (!response.ok) {
       console.warn(`[lifecycle] sync failed: ${response.status}`)
@@ -92,11 +97,16 @@ export async function syncLifecycleRegistryToServer(
   }
 }
 
-/** Pull server lifecycle and merge into local registry (local wins on conflict). */
+/**
+ * Pull this device's server lifecycle and merge into the local registry (local
+ * wins on conflict). Only this device's states come back, so another PC's
+ * installs are never adopted as local ones.
+ */
 export async function pullLifecycleRegistryFromServer(
   auth: AuthStore,
   registry: LifecycleRegistry,
   fetchImpl: typeof fetch = fetch,
+  deviceId: string = getOrCreateDeviceId(),
 ): Promise<void> {
   const baseUrl = auth.getBaseUrl()
   const token = auth.getToken()
@@ -105,7 +115,8 @@ export async function pullLifecycleRegistryFromServer(
   }
 
   try {
-    const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/api/client/lifecycle`, {
+    const url = `${baseUrl.replace(/\/$/, '')}/api/client/lifecycle?device_id=${encodeURIComponent(deviceId)}`
+    const response = await fetchImpl(url, {
       method: 'GET',
       redirect: 'error',
       headers: {
