@@ -3864,11 +3864,25 @@ class LazyASGIApp:
             except BaseException:
                 handle.close()
                 raise
+            from oneirodex.utils.package_digest import MalformedDigest, published_sha256
+
+            try:
+                expected_sha256 = published_sha256(real_path)
+            except MalformedDigest:
+                handle.close()
+                log_system_event(
+                    f"Download refused, unreadable published digest beside {filename}",
+                    event_type='download',
+                    event_level='warning',
+                )
+                await self._send_error(send, 409, "The package's published SHA-256 file is not readable")
+                return
             headers = dict(scope.get('headers', ()))
             if filename.lower().endswith('.zip') and headers.get(b'x-oneirodex-resume') == b'1':
-                await self._stream_file(send, handle, filename, resume=headers)
+                await self._stream_file(send, handle, filename, resume=headers,
+                                        expected_sha256=expected_sha256)
             else:
-                await self._stream_file(send, handle, filename)
+                await self._stream_file(send, handle, filename, expected_sha256=expected_sha256)
 
     async def _handle_rom_download(self, scope, receive, send, path):
         """Handle ROM file downloads for emulator"""
@@ -4177,12 +4191,14 @@ class LazyASGIApp:
             )
             return None
 
-    async def _stream_file(self, send, handle, filename, *, resume=None):
+    async def _stream_file(self, send, handle, filename, *, resume=None, expected_sha256=None):
         """Stream an open file that ``open_plain_file_within`` already vetted.
 
         The size is the descriptor's and so are the bytes, so what is announced
         is what is sent whatever happens to the path meanwhile. *handle* is
-        closed here.
+        closed here. With *expected_sha256* (an operator-published digest) the
+        file is hashed first and refused on a mismatch; a match is passed on in
+        ``X-Oneirodex-Package-Sha256`` for the companion to check again.
         """
         started = False
         try:
@@ -4191,15 +4207,30 @@ class LazyASGIApp:
 
                 status = 200
                 headers = _file_headers(filename, size)
+                identity = None
+                if expected_sha256 is not None:
+                    from oneirodex.utils.archive_range import archive_identity
+                    identity = await asyncio.to_thread(archive_identity, handle)
+                    if identity[0] != '"sha256-' + expected_sha256 + '"':
+                        log_system_event(
+                            f"Download refused, {filename} does not match its published SHA-256",
+                            event_type='security',
+                            event_level='warning',
+                        )
+                        await self._send_error(
+                            send, 409, 'This package does not match its published SHA-256. '
+                            'Ask an admin to check the file on the server.')
+                        return
+                    headers = headers + [(b'x-oneirodex-package-sha256', expected_sha256.encode('ascii'))]
                 if resume is not None:
                     from oneirodex.utils.archive_range import archive_identity, resolve_range
-                    etag, total = await asyncio.to_thread(archive_identity, handle)
+                    etag, total = identity or await asyncio.to_thread(archive_identity, handle)
                     status, start, size = resolve_range(
                         total, resume.get(b'range', b'').decode('latin1'),
                         resume.get(b'if-range', b'').decode('latin1'), etag)
                     headers = _file_headers(filename, size) + [
                         (b'accept-ranges', b'bytes'), (b'etag', etag.encode('ascii')),
-                    ]
+                    ] + [item for item in headers if item[0] == b'x-oneirodex-package-sha256']
                     if status == 416:
                         headers.append((b'content-range', f'bytes */{total}'.encode()))
                     if status == 206:

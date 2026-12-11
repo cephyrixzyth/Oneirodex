@@ -535,3 +535,69 @@ describe('client heartbeat helper', () => {
     ])
   })
 })
+
+describe('published package digests', () => {
+  const digest = 'ab'.repeat(32)
+
+  function setup(checkpointSha: string) {
+    vi.mocked(invoke).mockReset()
+    vi.mocked(invoke).mockImplementation(async (command: string, args?: unknown) => {
+      const typed = args as { subdir?: string } | undefined
+      if (command === 'get_app_subdir')
+        return typed?.subdir === 'installs' ? '/appdata/installs' : '/appdata/downloads'
+      if (command === 'load_installs') return { installs: {} }
+      if (command === 'archive_checkpoint') return { size: 4, sha256: checkpointSha }
+      return undefined
+    })
+    const auth = createAuthStore()
+    auth.setBaseUrl('https://example.com')
+    auth.setToken('gt_prefix_secret')
+    const api = {
+      downloads: {
+        initiateGameDownload: vi.fn().mockResolvedValue({
+          download_id: 9,
+          status: 'available',
+          stream_url: '/download_zip/9',
+        }),
+      },
+    }
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      url: 'https://example.com/download_zip/9',
+      headers: new Headers({
+        'content-length': '4',
+        'x-oneirodex-package-sha256': digest.toUpperCase(),
+      }),
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([80, 75, 3, 4]))
+          controller.close()
+        },
+      }),
+    })
+    return { auth, api, fetchImpl }
+  }
+
+  it('promotes a package whose bytes match the published SHA-256', async () => {
+    const { auth, api, fetchImpl } = setup(digest)
+    await downloadGameArchive(api as never, auth, 'game-7', { fetchImpl })
+    expect(invoke).toHaveBeenCalledWith('archive_checkpoint', {
+      path: expect.stringContaining('game-7.zip'),
+      verify: true,
+    })
+    expect(invoke).not.toHaveBeenCalledWith('remove_path', expect.anything())
+  })
+
+  it('refuses and removes a package that does not match', async () => {
+    const { auth, api, fetchImpl } = setup('cd'.repeat(32))
+    await expect(downloadGameArchive(api as never, auth, 'game-7', { fetchImpl })).rejects.toThrow(
+      'Downloaded package does not match its published SHA-256',
+    )
+    expect(invoke).toHaveBeenCalledWith('remove_path', {
+      path: expect.stringContaining('game-7.zip'),
+    })
+    expect(invoke).not.toHaveBeenCalledWith('publish_archive_checkpoint', expect.anything())
+    expect(invoke).not.toHaveBeenCalledWith('save_installs', expect.anything())
+  })
+})
