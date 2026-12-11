@@ -455,7 +455,7 @@ def process_game_updates(game_name, full_disk_path, updates_folder, library_uuid
         update_path = os.path.join(updates_folder, update_folder)
         print(f"Processing update: {update_folder}")
         
-        significant_files = [f for f in os.listdir(update_path) if not f.lower().endswith(('.sfv', '.nfo'))]
+        significant_files = [f for f in os.listdir(update_path) if not f.lower().endswith(('.sfv', '.nfo', '.sha256'))]
         print(f"Significant files in update folder: {significant_files}")
 
         # Always store the folder path to display the proper folder name in UI
@@ -524,8 +524,8 @@ def process_game_extras(
         extra_path = os.path.join(extras_folder, extra_item)
         print(f"Processing extra: {extra_item}")
         
-        # Skip .nfo and .sfv files
-        if extra_item.lower().endswith(('.nfo', '.sfv')):
+        # Skip .nfo, .sfv and published-digest (.sha256) files
+        if extra_item.lower().endswith(('.nfo', '.sfv', '.sha256')):
             continue
 
         # Create or update GameExtra record
@@ -616,7 +616,7 @@ def process_pc_dlc_and_extra_roots(
         try:
             children = [
                 n for n in os.listdir(root['path'])
-                if not n.lower().endswith(('.nfo', '.sfv'))
+                if not n.lower().endswith(('.nfo', '.sfv', '.sha256'))
             ]
         except OSError:
             children = []

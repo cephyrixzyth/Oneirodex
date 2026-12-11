@@ -173,7 +173,7 @@ class DownloadMutationData:
                         return file_location
                     continue
                 if entry.is_file(follow_symlinks=False) and not (
-                    name.endswith(('.nfo', '.sfv')) or name in ('file_id.diz', 'oneirodex.json')
+                    name.endswith(('.nfo', '.sfv', '.sha256')) or name in ('file_id.diz', 'oneirodex.json')
                 ):
                     if single_file is not None:
                         return file_location

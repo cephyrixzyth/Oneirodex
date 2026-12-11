@@ -606,3 +606,19 @@ def test_selected_version_directory_is_zip_path_when_base_is_not_installed(tmp_p
     assert DownloadMutationData().zip_path(
         game, str(version_dir), kind=kind, zip_hint=None,
     ) == str(version_dir)
+
+
+def test_published_digest_beside_a_single_archive_keeps_it_a_single_file(tmp_path, monkeypatch):
+    from oneirodex.runtime_native import download_mutations
+    from oneirodex.runtime_native.download_mutations import DownloadMutationData
+
+    monkeypatch.setattr(download_mutations, 'base_download_exclusions', lambda: ())
+    folder = tmp_path / 'Game'
+    folder.mkdir()
+    (folder / 'Game.zip').write_bytes(b'PK\x03\x04')
+    (folder / 'Game.zip.sha256').write_text('ab' * 32 + '  Game.zip\n')
+    game = SimpleNamespace(full_disk_path=str(folder))
+
+    assert DownloadMutationData().zip_path(
+        game, str(folder), kind='base', zip_hint=None,
+    ) == str(folder / 'Game.zip')
