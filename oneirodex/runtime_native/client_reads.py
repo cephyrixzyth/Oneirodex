@@ -562,7 +562,7 @@ def create_client_reads_router(
                 from oneirodex.utils.client_lifecycle import clean_device_id
 
                 try:
-                    device_id = clean_device_id(request.query_params.get('device_id'))
+                    device_id = clean_device_id(first_query_value(request.query_params, 'device_id'))
                 except ValueError as exc:
                     flask_response, status = api_error(str(exc), code='bad_request')
                     response = _from_flask_response(flask_response, status)
