@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-11
+
+### Added
+
+- Preview update organization, apply selected moves with undo, or opt in to organization after a scan.
+- Review suspected mismatches across PC and console libraries, and look up games by IGDB, Steam, or GOG ID.
+- Download full or thin companions from Account. The desktop companion supports per-device install status, failed-command recovery, package SHA-256 checks, launch links, and registration of existing installs.
+- See known native ports on ROM games and the first Onei lantern-route scene on empty library pages.
+
+### Fixed
+
+- Align release metadata with the version used for the Docker image and desktop installers.
+- Preserve detected saves by default when uninstalling from the desktop companion.
+
 ### Fixed
 
 - **Rebrand generated artwork keeps the art you chose.** It now replaces only covers Oneirodex generated with default settings. AI artwork and covers customized in Art Studio (headline, subtitle, title size or provider background) stay as they are, the replaced files are removed, and the confirmation uses the themed dialog.
