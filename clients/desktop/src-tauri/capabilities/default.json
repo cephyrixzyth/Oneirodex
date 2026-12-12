@@ -66,6 +66,8 @@
 
     "allow-launch-links",
 
+    "allow-sideload",
+
     "allow-reveal-path-in-os",
 
     "allow-trusted-shares",

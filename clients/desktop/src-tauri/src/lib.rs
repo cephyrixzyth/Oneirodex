@@ -23,6 +23,7 @@ mod launch_supervisor;
 mod launch_tracking;
 mod mod_profile;
 mod patch_inputs;
+mod sideload;
 mod trusted_shares;
 
 /// Fallback service name for OS credential store entries when the bundle
@@ -85,6 +86,9 @@ pub struct InstallRecord {
     pub pending_uninstall: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superseded: Option<SupersededInstall>,
+    /// A folder the user registered (sideload.rs). Its files are never removed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sideloaded: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
@@ -1705,19 +1709,30 @@ async fn launch_game(
     // The preparation handshake can wait on a failed helper. Keep both the
     // webview thread and async executor free while waiting for its response.
     tauri::async_runtime::spawn_blocking(move || {
-        let installs = installs_root(&app)?;
         let extract = PathBuf::from(&extract_path);
-        ensure_path_strictly_under_root(&extract, &installs)?;
-        let root = extract.canonicalize().map_err(|e| e.to_string())?;
-        let name = root
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or("Invalid install name")?;
-        let _lock = game_install_lock(root.parent().ok_or("Missing install parent")?, name)?;
-        mod_profile::recover_before_launch(
-            &root,
-            &mod_profile::state_path(&app_data_dir(&app)?, &root),
-        )?;
+        // A sideloaded game launches from the one folder the user picked for it
+        // in the OS dialog (sideload.rs); everything else stays in installs.
+        let sideloaded = sideload::registered_root(&app, &game_uuid, &extract);
+        let (installs, _lock) = if let Some(root) = sideloaded {
+            // Never write a lock beside the user's own folder.
+            let locks = resolve_subdir(&app, "sideload-locks")?;
+            let lock = game_install_lock(&locks, &game_uuid)?;
+            (root, lock)
+        } else {
+            let installs = installs_root(&app)?;
+            ensure_path_strictly_under_root(&extract, &installs)?;
+            let root = extract.canonicalize().map_err(|e| e.to_string())?;
+            let name = root
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or("Invalid install name")?;
+            let lock = game_install_lock(root.parent().ok_or("Missing install parent")?, name)?;
+            mod_profile::recover_before_launch(
+                &root,
+                &mod_profile::state_path(&app_data_dir(&app)?, &root),
+            )?;
+            (installs, lock)
+        };
 
         let had_exe_path = exe_path.is_some();
         let resolved = if let Some(exe) = exe_path {
@@ -2599,6 +2614,7 @@ pub fn run() {
             }
             Ok(())
         })
+        .plugin(tauri_plugin_dialog::init())
         .manage(ManagedProcessRegistry::default())
         .manage(launch_tracking::TrackingClaims::default())
         .manage(GameArchiveInstallOperations::default())
@@ -2633,6 +2649,8 @@ pub fn run() {
             cancel_game_archive_install,
             launch_game,
             launch_links::take_pending_deep_link,
+            sideload::pick_sideload_folder,
+            sideload::forget_sideload,
             reveal_path_in_os,
             load_trusted_shares,
             save_trusted_shares,

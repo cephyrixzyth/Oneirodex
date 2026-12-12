@@ -14,6 +14,7 @@ import {
 import type { GameLifecycleState, LifecycleRegistry } from './lifecycle.js'
 import { assertValidGameUuid } from './paths.js'
 import { discardKeptSaves, keepSaveFolders } from './save-retention.js'
+import { forgetSideload } from './sideload.js'
 
 async function removeLocalPath(path: string | undefined | null): Promise<void> {
   if (!path || !isTauriRuntime()) {
@@ -83,6 +84,8 @@ export async function kickoffUninstall(
 
   const removeArchive = options.removeArchive ?? true
   const record = await getInstallRecord(gameUuid)
+  // A folder the user registered stays theirs: forget it, delete nothing.
+  if (record?.sideloaded) return forgetSideload(registry, gameUuid)
   if (record && removeArchive) {
     // Nothing is kept, so nothing is copied: a snapshot here would cost a full
     // extra copy of the game, could fail on a locked file or a full disk, and
@@ -176,6 +179,11 @@ export async function kickoffUpdate(
   } = {},
 ): Promise<GameLifecycleState> {
   assertValidGameUuid(gameUuid)
+  if ((await getInstallRecord(gameUuid))?.sideloaded) {
+    throw new Error(
+      'This game was installed outside Oneirodex. Update it the way you installed it, or remove the folder and install the server copy.',
+    )
+  }
   const state = registry.get(gameUuid)
   const applyingPack =
     Boolean(options.versionUuid) || options.kind === 'update' || options.kind === 'extra'
