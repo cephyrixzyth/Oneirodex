@@ -29,6 +29,7 @@ uuid = { version = "=1.29.3", features = ["v4"] }
 sha2 = "=0.11.3"
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 # Real temp dirs for the path-traversal / zip-slip unit tests in src/lib.rs.
