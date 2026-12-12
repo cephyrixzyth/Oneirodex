@@ -8,6 +8,13 @@
 > its install states under its device ID, the web shows a game installed on any
 > device as installed and names those PCs, and the old per-member map stays as
 > the last-seen state until a device reports that game.
+> Phase 4, package digests, is implemented as `<package>.sha256` files beside
+> single-file packages: the server checks before serving and the companion
+> checks before installing. Phase 5 is implemented: `oneirodex://launch/<game>`
+> links launch an installed game after a confirmation, and **Add installed
+> folder…** registers a sideloaded game through the OS folder dialog (the owner
+> chose this on 2026-12-11); removing it never deletes the folder. All five
+> phases are done.
 
 **Audience:** Backend · Desktop companion · Product
 **Related:** [current-backlog.md](current-backlog.md) · [launcher-import-plan.md](launcher-import-plan.md) · [desktop-companion.md](../user/desktop-companion.md) · [library-and-systems.md](../user/library-and-systems.md) (Ownership)
