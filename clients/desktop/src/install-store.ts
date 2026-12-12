@@ -20,6 +20,8 @@ export interface GameInstallRecord {
   retainedPath?: string | null
   pendingUninstall?: boolean
   superseded?: SupersededInstall | null
+  /** A folder the user registered with "Add installed folder". Never deleted. */
+  sideloaded?: boolean
 }
 
 export interface InstallsFile {
@@ -39,6 +41,7 @@ interface RawInstallRecord {
   retained_path?: string | null
   pending_uninstall?: boolean
   superseded?: RawSupersededInstall | null
+  sideloaded?: boolean
 }
 
 interface RawInstallsFile {
@@ -57,6 +60,7 @@ function toRawInstalls(
         exe_path: record.exePath ?? null,
         ...(record.retainedPath ? { retained_path: record.retainedPath } : {}),
         ...(record.pendingUninstall ? { pending_uninstall: true } : {}),
+        ...(record.sideloaded ? { sideloaded: true } : {}),
         ...(record.superseded
           ? {
               superseded: {
@@ -89,6 +93,7 @@ function fromRawInstalls(
         exePath: record.exe_path ?? null,
         ...(record.retained_path ? { retainedPath: record.retained_path } : {}),
         ...(record.pending_uninstall ? { pendingUninstall: true } : {}),
+        ...(record.sideloaded ? { sideloaded: true } : {}),
         ...(record.superseded
           ? {
               superseded: {

@@ -17,6 +17,7 @@ import { launchRecovery } from './launch-recovery.js'
 import { confirmLinkLaunch, startLaunchLinks } from './launch-links.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
+import { registerSideload } from './sideload.js'
 import { installRelativeSavePaths } from './save-retention.js'
 import { kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
 import {
@@ -93,7 +94,7 @@ let catalogRevision = 0
 let verifiedAccountId = ''
 let localInstalls: Record<
   string,
-  { extractPath?: string; archivePath?: string; exePath?: string | null }
+  { extractPath?: string; archivePath?: string; exePath?: string | null; sideloaded?: boolean }
 > = {}
 let heartbeatScheduler: HeartbeatScheduler | null = null
 let gamesWithEnabledMods = new Set<string>()
@@ -243,7 +244,11 @@ function renderLibrary(): void {
       const uuid = game.uuid
       const name = typeof game.name === 'string' ? game.name : uuid
       const state = registry.get(uuid)
-      const actions = connectionMode !== 'online' ? [] : lifecycleActionsFor(state)
+      const sideloaded = Boolean(localInstalls[uuid]?.sideloaded)
+      const actions = (connectionMode !== 'online' ? [] : lifecycleActionsFor(state)).filter(
+        // A sideloaded game updates the way it was installed, outside Oneirodex.
+        (action) => !(sideloaded && action === 'update'),
+      )
       const isBusy = busyGames.has(uuid)
       const activity = gameActivity.get(uuid)
       const actionButtons = actions
@@ -253,7 +258,10 @@ function renderLibrary(): void {
           const disabled = isBusy || blocked ? 'disabled' : ''
           const updateClass =
             action === 'update' && state === 'update_available' ? ' action-btn--update' : ''
-          const label = action.replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
+          const label =
+            sideloaded && action === 'uninstall'
+              ? 'Remove folder'
+              : action.replace(/_/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
           return `<button type="button" class="action-btn secondary${updateClass}" data-action="${action}" data-uuid="${escapeHtml(uuid)}"${title} ${disabled}>${label}</button>`
         })
         .join('')
@@ -281,6 +289,10 @@ function renderLibrary(): void {
       const revealButton = canLaunchGame(state)
         ? `<button type="button" class="action-btn secondary action-btn--reveal" data-action="reveal_path" data-uuid="${escapeHtml(uuid)}" title="Open install folder in Explorer / Finder">Show in Explorer</button>`
         : ''
+      const sideloadButton =
+        connectionMode === 'online' && !canLaunchGame(state) && !archiveInstallOperations.has(uuid)
+          ? `<button type="button" class="action-btn secondary action-btn--sideload" data-action="sideload" data-uuid="${escapeHtml(uuid)}" title="Already installed this game yourself? Pick its folder." ${isBusy ? 'disabled' : ''}>Add installed folder…</button>`
+          : ''
       const activityHtml = activity ? `<p class="activity">${escapeHtml(activity)}</p>` : ''
       return `
         <article class="game-card" data-game-uuid="${escapeHtml(uuid)}">
@@ -288,7 +300,7 @@ function renderLibrary(): void {
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
           ${activityHtml}
-          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${actionButtons || (!playButton && !modButton && !revealButton && !cancelInstallButton ? '<span class="muted">No actions</span>' : '')}</div>
+          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
     })
@@ -1140,6 +1152,33 @@ function handleLibraryClick(event: Event): void {
     })()
     return
   }
+  if (action === 'sideload') {
+    void (async () => {
+      if (busyGames.has(uuid)) return
+      busyGames.add(uuid)
+      try {
+        const game = libraryGames.find((item) => item.uuid === uuid)
+        const name = typeof game?.name === 'string' && game.name ? game.name : 'this game'
+        const registry = await ensureLifecycleRegistry()
+        const next = await registerSideload(registry, uuid, name)
+        if (next === null) {
+          setStatus('No folder chosen.', 'info')
+          return
+        }
+        localInstalls = await loadInstallsFromDisk()
+        setGameActivity(uuid, 'Registered your installed folder.')
+        setStatus(`${name} is ready to play from the folder you picked.`, 'success')
+      } catch (error) {
+        const message = formatDesktopApiError(error)
+        setGameActivity(uuid, `Error: ${message}`)
+        setStatus(message, 'error')
+      } finally {
+        busyGames.delete(uuid)
+        renderLibrary()
+      }
+    })()
+    return
+  }
   if (action === 'apply_mods') {
     void (async () => {
       try {
@@ -1165,6 +1204,14 @@ function handleLibraryClick(event: Event): void {
     try {
       if (action === 'uninstall') {
         if (busyGames.has(uuid)) return
+        if (localInstalls[uuid]?.sideloaded) {
+          // Nothing is deleted, so there is nothing to confirm or keep.
+          await runGameAction(action, uuid)
+          localInstalls = await loadInstallsFromDisk()
+          setStatus('Folder removed from the list. Its files were not touched.', 'info')
+          renderLibrary()
+          return
+        }
         const keepSaves = await knownInFolderSaves(createDesktopApi(auth), uuid)
         const game = libraryGames.find((item) => item.uuid === uuid)
         const name = typeof game?.name === 'string' ? game.name : uuid
