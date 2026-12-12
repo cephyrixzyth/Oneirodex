@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-sideload"
+description = "Allows asking the user (in the OS folder dialog) for a sideloaded game's folder, and forgetting it."
+commands.allow = ["pick_sideload_folder", "forget_sideload"]
