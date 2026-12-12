@@ -152,6 +152,12 @@ yourself.
 
 Browser WebRetro still applies cheats via the in-page Emscripten FS bridge when `cheat_surface=retroarch`; use the companion path for heavy/native RetroArch systems when the browser FS cannot write. Author or upload `.cht` files on game details → **Cheats** (same library the play bar lists). PC / native (`PCWIN`/`PCDOS`/`MAC`/`OTHER`): notes or BYO trainer only — companion never stages `.cht`.
 
+## Games you installed yourself
+
+If a game is already installed on this PC, from a store, a disc or an old backup, press **Add installed folder…** on its card and choose its folder in the system's folder dialog. The companion records that folder for that one game, finds its likely executable, and shows **Play** and **Show in Explorer** as it would for a game it installed itself.
+
+Only a folder you pick in that dialog can be registered, and only for the game you picked it for. The companion won't take a whole drive, your home folder or its own data folder. **Remove folder** forgets the registration and never deletes or changes anything in the folder. Sideloaded games aren't updated by Oneirodex: update them the way you installed them, or remove the folder and install the server's copy. Network folders can't be registered.
+
 ## Launch links
 
 The companion opens links of the form `oneirodex://launch/<game-id>`. You can paste one into a desktop shortcut, a Stream Deck button or a launcher such as Playnite to start a game installed on this PC. The installer registers the link type on Windows and Linux. A portable or AppImage copy registers it the first time it runs, and macOS registers it when the app is installed.
