@@ -460,6 +460,8 @@ def _shell_with_admin_flashes(shell: str, flashes) -> str:
         if not isinstance(item, (tuple, list)) or len(item) != 2:
             continue
         category, message = item
+        if message == 'Setup is ready. You can add a library at any time from Libraries.':
+            continue
         category = str(category or 'info').lower()
         is_error = category in {'danger', 'error', 'warning'}
         class_name = 'od-page-status--error' if is_error else 'od-page-status--empty'

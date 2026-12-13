@@ -295,15 +295,7 @@ export function buildOpsWidgets({
           <p>{snapshot?.services_error || 'Services data unavailable.'}</p>
         ) : (
           <>
-            <p className="od-ops-panel__scroll-hint">
-              Swipe or use arrow keys to view more service details.
-            </p>
-            <div
-              className="od-ops-panel__scroll"
-              tabIndex={0}
-              role="region"
-              aria-label="Services table; scroll horizontally on narrow screens"
-            >
+            <div className="od-ops-panel__scroll" role="region" aria-label="Services table">
               <table className="od-ops-table od-ops-table--services">
                 <thead>
                   <tr>
@@ -505,7 +497,7 @@ export function buildOpsWidgets({
         ) : (
           <DataTable
             columns={RECENT_ERROR_COLUMNS}
-            rows={snapshot.recent_errors.slice(0, 8)}
+            rows={snapshot.recent_errors}
             getRowKey={(event) => event.id}
             toolbar={false}
           />

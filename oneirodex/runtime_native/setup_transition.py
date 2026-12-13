@@ -686,6 +686,8 @@ def _setup_form_success(step, body, result):
 
 
 def _setup_form_flash(session_data, category, message):
+    if message == 'Setup is ready. You can add a library at any time from Libraries.':
+        return
     flashes = list(session_data.get('_flashes') or [])
     flashes.append((category, message))
     session_data['_flashes'] = flashes

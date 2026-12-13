@@ -10,6 +10,15 @@ import {
 
 export const OPS_STORAGE_KEY = 'od-admin-ops-layout-v1'
 
+export const OPS_LAYOUT_TEMPLATES = {
+  default: 'Default',
+  infrastructure: 'Infrastructure first',
+  library: 'Library first',
+  inspection: 'Full-width inspection',
+} as const
+
+export type OpsLayoutTemplate = keyof typeof OPS_LAYOUT_TEMPLATES
+
 export const OPS_METRIC_IDS = [
   'build',
   'cpu',
@@ -67,7 +76,10 @@ function packMetricRows(metricIds: string[], startY: number): { items: WidgetIte
  * scans/errors, detail panels, recent log. `visibleIds` drops panels that have
  * no data yet so empty frames do not reserve tracks.
  */
-export function defaultOpsLayout({ visibleIds }: { visibleIds?: string[] } = {}): WidgetItem[] {
+export function defaultOpsLayout({
+  visibleIds,
+  template = 'default',
+}: { visibleIds?: string[]; template?: OpsLayoutTemplate } = {}): WidgetItem[] {
   const visible = visibleIds ? new Set(visibleIds) : null
   const show = (id: string) => !visible || visible.has(id)
   const items: WidgetItem[] = []
@@ -78,11 +90,23 @@ export function defaultOpsLayout({ visibleIds }: { visibleIds?: string[] } = {})
   let y = show('status') ? 1 : 0
 
   const metricIds = OPS_METRIC_IDS.filter((id) => show(`m-${id}`))
-  const packed = packMetricRows(metricIds, y)
+  const packed =
+    template === 'inspection'
+      ? {
+          items: metricIds.map((id, index) => ({
+            id: `m-${id}`,
+            x: 0,
+            y: y + index * 2,
+            w: 12,
+            h: 2,
+          })),
+          y: y + metricIds.length * 2,
+        }
+      : packMetricRows(metricIds, y)
   items.push(...packed.items)
   y = packed.y
 
-  const panels = [
+  let panels = [
     { id: 'host', w: 6, h: 4 },
     { id: 'services', w: 6, h: 4 },
     { id: 'companions', w: 6, h: 4 },
@@ -92,6 +116,18 @@ export function defaultOpsLayout({ visibleIds }: { visibleIds?: string[] } = {})
     ...OPS_DETAIL_IDS.map((id) => ({ id, w: 6, h: 4 })),
     { id: 'recent-log', w: 12, h: 5 },
   ].filter((panel) => show(panel.id))
+
+  if (template === 'infrastructure' || template === 'library') {
+    const priority = template === 'infrastructure' ? ['host', 'services'] : ['library', 'scans']
+    panels = [
+      ...panels
+        .filter((panel) => priority.includes(panel.id))
+        .map((panel) => ({ ...panel, w: 12 })),
+      ...panels.filter((panel) => !priority.includes(panel.id)),
+    ]
+  } else {
+    panels = panels.map((panel) => ({ ...panel, w: 12 }))
+  }
 
   let x = 0
   let rowH = 0

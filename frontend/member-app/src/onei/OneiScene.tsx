@@ -172,15 +172,15 @@ function Claw({ from, to, flip }: { from: [number, number]; to: [number, number]
   const px = -uy
   const py = ux
   const w = 4
-  const f = flip ? -1 : 1
-  const arm = `M${x0 + px * w} ${y0 + py * w}L${x1 + px * 2.5} ${y1 + py * 2.5}L${x1 - px * 2.5} ${y1 - py * 2.5}L${x0 - px * w} ${y0 - py * w}Z`
-  const tipA = [x1 + ux * 12 + px * 6 * f, y1 + uy * 12 + py * 6 * f]
-  const tipB = [x1 + ux * 10 - px * 5 * f, y1 + uy * 10 - py * 5 * f]
-  const fingers = `M${x1 + px * 4} ${y1 + py * 4}Q${x1 + ux * 8 + px * 9 * f} ${y1 + uy * 8 + py * 9 * f} ${tipA[0]} ${tipA[1]}L${x1 + ux * 4} ${y1 + uy * 4}Z M${x1 - px * 4} ${y1 - py * 4}Q${x1 + ux * 7 - px * 7 * f} ${y1 + uy * 7 - py * 7 * f} ${tipB[0]} ${tipB[1]}L${x1 + ux * 3} ${y1 + uy * 3}Z`
+  const arm = `M${x0 + px * w} ${y0 + py * w}L${x1 + px * 5} ${y1 + py * 5}L${x1 - px * 5} ${y1 - py * 5}L${x0 - px * w} ${y0 - py * w}Z`
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI
   return (
     <g className="od-onei__claw">
       <path d={arm} />
-      <path d={fingers} />
+      <g transform={`translate(${x1} ${y1}) rotate(${angle}) scale(1 ${flip ? -1 : 1})`}>
+        <path d="M-9 0C-9-11 5-16 15-10L21-3Q13-6 6 0Q12 5 19 2C16 11 4 14-5 8Q-9 5-9 0Z" />
+        <path className="od-onei__armor-line" d="M-5-2Q-3-9 6-10" />
+      </g>
     </g>
   )
 }
@@ -203,15 +203,20 @@ function Onei({ pose, titan }: { pose: OneiScene['pose']; titan: Titan }) {
           className="od-onei__crest"
           d="M21 22L22.5 9L29 18.5ZM28.5 18L33 5.5L37.5 18ZM35 18.5L41.5 9L43 22Z"
         />
-        <path className="od-onei__shell" d="M13 90V36C13 24 21 17 32 17C43 17 51 24 51 36V90Z" />
+        <path
+          className="od-onei__shell"
+          d="M3 42C5 36 8 29 13 25Q20 17 32 17Q44 17 51 25C56 29 59 36 61 42L55 50 46 55Q32 62 18 55L9 50Z"
+        />
+        <path className="od-onei__face" d="M12 32Q19 27 32 27Q45 27 52 32L48 45Q32 55 16 45Z" />
+        <path className="od-onei__armor-line" d="M8 41L14 46M56 41L50 46M15 27Q22 20 31 20" />
         {pose === 'rest' ? (
           <path className="od-onei__eyes" d="M19 34Q23.5 38.5 28 34M36 34Q40.5 38.5 45 34" />
         ) : (
           <g className="od-onei__eyes-open">
-            <circle cx="23.5" cy="34" r="2.2" />
-            <circle cx="40.5" cy="34" r="2.2" />
+            <path d="M19 32Q23.5 29 28 33Q25 38 21 35ZM45 32Q40.5 29 36 33Q39 38 43 35Z" />
           </g>
         )}
+        <path className="od-onei__grin" d="M22 40Q32 43 42 40L39 46 36 43 32 47 28 43 25 46Z" />
       </g>
     </g>
   )
