@@ -1,4 +1,5 @@
 import { useId, useState, type ComponentProps } from 'react'
+import { PageStatus } from '@oneirodex/ui'
 import { AdminPageActions } from './AdminPageActions'
 import { mergeBoardLayout, type WidgetItem, type WidgetMinsFn } from './dashboardLayout'
 import { readSavedBoard, saveBoardSnapshot } from './dashboardBoardHelpers'
@@ -92,11 +93,7 @@ export function BoardTemplates({
           Save layout
         </button>
       </>
-      {saveNotice && (
-        <p className="od-admin-lede" role="status">
-          {saveNotice}
-        </p>
-      )}
+      {saveNotice && <PageStatus emptyMessage={saveNotice} inline />}
     </>
   )
 }
