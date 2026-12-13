@@ -66,6 +66,7 @@ def test_esde_export_no_absolute_paths():
     )
     assert b'/mnt/user' not in xml
     assert b'<path>./nes/Mario.nes</path>' in xml
+    assert b'<path>./Mario.nes</path>' in build_es_de_gamelist(games, system='NES')
 
 
 def test_pegasus_export_no_absolute_paths():

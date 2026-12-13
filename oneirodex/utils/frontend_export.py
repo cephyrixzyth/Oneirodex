@@ -85,7 +85,12 @@ def _export_path_from_row(row: dict[str, Any], *, library_roots: Iterable[str] |
     # invalid on Windows and is not expanded by either frontend.
     if path == '<library>':
         return ''
-    return './' + path.removeprefix('<library>/') if path.startswith('<library>/') else path
+    relative = path.removeprefix('<library>/').removeprefix('./')
+    if not relative:
+        return ''
+    if '..' in PurePosixPath(relative).parts:
+        relative = PurePosixPath(relative).name
+    return '' if relative == '..' else f'./{relative}'
 
 
 def build_es_de_gamelist(
