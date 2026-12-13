@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-13
+
+### Added
+
+- Read-only stable and prerelease tracking for RetroArch and EmulatorJS.
+- Health layout templates and a personal saved arrangement in the browser.
+- Server folder browsing when adding multiple libraries from a folder.
+
+### Fixed
+
+- Let Health widgets expand to fit their tables and other data.
+- Make setup steps uniform and remove the add-library reminder bar after setup.
+- Use frontend-relative game paths in ES-DE and Pegasus exports.
+- Give the lantern-route Onei a broad shell and distinct pincers.
+
 ## [1.7.1] — 2026-12-11
 
 ### Added

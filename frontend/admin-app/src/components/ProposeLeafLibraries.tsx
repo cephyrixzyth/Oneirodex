@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { confirmAction, Button, PageStatus } from '@oneirodex/ui'
 
 import { DataTable } from './DataTable'
+import { ServerFolderBrowser } from './ServerFolderBrowser'
 import {
   confirmCreateSelected,
   fetchProposeLeafLibraries,
@@ -20,6 +21,7 @@ export function ProposeLeafLibraries({
   lede = 'Point at a console or platform tree root. Review candidates, then confirm — Oneirodex never auto-creates libraries or family mega-libs.',
 } = {}) {
   const [root, setRoot] = useState('')
+  const [browseOpen, setBrowseOpen] = useState(false)
   const [candidates, setCandidates] = useState<CandidateRow[]>([])
   const [proposedRoot, setProposedRoot] = useState('')
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
@@ -155,6 +157,14 @@ export function ProposeLeafLibraries({
             disabled={loading || confirming}
           />
           <Button
+            type="button"
+            className="od-btn--ghost"
+            disabled={loading || confirming}
+            onClick={() => setBrowseOpen(true)}
+          >
+            Browse server
+          </Button>
+          <Button
             type="submit"
             className="od-btn--accent"
             disabled={loading || confirming || !root.trim()}
@@ -167,6 +177,12 @@ export function ProposeLeafLibraries({
           Confirm.
         </p>
       </form>
+      <ServerFolderBrowser
+        open={browseOpen}
+        absoluteStart={root.trim()}
+        onClose={() => setBrowseOpen(false)}
+        onSelect={({ absolutePath }) => setRoot(absolutePath)}
+      />
 
       {unavailable ? (
         <PageStatus

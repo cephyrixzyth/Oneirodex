@@ -83,6 +83,10 @@ change behind (a new causeway, a repaired tram line, a lamp in a new color).
 
 ## Scene system
 
+The scene sprite gives Onei a broad armored shell and prominent pincers for
+working the lantern route. Its lit three-point crest and small fanged grin
+carry over from the mark.
+
 A **scene record** is data, not a picture: location, beat, Onei's pose and
 position, resident props, which lamps are lit, and a caption. Lighting (dusk,
 night, before dawn) and weather (clear, rain, fog, snow) are variations applied

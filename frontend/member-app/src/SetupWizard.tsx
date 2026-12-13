@@ -175,20 +175,21 @@ export function SetupWizard({
 
   return (
     <>
-      <nav className="auth-pilot__setup-progress" aria-label="Setup progress">
+      <ol className="auth-pilot__setup-progress" aria-label="Setup progress" role="list">
         {progressLabels.map((label, index) => (
-          <span key={label} aria-current={step === index + 1 ? 'step' : undefined}>
-            {index + 1} · {label}
-          </span>
+          <li key={label} aria-current={step === index + 1 ? 'step' : undefined}>
+            <span className="auth-pilot__step-number">{index + 1}</span>
+            <span>{label}</span>
+          </li>
         ))}
-      </nav>
+      </ol>
       <img className="auth-pilot__setup-mark" src="/static/newstyle/oneirodex_mark.svg" alt="" />
       <h1 className="auth-pilot__title" id="setup-page-title">
         {STEP_TITLES[step] || 'Oneirodex setup'}
       </h1>
       <p className="auth-pilot__lede">
         {step === 3
-          ? 'Step 3 of 6. Everything useful is on by default. Uncheck anything you do not want.'
+          ? 'Everything useful is on by default. Uncheck anything you do not want.'
           : step === 4
             ? 'Optional. IGDB helps identify games and fill in metadata. You can skip it and choose other supported services in the next step.'
             : step === 5
@@ -199,7 +200,7 @@ export function SetupWizard({
                   ? 'Oneirodex initial setup — one household admin to get started.'
                   : step === 2
                     ? 'Optional — enables invites, registration mail, and password reset.'
-                    : `Step ${step} of 6. You can change these choices later in settings.`}
+                    : 'You can change these choices later in settings.'}
       </p>
       {step === 3 ? (
         <p className="auth-pilot__lede auth-pilot__lede--muted">
