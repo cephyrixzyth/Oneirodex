@@ -5,6 +5,7 @@ from contextlib import nullcontext
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
 from oneirodex.utils.emulator_release_watch import EmulatorReleaseWatch
@@ -39,8 +40,7 @@ def create_emulator_health_router(
     data = data_access or EmulatorHealthData()
     release_watch = EmulatorReleaseWatch()
 
-    @router.get('/api/admin/emulator-releases')
-    async def emulator_releases(request: Request, channel: str = 'stable'):
+    def authorize_release_watch(request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
@@ -49,6 +49,11 @@ def create_emulator_health_router(
                 login_manager=login_manager, allow_bearer=False,
             )
             allowed = normalize_role(getattr(auth.user, 'role', None) or '') == 'admin'
+            return auth, allowed
+
+    @router.get('/api/admin/emulator-releases')
+    async def emulator_releases(request: Request, channel: str = 'stable'):
+        auth, allowed = await run_in_threadpool(authorize_release_watch, request)
         if not allowed or channel not in ('stable', 'prerelease'):
             message, code = ('Administrator access required.', 'forbidden') if not allowed else (
                 'Choose a valid release channel.', 'bad_request',
