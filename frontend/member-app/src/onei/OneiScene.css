@@ -63,13 +63,24 @@
   stroke-linejoin: round;
 }
 
-.od-onei__shell,
-.od-onei__claw {
-  fill: var(--od-accent);
+.od-onei__shell {
+  fill: color-mix(in srgb, var(--od-accent) 62%, var(--od-surface) 38%);
 }
 
 .od-onei__claw {
-  opacity: 0.9;
+  fill: color-mix(in srgb, var(--od-accent) 75%, var(--od-surface) 25%);
+}
+
+.od-onei__face {
+  fill: var(--od-accent);
+}
+
+.od-onei__armor-line {
+  fill: none;
+  stroke: var(--od-text);
+  stroke-linecap: round;
+  stroke-width: 1.1;
+  opacity: 0.5;
 }
 
 .od-onei__eyes {
@@ -79,7 +90,8 @@
   stroke-linecap: round;
 }
 
-.od-onei__eyes-open circle {
+.od-onei__eyes-open,
+.od-onei__grin {
   fill: var(--od-bg);
 }
 

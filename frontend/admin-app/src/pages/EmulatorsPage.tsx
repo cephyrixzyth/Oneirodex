@@ -4,6 +4,7 @@ import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { BrowserPlayerPilot } from '../components/BrowserPlayerPilot'
 import { EmulatorFirmwarePanel } from '../components/EmulatorFirmwarePanel'
+import { EmulatorReleaseWatch } from '../components/EmulatorReleaseWatch'
 import { Page } from '../components/Page'
 
 /**
@@ -161,8 +162,6 @@ export function EmulatorProfilesForm() {
 }
 
 export function EmulatorsPage() {
-  // One page, three stacked parts — no tab strip inside it (admin regroup V1).
-  // RetroAchievements moved to its own Play › Achievements page.
   return (
     <Page
       className="od-emulators-page"
@@ -170,6 +169,7 @@ export function EmulatorsPage() {
       lede="Preferred cores, the in-browser player, and core firmware."
     >
       <EmulatorProfilesForm />
+      <EmulatorReleaseWatch />
       <BrowserPlayerPilot />
       <EmulatorFirmwarePanel />
     </Page>

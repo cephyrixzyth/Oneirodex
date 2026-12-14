@@ -13,6 +13,8 @@ Status: `open` | `in_progress` | `done` | `deferred` | `wontfix`
 
 ## Open / recurring debts (human 2026-08-01 + prior)
 
+| UID-241 | Health widget fit and first-run reminder | Health tables were clipped inside fixed-height cards, and finishing setup without a library could leave an admin shell bar. | Health uses content-height cards and adds layout templates with a personal saved arrangement. Setup no longer queues the add-library reminder. | Admin Health / setup | done |
+| UID-240 | Setup progress and bulk library browsing | Step labels wrapped inconsistently and Add Many required a typed root path. | Standardized the six numbered progress tiles and added the shared server folder picker. Component tests cover progress labels and picking a root without submitting a proposal. | Setup / Admin libraries | done |
 | UID-239 | Theme icon edge artwork | Detached artwork in icon and button boundaries looks like a leftover design. | Removed leaves, registration marks, orbit artwork and instrument dials from the generated icon packs; visual review across the app and themes remains open. | Theme icons / controls | in_progress |
 | UID-238 | Tile badge dismissal | Hiding the last badge replaced it with a Badges button. | Removed the replacement; component tests cover dismissal and remount. | Library | done |
 | UID-236 | Unmatched review and admin layout | Editing search left the page and stacked boards had no reorder controls. | Added in-page edit and review dialogs, a server folder browser, and stacked widget reordering. Shared collapse controls now cover dashboards, artwork, Attract, Themes, Scan Filters, Features, extension groups, Reference Sets, and Custom Emoji. Other admin cards still need coverage. | Admin | in_progress |

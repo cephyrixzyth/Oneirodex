@@ -353,20 +353,42 @@ body {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--od-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--od-text-muted);
   font-size: var(--od-font-xs);
   text-align: center;
 }
 
-.auth-pilot__setup-progress span {
-  padding: var(--od-space-2) var(--od-space-1);
-  border-bottom: 2px solid var(--od-border);
+.auth-pilot__setup-progress li {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--od-space-1);
+  min-block-size: 3.5rem;
+  padding: var(--od-space-1);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2);
+}
+
+.auth-pilot__step-number {
+  color: var(--od-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .auth-pilot__setup-progress [aria-current='step'] {
   border-color: var(--od-accent);
   color: var(--od-text);
   font-weight: 650;
+}
+
+@media (max-width: 480px) {
+  .auth-pilot__setup-progress {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .auth-pilot__card:has(.auth-pilot__setup-progress) > .auth-pilot__title {

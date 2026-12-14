@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
 import { loadIdSet, saveIdSet } from '../components/dashboardLayout'
 
+export type BoardPreferences = Record<'pinned' | 'hidden' | 'stack' | 'collapsed', string[]>
+
 /**
  * Per-board widget preferences: which widgets are pinned (locked in place) and
  * which are hidden. Stored beside the layout under `<key>:pinned` / `<key>:hidden`.
@@ -63,10 +65,13 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     }
   }, [defaultHidden, pinnedKey, hiddenKey, stackKey, collapsedKey])
 
-  const orderStack = (ids: string[]) => {
-    setStack(ids)
-    saveIdSet(stackKey, ids)
-  }
+  const orderStack = useCallback(
+    (ids: string[]) => {
+      setStack(ids)
+      saveIdSet(stackKey, ids)
+    },
+    [stackKey],
+  )
 
   const toggleCollapse = (id: string) => {
     setCollapsed((previous) => {
@@ -78,6 +83,17 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     })
   }
 
+  const restore = (preferences: BoardPreferences) => {
+    setPinned(preferences.pinned)
+    setHidden(preferences.hidden)
+    setStack(preferences.stack)
+    setCollapsed(preferences.collapsed)
+    saveIdSet(pinnedKey, preferences.pinned)
+    saveIdSet(hiddenKey, preferences.hidden)
+    saveIdSet(stackKey, preferences.stack)
+    saveIdSet(collapsedKey, preferences.collapsed)
+  }
+
   return {
     pinned,
     hidden,
@@ -85,6 +101,7 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     hide,
     show,
     reset,
+    restore,
     stack,
     orderStack,
     collapsed,

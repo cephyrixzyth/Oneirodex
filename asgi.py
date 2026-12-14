@@ -480,6 +480,7 @@ class LazyASGIApp:
             '/api/emulators',
             '/api/emulator-profiles',
             '/api/emulator/health',
+            '/api/admin/emulator-releases',
             '/api/openapi.json',
             '/api/openapi.yaml',
             '/api/export/esde',

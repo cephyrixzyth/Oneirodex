@@ -197,6 +197,34 @@ test('native libraries expose folder proposal and CSV/JSON import with previews 
   expect(screen.queryByRole('heading', { name: 'Propose leaf libraries' })).toBeNull()
 })
 
+test('Add many can select a server folder without submitting a proposal', async () => {
+  render(<LibrariesPanel />)
+  await screen.findByText('_pc')
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (url === '/api/library_roots') {
+      return { roots: [{ id: 'storage', label: 'Storage', path: '/storage', default: true }] }
+    }
+    if (url === '/api/browse_folders_ss?root=storage&path=') {
+      return [{ name: 'consoles', isDir: true }]
+    }
+    if (url === '/api/browse_folders_ss?root=storage&path=consoles') return []
+    return ROWS
+  })
+
+  addLibrary('Add many — scan a folder for libraries')
+  const submit = vi.fn()
+  screen.getByLabelText('Root path').closest('form')!.addEventListener('submit', submit)
+  fireEvent.click(screen.getByRole('button', { name: 'Browse server' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'consoles' }))
+  const useFolder = screen.getByRole('button', { name: 'Use this folder' })
+  await waitFor(() => expect(useFolder).toBeEnabled())
+  fireEvent.click(useFolder)
+
+  expect(screen.getByLabelText('Root path')).toHaveValue('/storage/consoles')
+  expect(screen.getByRole('button', { name: 'Propose' })).toBeEnabled()
+  expect(submit).not.toHaveBeenCalled()
+})
+
 test('rows show review count, last scan and one status', async () => {
   const recent = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
   vi.mocked(getJson).mockResolvedValue([

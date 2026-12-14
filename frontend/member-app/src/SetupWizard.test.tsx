@@ -42,6 +42,17 @@ test('admin setup keeps the v1.1.8 welcome and sign-in guidance', async () => {
   expect(screen.getByLabelText('Admin Username')).toBeRequired()
   expect(screen.getByLabelText('Admin Email')).toBeRequired()
   expect(screen.getByRole('button', { name: 'Next Step' })).toBeInTheDocument()
+  const progress = screen.getByRole('list', { name: 'Setup progress' })
+  const steps = within(progress).getAllByRole('listitem')
+  expect(steps.map((item) => Array.from(item.children, (part) => part.textContent))).toEqual([
+    ['1', 'Admin'],
+    ['2', 'Email'],
+    ['3', 'Features'],
+    ['4', 'Metadata'],
+    ['5', 'APIs'],
+    ['6', 'Library'],
+  ])
+  expect(steps[0]).toHaveAttribute('aria-current', 'step')
 })
 
 test('feature setup keeps the legacy Library and Modules groups', async () => {
@@ -126,9 +137,11 @@ test('integrations setup matches provider groups and preserves explicit configur
   render(<SetupWizard navigate={navigate} />)
 
   expect(await screen.findByRole('heading', { name: 'Choose API connections' })).toBeInTheDocument()
-  const progress = screen.getByRole('navigation', { name: 'Setup progress' })
-  expect(within(progress).getAllByText(/^[1-6] · /)).toHaveLength(6)
-  expect(within(progress).getByText('5 · APIs')).toHaveAttribute('aria-current', 'step')
+  const progress = screen.getByRole('list', { name: 'Setup progress' })
+  const steps = within(progress).getAllByRole('listitem')
+  expect(steps).toHaveLength(6)
+  expect(steps[4]).toHaveTextContent('APIs')
+  expect(steps[4]).toHaveAttribute('aria-current', 'step')
   expect(
     screen.getByText(
       'Secrets are saved in the local settings database and never filled back into this form. Leave a credential blank to keep an existing value.',

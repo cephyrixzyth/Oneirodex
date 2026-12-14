@@ -4,9 +4,9 @@
 
 **Audience:** Admins / operators reading Admin → Ops  
 **Endpoint:** `GET /admin/api/ops/summary` (admin session)  
-**Health and Operations** use a compact 12-column board. Drag the grip at the top right to move a widget. Drag the right edge for width, the bottom edge for height, or the bottom-right corner for both. The outlined area previews where the widget will land. Release to apply or press Escape to cancel. With the grip focused, use the arrow keys to move or Shift+arrows to resize.
+**Health** opens with all available widgets expanded. The metric cards fill the top rows and the detail panels grow to fit their tables and other content. On a narrow screen the cards stack at full width.
 
-Hover or focus a widget to show its collapse control, **S / M / L / Full** width presets, pin, and hide controls. Collapse saves the widget as a compact header in this browser. Expanding restores its previous size and position. Pinning locks the position and size. Use **Add widget** to restore hidden tiles or **Reset layout** to restore the defaults. At 760px and narrower, cards stack at full width with a collapse control on each card. Use **Reorder widgets** to change the stack order. Metrics and the health banner grow to fit wrapped text. Longer panels provide their own scrolling.
+Choose **Default**, **Infrastructure first**, **Library first**, or **Full-width inspection** from **Layout template**. Drag a grip to swap widgets, or use **Reorder widgets** and its move buttons. The widget controls change width, collapse, pin, or hide a widget. **Add widget** restores a hidden widget. Choose **Save layout** to store an arrangement for your account in this browser. **My saved layout** restores it after trying another template. **Reset layout** brings back the default without replacing the saved arrangement.
 
 The boards refresh about every 15 seconds. Use the refresh icon in the top bar to run a manual refresh. Hover or focus it to check when the snapshot was updated. If the first poll fails, use Retry.
 
@@ -20,7 +20,7 @@ The device-list API accepts an optional `limit` query parameter (default 200, ca
 
 Ops detail tables display configured path existence/read/write state and a concise latest-log summary. Unknown structured values use a safe “Details available” label instead of stringifying arbitrary objects.
 
-The healthy status widget uses one board row and grows when warning or action items need space; loading an untouched default layout from the prior three-row status arrangement compacts that empty space while preserving customized widget layouts. In the Services table, Readyz checks show a concise per-check state; **View check data** expands the full response when an operator needs the nested details.
+The status widget grows with its warning or action items. In the Services table, Readyz checks show a concise per-check state. **View check data** expands the full response.
 
 Status indicators use visible text alongside their visual tone. Missing or
 unavailable readings are presented neutrally (for example, `n/a` or

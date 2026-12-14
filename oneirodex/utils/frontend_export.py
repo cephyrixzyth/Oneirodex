@@ -80,7 +80,17 @@ def portable_export_path(
 
 def _export_path_from_row(row: dict[str, Any], *, library_roots: Iterable[str] | None = None) -> str:
     raw = _safe_text(row.get('path') or row.get('rom_path') or row.get('full_disk_path'))
-    return portable_export_path(raw, library_roots=library_roots)
+    path = portable_export_path(raw, library_roots=library_roots)
+    # Frontends resolve relative paths themselves. The internal placeholder is
+    # invalid on Windows and is not expanded by either frontend.
+    if path == '<library>':
+        return ''
+    relative = path.removeprefix('<library>/').removeprefix('./')
+    if not relative:
+        return ''
+    if '..' in PurePosixPath(relative).parts:
+        relative = PurePosixPath(relative).name
+    return '' if relative == '..' else f'./{relative}'
 
 
 def build_es_de_gamelist(
@@ -132,7 +142,6 @@ def build_pegasus_metadata(
     lines = [
         f'collection: {_pegasus_escape(collection)}',
         f'shortname: {short}',
-        'extension: zip,7z,iso,chd,cue,bin,nes,sfc,smc,n64,z64,gba,gb,gbc,nds,pce,md,sms,gg',
         '',
     ]
     for row in games:

@@ -65,7 +65,8 @@ def test_esde_export_no_absolute_paths():
         library_roots=['/mnt/user/infernal-data-streams/_software/_games'],
     )
     assert b'/mnt/user' not in xml
-    assert b'&lt;library&gt;/nes/Mario.nes' in xml
+    assert b'<path>./nes/Mario.nes</path>' in xml
+    assert b'<path>./Mario.nes</path>' in build_es_de_gamelist(games, system='NES')
 
 
 def test_pegasus_export_no_absolute_paths():
@@ -80,7 +81,8 @@ def test_pegasus_export_no_absolute_paths():
     )
     assert 'Z:\\' not in text
     assert 'Z:/' not in text
-    assert 'file: <library>/_a/Alan Wake' in text
+    assert 'file: ./_a/Alan Wake' in text
+    assert 'extension:' not in text
 
 
 def test_plugin_registry():
