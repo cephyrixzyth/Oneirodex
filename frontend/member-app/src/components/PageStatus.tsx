@@ -1,4 +1,4 @@
-import { PageStatus as BasePageStatus, loadingMessageBase } from '@oneirodex/ui'
+import { PageStatus as BasePageStatus, LoadingTrivia, loadingMessageBase } from '@oneirodex/ui'
 
 import './PageStatus.css'
 import { LoadingMotif } from './LoadingMotif'
@@ -40,6 +40,8 @@ function LoadingStatus({ inline, className, seedMotif, loadingMessage }: LoosePr
           {' ...'}
         </span>
       </p>
+      {/* Full-page loaders only: an inline spinner has no room for a line of trivia. */}
+      {inline ? null : <LoadingTrivia />}
     </div>
   )
 }

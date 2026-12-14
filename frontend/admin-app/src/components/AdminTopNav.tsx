@@ -176,6 +176,9 @@ export function AdminTopNav({
           >
             <span aria-hidden="true">⌕</span>
             <span>Find tools</span>
+            <kbd className="od-workspace-search__key" aria-hidden="true">
+              Ctrl K
+            </kbd>
           </button>
           <div className="od-topnav__dropdown">
             <button

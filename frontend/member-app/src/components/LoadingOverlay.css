@@ -72,3 +72,9 @@
     white-space: normal;
   }
 }
+
+/* Full-page takeover: motif, label and the trivia line stack in a column. */
+.od-loading-overlay--blocking .od-loading-overlay__card {
+  flex-direction: column;
+  text-align: center;
+}
