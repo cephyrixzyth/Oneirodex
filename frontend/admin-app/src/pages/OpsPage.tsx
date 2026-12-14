@@ -7,7 +7,13 @@ import { errorText } from '../utils/errorText'
 import { useAdminDocumentTitle } from '../components/Page'
 import { DashboardBoard } from '../components/DashboardBoard'
 import { OpsLogModal } from '../components/OpsLogModal'
-import { defaultOpsLayout, OPS_STORAGE_KEY, opsWidgetMins } from '../components/opsLayout'
+import {
+  defaultOpsLayout,
+  OPS_LAYOUT_TEMPLATES,
+  OPS_STORAGE_KEY,
+  opsWidgetMins,
+  type OpsLayoutTemplate,
+} from '../components/opsLayout'
 import { formatScanJobCounters } from '../components/opsWidgets'
 import '../ops.css'
 import { DETAIL_PANEL_IDS } from './ops/opsColumns'
@@ -243,21 +249,16 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
     devices,
   ])
 
-  const visibleKey = useMemo(
-    () =>
-      Object.keys(widgets)
-        .filter((id) => widgets[id])
-        .sort()
-        .join('|'),
-    [widgets],
-  )
-
-  const getDefaultLayout = useCallback(
-    () =>
-      defaultOpsLayout({
-        visibleIds: visibleKey ? visibleKey.split('|') : [],
-      }),
-    [visibleKey],
+  const identity = document.getElementById('admin-app-root')?.dataset.username
+  const storageKey = identity
+    ? `${OPS_STORAGE_KEY}:${encodeURIComponent(identity)}`
+    : OPS_STORAGE_KEY
+  const templates = (Object.entries(OPS_LAYOUT_TEMPLATES) as [OpsLayoutTemplate, string][]).map(
+    ([id, label]) => ({
+      id,
+      label,
+      layout: () => defaultOpsLayout({ template: id }),
+    }),
   )
 
   return (
@@ -275,8 +276,10 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
 
       <DashboardBoard
         widgets={widgets}
-        storageKey={OPS_STORAGE_KEY}
-        defaultLayout={getDefaultLayout}
+        key={storageKey}
+        storageKey={storageKey}
+        templates={templates}
+        defaultLayout={defaultOpsLayout}
         minsFn={opsWidgetMins}
         asOf={snapshot?.as_of}
         onRefresh={() => refresh('manual')}
