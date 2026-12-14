@@ -1,12 +1,30 @@
-import { useEffect, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
+import { Button } from '@oneirodex/ui'
 import { AdminLink } from '../components/AdminLink'
 import { Page } from '../components/Page'
+import { RailIcon } from '../components/railIcons'
 import './adminHelp.css'
 
-const sections: { id: string; title: string; summary: string; body: ReactNode }[] = [
+type HelpTone = 'accent' | 'info' | 'success' | 'warning' | 'danger'
+
+/**
+ * The operator guide, laid out like the member Help page: a banner, one strip
+ * of colour-coded topic cards, and a reading pane under it. Each topic keeps
+ * its id, so `/admin/help#maintenance` still opens that topic.
+ */
+const sections: {
+  id: string
+  icon: string
+  tone: HelpTone
+  title: string
+  summary: string
+  body: ReactNode
+}[] = [
   {
     id: 'quick-start',
+    icon: 'dashboard',
+    tone: 'accent',
     title: 'Quick start guide',
     summary: 'Set up your first library and check the results.',
     body: (
@@ -38,6 +56,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'system-overview',
+    icon: 'server',
+    tone: 'info',
     title: 'System overview',
     summary: 'How the server, catalog, and member app fit together.',
     body: (
@@ -67,6 +87,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'library-management',
+    icon: 'libraries',
+    tone: 'success',
     title: 'Library management',
     summary: 'Organize libraries and resolve unmatched games.',
     body: (
@@ -94,6 +116,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'user-management',
+    icon: 'users',
+    tone: 'warning',
     title: 'User management and access control',
     summary: 'Invitations, email rules, roles, and library access.',
     body: (
@@ -116,6 +140,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'scanning',
+    icon: 'unmatched',
+    tone: 'info',
     title: 'Scanning and content management',
     summary: 'Matching, scan options, updates, and extras.',
     body: (
@@ -152,6 +178,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'email-settings',
+    icon: 'mail',
+    tone: 'accent',
     title: 'Email and SMTP configuration',
     summary: 'Configure the sender and verify delivery.',
     body: (
@@ -177,6 +205,8 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
   },
   {
     id: 'maintenance',
+    icon: 'tools',
+    tone: 'danger',
     title: 'System maintenance and troubleshooting',
     summary: 'Routine checks and steps for common failures.',
     body: (
@@ -215,49 +245,108 @@ const sections: { id: string; title: string; summary: string; body: ReactNode }[
 
 export function AdminHelpPage() {
   const { hash, key } = useLocation()
+  const hashTopic = sections.find(({ id }) => hash === `#${id}`)?.id
+  const [activeId, setActiveId] = useState(hashTopic || sections[0].id)
+  const [readAll, setReadAll] = useState(false)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+
+  // A deep link (`#maintenance`) opens that topic and brings it into view.
   useEffect(() => {
-    if (!sections.some(({ id }) => hash === `#${id}`)) return
-    const topic = document.getElementById(hash.slice(1))
-    if (!(topic instanceof HTMLDetailsElement)) return
-    topic.open = true
-    topic.querySelector('summary')?.focus({ preventScroll: true })
+    if (!hashTopic) return
+    setReadAll(false)
+    setActiveId(hashTopic)
     // The admin shell establishes its scroll container after the first render.
-    const frame = requestAnimationFrame(() => topic.scrollIntoView?.({ block: 'start' }))
+    const frame = requestAnimationFrame(() =>
+      panelRef.current?.scrollIntoView?.({ block: 'start' }),
+    )
     return () => cancelAnimationFrame(frame)
-  }, [hash, key])
+  }, [hashTopic, key])
+
+  const active = sections.find(({ id }) => id === activeId) || sections[0]
+  const shown = readAll ? sections : [active]
 
   return (
-    <Page title="Admin help" className="od-admin-help">
-      <header>
-        <h2>Oneirodex Administrator Guide</h2>
-        <p className="od-admin-lede">
-          Set up a library, manage access, and troubleshoot your Oneirodex server.
-        </p>
+    <Page
+      title="Admin help"
+      className="od-admin-help od-help"
+      actions={
+        <Button
+          type="button"
+          className="od-btn--ghost"
+          aria-pressed={readAll}
+          aria-controls="od-admin-help-panel"
+          onClick={() => setReadAll((value) => !value)}
+        >
+          {readAll ? 'Show one topic' : 'Expand all'}
+        </Button>
+      }
+    >
+      <header className="od-help__hero">
+        <span className="od-help__hero-mark" aria-hidden="true">
+          <RailIcon name="help" size={26} />
+        </span>
+        <div className="od-help__hero-copy">
+          <h2 className="od-help__hero-title">Oneirodex Administrator Guide</h2>
+          <p className="od-help__hero-lede">
+            Set up a library, manage access, and troubleshoot your server. Pick a topic and the
+            answer opens underneath, or use Expand all to read the whole guide.
+          </p>
+        </div>
       </header>
-      <nav className="od-admin-help__topics" aria-label="Guide topics">
-        {sections.map(({ id, title }) => (
-          <Link to={`#${id}`} key={id} preventScrollReset>
-            {title}
-          </Link>
-        ))}
-      </nav>
-      <div className="od-admin-help__sections">
-        {sections.map(({ id, title, summary, body }, index) => (
-          <details key={id} id={id} open={index < 3 || hash === `#${id}`}>
-            <summary>
-              <span>{title}</span>
-              <small>{summary}</small>
-            </summary>
-            <div className="od-admin-help__body">{body}</div>
-          </details>
+
+      <div className="od-help__cards" role="group" aria-label="Guide topics">
+        {sections.map((section) => {
+          const selected = !readAll && section.id === active.id
+          return (
+            <button
+              key={section.id}
+              type="button"
+              data-tone={section.tone}
+              className={`od-help__card${selected ? ' is-selected' : ''}`}
+              aria-pressed={selected}
+              aria-controls="od-admin-help-panel"
+              onClick={() => {
+                setReadAll(false)
+                setActiveId(section.id)
+              }}
+            >
+              <span className="od-help__card-mark" aria-hidden="true">
+                <RailIcon name={section.icon} size={18} />
+              </span>
+              <span className="od-help__card-copy">
+                <span className="od-help__card-title">{section.title}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="od-help__panel" id="od-admin-help-panel" ref={panelRef}>
+        {shown.map((section) => (
+          <section
+            key={section.id}
+            id={section.id}
+            data-tone={section.tone}
+            className="od-help__section is-open"
+            aria-labelledby={`${section.id}-title`}
+          >
+            <h3 className="od-help__section-head" id={`${section.id}-title`}>
+              <span className="od-help__section-mark" aria-hidden="true">
+                <RailIcon name={section.icon} size={18} />
+              </span>
+              <span className="od-help__section-copy">
+                <span className="od-help__section-title">{section.title}</span>
+                <span className="od-help__section-summary">{section.summary}</span>
+              </span>
+            </h3>
+            <div className="od-admin-help__body">{section.body}</div>
+          </section>
         ))}
       </div>
-      <p className="od-admin-lede">
+
+      <p className="od-help__footer">
         For account, playback, and collection questions, open the{' '}
-        <a href="/help">member help guide</a>.
-      </p>
-      <p className="od-admin-lede">
-        Oneirodex is a hobby project.{' '}
+        <a href="/help">member help guide</a>. Oneirodex is a hobby project.{' '}
         <a href="https://ko-fi.com/cephyrixzyth" target="_blank" rel="noopener noreferrer">
           Leave an optional thank-you tip on Ko-fi
         </a>

@@ -57,23 +57,29 @@ def make_igdb_api_request(endpoint_url, query_params):
     settings = global_settings_row()
     from oneirodex.utils.secret_store import read_global_secret
     secret = read_global_secret(settings, 'igdb_client_secret') if settings else None
-    if not settings or not settings.igdb_client_id or not secret:
+    client_id = (settings.igdb_client_id or '').strip() if settings else ''
+    secret = (secret or '').strip()
+    if not settings or not client_id or not secret:
         return {"error": "IGDB settings not configured in database"}
 
-    access_token = get_access_token(settings.igdb_client_id, secret)
+    access_token = get_access_token(client_id, secret)
 
     if not access_token:
-        return {"error": "Failed to retrieve access token"}
+        return {"error": last_token_error(client_id, secret) or "Failed to retrieve access token"}
 
     headers = {
-        'Client-ID': settings.igdb_client_id,
+        'Client-ID': client_id,
         'Authorization': f"Bearer {access_token}"
     }
 
     try:
         response = _post_igdb_with_retry(endpoint_url, headers, query_params)
+        if response.status_code in (401, 403):
+            # A token minted for another app, or one Twitch revoked after the
+            # secret was regenerated: drop it so the next call asks again.
+            forget_access_tokens(client_id)
+            return {"error": IGDB_AUTH_REJECTED}
         response.raise_for_status()
-        # print(f"make_igdb_api_request Response from IGDB API: {data}")
         return response.json()
 
     except requests.RequestException as e:
@@ -84,26 +90,98 @@ def make_igdb_api_request(endpoint_url, query_params):
 
     except Exception as e:
         return {"error": f"make_igdb_api_request An unexpected error occurred: {e}"}
-    
+
+
+TWITCH_BAD_SECRET = (
+    'Twitch rejected the client secret. Copy the newest secret from the Twitch '
+    'Developer Console (each "New Secret" replaces the old one), paste it and save.'
+)
+TWITCH_BAD_CLIENT = (
+    'Twitch does not recognise this client ID. Copy it again from the Twitch '
+    'Developer Console.'
+)
+TWITCH_UNREACHABLE = (
+    'Could not get a sign-in token from Twitch. Check the server\'s internet '
+    'access and try again.'
+)
+IGDB_AUTH_REJECTED = (
+    'IGDB refused the sign-in. Make sure the client ID and secret come from the '
+    'same Twitch application.'
+)
+
+
+def credential_error_text(error):
+    """Turn an IGDB request error into one sentence an admin can act on."""
+    text = str(error or '').strip()
+    if text in {TWITCH_BAD_SECRET, TWITCH_BAD_CLIENT, TWITCH_UNREACHABLE, IGDB_AUTH_REJECTED}:
+        return text
+    if 'not configured' in text:
+        return 'Save a client ID and secret first.'
+    return 'IGDB did not answer as expected. Try again in a minute.'
+
+
 # Twitch client-credentials tokens last ~60m; cache with a safety margin.
 _token_lock = threading.Lock()
 _token_cache: dict[tuple[str, str], tuple[str, float]] = {}
+# Why the last token request for a client ID/secret pair failed, so the admin
+# connection test can say "wrong secret" instead of "invalid response".
+_token_errors: dict[tuple[str, str], str] = {}
 _TOKEN_REFRESH_SKEW_SEC = 60
+
+
+def _token_key(client_id, client_secret):
+    return (str(client_id or '').strip(), str(client_secret or '').strip())
+
+
+def last_token_error(client_id, client_secret):
+    with _token_lock:
+        return _token_errors.get(_token_key(client_id, client_secret))
 
 
 def clear_access_token_cache():
     """Test helper — drop cached Twitch tokens."""
     with _token_lock:
         _token_cache.clear()
+        _token_errors.clear()
 
 
-def get_access_token(client_id, client_secret):
-    key = (str(client_id or ''), str(client_secret or ''))
+def forget_access_tokens(client_id=None):
+    """Drop cached tokens for one client ID (or all), e.g. after new credentials are saved."""
+    with _token_lock:
+        if client_id is None:
+            _token_cache.clear()
+            _token_errors.clear()
+            return
+        wanted = str(client_id).strip()
+        for store in (_token_cache, _token_errors):
+            for key in [key for key in store if key[0] == wanted]:
+                store.pop(key, None)
+
+
+def _twitch_error_text(response):
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    message = str(body.get('message') or '').lower() if isinstance(body, dict) else ''
+    if 'secret' in message:
+        return TWITCH_BAD_SECRET
+    if 'client' in message or response.status_code == 404:
+        return TWITCH_BAD_CLIENT
+    if response.status_code in (400, 401, 403):
+        return TWITCH_BAD_SECRET
+    return TWITCH_UNREACHABLE
+
+
+def fetch_access_token(client_id, client_secret):
+    """Return ``(token, None)`` or ``(None, reason)`` for Twitch client credentials."""
+    key = _token_key(client_id, client_secret)
+    client_id, client_secret = key
     now = time.time()
     with _token_lock:
         cached = _token_cache.get(key)
         if cached and cached[1] > now + _TOKEN_REFRESH_SKEW_SEC:
-            return cached[0]
+            return cached[0], None
 
     url = "https://id.twitch.tv/oauth2/token"
     params = {
@@ -121,20 +199,34 @@ def get_access_token(client_id, client_secret):
     except requests.RequestException:
         # Keep transport exception text out of the request-level traceback log.
         logger.warning('Failed to obtain access token')
-        return None
+        return _remember_failure(key, TWITCH_UNREACHABLE)
     if response.status_code == 200:
-        payload = response.json()
-        token = payload.get('access_token')
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        token = payload.get('access_token') if isinstance(payload, dict) else None
         if not token:
             print("Failed to obtain access token")
-            return None
+            return _remember_failure(key, TWITCH_UNREACHABLE)
         expires_in = int(payload.get('expires_in') or 3600)
         with _token_lock:
             _token_cache[key] = (token, now + max(120, expires_in))
-        return token
-    else:
-        print("Failed to obtain access token")
-        return None
+            _token_errors.pop(key, None)
+        return token, None
+    print("Failed to obtain access token")
+    return _remember_failure(key, _twitch_error_text(response))
+
+
+def _remember_failure(key, reason):
+    with _token_lock:
+        _token_errors[key] = reason
+    return None, reason
+
+
+def get_access_token(client_id, client_secret):
+    token, _reason = fetch_access_token(client_id, client_secret)
+    return token
 
 
 def get_cover_thumbnail_url(igdb_id):

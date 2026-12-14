@@ -379,3 +379,60 @@ class TestIGDBRateLimiter:
         # All threads should have completed
         assert len(results) == 3
         assert limiter.concurrent_requests == 0
+
+
+class TestCredentialFailureReasons:
+    """A wrong or pasted-with-whitespace secret must say so, not 'invalid response'."""
+
+    def setup_method(self):
+        clear_access_token_cache()
+
+    @patch('oneirodex.utils.igdb_api.safe_request_limited')
+    def test_secret_is_trimmed_before_twitch_sees_it(self, mock_request):
+        mock_response = MagicMock(status_code=200)
+        mock_response.json.return_value = {'access_token': 'tok', 'expires_in': 3600}
+        mock_request.return_value = mock_response
+
+        assert get_access_token(' client_id ', 'client_secret\n') == 'tok'
+        assert mock_request.call_args.kwargs['data']['client_id'] == 'client_id'
+        assert mock_request.call_args.kwargs['data']['client_secret'] == 'client_secret'
+
+    @pytest.mark.parametrize('message, expected', [
+        ('invalid client secret', 'TWITCH_BAD_SECRET'),
+        ('invalid client', 'TWITCH_BAD_CLIENT'),
+    ])
+    @patch('oneirodex.utils.igdb_api.safe_request_limited')
+    def test_twitch_rejection_is_named(self, mock_request, message, expected,
+                                       db_session, sample_global_settings):
+        from oneirodex.utils import igdb_api
+
+        mock_response = MagicMock(status_code=400)
+        mock_response.json.return_value = {'status': 400, 'message': message}
+        mock_request.return_value = mock_response
+
+        result = make_igdb_api_request('https://api.igdb.com/v4/games', 'fields name;')
+
+        assert result == {'error': getattr(igdb_api, expected)}
+        assert igdb_api.credential_error_text(result['error']) == getattr(igdb_api, expected)
+
+    @patch('oneirodex.utils.igdb_api.safe_request_limited')
+    def test_igdb_401_drops_the_cached_token(self, mock_request, db_session, sample_global_settings):
+        from oneirodex.utils import igdb_api
+
+        token = MagicMock(status_code=200)
+        token.json.return_value = {'access_token': 'stale', 'expires_in': 3600}
+        refused = MagicMock(status_code=401)
+        mock_request.side_effect = [token, refused]
+
+        result = make_igdb_api_request('https://api.igdb.com/v4/games', 'fields name;')
+
+        assert result == {'error': igdb_api.IGDB_AUTH_REJECTED}
+        assert not igdb_api._token_cache
+
+    def test_saving_new_credentials_forgets_old_tokens(self):
+        from oneirodex.utils import igdb_api
+
+        igdb_api._token_cache[('client_id', 'old-secret')] = ('tok', 9e12)
+        igdb_api._token_cache[('other', 'secret')] = ('tok2', 9e12)
+        igdb_api.forget_access_tokens(' client_id ')
+        assert list(igdb_api._token_cache) == [('other', 'secret')]

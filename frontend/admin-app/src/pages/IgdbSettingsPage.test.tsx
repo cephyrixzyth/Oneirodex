@@ -177,7 +177,7 @@ test('allows a blank replacement when the saved secret is being retained', async
   )
 })
 
-test('legacy save preserves whitespace in an otherwise valid client ID', async () => {
+test('save trims pasted whitespace from the client ID and secret', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings })
   vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'saved' })
   render(<IgdbSettingsPage />)
@@ -189,7 +189,43 @@ test('legacy save preserves whitespace in an otherwise valid client ID', async (
   expect(screen.getAllByText('IGDB settings saved successfully')).toHaveLength(1)
   expect(showToast).not.toHaveBeenCalled()
   expect(postJson).toHaveBeenCalledWith('/admin/igdb_settings', {
-    igdb_client_id: submittedId,
+    igdb_client_id: 'x'.repeat(20),
     igdb_client_secret: '',
   })
+})
+
+test('Test Connection saves a newly pasted secret first, then tests it', async () => {
+  vi.mocked(getJson).mockResolvedValue({ settings })
+  vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'ok' })
+  render(<IgdbSettingsPage />)
+  const secret = await screen.findByLabelText('Client Secret')
+  fireEvent.change(secret, { target: { value: '  pasted-new-secret-value-123\n' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  expect(await screen.findByText('IGDB API test successful')).toBeInTheDocument()
+  expect(vi.mocked(postJson).mock.calls).toEqual([
+    [
+      '/admin/igdb_settings',
+      {
+        igdb_client_id: settings.igdb_client_id,
+        igdb_client_secret: 'pasted-new-secret-value-123',
+      },
+    ],
+    ['/admin/test_igdb'],
+  ])
+})
+
+test('a failed test shows the reason without the legacy prefix', async () => {
+  vi.mocked(getJson).mockResolvedValue({ settings })
+  vi.mocked(postJson).mockRejectedValue(
+    new Error('Invalid API response: Twitch rejected the client secret.'),
+  )
+  render(<IgdbSettingsPage />)
+  await screen.findByLabelText('Client Secret')
+  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith(
+      'IGDB API test failed: Twitch rejected the client secret.',
+      'error',
+    ),
+  )
 })

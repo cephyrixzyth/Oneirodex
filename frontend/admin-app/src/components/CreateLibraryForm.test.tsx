@@ -85,7 +85,7 @@ test('crops library artwork to PNG before creating and queueing the library', as
   render(<CreateLibraryForm onCreated={onCreated} onComplete={onComplete} />)
   await screen.findByRole('option', { name: 'Nintendo Entertainment System' })
   fireEvent.change(screen.getByLabelText('Library name'), { target: { value: 'NES Library' } })
-  fireEvent.change(screen.getByPlaceholderText('/storage/games/nes'), {
+  fireEvent.change(screen.getByLabelText(/Folder path inside the server/), {
     target: { value: '/storage/games/nes' },
   })
   const source = new File(['original-image'], 'cover.jpg', { type: 'image/jpeg' })
@@ -137,7 +137,7 @@ test('keeps the create form visible when the first scan cannot be queued', async
   render(<CreateLibraryForm onComplete={onComplete} />)
   await screen.findByRole('option', { name: 'Nintendo Entertainment System' })
   fireEvent.change(screen.getByLabelText('Library name'), { target: { value: 'NES Library' } })
-  fireEvent.change(screen.getByPlaceholderText('/storage/games/nes'), {
+  fireEvent.change(screen.getByLabelText(/Folder path inside the server/), {
     target: { value: '/storage/games/nes' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Create library and start scan' }))
@@ -170,4 +170,27 @@ test('creates a library without a folder and leaves first scan for later', async
   ).toBeInTheDocument()
   expect(queueLeafScan).not.toHaveBeenCalled()
   expect(onComplete).toHaveBeenCalledOnce()
+})
+
+test('clicking the folder path field opens the server folder browser', async () => {
+  globalThis.fetch = vi.fn(async (url: string) => {
+    if (url.endsWith('/api/admin/library_platforms'))
+      return response({
+        platforms: [{ key: 'NES', label: 'Nintendo Entertainment System' }],
+      }) as any
+    if (url.endsWith('/api/library_roots'))
+      return response({
+        roots: [{ id: 'games', label: 'Games', path: '/storage/games', default: true }],
+      }) as any
+    return response([{ name: 'nes', isDir: true }]) as any
+  }) as unknown as typeof fetch
+
+  render(<CreateLibraryForm />)
+  await screen.findByRole('option', { name: 'Nintendo Entertainment System' })
+  fireEvent.click(screen.getByLabelText(/Folder path inside the server/))
+  expect(await screen.findByRole('dialog', { name: 'Choose a server folder' })).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: /nes/ }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Use this folder' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Use this folder' }))
+  expect(screen.getByLabelText(/Folder path inside the server/)).toHaveValue('/storage/games/nes')
 })

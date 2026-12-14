@@ -146,3 +146,13 @@ describe('retired Integrations hub links', () => {
     expect(findHubLink(home.split('#')[0])).not.toBeNull()
   })
 })
+
+describe('rail rows under an expanded section', () => {
+  test('never repeat the section heading right above them', () => {
+    for (const section of ADMIN_NAV) {
+      for (const page of railDestinations(section.id)) {
+        expect(page.railLabel || page.label).not.toBe(section.label)
+      }
+    }
+  })
+})

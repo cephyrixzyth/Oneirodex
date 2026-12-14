@@ -11,6 +11,23 @@ from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 
 
+KEYRING_MISSING_MESSAGE = (
+    'The secret could not be saved because the credential key ring is not set up. '
+    'Oneirodex encrypts API secrets with that key ring: mount it at '
+    '/run/secrets/oneirodex-store-credential-keyring.json (Unraid: the "Store credential '
+    'key ring" path), restart, and save again.'
+)
+
+
+def _save_failure_message(exc: Exception) -> str:
+    """Name a missing key ring instead of a bare "Could not save"."""
+    from oneirodex.utils.store_credentials import StoreCredentialKeyUnavailable
+
+    if isinstance(exc, StoreCredentialKeyUnavailable):
+        return KEYRING_MISSING_MESSAGE
+    return 'Could not save IGDB settings'
+
+
 class IgdbSettingsData:
     def read(self) -> dict:
         from oneirodex.utils.global_settings import global_settings_row
@@ -32,12 +49,18 @@ class IgdbSettingsData:
         from oneirodex.utils.igdb_settings import igdb_public_state
         from oneirodex.utils.secret_store import write_global_secret
 
+        from oneirodex.utils.igdb_api import forget_access_tokens
+
         settings = global_settings_row() or global_settings_row_or_create()
-        settings.igdb_client_id = payload['igdb_client_id']
-        if payload['igdb_client_secret']:
-            write_global_secret(settings, 'igdb_client_secret', payload['igdb_client_secret'])
+        previous_id = settings.igdb_client_id
+        settings.igdb_client_id = payload['igdb_client_id'].strip()
+        secret = payload['igdb_client_secret'].strip()
+        if secret:
+            write_global_secret(settings, 'igdb_client_secret', secret)
         db.session.commit()
         cache.delete('global_settings')
+        forget_access_tokens(previous_id or '')
+        forget_access_tokens(settings.igdb_client_id)
         return {'settings': igdb_public_state(settings)}
 
     def save_legacy(self, payload):
@@ -46,11 +69,22 @@ class IgdbSettingsData:
         from oneirodex.utils.global_settings import global_settings_row_or_create
         from oneirodex.utils.secret_store import write_global_secret
 
+        from oneirodex.utils.igdb_api import forget_access_tokens
+
+        def _text(value):
+            # Pasted credentials often carry a trailing space or newline, which
+            # Twitch rejects as a wrong secret.
+            return value.strip() if isinstance(value, str) else value
+
         settings = global_settings_row_or_create()
-        settings.igdb_client_id = payload.get('igdb_client_id')
-        if payload.get('igdb_client_secret'):
-            write_global_secret(settings, 'igdb_client_secret', payload.get('igdb_client_secret'))
+        previous_id = settings.igdb_client_id
+        settings.igdb_client_id = _text(payload.get('igdb_client_id'))
+        secret = _text(payload.get('igdb_client_secret'))
+        if secret:
+            write_global_secret(settings, 'igdb_client_secret', secret)
         db.session.commit()
+        forget_access_tokens(previous_id or '')
+        forget_access_tokens(settings.igdb_client_id or '')
 
     def test_connection(self) -> dict | bool | None:
         from datetime import datetime, timezone
@@ -68,7 +102,9 @@ class IgdbSettingsData:
             'https://api.igdb.com/v4/games', 'fields name; limit 1;'
         )
         if not isinstance(result, list):
-            return False
+            from oneirodex.utils.igdb_api import credential_error_text
+
+            return credential_error_text(result.get('error') if isinstance(result, dict) else '')
         settings.igdb_last_tested = datetime.now(timezone.utc)
         db.session.commit()
         return {'settings': igdb_public_state(settings)}
@@ -89,7 +125,9 @@ class IgdbSettingsData:
             'https://api.igdb.com/v4/games', 'fields name; limit 1;'
         )
         if not isinstance(result, list):
-            return False
+            from oneirodex.utils.igdb_api import credential_error_text
+
+            return credential_error_text(result.get('error') if isinstance(result, dict) else '')
         settings.igdb_last_tested = datetime.now(timezone.utc)
         db.session.commit()
         return {
@@ -202,13 +240,17 @@ def create_igdb_settings_router(
                                     'status': 'success',
                                     'message': 'IGDB settings updated successfully',
                                 }))
-                            except Exception:
+                            except Exception as exc:
                                 from oneirodex.runtime_native.db_session import native_db as db
                                 import logging
 
                                 db.session.rollback()
-                                logging.getLogger(__name__).warning('IGDB settings form save failed')
-                                payload, status = api_error_payload('Could not save IGDB settings', code='internal')
+                                logging.getLogger(__name__).warning(
+                                    'IGDB settings form save failed (%s)', type(exc).__name__,
+                                )
+                                payload, status = api_error_payload(
+                                    _save_failure_message(exc), code='internal',
+                                )
                                 response = JSONResponse(payload, status_code=status)
                 elif request.url.path == '/admin/integrations/igdb/save':
                     try:
@@ -241,7 +283,15 @@ def create_igdb_settings_router(
                             'message': 'IGDB settings saved successfully',
                         }))
                     except ValueError as exc:
-                        payload, status = api_error_payload(str(exc), code='bad_request')
+                        from oneirodex.utils.store_credentials import StoreCredentialKeyUnavailable
+
+                        if isinstance(exc, StoreCredentialKeyUnavailable):
+                            from oneirodex.runtime_native.db_session import native_db as db
+
+                            db.session.rollback()
+                            payload, status = api_error_payload(KEYRING_MISSING_MESSAGE, code='internal')
+                        else:
+                            payload, status = api_error_payload(str(exc), code='bad_request')
                         response = JSONResponse(payload, status_code=status)
                     except Exception:
                         from oneirodex.runtime_native.db_session import native_db as db
@@ -271,10 +321,12 @@ def create_igdb_settings_router(
                                 code='bad_request',
                             )
                             response = JSONResponse(payload, status_code=status)
-                        elif result is False:
+                        elif result is False or isinstance(result, str):
+                            reason = result if isinstance(result, str) else ''
                             payload, status = api_error_payload(
-                                'Invalid API response' if legacy_test else
-                                'IGDB connection failed. Check the saved credentials and provider access.',
+                                (f'Invalid API response: {reason}' if reason else 'Invalid API response')
+                                if legacy_test else
+                                (reason or 'IGDB connection failed. Check the saved credentials and provider access.'),
                                 code='internal' if legacy_test else 'bad_gateway',
                             )
                             response = JSONResponse(payload, status_code=status)
@@ -317,14 +369,16 @@ def create_igdb_settings_router(
                     else:
                         try:
                             response = JSONResponse(api_ok_payload(data.save(payload)))
-                        except Exception:
+                        except Exception as exc:
                             from oneirodex.runtime_native.db_session import native_db as db
                             import logging
 
                             db.session.rollback()
-                            logging.getLogger(__name__).warning('IGDB settings API save failed')
+                            logging.getLogger(__name__).warning(
+                                'IGDB settings API save failed (%s)', type(exc).__name__,
+                            )
                             error, status = api_error_payload(
-                                'Could not save IGDB settings', code='internal'
+                                _save_failure_message(exc), code='internal'
                             )
                             response = JSONResponse(error, status_code=status)
                         else:

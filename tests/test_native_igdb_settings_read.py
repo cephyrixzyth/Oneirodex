@@ -93,7 +93,9 @@ def test_igdb_public_state_never_returns_secret():
     ))
     assert state == {
         'igdb_client_id': 'client-id', 'secret_present': True, 'last_tested': None,
+        'secret_storage_ready': state['secret_storage_ready'],
     }
+    assert isinstance(state['secret_storage_ready'], bool)
     assert 'igdb_client_secret' not in state
     assert state['igdb_client_id'] != 'secret'
 
