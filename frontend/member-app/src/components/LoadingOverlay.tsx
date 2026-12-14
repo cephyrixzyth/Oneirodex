@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './LoadingOverlay.css'
+import { LoadingTrivia } from '@oneirodex/ui'
 import { LoadingMotif } from './LoadingMotif'
 import { useLoadingMotifId } from './loadingMotifApi'
 
@@ -51,6 +52,7 @@ export function LoadingOverlay({
       <div className="od-loading-overlay__card">
         <LoadingMotif motifId={motifId} />
         <span className="od-loading-overlay__label">{label}</span>
+        {blocking ? <LoadingTrivia /> : null}
       </div>
     </div>
   )

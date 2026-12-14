@@ -38,6 +38,11 @@ export interface HubPanel {
 export interface HubLink {
   href: string
   label: string
+  /**
+   * Shorter rail text when `label` would repeat the section heading right
+   * above it (Libraries › Libraries). Page titles keep `label`.
+   */
+  railLabel?: string
   icon: string
   /** Former pages now stacked inside this one (command palette + ownership). */
   panels?: HubPanel[]
@@ -63,6 +68,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
     {
       href: '/libraries',
       label: 'Libraries',
+      railLabel: 'All libraries',
       icon: 'libraries',
       panels: [
         { href: '/admin/library/add', label: 'Add one library' },

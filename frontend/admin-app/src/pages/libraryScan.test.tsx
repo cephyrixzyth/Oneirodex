@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -187,10 +187,10 @@ test('manual create form creates a library and queues its first scan', async () 
   )
   await user.type(await screen.findByLabelText('Library name'), 'NES Games')
   await user.selectOptions(screen.getByLabelText('Platform'), 'NES')
-  await user.type(
-    screen.getByLabelText('Folder path inside the server (optional)'),
-    '/storage/games/nes',
-  )
+  // Typed via change: a click on the field opens the folder browser instead.
+  fireEvent.change(screen.getByLabelText('Folder path inside the server (optional)'), {
+    target: { value: '/storage/games/nes' },
+  })
   await user.click(screen.getByRole('button', { name: 'Create library and start scan' }))
 
   expect(await screen.findByText('Library created and first scan queued.')).toBeInTheDocument()

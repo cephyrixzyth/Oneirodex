@@ -155,7 +155,11 @@ export function ScanForm({
               invalidateManualPreview()
               setFolder(event.target.value)
             }}
-            placeholder="Leave blank to scan the location root"
+            onClick={() => {
+              // A click opens the folder picker so nobody has to type a path.
+              if (activeRoot?.exists && activeRoot.read && !scanning) setBrowseOpen(true)
+            }}
+            placeholder="Click to choose a folder, or leave blank for the location root"
             disabled={scanning}
           />
           <Button

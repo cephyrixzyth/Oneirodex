@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { PageStatus, SessionEndedNotice, errorFromResponse } from '@oneirodex/ui'
+import { LoadingTrivia, PageStatus, SessionEndedNotice, errorFromResponse } from '@oneirodex/ui'
 import { requirePrivateVrControl } from './api/vr'
 
 type Phase = 'checking' | 'ready' | 'ended'
@@ -71,7 +71,10 @@ export function VerifiedMemberBootstrap({
   if (phase === 'ended') return <SessionEndedNotice />
   return (
     <main className="od-session-ended" aria-busy="true">
-      <PageStatus loading inline loadingMessage="Checking your sign-in…" />
+      <div className="od-session-ended__loading">
+        <PageStatus loading inline loadingMessage="Checking your sign-in…" />
+        <LoadingTrivia />
+      </div>
     </main>
   )
 }

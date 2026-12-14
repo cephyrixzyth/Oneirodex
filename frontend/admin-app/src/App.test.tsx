@@ -165,7 +165,7 @@ test('renders admin brand and primary nav', () => {
     expect(screen.getByRole('button', { name: section })).toHaveAttribute('aria-expanded', 'false')
   }
   fireEvent.click(screen.getByRole('button', { name: 'Libraries' }))
-  for (const page of ['Libraries', 'Activity', 'Unmatched', 'Artwork', 'Rules']) {
+  for (const page of ['All libraries', 'Activity', 'Unmatched', 'Artwork', 'Rules']) {
     expect(within(nav).getByRole('link', { name: page })).toBeInTheDocument()
   }
   // No tabs in the top bar.

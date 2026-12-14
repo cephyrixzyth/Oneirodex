@@ -844,3 +844,16 @@ body {
     grid-column: auto;
   }
 }
+
+/* Setup › first library: the folder path field with its Browse button. */
+.auth-pilot__path-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.auth-pilot__path-row > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}

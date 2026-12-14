@@ -170,7 +170,10 @@ export function CreateLibraryForm({
               className="od-admin-input"
               value={path}
               onChange={(event) => setPath(event.target.value)}
-              placeholder="/storage/games/nes"
+              // A click opens the folder picker so nobody has to type a path;
+              // the field still takes a typed or pasted path from the keyboard.
+              onClick={() => setBrowseOpen(true)}
+              placeholder="Click to choose a folder, or type /storage/games/nes"
               autoComplete="off"
             />
             <Button type="button" className="od-btn--ghost" onClick={() => setBrowseOpen(true)}>

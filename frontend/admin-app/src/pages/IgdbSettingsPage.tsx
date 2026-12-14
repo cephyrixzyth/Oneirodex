@@ -8,8 +8,11 @@ import { showToast } from '../utils/toast'
 const API = '/api/admin/igdb/settings'
 export function IgdbSettingsPage() {
   const [clientId, setClientId] = useState('')
+  const [savedClientId, setSavedClientId] = useState('')
+  const [savedSecret, setSavedSecret] = useState('')
   const [secret, setSecret] = useState('')
   const [secretPresent, setSecretPresent] = useState(false)
+  const [storageReady, setStorageReady] = useState(true)
   const [lastTested, setLastTested] = useState<string | null>(null)
   const [showSecret, setShowSecret] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -22,6 +25,7 @@ export function IgdbSettingsPage() {
   function accept(data: {
     igdb_client_id?: unknown
     secret_present?: unknown
+    secret_storage_ready?: unknown
     last_tested?: string | null
   }) {
     if (
@@ -31,7 +35,9 @@ export function IgdbSettingsPage() {
     )
       throw new Error('IGDB settings returned an invalid response.')
     setClientId(data.igdb_client_id)
+    setSavedClientId(data.igdb_client_id)
     setSecretPresent(data.secret_present)
+    setStorageReady(data.secret_storage_ready !== false)
     setLastTested(data.last_tested || null)
     setSecret('')
     setShowSecret(false)
@@ -58,32 +64,48 @@ export function IgdbSettingsPage() {
       cancelled = true
     }
   }, [reload])
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    if (loading || loadFailed || busy) return
-    const keepSavedSecret = secret === '' && secretPresent
-    if (clientId.length < 20 || (!keepSavedSecret && secret.length < 20)) {
+  // Pasted credentials often carry a stray space or line break, which Twitch
+  // rejects as a wrong secret.
+  const trimmedId = clientId.trim()
+  const trimmedSecret = secret.trim()
+  const hasUnsavedEdits =
+    (trimmedSecret !== '' && trimmedSecret !== savedSecret) || trimmedId !== savedClientId
+
+  /** Save the form; resolves true on success and reports its own errors. */
+  async function persist(): Promise<boolean> {
+    const keepSavedSecret = trimmedSecret === '' && secretPresent
+    if (trimmedId.length < 20 || (!keepSavedSecret && trimmedSecret.length < 20)) {
       setCredentialsInvalid(true)
       setError('Client ID and Secret must be at least 20 characters long')
-      return
+      return false
     }
     setCredentialsInvalid(false)
-    setBusy(true)
-    setError('')
-    setMessage('')
     try {
       const data = await postJson('/admin/igdb_settings', {
-        igdb_client_id: clientId,
-        igdb_client_secret: secret,
+        igdb_client_id: trimmedId,
+        igdb_client_secret: trimmedSecret,
       })
       if (data.status !== 'success')
         throw new Error(data.message || 'Could not save IGDB settings.')
-      setSecretPresent(secretPresent || Boolean(secret))
-      setMessage('IGDB settings saved successfully')
+      setSecretPresent(secretPresent || Boolean(trimmedSecret))
+      setSavedClientId(trimmedId)
+      if (trimmedSecret) setSavedSecret(trimmedSecret)
+      return true
     } catch (err) {
       const text = errorText(err) || 'Could not save IGDB settings.'
       setError(text)
       showToast(text, 'error')
+      return false
+    }
+  }
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (loading || loadFailed || busy) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      if (await persist()) setMessage('IGDB settings saved successfully')
     } finally {
       setBusy(false)
     }
@@ -94,6 +116,9 @@ export function IgdbSettingsPage() {
     setError('')
     setMessage('')
     try {
+      // Test what is on screen: a newly pasted secret is saved first, so the
+      // test never silently checks the old one.
+      if (hasUnsavedEdits && !(await persist())) return
       const data = await postJson('/admin/test_igdb')
       if (data.status !== 'success') throw new Error(data.message || 'IGDB connection failed.')
       // Refresh the timestamp and secret-presence projection after the legacy
@@ -105,7 +130,9 @@ export function IgdbSettingsPage() {
       setMessage('IGDB API test successful')
       showToast('IGDB API test successful', 'success')
     } catch (err) {
-      const detail = errorText(err) || 'IGDB connection failed.'
+      const detail =
+        (errorText(err) || 'IGDB connection failed.').replace(/^Invalid API response:\s*/, '') ||
+        'IGDB connection failed.'
       showToast(`IGDB API test failed: ${detail}`, 'error')
     } finally {
       setBusy(false)
@@ -172,6 +199,12 @@ export function IgdbSettingsPage() {
           </p>
         </div>
       </details>
+      {!loading && !loadFailed && !storageReady ? (
+        <PageStatus
+          error="New secrets can't be saved yet: the credential key ring isn't set up. Oneirodex stores API secrets encrypted with it. Mount a key ring file at /run/secrets/oneirodex-store-credential-keyring.json (on Unraid, the Store credential key ring path), restart, then save the secret again."
+          className="od-igdb-keyring-warning"
+        />
+      ) : null}
       {!loading ? (
         <form className="od-igdb-form" noValidate onSubmit={save}>
           <fieldset className="od-igdb-form__fieldset" disabled={disabled}>
@@ -254,7 +287,7 @@ export function IgdbSettingsPage() {
           </fieldset>
           {lastTested ? <p className="od-admin-hint">Last connection test: {lastTested}</p> : null}
           <p id="igdb-test-help" className="visually-hidden">
-            Testing contacts IGDB using the saved credentials; unsaved edits are not included.
+            Testing saves any new client ID or secret first, then contacts IGDB with them.
           </p>
           <div className="od-admin-actions-row od-igdb-actions">
             <Button variant="primary" type="submit" disabled={disabled}>

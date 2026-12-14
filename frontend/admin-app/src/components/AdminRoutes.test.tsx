@@ -264,11 +264,16 @@ describe('AdminRoutes path -> page', () => {
   test('Admin Help opens the operator guide and keeps internal navigation in the admin shell', () => {
     mountAt('/admin/help')
     expect(screen.getByRole('heading', { name: 'Oneirodex Administrator Guide' })).toBeVisible()
-    expect(screen.getByText(/Confirm that the worker is idle/)).not.toBeVisible()
-    const maintenance = screen.getByRole('link', { name: 'System maintenance and troubleshooting' })
+    expect(screen.queryByText(/Confirm that the worker is idle/)).toBeNull()
+    const maintenance = screen.getByRole('button', {
+      name: 'System maintenance and troubleshooting',
+    })
     fireEvent.click(maintenance)
+    expect(maintenance).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/Confirm that the worker is idle/)).toBeVisible()
     expect(screen.getByRole('link', { name: 'member help guide' })).toHaveAttribute('href', '/help')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByText(/Confirm that the worker is idle/)).toBeVisible()
     fireEvent.click(screen.getByRole('link', { name: 'Open libraries and scans' }))
     expect(screen.getByRole('heading', { name: 'Libraries', level: 1 })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Libraries and scans/i })).toBeNull()

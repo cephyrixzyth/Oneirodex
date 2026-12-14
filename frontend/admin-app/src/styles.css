@@ -2969,7 +2969,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   gap: 0.35rem;
 }
 @media (max-width: 44rem) {
-  .od-workspace-search span:last-child {
+  .od-workspace-search span:nth-child(2) {
     display: none;
   }
 }

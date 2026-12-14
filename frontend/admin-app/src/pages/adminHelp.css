@@ -1,69 +1,201 @@
+/* Admin help — the same layout as the member Help page (banner, one strip of
+   colour-coded topic cards, one reading pane), so both guides look and work
+   alike. Tones come from the theme's semantic set, never invented hexes. */
 .od-admin-help {
-  max-width: 68rem;
+  --od-help-tone: var(--od-accent);
+  max-width: 76rem;
 }
 
-.od-admin-help > header h2 {
-  margin-bottom: 0.35rem;
+.od-admin-help [data-tone='accent'] {
+  --od-help-tone: var(--od-accent);
 }
 
-.od-admin-help__topics {
+.od-admin-help [data-tone='info'] {
+  --od-help-tone: var(--od-info);
+}
+
+.od-admin-help [data-tone='success'] {
+  --od-help-tone: var(--od-success);
+}
+
+.od-admin-help [data-tone='warning'] {
+  --od-help-tone: var(--od-warning);
+}
+
+.od-admin-help [data-tone='danger'] {
+  --od-help-tone: var(--od-danger);
+}
+
+/* ---------- banner ---------- */
+
+.od-admin-help .od-help__hero {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.85rem;
-  margin-block: 0.65rem 1rem;
+  align-items: flex-start;
+  gap: var(--od-space-5);
+  margin: 0 0 var(--od-space-5);
+  padding: clamp(1rem, 2.2vw, 1.6rem);
+  border: 1px solid color-mix(in srgb, var(--od-accent) 24%, var(--od-border));
+  border-radius: var(--od-radius-lg);
+  background:
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in srgb, var(--od-accent) 14%, transparent),
+      transparent 58%
+    ),
+    var(--od-surface);
 }
 
-.od-admin-help__topics a,
-.od-admin-help__body a {
-  color: var(--od-link, var(--od-accent));
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
-.od-admin-help__sections {
+.od-admin-help .od-help__hero-mark {
+  flex: 0 0 auto;
   display: grid;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--od-radius-circle);
+  color: var(--od-accent-contrast);
+  background: var(--od-accent);
 }
 
-.od-admin-help__sections details {
-  border: 1px solid var(--od-border);
-  border-radius: var(--od-radius-md);
+.od-admin-help .od-help__hero-copy {
+  min-width: 0;
+}
+
+.od-admin-help .od-help__hero-title {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-2xl);
+  line-height: 1.1;
+  color: var(--od-text);
+}
+
+.od-admin-help .od-help__hero-lede {
+  margin: 0;
+  max-width: 64ch;
+  line-height: 1.6;
+  color: var(--od-text-muted);
+}
+
+/* ---------- topic cards ---------- */
+
+.od-admin-help .od-help__cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  margin: 0 0 1.25rem;
+}
+
+.od-admin-help .od-help__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.65rem 0.6rem;
+  text-align: left;
   background: var(--od-surface);
+  border: 1px solid var(--od-border);
+  border-left: 3px solid color-mix(in srgb, var(--od-help-tone) 55%, transparent);
+  border-radius: var(--od-radius-lg);
+  color: var(--od-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--od-motion-base) var(--od-motion-ease),
+    background-color var(--od-motion-base) var(--od-motion-ease);
+}
+
+.od-admin-help .od-help__card:hover {
+  border-left-color: var(--od-help-tone);
+  background: color-mix(in srgb, var(--od-help-tone) 6%, var(--od-surface));
+}
+
+.od-admin-help .od-help__card.is-selected {
+  border-color: color-mix(in srgb, var(--od-help-tone) 55%, var(--od-border));
+  border-left-color: var(--od-help-tone);
+  background: color-mix(in srgb, var(--od-help-tone) 12%, var(--od-surface));
+}
+
+.od-admin-help .od-help__card:focus-visible {
+  outline: 2px solid var(--od-focus-ring, var(--od-accent));
+  outline-offset: 2px;
+}
+
+.od-admin-help :is(.od-help__card-mark, .od-help__section-mark) {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--od-radius-md);
+  color: var(--od-help-tone);
+  background: color-mix(in srgb, var(--od-help-tone) 14%, transparent);
+}
+
+.od-admin-help .od-help__card-title {
+  font-weight: 600;
+  font-size: var(--od-font-sm);
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+/* ---------- reading pane ---------- */
+
+.od-admin-help .od-help__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.od-admin-help .od-help__section {
+  padding: 1rem 1.1rem;
+  background: color-mix(in srgb, var(--od-help-tone) 5%, var(--od-surface));
+  border: 1px solid color-mix(in srgb, var(--od-accent) 30%, var(--od-border));
+  border-left: 3px solid var(--od-help-tone);
+  border-radius: var(--od-radius-lg);
+  color: var(--od-text);
   scroll-margin-top: calc(var(--od-topbar-h, 3.25rem) + 1rem);
 }
 
-.od-admin-help__sections summary {
-  padding: 0.7rem 0.85rem;
+.od-admin-help .od-help__section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0 0 0.6rem;
+  font-size: var(--od-font-base);
+}
+
+.od-admin-help .od-help__section-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.od-admin-help .od-help__section-title {
   font-weight: 650;
-  cursor: pointer;
 }
 
-.od-admin-help__sections summary::marker {
-  color: var(--od-accent);
-}
-
-.od-admin-help__sections small {
-  display: block;
-  margin-inline-start: 1.1rem;
-  color: var(--od-text-muted);
-  font-size: var(--od-font-sm);
+.od-admin-help .od-help__section-summary {
   font-weight: 400;
+  font-size: var(--od-font-sm);
+  color: var(--od-text-muted);
 }
 
 .od-admin-help__body {
-  border-top: 1px solid var(--od-border);
-  padding: 0.9rem 1rem;
-  line-height: 1.55;
+  padding-inline-start: 2.75rem;
+  line-height: 1.6;
 }
 
 .od-admin-help__body > :is(p, ul, ol) {
-  max-width: 76ch;
+  max-width: 80ch;
   margin-block: 0 0.7rem;
 }
 
 .od-admin-help__body li + li {
-  margin-top: 0.25rem;
+  margin-top: 0.3rem;
+}
+
+.od-admin-help__body li::marker {
+  color: var(--od-help-tone);
 }
 
 .od-admin-help__body h3 {
@@ -73,4 +205,45 @@
 
 .od-admin-help__body > :last-child {
   margin-bottom: 0;
+}
+
+.od-admin-help__body a,
+.od-admin-help .od-help__footer a {
+  color: var(--od-link, var(--od-accent));
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.od-admin-help .od-help__footer {
+  margin: 1.25rem 0 0;
+  font-size: var(--od-font-sm);
+  color: var(--od-text-muted);
+}
+
+/* Phones: seven slivers in one row cannot be read, so the strip wraps and each
+   card puts its icon beside the title. */
+@media (max-width: 760px) {
+  .od-admin-help .od-help__cards {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+
+  .od-admin-help .od-help__card {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .od-admin-help .od-help__hero {
+    flex-direction: column;
+  }
+
+  .od-admin-help__body {
+    padding-inline-start: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-admin-help .od-help__card {
+    transition: none;
+  }
 }
