@@ -45,7 +45,7 @@ private rebuild ledger and saved owner decisions before scheduling work.
 | CI gates (maintainers) | [dev/ci-gates.md](dev/ci-gates.md) — current marker selection, explicit exclusions and coverage gate. Replaces `ci-wishlist.md` |
 | Support triage (maintainers) | [dev/ui-debt-log.md](dev/ui-debt-log.md) · [dev/api-envelope-keeps.md](dev/api-envelope-keeps.md) |
 | UI system (maintainers) | [dev/ui-style-guide.md](dev/ui-style-guide.md) — tokens, controls, icons, theme layers, contribution workflow, and private shared-package contract; the local catalog is `frontend/ui-catalog` and is served inside the loopback Project hub after build |
-| Test harness (maintainers) | [dev/test-harness-2026-09-10.md](dev/test-harness-2026-09-10.md) — per-test SAVEPOINT isolation · savepoint-restart listener · `database` / `slow` markers. Older harness notes and the 2026-09-16 failure list are in [dev/archive/](dev/archive/README.md) |
+| Test harness (maintainers) | [dev/test-harness-2026-09-10.md](dev/test-harness-2026-09-10.md) — per-test SAVEPOINT isolation · savepoint-restart listener · `database` / `slow` markers. |
 | Template retirement and runtime migration (maintainers) | [dev/admin-jinja-inventory.md](dev/admin-jinja-inventory.md) — template/render census and runtime dependency boundary |
 | Update organization (maintainers) | [dev/update-organization.md](dev/update-organization.md) — design for planning, moving and undoing placement of recognized update folders |
 | Native ports (maintainers) | [dev/recomp-support.md](dev/recomp-support.md) — proposed design for recompiled native ports as a way to play a ROM, with open decisions |
@@ -96,9 +96,7 @@ Every doc carries `> **Doc status:** Active | Reference | Archive` under its tit
 | **Reference** | Stable background (design notes, baselines) | When the topic comes up |
 | **Archive** | Kept for provenance; superseded or finished | Nobody, unless directed. Agents skip `archive/` folders and the links below |
 
-Archive docs live in the area's `archive/` folder, each with a `README.md` listing what is there and why. To archive a doc: `git mv` it into `archive/`, set its status line, add a row to `archive/README.md`, and fix inbound links.
-
-Archives: [dev/archive](dev/archive/README.md)
+Archived docs are removed from the repository rather than kept in an `archive/` folder; git history keeps them. To archive a doc, delete it and fix inbound links.
 
 Docker and cloud demo operations: [Docker Compose deploy](runbooks/docker-compose-deploy.md)
 
