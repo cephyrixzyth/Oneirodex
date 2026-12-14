@@ -152,7 +152,9 @@ export function ProposeLeafLibraries({
             type="text"
             value={root}
             onChange={(e) => setRoot(e.target.value)}
-            placeholder="/storage/games/_console-gaming"
+            // A click opens the folder picker so nobody has to type a path.
+            onClick={() => setBrowseOpen(true)}
+            placeholder="Click to choose a folder, or type /storage/games/_console-gaming"
             autoComplete="off"
             disabled={loading || confirming}
           />

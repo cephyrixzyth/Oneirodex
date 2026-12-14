@@ -104,3 +104,29 @@
     flex-direction: column;
   }
 }
+
+/* Outside the admin shell (the setup wizard) there are no .od-admin-* rules;
+   these zero-specificity defaults give the dialog the same shape there and
+   lose to the admin styles wherever those load. */
+:where(.od-library-browser) :where(.od-library-browser__lede) {
+  margin: 0;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm, 0.875rem);
+}
+
+:where(.od-library-browser) :where(.od-library-browser__field) {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--od-text-muted);
+}
+
+:where(.od-library-browser) :where(.od-library-browser__select) {
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+  background: var(--od-surface-2);
+  color: var(--od-text);
+  font: inherit;
+}

@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Button, loadSetupState, submitSetupStep, type SetupState } from '@oneirodex/ui'
+import {
+  Button,
+  loadSetupState,
+  ServerFolderBrowser,
+  submitSetupStep,
+  type SetupState,
+} from '@oneirodex/ui'
 
 const STEP_URLS: Record<number, string> = {
   1: '/setup',
@@ -90,6 +96,8 @@ export function SetupWizard({
   const [error, setError] = useState('')
   const [details, setDetails] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [folderPath, setFolderPath] = useState('')
+  const [browseOpen, setBrowseOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -463,7 +471,31 @@ export function SetupWizard({
                 ))}
               </select>
             </label>
-            {input('folder_path', 'Server folder path')}
+            <label className="auth-pilot__field">
+              <span>Server folder path</span>
+              <span className="auth-pilot__path-row">
+                <input
+                  name="folder_path"
+                  value={folderPath}
+                  autoComplete="off"
+                  placeholder="Click to choose a folder on the server"
+                  onChange={(event) => setFolderPath(event.target.value)}
+                  // A click opens the folder picker so nobody has to type a
+                  // path; a path can still be typed or pasted.
+                  onClick={() => setBrowseOpen(true)}
+                />
+                <Button type="button" onClick={() => setBrowseOpen(true)}>
+                  Browse
+                </Button>
+              </span>
+            </label>
+            <ServerFolderBrowser
+              open={browseOpen}
+              onClose={() => setBrowseOpen(false)}
+              title="Choose your games folder"
+              absoluteStart={folderPath.trim() || undefined}
+              onSelect={({ absolutePath }) => setFolderPath(absolutePath)}
+            />
             <label className="auth-pilot__field">
               <span>Folder layout</span>
               <select className="od-select" name="scan_mode">

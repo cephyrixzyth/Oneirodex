@@ -1,0 +1,31 @@
+/* The trivia line under a full-page loader. Bundled with the component (not
+   the theme CSS) so it reaches every install without a Reset Themes. */
+.od-loading-trivia {
+  display: grid;
+  gap: 0.3rem;
+  max-width: min(36rem, 90vw);
+  margin: 0.9rem auto 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--od-accent) 26%, var(--od-border));
+  border-radius: var(--od-radius-md);
+  background: color-mix(in srgb, var(--od-accent) 6%, var(--od-surface));
+  color: var(--od-text);
+  font-size: var(--od-font-md, 0.95rem);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.od-loading-trivia__label {
+  color: var(--od-accent);
+  font-size: var(--od-font-xs, 0.75rem);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The app's first loader (sign-in check): status and trivia stacked, centred. */
+.od-session-ended__loading {
+  display: grid;
+  justify-items: center;
+}

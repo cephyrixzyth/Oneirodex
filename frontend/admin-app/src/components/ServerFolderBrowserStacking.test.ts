@@ -10,7 +10,7 @@ function zIndex(file: string, selector: string): number {
 }
 
 test('the folder picker opens above the scan drawer that launches it', () => {
-  const picker = zIndex('src/components/ServerFolderBrowser.css', '.od-library-browser__backdrop')
+  const picker = zIndex('../shared/src/ServerFolderBrowser.css', '.od-library-browser__backdrop')
   const drawer = zIndex('src/components/libraries/ScanDrawer.css', '.od-scan-drawer')
   expect(picker).toBeGreaterThan(drawer)
 })

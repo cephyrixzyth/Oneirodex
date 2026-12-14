@@ -201,7 +201,7 @@ export function AdminSideRail({
                           <span className="od-rail__icon" aria-hidden="true">
                             <RailIcon name={page.icon} />
                           </span>
-                          <span className="od-rail__label">{page.label}</span>
+                          <span className="od-rail__label">{page.railLabel || page.label}</span>
                           {section.id === 'libraries' ? badgeFor(page.label) : null}
                         </AdminLink>
                       </li>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ProposeLeafLibraries } from './ProposeLeafLibraries'
@@ -105,7 +105,9 @@ describe('ProposeLeafLibraries', () => {
 
     render(<ProposeLeafLibraries />)
 
-    await user.type(screen.getByLabelText(/root path/i), '/storage/games/_console-gaming')
+    fireEvent.change(screen.getByLabelText(/root path/i), {
+      target: { value: '/storage/games/_console-gaming' },
+    })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
 
     expect(await screen.findByText('NES ROMs')).toBeInTheDocument()
@@ -146,7 +148,7 @@ describe('ProposeLeafLibraries', () => {
     )
 
     render(<ProposeLeafLibraries />)
-    await user.type(screen.getByLabelText(/root path/i), '/storage/games')
+    fireEvent.change(screen.getByLabelText(/root path/i), { target: { value: '/storage/games' } })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
 
     expect(await screen.findByText(/not available on this build yet/i)).toBeInTheDocument()
@@ -174,7 +176,9 @@ describe('ProposeLeafLibraries', () => {
     )
 
     render(<ProposeLeafLibraries />)
-    await user.type(screen.getByLabelText(/root path/i), '/storage/games/_console-gaming')
+    fireEvent.change(screen.getByLabelText(/root path/i), {
+      target: { value: '/storage/games/_console-gaming' },
+    })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
 
     expect(await screen.findByText(/No leaf candidates under this root/i)).toBeInTheDocument()
@@ -214,7 +218,7 @@ describe('ProposeLeafLibraries', () => {
     )
 
     render(<ProposeLeafLibraries />)
-    await user.type(screen.getByLabelText(/root path/i), '/r')
+    fireEvent.change(screen.getByLabelText(/root path/i), { target: { value: '/r' } })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
     await screen.findByText('NES ROMs')
 
@@ -254,7 +258,7 @@ describe('ProposeLeafLibraries', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     render(<ProposeLeafLibraries />)
-    await user.type(screen.getByLabelText(/root path/i), '/r')
+    fireEvent.change(screen.getByLabelText(/root path/i), { target: { value: '/r' } })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
     await screen.findByText('NES ROMs')
     await user.click(screen.getByRole('checkbox', { name: /select nes roms/i }))
@@ -279,7 +283,7 @@ describe('ProposeLeafLibraries', () => {
     )
 
     render(<ProposeLeafLibraries />)
-    await user.type(screen.getByLabelText(/root path/i), '/etc')
+    fireEvent.change(screen.getByLabelText(/root path/i), { target: { value: '/etc' } })
     await user.click(screen.getByRole('button', { name: /^propose$/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unsafe path')
