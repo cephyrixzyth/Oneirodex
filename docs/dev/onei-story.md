@@ -118,6 +118,7 @@ chapter that was released while they waited.
 | 5 | The View from the Hill | Moss Market, Observatory Hill, Archive Steps | The great lamp on the dome, until night 16 | The great lamp, also seen as a small far light from every other place; the dark far lighthouse is first seen |
 | 6 | High Tide | Observatory Hill, Tidal Library, Black-water Harbor | Two drifted shelf lamps, until nights 11 and 18 | A raised causeway at the Tidal Library from night 18 |
 | 7 | Paper Boats | Tidal Library, Paper Docks, Launch Gate | Two torn paper lanterns, until nights 9 and 16 | A garland of tiny lanterns across the docks from night 21; notes from someone at the dark lighthouse |
+| 8 | The Humming Wood | Paper Docks, Signal Grove, Tram Yard | The silent mast's lamp, until night 14 | The grove sings in tune with the tram bell; a small mast in the Tram Yard from night 20 sends the tune out to sea |
 
 ## Scene system
 
