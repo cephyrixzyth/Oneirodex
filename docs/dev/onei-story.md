@@ -23,6 +23,9 @@
 > version t4 re-renders cached covers. Later chapters: each chapter lives in
 > its own file (`chapterTwo.ts` and on), registered in `chapters.ts` and
 > counted on the server by `CHAPTERS_WRITTEN`; see "Chapters written" below.
+> All ten chapters are written (750 scene records, all twelve neighborhoods).
+> Past the last night the story holds on its final scene. Cover backdrops
+> still paint only the first three places.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
@@ -120,6 +123,7 @@ chapter that was released while they waited.
 | 7 | Paper Boats | Tidal Library, Paper Docks, Launch Gate | Two torn paper lanterns, until nights 9 and 16 | A garland of tiny lanterns across the docks from night 21; notes from someone at the dark lighthouse |
 | 8 | The Humming Wood | Paper Docks, Signal Grove, Tram Yard | The silent mast's lamp, until night 14 | The grove sings in tune with the tram bell; a small mast in the Tram Yard from night 20 sends the tune out to sea |
 | 9 | Fruit of Light | Signal Grove, Orchard Roofs, Moss Market | Two green fruit lamps, until nights 10 and 17 | A stall of light-fruit at Moss Market from night 20, kept for the walk to the lighthouse |
+| 10 | The Quiet Lighthouse | Orchard Roofs, Quiet Lighthouse, Black-water Harbor | Three causeway lamps and the lantern room, until nights 5, 10, 15 and 20 | The lighthouse's beam, seen from every place; on the last night every lamp in the city is lit |
 
 ## Scene system
 
