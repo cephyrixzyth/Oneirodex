@@ -23,6 +23,8 @@ _MIN_INTERVAL_SEC = {
     'protondb': 1.0,
     # Wikidata Query Service is shared public infrastructure — be gentle.
     'wikidata': 2.0,
+    # VNDB Kana API asks for at most a few requests per second.
+    'vndb': 1.0,
     # CheapShark public deals API — keep polite spacing.
     'cheapshark': 1.0,
     'isthereanydeal': 1.0,
