@@ -1,42 +1,12 @@
 /**
  * Onei, chapter one: "The Missing Lamp" (docs/dev/onei-story.md).
  *
- * Twenty-five nights; each night Onei walks the route through three places,
- * so the chapter is 75 authored scene records. A record is data, not a
- * picture: the renderer composes the place's plate, the lamps, Onei and the
- * residents from it. Lamps are the world's memory: the dark lamp on Archive
- * Steps stays dark until night 18, and once relit it stays lit.
+ * Onei wakes, lifts the gate and walks the first three places. The top lamp
+ * on Archive Steps is dark, so the route bends around it until the moths
+ * carry a spark and Onei relights it on night 19. It stays lit for the rest
+ * of the story.
  */
-
-export type OneiPlace = 'harbor' | 'gate' | 'archive'
-export type OneiPose = 'rise' | 'walk' | 'tend' | 'rest' | 'lift'
-export type OneiProp = 'tram' | 'wick' | 'note' | 'moths' | 'boat' | 'spark'
-
-export interface OneiScene {
-  id: string
-  chapter: 1
-  night: number
-  place: OneiPlace
-  pose: OneiPose
-  /** Onei's position across the plate, 0 (left) to 1 (right). */
-  x: number
-  props: OneiProp[]
-  /** Lamps lit on this plate, by index along the route. */
-  lit: number[]
-  caption: string
-}
-
-export const PLACE_NAMES: Record<OneiPlace, string> = {
-  harbor: 'Black-water Harbor',
-  gate: 'Launch Gate',
-  archive: 'Archive Steps',
-}
-
-/** Lamps per plate; the top lamp on the Archive Steps is the missing one. */
-export const LAMP_COUNT: Record<OneiPlace, number> = { harbor: 4, gate: 4, archive: 5 }
-export const MISSING_LAMP = { place: 'archive' as OneiPlace, index: 4, relitNight: 18 }
-
-type Row = [pose: OneiPose, x: number, props: OneiProp[], caption: string]
+import type { OneiChapter, Row } from './story'
 
 // One row per night, in order. Captions are short on purpose: one line under
 // the scene and one line for a screen reader.
@@ -124,42 +94,21 @@ const ARCHIVE: Row[] = [
   ['rest', 0.55, ['moths', 'wick'], 'The lamp that was missing is the brightest on the steps.'],
 ]
 
-function allLit(place: OneiPlace): number[] {
-  return Array.from({ length: LAMP_COUNT[place] }, (_, i) => i)
-}
+/** The top lamp on the Archive Steps is the missing one. */
+export const MISSING_LAMP = { place: 'archive' as const, index: 4, relitNight: 18 }
 
-function litFor(place: OneiPlace, night: number): number[] {
-  const lamps = allLit(place)
-  if (place === MISSING_LAMP.place && night < MISSING_LAMP.relitNight) {
-    return lamps.filter((i) => i !== MISSING_LAMP.index)
-  }
-  return lamps
-}
-
-function build(place: OneiPlace, rows: Row[]): OneiScene[] {
-  return rows.map(([pose, x, props, caption], night) => ({
-    id: `c1-${place}-${String(night + 1).padStart(2, '0')}`,
-    chapter: 1,
-    night,
-    place,
-    pose,
-    x,
-    props,
-    lit: litFor(place, night),
-    caption,
-  }))
-}
-
-export const CHAPTER_ONE_NIGHTS = 25
-
-export const CHAPTER_ONE: OneiScene[] = [
-  ...build('harbor', HARBOR),
-  ...build('gate', GATE),
-  ...build('archive', ARCHIVE),
-]
-
-/** The record for one night and place; nights past the chapter hold the last one. */
-export function sceneFor(night: number, place: OneiPlace): OneiScene {
-  const n = Math.max(0, Math.min(CHAPTER_ONE_NIGHTS - 1, Math.floor(night)))
-  return CHAPTER_ONE.find((scene) => scene.place === place && scene.night === n)!
+export const CHAPTER_ONE: OneiChapter = {
+  number: 1,
+  title: 'The Missing Lamp',
+  places: ['harbor', 'gate', 'archive'],
+  rows: { harbor: HARBOR, gate: GATE, archive: ARCHIVE },
+  dark: [
+    {
+      place: 'archive',
+      index: MISSING_LAMP.index,
+      fromNight: 0,
+      relitNight: MISSING_LAMP.relitNight,
+    },
+  ],
+  marks: [],
 }

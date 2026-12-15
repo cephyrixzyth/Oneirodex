@@ -73,8 +73,17 @@ def test_signed_out_request_does_not_read_world():
     assert data.calls == 0
 
 
+def _world(monkeypatch, started, record=None):
+    saved = []
+    monkeypatch.setattr(onei_world, '_started_on', lambda _today: started)
+    monkeypatch.setattr(onei_world, '_chapter_record', lambda: dict(record or {}))
+    monkeypatch.setattr(onei_world, '_save_chapter_record',
+                        lambda *args: saved.append(args))
+    return saved
+
+
 def test_night_counts_days_plus_reached_milestones(monkeypatch):
-    monkeypatch.setattr(onei_world, '_started_on', lambda _today: date(2026, 12, 10))
+    _world(monkeypatch, date(2026, 12, 10))
     state = onei_world.world_state(
         today=date(2026, 12, 14), counts={'games': 12, 'plays': 0, 'members': 1},
     )
@@ -84,13 +93,65 @@ def test_night_counts_days_plus_reached_milestones(monkeypatch):
     assert state['started_on'] == '2026-12-10'
 
 
-def test_night_stops_at_the_last_night_of_chapter_one(monkeypatch):
-    monkeypatch.setattr(onei_world, '_started_on', lambda _today: date(2026, 1, 1))
-    state = onei_world.world_state(
-        today=date(2026, 12, 14), counts={'games': 500, 'plays': 50, 'members': 3},
-    )
-    assert state['night'] == onei_world.CHAPTER_ONE_NIGHTS - 1
+def test_finished_chapter_opens_the_next_one_today_at_its_first_night(monkeypatch):
+    saved = _world(monkeypatch, date(2026, 1, 1))
+    counts = {'games': 1000, 'plays': 500, 'members': 3}
+    state = onei_world.world_state(today=date(2026, 12, 14), counts=counts)
     assert all(item['reached'] for item in state['milestones'])
+    assert (state['chapter'], state['night']) == (2, 0)
+    reached = len(onei_world.MILESTONES)
+    assert saved == [(2, date(2026, 12, 14), reached)]
+
+
+def test_later_chapters_count_days_and_new_milestones_since_they_opened(monkeypatch):
+    record = {'started_on': '2026-01-01', 'chapter': 2,
+              'chapter_started_on': '2026-12-10', 'chapter_milestones': 2}
+    saved = _world(monkeypatch, date(2026, 1, 1), record)
+    # Four days in, and one more milestone (fifty games) since the chapter opened.
+    state = onei_world.world_state(
+        today=date(2026, 12, 14), counts={'games': 60, 'plays': 0, 'members': 1},
+    )
+    assert (state['chapter'], state['night']) == (2, 4 + 1)
+    assert saved == []
+
+
+def test_the_last_written_chapter_holds_its_last_night(monkeypatch):
+    record = {'chapter': onei_world.CHAPTERS_WRITTEN, 'chapter_started_on': '2026-01-01',
+              'chapter_milestones': 0}
+    saved = _world(monkeypatch, date(2025, 1, 1), record)
+    state = onei_world.world_state(
+        today=date(2026, 12, 14), counts={'games': 0, 'plays': 0, 'members': 1},
+    )
+    assert state['chapter'] == onei_world.CHAPTERS_WRITTEN
+    assert state['night'] == onei_world.NIGHTS_PER_CHAPTER - 1
+    assert state['chapters_written'] == onei_world.CHAPTERS_WRITTEN
+    assert saved == []
+
+
+def test_one_chapter_opens_per_read_and_bad_records_fall_back(monkeypatch):
+    progress = onei_world.chapter_progress
+    today = date(2026, 12, 14)
+    # Waited a year at the end of chapter one: chapter two starts tonight, not later.
+    assert progress({}, today=today, started=date(2025, 1, 1), reached=0, written=5) == (2, 0, True)
+    # A stored chapter beyond what is written is held at the last written one.
+    record = {'chapter': 9, 'chapter_started_on': '2026-12-13', 'chapter_milestones': 0}
+    assert progress(record, today=today, started=today, reached=0, written=3) == (3, 1, False)
+    # A broken record counts as chapter one.
+    assert progress({'chapter': 'x'}, today=today, started=date(2026, 12, 12),
+                    reached=0, written=3) == (1, 2, False)
+
+
+def test_saving_a_chapter_keeps_the_first_day(monkeypatch):
+    from oneirodex.utils import global_settings
+
+    row = SimpleNamespace(settings={'onei_world': {'started_on': '2026-12-01'}, 'x': 1})
+    monkeypatch.setattr(global_settings, 'global_settings_row', lambda: row)
+    monkeypatch.setattr(onei_world, '_commit', lambda: None)
+    onei_world._save_chapter_record(2, date(2026, 12, 26), 4)
+    assert row.settings == {'x': 1, 'onei_world': {
+        'started_on': '2026-12-01', 'chapter': 2,
+        'chapter_started_on': '2026-12-26', 'chapter_milestones': 4}}
+    assert onei_world._chapter_record()['chapter'] == 2
 
 
 def test_first_read_records_start_day_and_keeps_other_settings(monkeypatch):

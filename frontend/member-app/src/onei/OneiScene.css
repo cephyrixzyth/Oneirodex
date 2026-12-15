@@ -250,3 +250,78 @@
 .od-onei.od-onei--compact {
   max-width: 22rem;
 }
+
+/* Lamps in colors (Arcade Row, Wick's glass) and the Row's cabinets. */
+.od-onei__lamp[data-hue='0'] .od-onei__bulb,
+.od-onei__lamp[data-hue='0'] .od-onei__glow,
+.od-onei__screen[data-hue='0'] {
+  fill: var(--od-danger);
+}
+
+.od-onei__lamp[data-hue='1'] .od-onei__bulb,
+.od-onei__lamp[data-hue='1'] .od-onei__glow,
+.od-onei__screen[data-hue='1'] {
+  fill: var(--od-accent-2, var(--od-info));
+}
+
+.od-onei__lamp[data-hue='2'] .od-onei__bulb,
+.od-onei__lamp[data-hue='2'] .od-onei__glow,
+.od-onei__screen[data-hue='2'] {
+  fill: var(--od-info);
+}
+
+.od-onei__lamp[data-hue='3'] .od-onei__bulb,
+.od-onei__lamp[data-hue='3'] .od-onei__glow,
+.od-onei__screen[data-hue='3'] {
+  fill: var(--od-warning);
+}
+
+.od-onei__lamp[data-hue='4'] .od-onei__bulb,
+.od-onei__lamp[data-hue='4'] .od-onei__glow,
+.od-onei__screen[data-hue='4'] {
+  fill: var(--od-accent);
+}
+
+.od-onei__lamp.is-flicker .od-onei__glow {
+  animation: od-onei-flicker 1.7s steps(2, jump-none) infinite;
+}
+
+.od-onei__lamp.is-flicker:nth-child(2n) .od-onei__glow {
+  animation-duration: 2.3s;
+}
+
+.od-onei__cabinet rect:first-child {
+  fill: var(--od-surface-2);
+  stroke: var(--od-border);
+  stroke-width: 0.6;
+}
+
+.od-onei__screen {
+  opacity: 0.8;
+}
+
+.od-onei__shutter {
+  fill: var(--od-surface);
+}
+
+.od-onei__shutter-line {
+  fill: none;
+  stroke: var(--od-text-muted);
+  stroke-width: 0.6;
+  opacity: 0.7;
+}
+
+@keyframes od-onei-flicker {
+  from {
+    opacity: 0.08;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-onei__lamp.is-flicker .od-onei__glow {
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
-import { LAMP_COUNT, PLACE_NAMES, type OneiPlace, type OneiScene } from './chapterOne'
+import { LAMP_COUNT, PLACE_NAMES, type OneiScene } from './story'
+import { Backdrop, Foreground, LAMP_X, Lamps, lampBase, GROUND, H, W } from './plates'
 import { currentScene, type OneiLight, type OneiWeather } from './oneiClock'
 import { useOneiNight } from './oneiWorld'
 import './OneiScene.css'
@@ -10,22 +11,6 @@ import './OneiScene.css'
  * tokens, so every theme recolors it. Decoration only: no controls, no
  * motion beyond a twinkle that reduced motion turns off.
  */
-
-const W = 320
-const H = 150
-const GROUND = 122
-
-/** Lamp x positions along each plate's route. */
-const LAMP_X: Record<OneiPlace, number[]> = {
-  harbor: [40, 110, 210, 285],
-  gate: [36, 92, 228, 284],
-  archive: [52, 104, 156, 208, 260],
-}
-
-/** Archive lamps climb the steps. */
-function lampBase(place: OneiPlace, index: number): number {
-  return place === 'archive' ? GROUND - 4 - index * 9 : GROUND
-}
 
 function Stars({ light }: { light: OneiLight }) {
   const stars = light === 'dusk' ? 6 : 14
@@ -39,80 +24,6 @@ function Stars({ light }: { light: OneiLight }) {
           r={i % 3 === 0 ? 1.1 : 0.7}
         />
       ))}
-    </g>
-  )
-}
-
-/** Far skyline, drawn behind Onei. */
-function Backdrop({ place }: { place: OneiPlace }) {
-  const d =
-    place === 'harbor'
-      ? 'M0 98h30v-14h18v8h22v-20h16v26h40v-12h20v12H320v24H0Z'
-      : place === 'gate'
-        ? 'M0 100h20v-22h24v22h16v-34h22v34H238v-28h20v28h18v-18h20v18h24v22H0Z'
-        : 'M0 96h40V70h30v26h170V64h34v32h46v26H0Z'
-  return <path className="od-onei__far" d={d} />
-}
-
-/** The place's foreground, drawn over Onei so it rises out of water or stands behind the steps. */
-function Foreground({ place }: { place: OneiPlace }) {
-  if (place === 'harbor') {
-    return (
-      <g className="od-onei__plate">
-        <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
-        <path className="od-onei__stone" d="M128 123q30-10 64 0Z" />
-        <rect className="od-onei__ground" x="0" y={GROUND - 3} width="96" height="4" />
-        <rect className="od-onei__ground" x="226" y={GROUND - 3} width="94" height="4" />
-      </g>
-    )
-  }
-  if (place === 'gate') {
-    return (
-      <g className="od-onei__plate">
-        <path className="od-onei__gate" d="M100 122V96h12v26ZM208 122V96h12v26ZM94 88h132v9H94Z" />
-        <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
-      </g>
-    )
-  }
-  return (
-    <g className="od-onei__plate">
-      <path
-        className="od-onei__steps"
-        d={`M0 ${GROUND}h${W}v${H - GROUND}H0Z M30 ${GROUND}v-4h50v-9h52v-9h52v-9h52v-9h52v40Z`}
-      />
-      {[0, 1, 2, 3].map((i) => (
-        <rect
-          key={i}
-          className="od-onei__box"
-          x={116 + i * 52}
-          y={GROUND - 22 - i * 9}
-          width="14"
-          height="9"
-        />
-      ))}
-    </g>
-  )
-}
-
-function Lamps({ place, lit }: { place: OneiPlace; lit: number[] }) {
-  return (
-    <g className="od-onei__lamps">
-      {Array.from({ length: LAMP_COUNT[place] }, (_, i) => {
-        const x = LAMP_X[place][i]
-        const base = lampBase(place, i)
-        const on = lit.includes(i)
-        return (
-          <g
-            key={i}
-            className={on ? 'od-onei__lamp is-lit' : 'od-onei__lamp is-dark'}
-            data-lamp={i}
-          >
-            {on ? <circle className="od-onei__glow" cx={x} cy={base - 22} r="9" /> : null}
-            <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />
-            <circle className="od-onei__bulb" cx={x} cy={base - 22} r="2.6" />
-          </g>
-        )
-      })}
     </g>
   )
 }
@@ -394,10 +305,10 @@ export function OneiSceneView({
         <rect className="od-onei__sky" width={W} height={H} />
         <Horizon light={light} gradientId={gradientId} />
         {weather === 'clear' ? <Stars light={light} /> : null}
-        <Backdrop place={scene.place} />
+        <Backdrop place={scene.place} marks={scene.marks} />
         <Onei pose={scene.pose} titan={titan} />
-        <Foreground place={scene.place} />
-        <Lamps place={scene.place} lit={scene.lit} />
+        <Foreground scene={scene} />
+        <Lamps scene={scene} />
         <Props scene={scene} titan={titan} />
         <Weather weather={weather} blurId={blurId} />
         <rect className="od-onei__light" width={W} height={H} />

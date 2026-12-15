@@ -20,7 +20,9 @@
 > places (skyline, water or ground, lamps lit in the theme accent) along the
 > foot of every themed "no cover" cover, under the title scrim; the place is
 > picked from the title so a shelf shows the whole route. Placeholder style
-> version t4 re-renders cached covers.
+> version t4 re-renders cached covers. Later chapters: each chapter lives in
+> its own file (`chapterTwo.ts` and on), registered in `chapters.ts` and
+> counted on the server by `CHAPTERS_WRITTEN`; see "Chapters written" below.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
@@ -96,6 +98,21 @@ That lamp stays lit for the rest of the story.
 
 Chapters two to ten each open one or two neighborhoods and leave one lasting
 change behind (a new causeway, a repaired tram line, a lamp in a new color).
+
+## Chapters written
+
+Each chapter is 25 nights over three places: one at dusk, one in deep night,
+one before dawn. Dark lamps and lasting changes (marks) are counted in nights
+across the whole story, so they carry into every later chapter. On the
+server, a household finishes a chapter after 25 nights (fewer with
+milestones reached during it); the next written chapter then opens on the
+day the household first sees it, one chapter per read, so nobody skips a
+chapter that was released while they waited.
+
+| # | Title | Places (dusk, night, before dawn) | Dark lamps | Lasting change |
+|---|---|---|---|---|
+| 1 | The Missing Lamp | Harbor, Launch Gate, Archive Steps | Top step lamp until night 19 | The relit lamp |
+| 2 | Colors on Arcade Row | Launch Gate, Arcade Row, Archive Steps | Two shuttered Row lamps, until nights 10 and 17 | The Row's lamps burn steady in colors; Wick's colored glass in a gate lamp from night 21 |
 
 ## Scene system
 
