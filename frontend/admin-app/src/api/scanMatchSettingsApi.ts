@@ -25,7 +25,15 @@ export const SCAN_MATCH_DEFAULTS = Object.freeze({
   match_high_threshold: 0.92,
   match_ambiguous_gap: 0.08,
   peel_profile: PEEL_PROFILES.CONSERVATIVE,
+  identify_agreement_min: 1,
 })
+
+/** Sources that must agree before a scan imports or merges a title (1 to 4). */
+export function clampAgreement(value: unknown): number {
+  const number = Math.round(Number(value))
+  if (!Number.isFinite(number)) return 1
+  return Math.min(4, Math.max(1, number))
+}
 
 /**
  * Known policy keys the UI can render. Safe variant toggles are optional —
@@ -37,6 +45,7 @@ export const CORE_POLICY_KEYS = Object.freeze([
   'match_high_threshold',
   'match_ambiguous_gap',
   'peel_profile',
+  'identify_agreement_min',
 ])
 
 /** Optional BE-shipped toggles for Stage C safe variants (never mega-lib). */
@@ -150,6 +159,9 @@ export function formFromPayload(payload: unknown) {
   if (exposed.includes('peel_profile')) {
     form.peel_profile = normalizePeelProfile(src.peel_profile)
   }
+  if (exposed.includes('identify_agreement_min')) {
+    form.identify_agreement_min = clampAgreement(src.identify_agreement_min)
+  }
   for (const key of SAFE_VARIANT_KEYS) {
     if (exposed.includes(key)) {
       form[key] = Boolean(src[key])
@@ -175,6 +187,10 @@ export function bodyFromForm(form: any, exposedKeys?: string[]) {
       key === 'match_ambiguous_gap'
     ) {
       body[key] = clampUnit(form[key], SCAN_MATCH_DEFAULTS[key])
+      continue
+    }
+    if (key === 'identify_agreement_min') {
+      body.identify_agreement_min = clampAgreement(form.identify_agreement_min)
       continue
     }
     if (key === 'propose_only_scan' || SAFE_VARIANT_KEYS.includes(key)) {

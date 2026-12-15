@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Games now keep their age ratings (PEGI, ESRB, USK, CERO and others from IGDB, plus Steam's age gate), shown on game details. A child account can have an age limit under Users, with an option to also hide unrated games. Libraries › Library tools › Age ratings fetches ratings for games matched before this release.
 - Game details have a History tab: a timeline of when the game came out and arrived, its update and extra files, and your own downloads, play sessions with notes, saves and copies. Other members' activity is never shown.
 - Store ownership imports can be previewed first: Preview shows, row by row, which titles will link to a library game, which go to review, which stay unchanged and which are skipped, with the reason. Nothing is saved until you import.
+- Scan & match settings can require several sources to agree before a scan imports a folder or adds it to a game you already have. With 2 or more, a folder only IGDB recognised waits in Review. IDENTIFY_AGREEMENT_MIN still overrides it when set.
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
 
 ## [1.7.4] - 2026-12-15
