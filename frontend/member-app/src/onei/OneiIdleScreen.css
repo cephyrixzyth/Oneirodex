@@ -1,0 +1,52 @@
+.od-onei-idle {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  background: var(--od-bg);
+  cursor: none;
+  animation: od-onei-idle-in 1.2s ease-out both;
+}
+
+.od-onei.od-onei-idle__scene {
+  max-width: none;
+  width: min(96vw, 160vh);
+  margin: 0;
+}
+
+.od-onei-idle__scene svg {
+  width: 100%;
+  height: auto;
+}
+
+.od-onei-idle__scene figcaption {
+  font-size: var(--od-font-lg);
+  text-align: center;
+}
+
+.od-onei-idle__where {
+  margin: 0;
+  opacity: 0.6;
+  font-size: var(--od-font-sm);
+  letter-spacing: 0.04em;
+}
+
+@keyframes od-onei-idle-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-onei-idle {
+    animation: none;
+  }
+}
