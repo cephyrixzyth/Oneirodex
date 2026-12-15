@@ -39,6 +39,7 @@ import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
 import { MyCopiesPanel } from '../components/MyCopiesPanel'
+import { GameHistoryPanel } from '../components/GameHistoryPanel'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
@@ -504,6 +505,12 @@ export function GameDetailsPage() {
               id: 'copies',
               label: 'My copies',
               content: <MyCopiesPanel gameUuid={game.uuid} />,
+            },
+            {
+              // The game's timeline plus this member's own activity with it.
+              id: 'history',
+              label: 'History',
+              content: <GameHistoryPanel gameUuid={game.uuid} />,
             },
             {
               id: 'specs',
