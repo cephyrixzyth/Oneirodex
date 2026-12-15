@@ -64,5 +64,10 @@ export function EmptyState({ initialConfig, t }: EmptyStateProps) {
     )
   }
 
-  return <p>{t('No games match the current filters.')}</p>
+  return (
+    <>
+      <OneiTonight className="od-onei--compact" />
+      <p>{t('No games match the current filters.')}</p>
+    </>
+  )
 }

@@ -14,6 +14,7 @@ import { useLibraryScanToasts } from './hooks/useLibraryScanToasts'
 import { DiscoverApp } from './DiscoverApp'
 import { FavoritesApp } from './FavoritesApp'
 import { LibraryApp } from './LibraryApp'
+import { OneiIdleScreen } from './onei/OneiIdleScreen'
 import './chrome/SideRail.css'
 import { SystemsPage } from './pages/SystemsPage'
 import { GameDetailsPage } from './pages/GameDetailsPage'
@@ -226,6 +227,7 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
       <main id="main-content" className="od-shell__main" tabIndex={-1}>
         <Outlet />
       </main>
+      <OneiIdleScreen />
       {!hideDock ? (
         <>
           {/* Both mount without their own launchers (W27-A2): the rail carries

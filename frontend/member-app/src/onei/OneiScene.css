@@ -160,3 +160,8 @@
     animation: none;
   }
 }
+
+/* Smaller scene for empty lists, where the sentence matters more. */
+.od-onei.od-onei--compact {
+  max-width: 22rem;
+}
