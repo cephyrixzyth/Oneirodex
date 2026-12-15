@@ -57,6 +57,7 @@ EXPECTED_USER_FKS = {
     'user_discover_impressions.user_id': 'CASCADE',
     'user_favorites.user_id': None,
     'user_game_progress.user_id': 'CASCADE',
+    'user_game_copies.user_id': 'CASCADE',
     'user_game_status.user_id': None,
     'user_owned_titles.user_id': 'CASCADE',
     'chat_channel_members.user_id': 'CASCADE',
@@ -105,7 +106,7 @@ def test_user_fk_inventory_and_no_action_dispositions_match_database(db_session)
     from oneirodex.models import db
 
     orm_actions = _orm_user_fk_actions(db.Model.metadata)
-    assert len(orm_actions) == 54
+    assert len(orm_actions) == len(EXPECTED_USER_FKS)
     assert orm_actions == EXPECTED_USER_FKS
     assert _database_user_fk_actions(db_session.connection()) == EXPECTED_USER_FKS
     no_action = {key for key, action in EXPECTED_USER_FKS.items() if action is None}
@@ -120,7 +121,7 @@ def test_deletion_manifest_matches_user_foreign_key_inventory(db_session):
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     relations = {item['foreign_key']: item for item in manifest['relations']}
     assert set(relations) == set(EXPECTED_USER_FKS)
-    assert len(relations) == 54
+    assert len(relations) == len(EXPECTED_USER_FKS)
     assert {
         key: (None if value['on_delete'] == 'NO ACTION' else value['on_delete'])
         for key, value in relations.items()
@@ -278,7 +279,7 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         'user_owned_titles.id': parent_title.id,
     }
     relations = manifest['relations']
-    assert len(relations) == 54
+    assert len(relations) == len(EXPECTED_USER_FKS)
     populated = []
     metadata = db.Model.metadata
     for relation in relations:

@@ -38,6 +38,7 @@ import { TaxonomyChip } from './gameDetails/detailsHelpers'
 import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
+import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
@@ -497,6 +498,12 @@ export function GameDetailsPage() {
               id: 'mods',
               label: 'Mods',
               content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+            },
+            {
+              // INSP-18: this member's own copies. Private to them.
+              id: 'copies',
+              label: 'My copies',
+              content: <MyCopiesPanel gameUuid={game.uuid} />,
             },
             {
               id: 'specs',
