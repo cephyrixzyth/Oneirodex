@@ -392,7 +392,18 @@ def ensure_manual_identify_taxonomy(game, igdb_id):
     response = fetch_game_by_igdb_id(numeric_id)
     if not response or not isinstance(response, list) or not response:
         return None
-    return attach_igdb_taxonomy_to_game(game, response[0])
+    attached = attach_igdb_taxonomy_to_game(game, response[0])
+    try:
+        from oneirodex.utils.age_ratings import apply_age_ratings, fetch_igdb_age_ratings
+
+        labels = fetch_igdb_age_ratings(numeric_id)
+        if labels is not None:
+            # A re-identify replaces IGDB's ratings rather than merging old ones.
+            game.age_ratings = [label for label in (game.age_ratings or []) if label.startswith('Steam ')]
+            apply_age_ratings(game, labels)
+    except Exception as rating_err:  # noqa: BLE001
+        logger.warning(f"manual identify age ratings skipped: {rating_err}")
+    return attached
 
 
 def create_game_instance(
@@ -495,6 +506,12 @@ def create_game_instance(
             logger.warning(f"create_game_instance licensed catalog cache skipped: {catalog_err}")
         if igdb_id is not None:
             fetch_and_store_game_urls(new_game.uuid, igdb_id)
+            try:
+                from oneirodex.utils.age_ratings import refresh_game_age_ratings
+
+                refresh_game_age_ratings(new_game)
+            except Exception as rating_err:  # noqa: BLE001 — ratings must not fail a scan
+                logger.warning(f"create_game_instance age ratings skipped: {rating_err}")
         logger.info(f"create_game_instance Finished processing game '{new_game.name}'. URLs (if any) have been fetched and stored.")
         
     except Exception as e:

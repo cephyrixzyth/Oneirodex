@@ -506,6 +506,8 @@ def build_game_details_payload(game, user) -> dict:
         'summary': game.summary,
         'storyline': game.storyline,
         'cover_url': resolve_game_cover_url(game, cover_image),
+        'age_rating_years': getattr(game, 'age_rating_years', None),
+        'age_ratings': list(getattr(game, 'age_ratings', None) or []),
         'local_version': getattr(game, 'local_version', None),
         'remote_version_summary': getattr(game, 'remote_version_summary', None),
         'aggregated_rating': game.aggregated_rating,

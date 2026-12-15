@@ -73,7 +73,16 @@ def steam_details_to_metadata(details: dict | None) -> dict:
         'is_vr': categories_indicate_vr(categories),
         'metacritic': details.get('metacritic'),
         'store_specs': store_specs_from_steam_details(details),
+        'required_age': _required_age(details.get('required_age')),
     }
+
+
+def _required_age(value) -> int | None:
+    try:
+        age = int(str(value or '0').strip().rstrip('+'))
+    except (TypeError, ValueError):
+        return None
+    return age if 0 < age <= 21 else None
 
 
 def _get_or_create(model, name: str):
@@ -166,6 +175,12 @@ def apply_steam_metadata_to_game(game, metadata: dict) -> dict:
     report['player_perspectives'] = _union_relation(
         game, 'player_perspectives', PlayerPerspective, metadata.get('player_perspectives')
     )
+
+    required_age = metadata.get('required_age')
+    if isinstance(required_age, int) and 0 < required_age <= 21:
+        from oneirodex.utils.age_ratings import apply_age_ratings
+
+        report['age_rating'] = apply_age_ratings(game, [f'Steam {required_age}+'])
 
     incoming_specs = metadata.get('store_specs')
     if incoming_specs:

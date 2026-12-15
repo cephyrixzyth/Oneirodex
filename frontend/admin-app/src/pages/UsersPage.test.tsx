@@ -47,6 +47,17 @@ function mockFetch(users = [ADA], putOk = true) {
             putOk ? { ok: true, error: null } : { ok: false, error: 'Cannot modify your own role' },
         }
       }
+      if (String(url).includes('/admin/api/user/') && !init.method) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async function () {
+            return JSON.stringify(await this.json())
+          },
+          json: async () => ({ role: 'child', max_age: 12, hide_unrated: false }),
+        }
+      }
       throw new Error(`unexpected fetch ${url} ${init.method || 'GET'}`)
     }),
   )
@@ -82,6 +93,28 @@ test('Edit saves role through the existing user API', async () => {
     expect.objectContaining({
       method: 'PUT',
       body: expect.stringMatching(/"role":"librarian"/),
+    }),
+  )
+})
+
+test('child accounts get an age limit from game age ratings', async () => {
+  mockFetch([{ ...ADA, id: 2, name: 'Kid', role: 'child' }])
+  const user = userEvent.setup()
+  render(<UsersPage />)
+  await screen.findByText('Kid')
+
+  await user.click(screen.getByRole('button', { name: 'Edit Kid account' }))
+  const limit = screen.getByLabelText('Age limit') as HTMLSelectElement
+  await vi.waitFor(() => expect(limit.value).toBe('12'))
+  await user.selectOptions(limit, '10')
+  await user.click(screen.getByLabelText('Also hide games with no age rating'))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(fetch).toHaveBeenCalledWith(
+    '/admin/api/user/2',
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ role: 'child', max_age: 10, hide_unrated: true }),
     }),
   )
 })
