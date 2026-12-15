@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { LAMP_COUNT, PLACE_NAMES, type OneiPlace, type OneiScene } from './chapterOne'
 import { currentScene, type OneiLight } from './oneiClock'
+import { useOneiNight } from './oneiWorld'
 import './OneiScene.css'
 
 /**
@@ -327,8 +328,9 @@ export function OneiSceneView({
   )
 }
 
-/** Tonight's scene for this browser (phase 1 pacing; see oneiClock.ts). */
+/** Tonight's scene for the household (see oneiClock.ts and oneiWorld.ts). */
 export function OneiTonight({ className }: { className?: string }) {
-  const { scene, light } = useMemo(() => currentScene(), [])
+  const night = useOneiNight()
+  const { scene, light } = useMemo(() => currentScene(new Date(), undefined, night), [night])
   return <OneiSceneView scene={scene} light={light} className={className} />
 }
