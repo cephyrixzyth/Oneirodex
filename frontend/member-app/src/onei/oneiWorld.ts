@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { memberResource, withMemberError } from '../api/client'
 
 /**
- * The household's city (phase 2): the night of chapter one is counted on the
+ * The household's city (phase 2): the chapter and night are counted on the
  * server, shared by every member, and moved forward by household milestones.
  * See oneirodex/utils/onei_world.py.
  */
@@ -35,13 +35,16 @@ export function resetOneiWorldCache(): void {
   cached = null
 }
 
-/** The household night, or null until (or unless) the server answers. */
+/** The household's night counted across the whole story, or null until (or unless) the server answers. */
 export function useOneiNight(): number | null {
   const [night, setNight] = useState<number | null>(null)
   useEffect(() => {
     let active = true
     void loadOneiWorld().then((world) => {
-      if (active && world) setNight(world.night)
+      if (active && world) {
+        const chapter = Number.isFinite(world.chapter) ? Math.max(1, world.chapter) : 1
+        setNight((chapter - 1) * (world.nights_in_chapter || 25) + world.night)
+      }
     })
     return () => {
       active = false

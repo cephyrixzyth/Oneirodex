@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
+- Onei's story goes on: chapter two, "Colors on Arcade Row", follows chapter one and opens a new neighborhood. A household that finished chapter one starts it at its first night.
 
 ## [1.7.4] - 2026-12-15
 

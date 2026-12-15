@@ -1,10 +1,12 @@
-import { CHAPTER_ONE_NIGHTS, sceneFor, type OneiPlace, type OneiScene } from './chapterOne'
+import { sceneAt, STORY_NIGHTS } from './chapters'
+import type { OneiScene } from './story'
 
 /**
  * Which scene to show. Phase 2: the night comes from the household on the
  * server (oneiWorld.ts), shared by every member and moved forward by
- * household milestones. Until the server answers, or when it cannot, the
- * night is how many nights this browser has seen the city, as in phase 1.
+ * household milestones. Nights count across the whole story, so night 30
+ * is the sixth night of chapter two. Until the server answers, or when it
+ * cannot, the night is how many nights this browser has seen the city.
  * Either way the chapter only moves forward, so a relit lamp stays lit.
  */
 export type OneiLight = 'dusk' | 'night' | 'predawn'
@@ -34,18 +36,23 @@ export function nightIndex(
   } catch {
     // Private mode or a full store: show the first night, never fail.
   }
-  return Math.min(CHAPTER_ONE_NIGHTS - 1, today - first)
+  return Math.min(STORY_NIGHTS - 1, today - first)
 }
 
-/** Evening at the harbor, the gate through the night, the steps before dawn. */
-export function placeAndLight(now: Date): { place: OneiPlace; light: OneiLight } {
+/** The part of the night: 0 at dusk, 1 in deep night, 2 before dawn. */
+export type OneiSlot = 0 | 1 | 2
+
+/**
+ * Each chapter walks three places: the first at dusk, the second through the
+ * night, the third before dawn (in chapter one: the harbor, the gate, the steps).
+ */
+export function slotAndLight(now: Date): { slot: OneiSlot; light: OneiLight } {
   const hour = now.getHours()
-  if (hour >= 17 && hour < 21) return { place: 'harbor', light: 'dusk' }
-  if (hour >= 21 || hour < 2) return { place: 'gate', light: 'night' }
-  if (hour < 7) return { place: 'archive', light: 'predawn' }
+  if (hour >= 17 && hour < 21) return { slot: 0, light: 'dusk' }
+  if (hour >= 21 || hour < 2) return { slot: 1, light: 'night' }
+  if (hour < 7) return { slot: 2, light: 'predawn' }
   // Daytime: the city is asleep, so show the route in turn, at dusk.
-  const places: OneiPlace[] = ['harbor', 'gate', 'archive']
-  return { place: places[hour % 3], light: 'dusk' }
+  return { slot: (hour % 3) as OneiSlot, light: 'dusk' }
 }
 
 /** A stable 0..1 number for a local day, so every member sees the same sky tonight. */
@@ -82,11 +89,11 @@ export function currentScene(
     : null,
   householdNight: number | null = null,
 ): { scene: OneiScene; light: OneiLight; weather: OneiWeather } {
-  const { place, light } = placeAndLight(now)
+  const { slot, light } = slotAndLight(now)
   const night =
     householdNight !== null && Number.isFinite(householdNight)
-      ? Math.max(0, Math.min(CHAPTER_ONE_NIGHTS - 1, Math.floor(householdNight)))
+      ? Math.max(0, Math.min(STORY_NIGHTS - 1, Math.floor(householdNight)))
       : nightIndex(now, storage)
-  const scene = sceneFor(night, place)
+  const scene = sceneAt(night, slot)
   return { scene, light, weather: weatherFor(now, scene.caption) }
 }
