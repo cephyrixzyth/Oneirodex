@@ -25,6 +25,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   tidal: [36, 96, 160, 224, 284],
   docks: [40, 100, 160, 220, 280],
   grove: [40, 100, 160, 220, 280],
+  orchard: [44, 104, 164, 224, 284],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -32,10 +33,15 @@ export function lampBase(place: OneiPlace, index: number): number {
   if (place === 'archive') return GROUND - 4 - index * 9
   // The hill path climbs; the last lamp is the great lamp on the dome.
   if (place === 'observatory') return [121, 117, 110, 100, 30][index]
+  // Fruit lamps hang in rooftop trees.
+  if (place === 'orchard') return ORCHARD_ROOF[index] + 4
   // Shelf lamps float just above the water.
   if (place === 'tidal') return GROUND - 3
   return GROUND
 }
+
+/** Roof heights under each orchard tree. */
+const ORCHARD_ROOF = [GROUND - 12, GROUND - 20, GROUND - 8, GROUND - 22, GROUND - 14]
 
 /** How much taller Onei stands on plates where the ground in front rises. */
 export const STAND_TALLER: Partial<Record<OneiPlace, number>> = { archive: 18, observatory: 4 }
@@ -52,6 +58,7 @@ const FAR: Record<OneiPlace, string> = {
   docks: 'M0 104h34v-10h26v10h30v-20l14-8 14 8v20h60v-12h34v12h50v-16h26v16h32v18H0Z',
   grove:
     'M0 106l14-30 14 30 10-22 12 22 16-36 16 36h30l14-28 14 28 12-20 12 20h40l16-34 16 34 10-24 12 24 14-30 14 30h20v16H0Z',
+  orchard: 'M0 104h40v-14h30v14h24v-22h36v22h40v-10h30v10h36v-18h34v18h50v18H0Z',
 }
 
 /** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
@@ -246,7 +253,7 @@ function TramYard({ scene }: { scene: OneiScene }) {
  * Moss Market: stalls under fern roofs between the lamps. Its lamps are
  * grown, so their posts are stalks.
  */
-function Market() {
+function Market({ scene }: { scene: OneiScene }) {
   const stalls = [78, 141, 203, 263]
   return (
     <g className="od-onei__plate">
@@ -260,6 +267,19 @@ function Market() {
           />
         </g>
       ))}
+      {scene.marks.includes('market-fruit') ? (
+        <g className="od-onei__fruit-stall" data-mark="market-fruit">
+          {[
+            [256, 108],
+            [262, 108],
+            [268, 108],
+            [259, 103],
+            [265, 103],
+          ].map(([cx, cy]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.6" />
+          ))}
+        </g>
+      ) : null}
     </g>
   )
 }
@@ -371,17 +391,40 @@ function Grove({ scene }: { scene: OneiScene }) {
   )
 }
 
+/**
+ * The Orchard Roofs: flat roofs at different heights, a fruit tree on each,
+ * and the lamps hang in the canopies like fruit (no posts).
+ */
+function Orchard() {
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+      {LAMP_X.orchard.map((x, i) => {
+        const roof = ORCHARD_ROOF[i]
+        return (
+          <g key={x} className="od-onei__roof-tree">
+            <rect className="od-onei__roof" x={x - 26} y={roof} width="52" height={H - roof} />
+            <path className="od-onei__trunk" d={`M${x - 1} ${roof}v-10h2v10Z`} />
+            <circle className="od-onei__canopy" cx={x} cy={roof - 20} r="13" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
   archive: () => <Archive />,
   arcade: (scene) => <Arcade scene={scene} />,
   tramyard: (scene) => <TramYard scene={scene} />,
-  market: () => <Market />,
+  market: (scene) => <Market scene={scene} />,
   observatory: () => <Observatory />,
   tidal: (scene) => <Tidal scene={scene} />,
   docks: () => <Docks />,
   grove: (scene) => <Grove scene={scene} />,
+  orchard: () => <Orchard />,
 }
 
 /** The place's foreground, drawn over Onei. */
@@ -417,6 +460,7 @@ export function Lamps({ scene }: { scene: OneiScene }) {
           on ? 'is-lit' : 'is-dark',
           on && flicker ? 'is-flicker' : '',
           place === 'market' ? 'is-grown' : '',
+          place === 'orchard' ? 'is-fruit' : '',
         ]
         return (
           <g
@@ -426,7 +470,11 @@ export function Lamps({ scene }: { scene: OneiScene }) {
             data-hue={hue ?? undefined}
           >
             {on ? <circle className="od-onei__glow" cx={x} cy={base - 22} r="9" /> : null}
-            <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />
+            {place === 'orchard' ? (
+              <path className="od-onei__stem" d={`M${x} ${base - 25}v-4`} />
+            ) : (
+              <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />
+            )}
             {place === 'docks' ? (
               // Paper lanterns on the docks.
               <rect className="od-onei__bulb" x={x - 3} y={base - 26} width="6" height="8" rx="2" />
