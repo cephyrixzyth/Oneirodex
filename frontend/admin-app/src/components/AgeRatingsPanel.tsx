@@ -132,10 +132,10 @@ export function AgeRatingsPanel() {
         )}
       </div>
       {running && status ? (
-        <p className="od-admin-lede" role="status">
+        <PageStatus announcement="status" className="od-admin-lede">
           Fetching… {status.unchecked} left. You can leave this page; fetching stops and picks up
           where it left off.
-        </p>
+        </PageStatus>
       ) : null}
     </section>
   )
