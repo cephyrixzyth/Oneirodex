@@ -211,7 +211,13 @@ fn supervise(root: &Path) -> io::Result<()> {
         }
         thread::sleep(Duration::from_millis(10));
     }
-    let mut command = Command::new(&request.executable);
+    let mut command = match windows_runner(root, &request) {
+        Ok(command) => command,
+        Err(error) => {
+            let _ = write_phase(root, &Phase::Failed);
+            return Err(error);
+        }
+    };
     command
         .current_dir(
             request
@@ -239,6 +245,34 @@ fn supervise(root: &Path) -> io::Result<()> {
     #[cfg(target_os = "macos")]
     let _ = macos::cleanup(root);
     started
+}
+
+/// The command for this launch: the executable itself, or on Linux a
+/// Windows `.exe` wrapped in Proton with the game's own prefix.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn windows_runner(root: &Path, request: &Request) -> io::Result<Command> {
+    #[cfg(target_os = "linux")]
+    if super::proton::is_windows_exe(&request.executable) {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let runner = super::proton::pick_runner(&|key| std::env::var(key).ok(), home.as_deref())
+            .ok_or_else(|| {
+                io::Error::other(
+                    "This is a Windows game. Install umu-launcher, Proton (through Steam) or Wine to play it here.",
+                )
+            })?;
+        let app_data = root
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| io::Error::other("Invalid launch directory"))?;
+        let prefix = super::proton::prefix_for(app_data, &request.game_uuid);
+        fs::create_dir_all(&prefix)?;
+        let plan = super::proton::plan(&runner, &request.executable, &prefix);
+        let mut command = Command::new(&plan.program);
+        command.args(&plan.args).envs(plan.envs);
+        return Ok(command);
+    }
+    let _ = root;
+    Ok(Command::new(&request.executable))
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
