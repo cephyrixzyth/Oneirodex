@@ -383,3 +383,25 @@
 .od-onei__grown .od-onei__glow {
   fill: var(--od-success);
 }
+
+/* Observatory Hill, and its great lamp seen far off from every other place. */
+.od-onei__hill {
+  fill: var(--od-surface-2);
+}
+
+.od-onei__dome {
+  fill: color-mix(in srgb, var(--od-surface-2) 80%, var(--od-text) 20%);
+}
+
+.od-onei__dome-slit {
+  fill: var(--od-bg);
+}
+
+.od-onei__far-hill path,
+.od-onei__far-hill rect {
+  fill: color-mix(in srgb, var(--od-surface) 70%, var(--od-bg) 30%);
+}
+
+.od-onei__far-light {
+  fill: var(--od-warning);
+}

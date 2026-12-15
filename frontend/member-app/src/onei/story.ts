@@ -13,13 +13,20 @@
  * in chapter two still shows in chapter nine.
  */
 
-export type OneiPlace = 'harbor' | 'gate' | 'archive' | 'arcade' | 'tramyard' | 'market'
+export type OneiPlace =
+  'harbor' | 'gate' | 'archive' | 'arcade' | 'tramyard' | 'market' | 'observatory'
 export type OneiPose = 'rise' | 'walk' | 'tend' | 'rest' | 'lift'
 export type OneiProp = 'tram' | 'wick' | 'note' | 'moths' | 'boat' | 'spark'
 
 /** Lasting changes the story leaves behind; the renderer draws each one on its place. */
 export type OneiMark =
-  'arcade-steady' | 'gate-glass' | 'tram-wire' | 'gate-wire' | 'harbor-seedling' | 'harbor-sprout'
+  | 'arcade-steady'
+  | 'gate-glass'
+  | 'tram-wire'
+  | 'gate-wire'
+  | 'harbor-seedling'
+  | 'harbor-sprout'
+  | 'far-beacon'
 
 export interface OneiScene {
   id: string
@@ -47,6 +54,7 @@ export const PLACE_NAMES: Record<OneiPlace, string> = {
   arcade: 'Arcade Row',
   tramyard: 'Tram Yard',
   market: 'Moss Market',
+  observatory: 'Observatory Hill',
 }
 
 /** Lamps per plate. */
@@ -57,6 +65,7 @@ export const LAMP_COUNT: Record<OneiPlace, number> = {
   arcade: 5,
   tramyard: 4,
   market: 5,
+  observatory: 5,
 }
 
 export type Row = [pose: OneiPose, x: number, props: OneiProp[], caption: string]
@@ -72,7 +81,8 @@ export interface DarkLamp {
 
 export interface ChapterMark {
   mark: OneiMark
-  place: OneiPlace
+  /** Where the change shows; 'everywhere' for something seen from every place. */
+  place: OneiPlace | 'everywhere'
   /** Chapter-local night the change first shows. */
   night: number
 }
@@ -95,7 +105,7 @@ export function storyNight(chapter: number, night: number): number {
 
 interface StoryLaw {
   dark: Array<{ place: OneiPlace; index: number; from: number; until: number }>
-  marks: Array<{ mark: OneiMark; place: OneiPlace; from: number }>
+  marks: Array<{ mark: OneiMark; place: OneiPlace | 'everywhere'; from: number }>
 }
 
 function lawOf(chapters: OneiChapter[]): StoryLaw {
@@ -129,7 +139,9 @@ export function buildStory(chapters: OneiChapter[]): OneiScene[] {
               (d) => d.place === place && d.index === i && at >= d.from && at < d.until,
             ),
         )
-        const marks = law.marks.filter((m) => m.place === place && at >= m.from).map((m) => m.mark)
+        const marks = law.marks
+          .filter((m) => (m.place === place || m.place === 'everywhere') && at >= m.from)
+          .map((m) => m.mark)
         scenes.push({
           id: `c${chapter.number}-${place}-${String(night + 1).padStart(2, '0')}`,
           chapter: chapter.number,
