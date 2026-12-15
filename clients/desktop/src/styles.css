@@ -333,3 +333,15 @@ button:disabled {
 .pair-link {
   word-break: break-all;
 }
+
+.server-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.server-row .status {
+  flex-basis: 100%;
+}
