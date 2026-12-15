@@ -26,6 +26,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   docks: [40, 100, 160, 220, 280],
   grove: [40, 100, 160, 220, 280],
   orchard: [44, 104, 164, 224, 284],
+  lighthouse: [30, 90, 150, 210, 272],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -33,6 +34,8 @@ export function lampBase(place: OneiPlace, index: number): number {
   if (place === 'archive') return GROUND - 4 - index * 9
   // The hill path climbs; the last lamp is the great lamp on the dome.
   if (place === 'observatory') return [121, 117, 110, 100, 30][index]
+  // The last lamp is the lighthouse's lantern room, the others line the causeway.
+  if (place === 'lighthouse') return index === 4 ? 55 : GROUND - 3
   // Fruit lamps hang in rooftop trees.
   if (place === 'orchard') return ORCHARD_ROOF[index] + 4
   // Shelf lamps float just above the water.
@@ -59,6 +62,7 @@ const FAR: Record<OneiPlace, string> = {
   grove:
     'M0 106l14-30 14 30 10-22 12 22 16-36 16 36h30l14-28 14 28 12-20 12 20h40l16-34 16 34 10-24 12 24 14-30 14 30h20v16H0Z',
   orchard: 'M0 104h40v-14h30v14h24v-22h36v22h40v-10h30v10h36v-18h34v18h50v18H0Z',
+  lighthouse: 'M0 106h26v-8h18v8h30v-12h22v12H320v16H0Z',
 }
 
 /** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
@@ -72,6 +76,13 @@ export function Backdrop({ place, marks = [] }: { place: OneiPlace; marks?: Onei
           <rect x="290" y="47" width="14" height="10" rx="5" />
           <circle className="od-onei__glow" cx="297" cy="46" r="6" />
           <circle className="od-onei__far-light" cx="297" cy="46" r="1.8" />
+        </g>
+      ) : null}
+      {place !== 'lighthouse' && marks.includes('lighthouse-beam') ? (
+        <g className="od-onei__far-lighthouse" data-mark="lighthouse-beam">
+          <path className="od-onei__beam" d="M16 80L170 50V68Z" />
+          <path d="M12 104l2-24h4l2 24Z" />
+          <circle className="od-onei__far-light" cx="16" cy="79" r="1.6" />
         </g>
       ) : null}
       <path className="od-onei__far" d={FAR[place]} />
@@ -413,6 +424,30 @@ function Orchard() {
   )
 }
 
+/**
+ * The Quiet Lighthouse: the long causeway over the water and the tower at its
+ * end. Its lantern room is lamp 4; once lit (lighthouse-beam) a beam reaches
+ * out from it.
+ */
+function Lighthouse({ scene }: { scene: OneiScene }) {
+  const beam = scene.marks.includes('lighthouse-beam')
+  return (
+    <g className="od-onei__plate">
+      {beam ? (
+        <path className="od-onei__beam" data-mark="lighthouse-beam" d="M266 33L120 8V40Z" />
+      ) : null}
+      <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
+      <path
+        className="od-onei__causeway"
+        d={`M0 ${GROUND - 3}h${W}v6h-16q-10-5-20 0h-40q-10-5-20 0h-40q-10-5-20 0h-40q-10-5-20 0h-40q-10-5-20 0H0Z`}
+      />
+      <path className="od-onei__tower" d={`M260 ${GROUND - 3}L264 40h16l4 ${GROUND - 43}Z`} />
+      <path className="od-onei__tower-band" d="M262 70h20v6h-20ZM263 96h18v6h-18Z" />
+      <path className="od-onei__lantern-room" d="M263 40V28h18v12ZM261 28l11-7 11 7Z" />
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
@@ -425,6 +460,7 @@ const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   docks: () => <Docks />,
   grove: (scene) => <Grove scene={scene} />,
   orchard: () => <Orchard />,
+  lighthouse: (scene) => <Lighthouse scene={scene} />,
 }
 
 /** The place's foreground, drawn over Onei. */
@@ -470,7 +506,7 @@ export function Lamps({ scene }: { scene: OneiScene }) {
             data-hue={hue ?? undefined}
           >
             {on ? <circle className="od-onei__glow" cx={x} cy={base - 22} r="9" /> : null}
-            {place === 'orchard' ? (
+            {place === 'lighthouse' && i === 4 ? null : place === 'orchard' ? (
               <path className="od-onei__stem" d={`M${x} ${base - 25}v-4`} />
             ) : (
               <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />

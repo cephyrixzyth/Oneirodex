@@ -513,3 +513,27 @@
   fill: color-mix(in srgb, var(--od-success) 60%, var(--od-surface) 40%);
   stroke: none;
 }
+
+/* The Quiet Lighthouse, and its beam seen from every other place. */
+.od-onei__tower {
+  fill: color-mix(in srgb, var(--od-surface-2) 70%, var(--od-text) 30%);
+}
+
+.od-onei__tower-band {
+  fill: var(--od-surface-2);
+}
+
+.od-onei__lantern-room {
+  fill: var(--od-surface-2);
+  stroke: var(--od-text-muted);
+  stroke-width: 0.6;
+}
+
+.od-onei__beam {
+  fill: var(--od-warning);
+  opacity: 0.14;
+}
+
+.od-onei__far-lighthouse path:not(.od-onei__beam) {
+  fill: color-mix(in srgb, var(--od-surface) 70%, var(--od-bg) 30%);
+}
