@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Discover's deep-discount row can also draw on IsThereAnyDeal when `ITAD_API_KEY` is set, and marks deals at their lowest price yet.
 - Game details offer Open in GOG Galaxy, Amazon Games, Heroic or the Epic library when you own the game there, beside Launch in Steam.
 - Libraries › Library tools › Disk health lists games stored twice, files at a library root that no game uses, and games whose files have gone. It only reports.
 - Game details have a My copies tab for your own copies of a game: edition, region, condition, what came in the box, price paid, where it lives and who borrowed it. Only you can see them.
