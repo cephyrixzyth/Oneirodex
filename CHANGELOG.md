@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- muOS and KNULLI handhelds can sync with Oneirodex: a small shell script pairs with a code, copies the games in your favorites (or one collection) into the firmware's ROM folders, and keeps battery saves in step with browser play, keeping both copies when they disagree. See docs/user/handheld-sync.md.
 - Event hooks: with `ENABLE_PLUGIN_HOOKS=true`, scripts in `config/hooks/<name>/plugin.json` run when a scan, download, play session or notification happens, with the event as JSON on stdin and no server secrets in their environment. Plugins lists them with a Test button and recent output.
 - The desktop companion can publish its installed games to Apollo or Sunshine as Moonlight apps, so Moonlight lists the library and starts games through the companion. Remote play settings now offer Apollo, which gives each client its own virtual display.
 - PC saves sync between computers. The desktop companion's new Sync saves button uploads a game's save folders (from the community save manifest) to your server, or restores newer saves another device uploaded after backing up the local ones. When both computers changed the saves, it asks which to keep instead of merging. The server keeps the last 20 revisions per game (`PC_SAVES_DIR`, `PC_SAVE_MAX_MB`).

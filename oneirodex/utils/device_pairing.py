@@ -32,7 +32,7 @@ CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 CODE_LENGTH = 8
 TTL = timedelta(minutes=10)
 MAX_OPEN = 50
-PRESETS = ('companion', 'thin')
+PRESETS = ('companion', 'thin', 'handheld')
 
 
 class PairingError(Exception):

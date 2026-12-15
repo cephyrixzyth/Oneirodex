@@ -35,6 +35,10 @@ TOKEN_SCOPE_PRESETS: dict[str, dict] = {
         'label': 'Thin client',
         'scopes': ['read:library', 'read:social', 'write:presence'],
     },
+    'handheld': {
+        'label': 'Handheld (muOS / KNULLI)',
+        'scopes': ['read:library', 'write:download', 'write:saves'],
+    },
 }
 
 TOKEN_PREFIX = 'gt_'
