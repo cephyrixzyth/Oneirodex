@@ -15,9 +15,12 @@
 > weather pass (clear, rain, fog, snow) laid over any scene. The weather is
 > picked per local day so every member sees the same sky, snow only falls in
 > December to February, a caption that names the weather wins, and reduced
-> motion stops the drift. All colors are theme tokens. Cover backdrops
-> (phase 4) are not built: they need Pillow versions of the plates in the
-> placeholder cover painter and a visual review across themes.
+> motion stops the drift. All colors are theme tokens. Phase 4 cover
+> backdrops: `oneirodex/utils/onei_cover_backdrop.py` paints the same three
+> places (skyline, water or ground, lamps lit in the theme accent) along the
+> foot of every themed "no cover" cover, under the title scrim; the place is
+> picked from the title so a shelf shows the whole route. Placeholder style
+> version t4 re-renders cached covers.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
