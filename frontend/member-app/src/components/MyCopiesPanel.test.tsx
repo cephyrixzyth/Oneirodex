@@ -48,7 +48,7 @@ test('lists copies with lending and adds a new one', async () => {
   await userEvent.selectOptions(screen.getByLabelText('In the box'), 'cib')
   await userEvent.click(screen.getByRole('button', { name: 'Save copy' }))
 
-  expect(await screen.findByText('Physical · Complete in box · good')).toBeInTheDocument()
+  expect(await screen.findByText('Physical · Complete in box · Good')).toBeInTheDocument()
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
     kind: 'physical',
