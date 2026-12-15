@@ -13,12 +13,12 @@
  * in chapter two still shows in chapter nine.
  */
 
-export type OneiPlace = 'harbor' | 'gate' | 'archive' | 'arcade'
+export type OneiPlace = 'harbor' | 'gate' | 'archive' | 'arcade' | 'tramyard'
 export type OneiPose = 'rise' | 'walk' | 'tend' | 'rest' | 'lift'
 export type OneiProp = 'tram' | 'wick' | 'note' | 'moths' | 'boat' | 'spark'
 
 /** Lasting changes the story leaves behind; the renderer draws each one on its place. */
-export type OneiMark = 'arcade-steady' | 'gate-glass'
+export type OneiMark = 'arcade-steady' | 'gate-glass' | 'tram-wire' | 'gate-wire'
 
 export interface OneiScene {
   id: string
@@ -44,6 +44,7 @@ export const PLACE_NAMES: Record<OneiPlace, string> = {
   gate: 'Launch Gate',
   archive: 'Archive Steps',
   arcade: 'Arcade Row',
+  tramyard: 'Tram Yard',
 }
 
 /** Lamps per plate. */
@@ -52,6 +53,7 @@ export const LAMP_COUNT: Record<OneiPlace, number> = {
   gate: 4,
   archive: 5,
   arcade: 5,
+  tramyard: 4,
 }
 
 export type Row = [pose: OneiPose, x: number, props: OneiProp[], caption: string]

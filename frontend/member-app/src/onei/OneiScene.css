@@ -325,3 +325,35 @@
     animation: none;
   }
 }
+
+/* Tram Yard: rails, shed, poles and the line's wire. */
+.od-onei__rail,
+.od-onei__wire-line {
+  fill: none;
+  stroke: var(--od-text-muted);
+  stroke-width: 0.8;
+}
+
+.od-onei__wire-line {
+  opacity: 0.8;
+}
+
+.od-onei__wire-line.is-broken {
+  stroke-dasharray: none;
+  opacity: 0.6;
+}
+
+.od-onei__shed {
+  fill: none;
+  stroke: var(--od-surface-2);
+  stroke-width: 3;
+}
+
+.od-onei__pole {
+  fill: var(--od-text-muted);
+  opacity: 0.8;
+}
+
+.od-onei__prop.is-asleep .od-onei__window {
+  fill: var(--od-surface);
+}

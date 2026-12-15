@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play setup and diagnostics on game details now also say whether the game can be downloaded to this device, started on your desktop companion (and which ones are online) or streamed through remote play, and what to do when it can't.
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
 - Onei's story goes on: chapter two, "Colors on Arcade Row", follows chapter one and opens a new neighborhood. A household that finished chapter one starts it at its first night.
+- Onei's chapter three, "The Last Tram": a fallen wire in the new Tram Yard keeps the last tram asleep until Onei holds it together.
 
 ## [1.7.4] - 2026-12-15
 
