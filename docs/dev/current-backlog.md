@@ -40,8 +40,8 @@ because it appears here.
   locations, persistent world changes, scenes and suitable cover backdrops.
   Existing direction: docs/admin/settings-modules.md, Onei scene direction.
   Story and scene design with open decisions: docs/dev/onei-story.md.
-  Phases 1 to 3 are built (chapter one, household night, idle screen, empty
-  states, lighting and weather); cover backdrops and later chapters remain.
+  Phases 1 to 4 are built (chapter one, household night, idle screen, empty
+  states, lighting and weather, cover backdrops); later chapters remain.
 - Theme icon and button artwork: remove stray decoration from boundaries across
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
   around their glyphs (UID-239); the visual review is done and the Filled, Duotone and Mono key, refresh and Mono Discover glyphs were redrawn.
