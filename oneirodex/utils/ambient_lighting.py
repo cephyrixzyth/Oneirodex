@@ -1,4 +1,4 @@
-"""Ambient lighting bridge — Hyperion.ng JSON-RPC and Home Assistant REST.
+"""Ambient lighting bridge — Hyperion.ng, Home Assistant, WLED and OpenRGB.
 
 Fire-and-forget on play session start/stop; never blocks play launch.
 Child accounts are ignored (no lighting control).
@@ -23,7 +23,7 @@ from oneirodex.utils.security import validate_connector_http_url, validate_outbo
 
 logger = logging.getLogger(__name__)
 
-_VALID_PROVIDERS = frozenset({'off', 'hyperion', 'homeassistant'})
+_VALID_PROVIDERS = frozenset({'off', 'hyperion', 'homeassistant', 'wled', 'openrgb'})
 _DEFAULT_ACCENT = (255, 128, 32)
 _ORIGIN = 'Oneirodex'
 _LAST_ERROR: str | None = None
@@ -170,6 +170,17 @@ def _split_entities(raw: str | list | None) -> list[str]:
     return [part.strip() for part in re.split(r'[,\s]+', text) if part.strip()]
 
 
+def _preset(value) -> int | None:
+    """A WLED preset id (1-250), or None."""
+    if value is None or str(value).strip() == '':
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if 1 <= number <= 250 else None
+
+
 def get_ambient_config(config=None) -> dict[str, Any]:
     values = _config_values(config)
     cfg = _lighting_cfg()
@@ -216,9 +227,23 @@ def get_ambient_config(config=None) -> dict[str, Any]:
         or values.get('HA_TOKEN')
         or values.get('HOME_ASSISTANT_TOKEN')
     )
+    wled_url = (
+        (cfg.get('wled_url') or '').strip().rstrip('/')
+        or str(values.get('WLED_URL') or '').strip().rstrip('/')
+    )
+    openrgb_host = (
+        (cfg.get('openrgb_host') or '').strip()
+        or str(values.get('OPENRGB_HOST') or '').strip()
+    )
     return {
         'enabled': ambient_lighting_enabled(values),
         'env_enabled': _env_bool('ENABLE_AMBIENT_LIGHTING', False, values),
+        'wled_url': wled_url,
+        'wled_play_preset': _preset(cfg.get('wled_play_preset')),
+        'wled_stop_preset': _preset(cfg.get('wled_stop_preset')),
+        'openrgb_host': openrgb_host,
+        'openrgb_play_profile': str(cfg.get('openrgb_play_profile') or '').strip(),
+        'openrgb_stop_profile': str(cfg.get('openrgb_stop_profile') or '').strip(),
         'db_enabled': bool(cfg.get('ambient_lighting_enabled')),
         'provider': provider,
         'hyperion_url': hyperion_url,
@@ -293,6 +318,36 @@ def save_ambient_config(payload: dict[str, Any], config=None) -> dict[str, Any]:
         current['ha_play_scene'] = str(payload.get('ha_play_scene') or '').strip()
     if 'ha_stop_scene' in payload:
         current['ha_stop_scene'] = str(payload.get('ha_stop_scene') or '').strip()
+    if 'wled_url' in payload:
+        url = str(payload.get('wled_url') or '').strip().rstrip('/')
+        if url:
+            ok, result = validate_connector_http_url(url)
+            if not ok:
+                raise ValueError(result)
+            url = result.rstrip('/')
+        current['wled_url'] = url
+    for key in ('wled_play_preset', 'wled_stop_preset'):
+        if key in payload:
+            raw = payload.get(key)
+            if raw not in (None, '') and _preset(raw) is None:
+                raise ValueError(f'{key} must be a WLED preset number 1-250')
+            current[key] = _preset(raw)
+    if 'openrgb_host' in payload:
+        address = str(payload.get('openrgb_host') or '').strip()
+        if address:
+            from oneirodex.utils.lighting_devices import validate_openrgb_address
+
+            ok, result = validate_openrgb_address(address)
+            if not ok:
+                raise ValueError(result)
+            address = result
+        current['openrgb_host'] = address
+    for key in ('openrgb_play_profile', 'openrgb_stop_profile'):
+        if key in payload:
+            name = str(payload.get(key) or '').strip()
+            if len(name) > 200 or '\x00' in name:
+                raise ValueError(f'{key} is not a valid profile name')
+            current[key] = name
     write_arr_settings(row, current)
     db.session.commit()
     return get_ambient_config(config)
@@ -461,10 +516,77 @@ def _ha_client(cfg: dict[str, Any], config=None) -> HomeAssistantClient | None:
     return HomeAssistantClient(cleaned, token, validator=validator)
 
 
+def _wled_client(cfg: dict[str, Any], config=None):
+    from oneirodex.utils.lighting_devices import WledClient
+
+    validator = _connector_validator(config)
+    url = cfg.get('wled_url') or ''
+    if not url:
+        return None
+    ok, cleaned = validator(url)
+    if not ok:
+        _set_last_error(cleaned)
+        return None
+    return WledClient(cleaned, validator=validator)
+
+
+def _openrgb_client(cfg: dict[str, Any], config=None):
+    from oneirodex.utils.lighting_devices import OpenRgbClient, validate_openrgb_address
+
+    address = cfg.get('openrgb_host') or ''
+    if not address:
+        return None
+    ok, cleaned = validate_openrgb_address(address, _connector_validator(config))
+    if not ok:
+        _set_last_error(cleaned)
+        return None
+    return OpenRgbClient(cleaned)
+
+
+def _apply_device_accent(provider: str, cfg: dict[str, Any], rgb, config=None) -> None:
+    if provider == 'wled':
+        client = _wled_client(cfg, config)
+        if client is None:
+            return
+        if cfg.get('wled_play_preset'):
+            client.apply_preset(cfg['wled_play_preset'])
+        else:
+            client.set_color(rgb)
+        _set_last_error(None)
+    elif provider == 'openrgb':
+        client = _openrgb_client(cfg, config)
+        if client is None:
+            return
+        if not cfg.get('openrgb_play_profile'):
+            raise RuntimeError('Set the OpenRGB profile to load while playing')
+        client.load_profile(cfg['openrgb_play_profile'])
+        _set_last_error(None)
+
+
+def _apply_device_clear(provider: str, cfg: dict[str, Any], config=None) -> None:
+    if provider == 'wled':
+        client = _wled_client(cfg, config)
+        if client is None:
+            return
+        if cfg.get('wled_stop_preset'):
+            client.apply_preset(cfg['wled_stop_preset'])
+        else:
+            client.turn_off()
+        _set_last_error(None)
+    elif provider == 'openrgb':
+        client = _openrgb_client(cfg, config)
+        if client is None or not cfg.get('openrgb_stop_profile'):
+            return
+        client.load_profile(cfg['openrgb_stop_profile'])
+        _set_last_error(None)
+
+
 def _apply_play_accent(cfg: dict[str, Any], *, config=None) -> None:
     provider = cfg.get('provider') or 'off'
     rgb = _parse_rgb(cfg.get('ambient_accent_color'))
-    if provider == 'hyperion':
+    if provider in ('wled', 'openrgb'):
+        _apply_device_accent(provider, cfg, rgb, config)
+    elif provider == 'hyperion':
         client = _hyperion_client(cfg, config)
         if client is None:
             return
@@ -484,7 +606,9 @@ def _apply_play_accent(cfg: dict[str, Any], *, config=None) -> None:
 
 def _apply_play_clear(cfg: dict[str, Any], *, config=None) -> None:
     provider = cfg.get('provider') or 'off'
-    if provider == 'hyperion':
+    if provider in ('wled', 'openrgb'):
+        _apply_device_clear(provider, cfg, config)
+    elif provider == 'hyperion':
         client = _hyperion_client(cfg, config)
         if client is None:
             return
@@ -599,6 +723,25 @@ def ambient_lighting_status(*, probe: bool = False, config=None) -> dict[str, An
                 except Exception as exc:
                     error = _failure_text(exc)
                     _set_last_error(error)
+        elif provider in ('wled', 'openrgb') and (cfg.get('wled_url') or cfg.get('openrgb_host')):
+            if provider == 'wled':
+                ok = bool(cfg.get('wled_url')) and _connector_validator(config)(cfg['wled_url'])[0]
+            else:
+                from oneirodex.utils.lighting_devices import validate_openrgb_address
+
+                ok = bool(cfg.get('openrgb_host')) and validate_openrgb_address(
+                    cfg['openrgb_host'], _connector_validator(config),
+                )[0]
+            reachable = ok
+            if probe and ok:
+                try:
+                    _apply_device_accent(provider, cfg, _parse_rgb(cfg.get('ambient_accent_color')), config)
+                    _apply_device_clear(provider, cfg, config)
+                    probe_ok = True
+                    _set_last_error(None)
+                except Exception as exc:
+                    error = _failure_text(exc)
+                    _set_last_error(error)
         elif provider == 'homeassistant' and cfg.get('ha_url'):
             ok, _ = _connector_validator(config)(cfg['ha_url'])
             reachable = ok and cfg.get('ha_token_configured')
@@ -635,6 +778,8 @@ def ambient_lighting_status(*, probe: bool = False, config=None) -> dict[str, An
         'ha_light_entities': cfg.get('ha_light_entities'),
         'ha_play_scene': cfg.get('ha_play_scene') or None,
         'ha_stop_scene': cfg.get('ha_stop_scene') or None,
+        'wled_url': cfg.get('wled_url') or None,
+        'openrgb_host': cfg.get('openrgb_host') or None,
         'reachable': reachable,
         'probe_ok': probe_ok if probe else None,
         'last_error': error,

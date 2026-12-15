@@ -161,11 +161,13 @@ Folding a settings card keeps its current selections and any chosen upload.
 - Solver failure diagnostics retain only the exception class; request URLs, query parameters, and raw exception text stay out of logs and status responses.
 - Artwork application and search failures use fixed wording; upstream exception text, URLs and credentials are not included in API responses.
 
-## Ambient lighting (Hyperion.ng / Home Assistant)
+## Ambient lighting (Hyperion.ng / Home Assistant / WLED / OpenRGB)
 
-- Env: `ENABLE_AMBIENT_LIGHTING` (**off** by default), `LIGHTING_PROVIDER` (`off` \| `hyperion` \| `homeassistant`).
+- Env: `ENABLE_AMBIENT_LIGHTING` (**off** by default), `LIGHTING_PROVIDER` (`off` \| `hyperion` \| `homeassistant` \| `wled` \| `openrgb`).
 - Hyperion: `HYPERION_URL`, optional `HYPERION_TOKEN`, `HYPERION_PRIORITY` (default 50), `AMBIENT_ACCENT_COLOR`.
 - Home Assistant: `HA_URL`, `HA_TOKEN`, `HA_LIGHT_ENTITIES`, optional `HA_PLAY_SCENE` / `HA_STOP_SCENE`.
+- WLED: `WLED_URL`; in the panel, optional presets for playing and stopped. Without a play preset the strip shows the accent color; without a stop preset it turns off.
+- OpenRGB: `OPENRGB_HOST` (`host` or `host:port`, default 6742) with the SDK server on in OpenRGB 0.6 or later. The panel names a saved OpenRGB profile to load while playing and an optional one for when play stops.
 - Play session start/stop hooks fire-and-forget — never block play launch. Child accounts never trigger lighting.
 - Configure in the native **Admin → Features → Ambient lighting** panel or through the environment settings above. The panel stores provider settings through the admin-only config API and never returns saved tokens; blank token inputs preserve the saved credentials. **Test connection** asks for confirmation because it may briefly turn on lights or a Home Assistant scene, and the test does not restore the previous scene. Status: `GET /api/admin/ambient-lighting/status`; `probe=1` contacts the configured connector. The server returns the shared React page.
 - URLs validated via `validate_connector_http_url` + `ALLOW_PRIVATE_LAN_URLS`.
