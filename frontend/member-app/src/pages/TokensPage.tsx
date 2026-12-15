@@ -237,6 +237,10 @@ export function TokensPage() {
         last <code>-</code>. Copy prefers HTTPS; on plain HTTP LAN, use Copy or select the field and
         Ctrl+C / ⌘C.
       </p>
+      <p className="od-more-page__lede">
+        Easier: choose <strong>Pair with a code</strong> on the device, then enter its code on{' '}
+        <a href="/pair">Pair a device</a> or scan its QR code with your phone.
+      </p>
 
       <CompanionDownload />
 

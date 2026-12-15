@@ -228,6 +228,39 @@ def game_server_power(ctx: JsonContext):
     return {**base, **state}
 
 
+# -- INSP-12 short-code device pairing ------------------------------------
+
+def _pairing_call(fn, *args):
+    from oneirodex.utils.device_pairing import PairingError
+
+    try:
+        return fn(*args)
+    except PairingError as exc:
+        raise ApiFailure(str(exc), exc.code) from None
+
+
+def pairing_start(ctx: JsonContext):
+    from oneirodex.utils.device_pairing import start_pairing
+
+    body = body_dict(ctx)
+    return _pairing_call(start_pairing, body.get('device_name'), body.get('preset'))
+
+
+def pairing_claim(ctx: JsonContext):
+    from oneirodex.utils.device_pairing import claim_pairing
+
+    body = body_dict(ctx)
+    return _pairing_call(claim_pairing, body.get('pairing_id'), body.get('poll_secret'))
+
+
+def pairing_approve(ctx: JsonContext):
+    from oneirodex.utils.device_pairing import approve_pairing, describe_code
+
+    if ctx.method == 'GET':
+        return _pairing_call(describe_code, ctx.query.get('code'))
+    return _pairing_call(approve_pairing, ctx.user, body_dict(ctx).get('code'))
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -244,6 +277,11 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/feeds/{feed_id}', ['DELETE'], my_feed, role='user')
     routes.add('/api/feeds/{token}.rss', ['GET'], public_feed_rss, anonymous=True)
     routes.add('/api/feeds/{token}.json', ['GET'], public_feed_json, anonymous=True)
+    routes.add('/api/pairing/start', ['POST'], pairing_start, anonymous=True, csrf=False,
+               max_body=2048)
+    routes.add('/api/pairing/claim', ['POST'], pairing_claim, anonymous=True, csrf=False,
+               max_body=2048)
+    routes.add('/api/pairing/approve', ['GET', 'POST'], pairing_approve, write_scope='admin')
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
                role='admin')
     return routes

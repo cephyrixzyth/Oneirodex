@@ -71,7 +71,14 @@ class JsonRoutes:
     def add(self, path: str, methods: list[str], handler: Callable[[JsonContext], Any], *,
             role: str = 'child', read_scope: str | None = 'read:library',
             write_scope: str | None = 'write:library', max_body: int = DEFAULT_MAX_BODY,
-            anonymous: bool = False):
+            anonymous: bool = False, csrf: bool = True):
+        """Register one endpoint.
+
+        ``csrf=False`` is only for anonymous, cookie-free device endpoints whose
+        handlers never act as the session user (device pairing start/claim).
+        """
+        if not csrf and not anonymous:
+            raise ValueError('csrf=False is only allowed on anonymous routes')
         routes = self
 
         async def endpoint(request: Request):
@@ -81,7 +88,8 @@ class JsonRoutes:
             if request.method in _WRITE_METHODS:
                 body = await request.body()
             return await run_in_threadpool(routes._handle, request, body, handler,
-                                           role, read_scope, write_scope, max_body, anonymous)
+                                           role, read_scope, write_scope, max_body, anonymous,
+                                           csrf)
 
         endpoint.__name__ = 'json_' + path.strip('/').replace('/', '_').replace('{', '').replace('}', '')
         allowed = list(methods)
@@ -96,7 +104,8 @@ class JsonRoutes:
 
     # -- request handling -------------------------------------------------
 
-    def _handle(self, request, body, handler, role, read_scope, write_scope, max_body, anonymous):
+    def _handle(self, request, body, handler, role, read_scope, write_scope, max_body, anonymous,
+                csrf=True):
         from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
 
         flask_app = self.flask_app
@@ -115,7 +124,7 @@ class JsonRoutes:
                 payload, resolved = api_error_payload(message, code=code, status=status, detail=detail)
                 return JSONResponse(payload, status_code=resolved)
 
-            if is_write and auth.token is None:
+            if is_write and auth.token is None and csrf:
                 from .csrf_compat import csrf_error_response
 
                 response = csrf_error_response(request, auth.session_data, flask_app.config)
