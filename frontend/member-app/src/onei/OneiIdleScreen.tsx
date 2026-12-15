@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { oneiIdleEnabled } from '@oneirodex/ui'
-import { CHAPTER_ONE_NIGHTS, PLACE_NAMES } from './chapterOne'
+import { chapterOf } from './chapters'
+import { NIGHTS_PER_CHAPTER, PLACE_NAMES } from './story'
 import { OneiSceneView } from './OneiScene'
 import { currentScene } from './oneiClock'
 import { useOneiNight } from './oneiWorld'
@@ -148,7 +149,8 @@ function OneiIdleView() {
         className="od-onei-idle__scene"
       />
       <p className="od-onei-idle__where" aria-hidden="true">
-        {PLACE_NAMES[scene.place]} · Night {scene.night + 1} of {CHAPTER_ONE_NIGHTS}
+        {PLACE_NAMES[scene.place]} · {chapterOf(scene.chapter).title} · Night {scene.night + 1} of{' '}
+        {NIGHTS_PER_CHAPTER}
       </p>
     </div>
   )

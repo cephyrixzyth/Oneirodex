@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { OneiSceneView } from './OneiScene'
-import { sceneFor } from './chapterOne'
+import { sceneFor } from './chapters'
 
 test('a scene is one labelled image with its lamps and residents', () => {
-  const scene = sceneFor(2, 'archive')
+  const scene = sceneFor(1, 2, 'archive')
   const { container } = render(<OneiSceneView scene={scene} light="predawn" />)
   expect(
     screen.getByRole('img', {
@@ -19,14 +19,14 @@ test('a scene is one labelled image with its lamps and residents', () => {
 })
 
 test('the relit lamp and the spark show on the night it comes back', () => {
-  const { container } = render(<OneiSceneView scene={sceneFor(18, 'archive')} />)
+  const { container } = render(<OneiSceneView scene={sceneFor(1, 18, 'archive')} />)
   expect(container.querySelectorAll('.od-onei__lamp.is-dark')).toHaveLength(0)
   expect(container.querySelector('[data-prop="spark"]')).toBeTruthy()
   expect(container.querySelector('[data-prop="wick"]')).toBeTruthy()
 })
 
 test('weather is laid over the scene and named for screen readers', () => {
-  const scene = sceneFor(3, 'gate')
+  const scene = sceneFor(1, 3, 'gate')
   const { container, rerender } = render(<OneiSceneView scene={scene} weather="rain" />)
   expect(container.querySelector('[data-weather="rain"]')).toBeTruthy()
   expect(container.querySelector('.od-onei__stars')).toBeNull()
