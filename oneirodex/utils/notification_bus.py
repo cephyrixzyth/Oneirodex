@@ -136,6 +136,12 @@ def emit(*, kind: str, title: str, body: str | None = None, link: str | None = N
     """Fan one event out to every configured endpoint. Returns per-channel
     delivered counts; a failure is logged and counted as zero, never raised."""
     sent = {'apprise': 0, 'ntfy': 0}
+    try:
+        from oneirodex.utils.plugin_hooks import notify as notify_hooks
+
+        notify_hooks(kind, title, body, link)
+    except Exception as exc:  # noqa: BLE001 -- a hook must never break notifications
+        logger.warning('[NOTIFY BUS] plugin hooks failed: %s', type(exc).__name__)
     if not configured():
         return sent
     text = (body or title or '')[:2000]
