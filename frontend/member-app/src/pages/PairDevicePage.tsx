@@ -8,6 +8,7 @@ import './PairDevicePage.css'
 const KIND: Record<string, string> = {
   companion: 'desktop companion',
   thin: 'thin client',
+  handheld: 'handheld',
 }
 
 /** Approve a device that shows a pairing code or QR (INSP-12). */

@@ -45,12 +45,9 @@ OIDC_SESSION_VERIFIER_KEY = 'oidc_code_verifier'
 DEFAULT_ROLE_MAP: dict[str, str] = {
     'admin': 'admin',
     'oneirodex-admin': 'admin',
-    'oneirodex-admin': 'admin',
     'librarian': 'librarian',
     'oneirodex-librarian': 'librarian',
-    'oneirodex-librarian': 'librarian',
     'child': 'child',
-    'oneirodex-child': 'child',
     'oneirodex-child': 'child',
 }
 
