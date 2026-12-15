@@ -157,6 +157,15 @@ def game_history(ctx: JsonContext):
     return build(ctx.user.id, game)
 
 
+# -- per-device play readiness ------------------------------------------------
+
+def game_play_routes(ctx: JsonContext):
+    from oneirodex.utils.play_readiness import route_readiness
+
+    game = require_game(ctx)
+    return {'routes': route_readiness(ctx.user, game)}
+
+
 # -- INSP-17 age ratings (librarian backfill) --------------------------------
 
 def age_ratings_tool(ctx: JsonContext):
@@ -180,6 +189,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/copies', ['GET'], my_copies)
     routes.add('/api/games/{game_uuid}/linux_compat', ['GET'], game_linux_compat)
     routes.add('/api/games/{game_uuid}/history', ['GET'], game_history)
+    routes.add('/api/games/{game_uuid}/play_routes', ['GET'], game_play_routes)
     routes.add('/api/library_tools/age_ratings', ['GET', 'POST'], age_ratings_tool, role='librarian')
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
