@@ -32,7 +32,13 @@ test('lists events by year and filters to my activity', async () => {
           detail: 'v1.1.zip',
           mine: false,
         },
-        { kind: 'released', at: '1998-11-21T00:00:00+00:00', title: 'Released', detail: null, mine: false },
+        {
+          kind: 'released',
+          at: '1998-11-21T00:00:00+00:00',
+          title: 'Released',
+          detail: null,
+          mine: false,
+        },
       ],
     }),
   )
