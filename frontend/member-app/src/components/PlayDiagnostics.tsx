@@ -8,6 +8,28 @@ interface BrowserReadiness {
   next_action: string
   core?: string
 }
+interface RouteReadiness {
+  device: 'download' | 'companion' | 'remote' | string
+  available: boolean
+  reason: string
+  next_action: string
+  devices_online?: number
+  devices_total?: number
+  device_names?: string[]
+  host?: string | null
+}
+const ROUTE_LABEL: Record<string, string> = {
+  download: 'Download to this device',
+  companion: 'Desktop companion',
+  remote: 'Remote play',
+}
+function routeText(route: RouteReadiness) {
+  if (!route.available) return route.next_action
+  if (route.device === 'companion' && route.device_names?.length)
+    return 'Ready on ' + route.device_names.join(', ')
+  if (route.device === 'remote' && route.host) return 'Ready through ' + route.host
+  return 'Ready'
+}
 interface Props {
   browser?: BrowserReadiness
   connected?: boolean
@@ -23,6 +45,7 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
   const [operations, setOperations] = useState<
     Array<{ id: string; action: string; status: string }>
   >([])
+  const [routes, setRoutes] = useState<RouteReadiness[]>([])
   const [state, setState] = useState('Unchecked')
   const [controller, setController] = useState('Unchecked')
   const [microphone, setMicrophone] = useState('Unchecked')
@@ -45,6 +68,12 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
       .catch(() => {
         if (!abort.signal.aborted) setState('Unavailable')
       })
+    setRoutes([])
+    getJson('/api/games/' + encodeURIComponent(gameId) + '/play_routes', { signal: abort.signal })
+      .then((report) => {
+        if (!abort.signal.aborted) setRoutes(Array.isArray(report.routes) ? report.routes : [])
+      })
+      .catch(() => {})
     function detectController() {
       try {
         setController(
@@ -82,6 +111,7 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
     'Browser: ' + browser.reason,
     ...(browser.core ? ['Core: ' + browser.core] : []),
     'Next action: ' + browser.next_action,
+    ...routes.map((route) => (ROUTE_LABEL[route.device] || route.device) + ': ' + route.reason),
     'Controller: ' + controller,
     'Microphone permission: ' + microphone,
     ...(state === 'Checked'
@@ -111,6 +141,12 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
             <dd>{browser.core}</dd>
           </>
         )}
+        {routes.map((route) => (
+          <div key={route.device} className="od-play-diagnostics__route">
+            <dt>{ROUTE_LABEL[route.device] || route.device}</dt>
+            <dd data-ready={route.available ? 'true' : 'false'}>{routeText(route)}</dd>
+          </div>
+        ))}
         <dt>Companion connection</dt>
         <dd>
           {connected === true
