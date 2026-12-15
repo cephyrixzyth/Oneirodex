@@ -19,7 +19,7 @@ _PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COVERS_DIR = os.path.join(_PACKAGE, 'static', 'newstyle', 'covers')
 FONTS_DIR = os.path.join(_PACKAGE, 'setup', 'fonts')
 # Bump when the drawing changes so cached placeholders are re-rendered.
-PLACEHOLDER_STYLE_VERSION = 't3'
+PLACEHOLDER_STYLE_VERSION = 't4'
 
 
 @lru_cache(maxsize=1)
@@ -227,6 +227,9 @@ def render_themed_title_cover(title: str, theme: str) -> Image.Image | None:
     muted_colour = _legible(_hex(palette.get('muted', ''), (170, 180, 190)), 0.4)
 
     img = Image.open(path).convert('RGB')
+    # Onei's night city along the foot of the cover, under the title scrim.
+    from oneirodex.utils.onei_cover_backdrop import paint_city
+    img = paint_city(img, _hex(palette.get('accent', ''), (61, 220, 132)), title)
     width, height = img.size
     left = int(width * _BOX_LEFT)
     max_width = width - 2 * left
