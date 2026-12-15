@@ -11,6 +11,7 @@ import { CHAPTER_FIVE } from './chapterFive'
 import { CHAPTER_SIX } from './chapterSix'
 import { CHAPTER_SEVEN } from './chapterSeven'
 import { CHAPTER_EIGHT } from './chapterEight'
+import { CHAPTER_NINE } from './chapterNine'
 import {
   buildStory,
   NIGHTS_PER_CHAPTER,
@@ -29,6 +30,7 @@ export const CHAPTERS: OneiChapter[] = [
   CHAPTER_SIX,
   CHAPTER_SEVEN,
   CHAPTER_EIGHT,
+  CHAPTER_NINE,
 ]
 
 export const STORY: OneiScene[] = buildStory(CHAPTERS)
