@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { LAMP_COUNT, PLACE_NAMES, type OneiPlace, type OneiScene } from './chapterOne'
-import { currentScene, type OneiLight } from './oneiClock'
+import { currentScene, type OneiLight, type OneiWeather } from './oneiClock'
 import { useOneiNight } from './oneiWorld'
 import './OneiScene.css'
 
@@ -297,30 +297,109 @@ function Props({ scene, titan }: { scene: OneiScene; titan: Titan }) {
   )
 }
 
+const WEATHER_WORDS: Record<OneiWeather, string> = {
+  clear: '',
+  rain: ' Rain is falling.',
+  fog: ' Fog lies over the route.',
+  snow: ' Snow is falling.',
+}
+
+/** Rain streaks, fog banks or snowflakes over the plate; positions are fixed, not random. */
+function Weather({ weather, blurId }: { weather: OneiWeather; blurId: string }) {
+  if (weather === 'rain') {
+    return (
+      <g className="od-onei__weather od-onei__rain" data-weather="rain">
+        {Array.from({ length: 34 }, (_, i) => {
+          const x = (i * 47 + 11) % (W + 20)
+          const y = (i * 29) % (H - 20)
+          return <path key={i} d={`M${x} ${y}l-3 9`} />
+        })}
+      </g>
+    )
+  }
+  if (weather === 'snow') {
+    return (
+      <g className="od-onei__weather od-onei__snow" data-weather="snow">
+        {Array.from({ length: 40 }, (_, i) => (
+          <circle
+            key={i}
+            cx={(i * 53 + 7) % W}
+            cy={(i * 31 + 5) % (H - 8)}
+            r={i % 4 === 0 ? 1.4 : 0.9}
+          />
+        ))}
+      </g>
+    )
+  }
+  if (weather === 'fog') {
+    return (
+      <g className="od-onei__weather od-onei__fog" data-weather="fog" filter={`url(#${blurId})`}>
+        <rect x="-20" y={GROUND - 26} width={W + 40} height="16" rx="8" />
+        <rect x="40" y={GROUND - 8} width={W - 60} height="12" rx="6" />
+        <rect x="-30" y={GROUND - 52} width="200" height="10" rx="5" />
+      </g>
+    )
+  }
+  return null
+}
+
+/** Dusk and before-dawn light: a low glow on the horizon under the overall tint. */
+function Horizon({ light, gradientId }: { light: OneiLight; gradientId: string }) {
+  if (light === 'night') return null
+  return (
+    <rect
+      className="od-onei__horizon"
+      x="0"
+      y="40"
+      width={W}
+      height="82"
+      fill={`url(#${gradientId})`}
+    />
+  )
+}
+
 export function OneiSceneView({
   scene,
   light = 'night',
+  weather = 'clear',
   className,
 }: {
   scene: OneiScene
   light?: OneiLight
+  weather?: OneiWeather
   className?: string
 }) {
-  const label = `${PLACE_NAMES[scene.place]}. ${scene.caption}`
+  const label = `${PLACE_NAMES[scene.place]}. ${scene.caption}${WEATHER_WORDS[weather]}`
   const titan = titanFor(scene)
+  const uid = useId().replace(/[^A-Za-z0-9_-]/g, '')
+  const gradientId = `od-onei-horizon-${uid}`
+  const blurId = `od-onei-blur-${uid}`
   return (
     <figure
-      className={['od-onei', `od-onei--${light}`, className].filter(Boolean).join(' ')}
+      className={['od-onei', `od-onei--${light}`, `od-onei--${weather}`, className]
+        .filter(Boolean)
+        .join(' ')}
       data-scene={scene.id}
     >
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} focusable="false">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop className="od-onei__horizon-top" offset="0" />
+            <stop className="od-onei__horizon-low" offset="1" />
+          </linearGradient>
+          <filter id={blurId} x="-10%" y="-50%" width="120%" height="200%">
+            <feGaussianBlur stdDeviation="3" />
+          </filter>
+        </defs>
         <rect className="od-onei__sky" width={W} height={H} />
-        <Stars light={light} />
+        <Horizon light={light} gradientId={gradientId} />
+        {weather === 'clear' ? <Stars light={light} /> : null}
         <Backdrop place={scene.place} />
         <Onei pose={scene.pose} titan={titan} />
         <Foreground place={scene.place} />
         <Lamps place={scene.place} lit={scene.lit} />
         <Props scene={scene} titan={titan} />
+        <Weather weather={weather} blurId={blurId} />
         <rect className="od-onei__light" width={W} height={H} />
       </svg>
       <figcaption aria-hidden="true">{scene.caption}</figcaption>
@@ -331,6 +410,9 @@ export function OneiSceneView({
 /** Tonight's scene for the household (see oneiClock.ts and oneiWorld.ts). */
 export function OneiTonight({ className }: { className?: string }) {
   const night = useOneiNight()
-  const { scene, light } = useMemo(() => currentScene(new Date(), undefined, night), [night])
-  return <OneiSceneView scene={scene} light={light} className={className} />
+  const { scene, light, weather } = useMemo(
+    () => currentScene(new Date(), undefined, night),
+    [night],
+  )
+  return <OneiSceneView scene={scene} light={light} weather={weather} className={className} />
 }

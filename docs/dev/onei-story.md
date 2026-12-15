@@ -11,6 +11,13 @@
 > (off per device in Preferences; not on Trailers, VR or Chat, nor while
 > media plays) and on empty library, favorites and wishlist pages. Browsers
 > fall back to their own night count when the server cannot answer.
+> Phase 3 is implemented: a horizon glow at dusk and before dawn, and a
+> weather pass (clear, rain, fog, snow) laid over any scene. The weather is
+> picked per local day so every member sees the same sky, snow only falls in
+> December to February, a caption that names the weather wins, and reduced
+> motion stops the drift. All colors are theme tokens. Cover backdrops
+> (phase 4) are not built: they need Pillow versions of the plates in the
+> placeholder cover painter and a visual review across themes.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)

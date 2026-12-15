@@ -99,10 +99,18 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
 
 function OneiIdleView() {
   const night = useOneiNight()
-  const { scene, light } = useMemo(() => currentScene(new Date(), undefined, night), [night])
+  const { scene, light, weather } = useMemo(
+    () => currentScene(new Date(), undefined, night),
+    [night],
+  )
   return (
     <div className="od-onei-idle" data-testid="onei-idle">
-      <OneiSceneView scene={scene} light={light} className="od-onei-idle__scene" />
+      <OneiSceneView
+        scene={scene}
+        light={light}
+        weather={weather}
+        className="od-onei-idle__scene"
+      />
       <p className="od-onei-idle__where" aria-hidden="true">
         {PLACE_NAMES[scene.place]} · Night {scene.night + 1} of {CHAPTER_ONE_NIGHTS}
       </p>

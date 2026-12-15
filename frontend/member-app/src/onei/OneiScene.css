@@ -146,6 +146,88 @@
   opacity: 0.08;
 }
 
+/* Phase 3: lighting and weather passes. */
+.od-onei__horizon {
+  pointer-events: none;
+}
+
+.od-onei__horizon-top {
+  stop-color: var(--od-bg);
+  stop-opacity: 0;
+}
+
+.od-onei--dusk .od-onei__horizon-low {
+  stop-color: var(--od-warning);
+  stop-opacity: 0.22;
+}
+
+.od-onei--predawn .od-onei__horizon-low {
+  stop-color: var(--od-info);
+  stop-opacity: 0.24;
+}
+
+.od-onei__weather {
+  pointer-events: none;
+}
+
+.od-onei__rain path {
+  stroke: var(--od-info);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  opacity: 0.55;
+  animation: od-onei-rain 0.9s linear infinite;
+}
+
+.od-onei__snow circle {
+  fill: var(--od-text);
+  opacity: 0.7;
+  animation: od-onei-snow 6s linear infinite;
+}
+
+.od-onei__fog rect {
+  fill: var(--od-text-muted);
+  opacity: 0.22;
+  animation: od-onei-fog 18s ease-in-out infinite alternate;
+}
+
+/* Rain and fog dim the sky a little; snow brightens the ground. */
+.od-onei--rain .od-onei__sky,
+.od-onei--fog .od-onei__sky {
+  fill: color-mix(in srgb, var(--od-bg) 88%, var(--od-text-muted) 12%);
+}
+
+.od-onei--snow .od-onei__ground,
+.od-onei--snow .od-onei__steps {
+  fill: color-mix(in srgb, var(--od-surface-2) 70%, var(--od-text) 30%);
+}
+
+@keyframes od-onei-rain {
+  from {
+    transform: translate(0, -6px);
+  }
+  to {
+    transform: translate(-2px, 6px);
+  }
+}
+
+@keyframes od-onei-snow {
+  from {
+    transform: translate(0, -8px);
+  }
+  to {
+    transform: translate(3px, 8px);
+  }
+}
+
+@keyframes od-onei-fog {
+  from {
+    transform: translateX(-8px);
+  }
+  to {
+    transform: translateX(8px);
+  }
+}
+
 @keyframes od-onei-twinkle {
   from {
     opacity: 0.25;
@@ -156,7 +238,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .od-onei__stars circle {
+  .od-onei__stars circle,
+  .od-onei__rain path,
+  .od-onei__snow circle,
+  .od-onei__fog rect {
     animation: none;
   }
 }

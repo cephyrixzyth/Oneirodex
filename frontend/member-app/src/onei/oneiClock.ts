@@ -8,6 +8,8 @@ import { CHAPTER_ONE_NIGHTS, sceneFor, type OneiPlace, type OneiScene } from './
  * Either way the chapter only moves forward, so a relit lamp stays lit.
  */
 export type OneiLight = 'dusk' | 'night' | 'predawn'
+/** Phase 3: weather is a variation laid over any scene, never part of the record. */
+export type OneiWeather = 'clear' | 'rain' | 'fog' | 'snow'
 
 const FIRST_NIGHT_KEY = 'od-onei-first-night'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -46,17 +48,45 @@ export function placeAndLight(now: Date): { place: OneiPlace; light: OneiLight }
   return { place: places[hour % 3], light: 'dusk' }
 }
 
+/** A stable 0..1 number for a local day, so every member sees the same sky tonight. */
+function dayRoll(day: number): number {
+  let x = (day * 2654435761) >>> 0
+  x ^= x >>> 15
+  x = Math.imul(x, 2246822519) >>> 0
+  x ^= x >>> 13
+  return (x >>> 0) / 4294967296
+}
+
+/**
+ * Tonight's weather: mostly clear, sometimes rain or fog, snow only in the
+ * winter months. A caption that names the weather wins, so the story and the
+ * sky agree.
+ */
+export function weatherFor(now: Date, caption = ''): OneiWeather {
+  const text = caption.toLowerCase()
+  if (/\bfog\b|\bmist\b/.test(text)) return 'fog'
+  if (/\brain\b/.test(text)) return 'rain'
+  if (/\bsnow\b/.test(text)) return 'snow'
+  const roll = dayRoll(localDay(now))
+  const winter = [11, 0, 1].includes(now.getMonth())
+  if (roll < 0.58) return 'clear'
+  if (roll < 0.78) return 'rain'
+  if (roll < 0.9) return 'fog'
+  return winter ? 'snow' : 'rain'
+}
+
 export function currentScene(
   now: Date = new Date(),
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof window !== 'undefined'
     ? window.localStorage
     : null,
   householdNight: number | null = null,
-): { scene: OneiScene; light: OneiLight } {
+): { scene: OneiScene; light: OneiLight; weather: OneiWeather } {
   const { place, light } = placeAndLight(now)
   const night =
     householdNight !== null && Number.isFinite(householdNight)
       ? Math.max(0, Math.min(CHAPTER_ONE_NIGHTS - 1, Math.floor(householdNight)))
       : nightIndex(now, storage)
-  return { scene: sceneFor(night, place), light }
+  const scene = sceneFor(night, place)
+  return { scene, light, weather: weatherFor(now, scene.caption) }
 }
