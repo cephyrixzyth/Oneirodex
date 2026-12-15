@@ -87,3 +87,32 @@ def test_open_pairings_are_capped(setup, monkeypatch, db_session):
     monkeypatch.setattr(dp, 'MAX_OPEN', already_open + 1)
     assert client.request('POST', '/api/pairing/start', json={}).status_code == 200
     assert client.request('POST', '/api/pairing/start', json={}).status_code == 429
+
+
+def test_anonymous_start_stops_reading_an_oversized_body(setup, db_session):
+    client, _me = setup
+    before = db_session.query(DevicePairing).count()
+
+    async def chunks():
+        for _ in range(64):
+            yield b'x' * 1024
+
+    # No Content-Length: the limit has to hold while the body streams in.
+    res = client.request('POST', '/api/pairing/start', content=chunks())
+    assert res.status_code == 413, res.text
+    res = client.request('POST', '/api/pairing/start', content=b'{"device_name":"' + b'x' * 4096 + b'"}')
+    assert res.status_code == 413, res.text
+    assert db_session.query(DevicePairing).count() == before
+
+
+def test_one_address_cannot_take_every_pairing_slot(setup):
+    from oneirodex.utils import login_rate_limit
+
+    client, _me = setup
+    login_rate_limit.reset_for_tests()
+    try:
+        codes = [client.request('POST', '/api/pairing/start', json={}).status_code for _ in range(12)]
+    finally:
+        login_rate_limit.reset_for_tests()
+    assert codes[:10] == [200] * 10
+    assert codes[10:] == [429, 429]

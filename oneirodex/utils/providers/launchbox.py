@@ -161,13 +161,24 @@ def is_configured() -> bool:
     return bool((os.getenv('LAUNCHBOX_METADATA_PATH') or '').strip()) or _download_enabled()
 
 
+_DOWNLOAD_RETRY_SEC = 6 * 3600
+_last_download_attempt = 0.0
+
+
 def download_metadata(*, force: bool = False) -> Path | None:
     """Fetch ``Metadata.zip`` when downloads are on and the copy is old or missing."""
+    global _last_download_attempt
+
     if not _download_enabled() or os.environ.get('PYTEST_CURRENT_TEST'):
         return None
     target = _cache_dir() / 'Metadata.zip'
     if not force and target.is_file() and time.time() - target.stat().st_mtime < DOWNLOAD_MAX_AGE_SEC:
         return target
+    # Lookups call this for every scanned game; after a failed attempt wait
+    # before trying the large download again.
+    if not force and time.monotonic() - _last_download_attempt < _DOWNLOAD_RETRY_SEC and _last_download_attempt:
+        return target if target.is_file() else None
+    _last_download_attempt = time.monotonic()
     import requests
 
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -205,11 +216,19 @@ def _open_xml(path: Path):
 def iter_records(stream) -> Iterator[tuple[str, dict[str, str]]]:
     """Yield ``(tag, fields)`` for each Game, GameAlternateName and GameImage."""
     wanted = {'Game', 'GameAlternateName', 'GameImage'}
-    for _event, elem in ElementTree.iterparse(stream, events=('end',)):
+    root = None
+    for event, elem in ElementTree.iterparse(stream, events=('start', 'end')):
+        if event == 'start':
+            if root is None:
+                root = elem
+            continue
         if elem.tag in wanted:
             fields = {child.tag: (child.text or '').strip() for child in elem}
             yield elem.tag, fields
-            elem.clear()
+            # Drop the finished record from the root too: the dump holds
+            # millions of records and the root would otherwise keep every one.
+            if root is not None and elem is not root:
+                root.clear()
 
 
 def _index_path() -> Path:
@@ -279,16 +298,28 @@ def build_index(source: Path, target: Path) -> int:
     return games
 
 
+#: Stamp of a dump whose index build failed. Parsing the dump takes minutes,
+#: so a bad file is tried once, not once per scanned game.
+_failed_stamp: str | None = None
+
+
 def _ready_index() -> Path | None:
     """Path of an index matching the current dump, building it when needed."""
+    global _failed_stamp
+
+    configured = bool((os.getenv('LAUNCHBOX_METADATA_PATH') or '').strip())
     source = metadata_source_path()
-    if source is None and _download_enabled():
-        source = download_metadata()
+    if not configured and _download_enabled():
+        # Also refreshes a downloaded copy once it is a month old; a fresh
+        # copy returns at once and a failed refresh keeps the old one.
+        source = download_metadata() or source
     if source is None:
         return None
     target = _index_path()
     stamp = _source_stamp(source)
     with _build_lock:
+        if stamp == _failed_stamp:
+            return None
         if target.is_file():
             try:
                 with closing(sqlite3.connect(f'file:{target}?mode=ro', uri=True)) as conn:
@@ -301,6 +332,7 @@ def _ready_index() -> Path | None:
             count = build_index(source, target)
         except Exception as exc:  # noqa: BLE001
             logger.warning('LaunchBox index build failed for %s: %s', source, exc)
+            _failed_stamp = stamp
             return None
         logger.info('LaunchBox index built: %d games from %s', count, source)
         return target

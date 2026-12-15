@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ListFeedsPanel } from './ListFeedsPanel'
@@ -44,6 +44,8 @@ test('makes a shelf feed, shows the links once and revokes it', async () => {
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
   expect(JSON.parse(String(post?.[1]?.body))).toEqual({ kind: 'collection', collection_uuid: 's1' })
 
+  expect(screen.getByRole('button', { name: 'Copy RSS link' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Revoke' }))
-  expect(screen.queryByText(/link starting abcdef/)).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Revoke link' }))
+  await waitFor(() => expect(screen.queryByText(/link starting abcdef/)).not.toBeInTheDocument())
 })

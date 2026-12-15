@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, useResource } from '@oneirodex/ui'
+import { Button, confirmAction, useResource } from '@oneirodex/ui'
 import {
   createGameServer,
   deleteGameServer,
@@ -49,6 +49,12 @@ export function GameServersPage() {
   }
 
   async function remove(server: GameServer) {
+    const confirmed = await confirmAction({
+      title: `Remove ${server.display_name}?`,
+      body: 'It leaves this list for everyone. The server itself keeps running.',
+      confirmLabel: 'Remove server',
+    })
+    if (!confirmed) return
     setBusy(true)
     try {
       await deleteGameServer(server.uuid)

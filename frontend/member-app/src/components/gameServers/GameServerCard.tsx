@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button } from '@oneirodex/ui'
+import { Button, confirmAction } from '@oneirodex/ui'
 import {
   fetchGameServerPower,
   fetchGameServerStatus,
@@ -56,14 +56,28 @@ export function GameServerCard({ server, canManage, onEdit, onDelete }: CardProp
   }, [server.uuid, server.container_id, canManage])
 
   async function run(action: 'start' | 'stop' | 'restart') {
+    if (action !== 'start') {
+      // Stopping or restarting ends the session of anyone playing.
+      const playing = typeof health?.players === 'number' ? health.players : 0
+      const verb = action === 'stop' ? 'Stop' : 'Restart'
+      const confirmed = await confirmAction({
+        title: `${verb} ${server.display_name}?`,
+        body:
+          playing > 0
+            ? `${playing} ${playing === 1 ? 'player is' : 'players are'} on it right now and will be disconnected.`
+            : 'Anyone connected will be disconnected.',
+        confirmLabel: `${verb} server`,
+      })
+      if (!confirmed) return
+    }
     setBusy(true)
     try {
       const next = await powerGameServer(server.uuid, action)
       setPower(next)
-      showToast(`${server.display_name}: ${next.state || action}`)
+      showToast(`${server.display_name}: ${next.state || action}`, 'success')
       setHealth(await fetchGameServerStatus(server.uuid).catch(() => null))
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not change the server')
+      showToast(err instanceof Error ? err.message : 'Could not change the server', 'error')
     } finally {
       setBusy(false)
     }
@@ -72,7 +86,7 @@ export function GameServerCard({ server, canManage, onEdit, onDelete }: CardProp
   async function copyConnect() {
     try {
       await navigator.clipboard.writeText(server.connect_string)
-      showToast('Address copied')
+      showToast('Address copied', 'success')
     } catch {
       showToast(server.connect_string)
     }

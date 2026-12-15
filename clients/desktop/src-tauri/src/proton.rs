@@ -80,8 +80,42 @@ fn newest_proton(dir: &Path, prefix: Option<&str>) -> Option<PathBuf> {
         })
         .filter(|p| p.join("proton").is_file())
         .collect();
-    names.sort();
+    names.sort_by_key(|p| {
+        version_key(
+            &p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        )
+    });
     names.pop().map(|p| p.join("proton"))
+}
+
+/// Sort key that reads digit runs as numbers, so "Proton 10.0" and
+/// "GE-Proton10-4" come after "Proton 9.0" and "GE-Proton9-27".
+fn version_key(name: &str) -> Vec<(u64, String)> {
+    let mut key = Vec::new();
+    let mut chars = name.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        if c.is_ascii_digit() {
+            let mut number = 0u64;
+            while let Some(d) = chars.peek().and_then(|c| c.to_digit(10)) {
+                number = number.saturating_mul(10).saturating_add(u64::from(d));
+                chars.next();
+            }
+            key.push((number, String::new()));
+        } else {
+            let mut text = String::new();
+            while let Some(&c) = chars.peek() {
+                if c.is_ascii_digit() {
+                    break;
+                }
+                text.push(c);
+                chars.next();
+            }
+            key.push((0, text));
+        }
+    }
+    key
 }
 
 /// Pick a runner. `env` reads an environment variable; `home` is $HOME.
@@ -266,5 +300,20 @@ mod tests {
         assert_eq!(proton.envs[0].1, prefix.as_os_str());
         let umu = plan(&Runner::Umu("/bin/umu-run".into()), exe, &prefix);
         assert_eq!(umu.envs[0].1, prefix.join("pfx").as_os_str());
+    }
+
+    #[test]
+    fn newest_proton_reads_version_numbers_not_text_order() {
+        let temp = tempfile::tempdir().unwrap();
+        for name in ["GE-Proton9-27", "GE-Proton10-4", "GE-Proton8-32"] {
+            let dir = temp.path().join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("proton"), b"#!/bin/sh\n").unwrap();
+        }
+        assert_eq!(
+            newest_proton(temp.path(), None).unwrap(),
+            temp.path().join("GE-Proton10-4/proton")
+        );
+        assert!(version_key("Proton 10.0") > version_key("Proton 9.0"));
     }
 }

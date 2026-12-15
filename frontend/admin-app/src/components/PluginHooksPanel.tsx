@@ -47,6 +47,7 @@ export function PluginHooksPanel() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [lastTest, setLastTest] = useState<HookRun | null>(null)
 
   useEffect(() => {
     let live = true
@@ -69,7 +70,8 @@ export function PluginHooksPanel() {
     setBusy(slug)
     setError(null)
     try {
-      await postJson(ENDPOINT, { slug })
+      const data = (await postJson(ENDPOINT, { slug })) as { run?: HookRun } | null
+      setLastTest(data?.run ?? null)
       setReloadKey((key) => key + 1)
     } catch (cause) {
       setError(cause)
@@ -118,6 +120,17 @@ export function PluginHooksPanel() {
               ))}
             </ul>
           )}
+          {lastTest ? (
+            <PageStatus announcement="status">
+              <p>
+                Test of <code>{lastTest.slug}</code>:{' '}
+                {lastTest.status === 'ok' ? 'finished' : lastTest.status}
+                {lastTest.exit_code ? ` (exit code ${lastTest.exit_code})` : ''} in{' '}
+                {lastTest.duration_ms} ms
+              </p>
+              {lastTest.output ? <pre>{lastTest.output}</pre> : null}
+            </PageStatus>
+          ) : null}
           {status.runs.length ? (
             <details>
               <summary>Recent runs ({status.runs.length})</summary>

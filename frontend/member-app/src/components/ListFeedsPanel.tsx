@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, confirmAction } from '@oneirodex/ui'
 import { createFeed, fetchFeeds, revokeFeed, type CreatedFeed, type ListFeed } from '../api/feeds'
 import { PageStatus } from './PageStatus'
+import { showToast } from '../utils/toast'
 
 type Shelf = { uuid: string; name: string }
 
@@ -43,8 +44,23 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
     }
   }
 
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url)
+      showToast('Link copied', 'success')
+    } catch {
+      showToast('Could not copy. Select the link and copy it by hand.', 'error')
+    }
+  }
   async function revoke(feed: ListFeed) {
+    const confirmed = await confirmAction({
+      title: 'Revoke this feed link?',
+      body: `The ${feedLabel(feed, shelves)} link stops working in every reader that follows it. This cannot be undone; you can make a new link after.`,
+      confirmLabel: 'Revoke link',
+    })
+    if (!confirmed) return
     setBusy(true)
+    setError(null)
     try {
       await revokeFeed(feed.id)
       setFeeds((rows) => (rows || []).filter((row) => row.id !== feed.id))
@@ -83,8 +99,14 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
       <PageStatus error={error} />
       {created ? (
         <p role="status">
-          Copy these now; they are shown once. RSS: <code>{created.rss_url}</code> · JSON:{' '}
-          <code>{created.json_url}</code>
+          Copy these now; they are shown once. RSS: <code>{created.rss_url}</code>{' '}
+          <Button type="button" size="sm" onClick={() => void copyLink(created.rss_url)}>
+            Copy RSS link
+          </Button>{' '}
+          · JSON: <code>{created.json_url}</code>{' '}
+          <Button type="button" size="sm" onClick={() => void copyLink(created.json_url)}>
+            Copy JSON link
+          </Button>
         </p>
       ) : null}
       {feeds?.length ? (
