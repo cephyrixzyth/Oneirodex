@@ -71,11 +71,12 @@ class JsonRoutes:
     def add(self, path: str, methods: list[str], handler: Callable[[JsonContext], Any], *,
             role: str = 'child', read_scope: str | None = 'read:library',
             write_scope: str | None = 'write:library', max_body: int = DEFAULT_MAX_BODY,
-            anonymous: bool = False, csrf: bool = True):
+            anonymous: bool = False, csrf: bool = True, raw_body: bool = False):
         """Register one endpoint.
 
         ``csrf=False`` is only for anonymous, cookie-free device endpoints whose
         handlers never act as the session user (device pairing start/claim).
+        ``raw_body=True`` hands the handler the request bytes instead of JSON.
         """
         if not csrf and not anonymous:
             raise ValueError('csrf=False is only allowed on anonymous routes')
@@ -89,7 +90,7 @@ class JsonRoutes:
                 body = await request.body()
             return await run_in_threadpool(routes._handle, request, body, handler,
                                            role, read_scope, write_scope, max_body, anonymous,
-                                           csrf)
+                                           csrf, raw_body)
 
         endpoint.__name__ = 'json_' + path.strip('/').replace('/', '_').replace('{', '').replace('}', '')
         allowed = list(methods)
@@ -105,7 +106,7 @@ class JsonRoutes:
     # -- request handling -------------------------------------------------
 
     def _handle(self, request, body, handler, role, read_scope, write_scope, max_body, anonymous,
-                csrf=True):
+                csrf=True, raw_body=False):
         from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
 
         flask_app = self.flask_app
@@ -149,6 +150,8 @@ class JsonRoutes:
             if response is None and is_write:
                 if len(body) > max_body:
                     response = error('Request body is too large.', 'payload_too_large')
+                elif raw_body:
+                    parsed = body
                 elif body:
                     try:
                         parsed = json.loads(body)

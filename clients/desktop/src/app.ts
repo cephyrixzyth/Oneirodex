@@ -75,6 +75,13 @@ import {
 } from './offline-shelf.js'
 import { checkServerUrl } from './transport-policy.js'
 import {
+  describeSyncOutcome,
+  expandSaveFolders,
+  saveTemplates,
+  syncGameSaves,
+  type SaveRevision,
+} from './pc-saves.js'
+import {
   hydrateLifecycleRegistry,
   pullLifecycleRegistryFromServer,
   syncLifecycleRegistryToServer,
@@ -118,6 +125,8 @@ let portGameUuids = new Set<string>()
 let portInstalls: Record<string, PortInstall> = {}
 const gameActivity = new Map<string, string>()
 const busyGames = new Set<string>()
+/** INSP-1: games whose save sync is waiting on the member's choice. */
+const saveConflicts = new Map<string, SaveRevision>()
 const archiveInstallOperations = new Map<string, string>()
 async function ensureLifecycleRegistry(): Promise<LifecycleRegistry> {
   if (!lifecycle) {
@@ -312,6 +321,13 @@ function renderLibrary(): void {
           ? `<button type="button" class="action-btn secondary action-btn--sideload" data-action="sideload" data-uuid="${escapeHtml(uuid)}" title="Already installed this game yourself? Pick its folder." ${isBusy ? 'disabled' : ''}>Add installed folder…</button>`
           : ''
       const portHtml = portControls(uuid, isBusy)
+      const saveConflict = saveConflicts.get(uuid)
+      const saveSyncButton =
+        connectionMode === 'online' && canLaunchGame(state)
+          ? saveConflict
+            ? `<button type="button" class="action-btn secondary" data-action="save_keep_local" data-uuid="${escapeHtml(uuid)}" ${isBusy ? 'disabled' : ''}>Keep this computer's saves</button><button type="button" class="action-btn secondary" data-action="save_use_server" data-uuid="${escapeHtml(uuid)}" ${isBusy ? 'disabled' : ''}>Use ${escapeHtml(saveConflict.device_name)}'s saves</button>`
+            : `<button type="button" class="action-btn secondary" data-action="save_sync" data-uuid="${escapeHtml(uuid)}" title="Upload this computer's saves, or restore newer ones from another device." ${isBusy ? 'disabled' : ''}>Sync saves</button>`
+          : ''
       const activityHtml = activity ? `<p class="activity">${escapeHtml(activity)}</p>` : ''
       return `
         <article class="game-card" data-game-uuid="${escapeHtml(uuid)}">
@@ -319,7 +335,7 @@ function renderLibrary(): void {
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
           ${activityHtml}${portHtml}
-          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
+          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
     })
@@ -868,6 +884,59 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
   }
 }
 
+/** Cross-device PC save sync for one installed game (INSP-1). */
+async function runSaveSync(uuid: string, resolve?: 'keep_local' | 'use_server'): Promise<void> {
+  if (busyGames.has(uuid)) return
+  const baseUrl = auth.getBaseUrl()
+  const token = auth.getToken()
+  if (!baseUrl || !token) {
+    setStatus('Connect to your server before syncing saves.', 'error')
+    return
+  }
+  busyGames.add(uuid)
+  setGameActivity(uuid, 'Syncing saves…')
+  renderLibrary()
+  try {
+    const details = await createDesktopApi(auth).game.details(uuid)
+    const templates = saveTemplates(details.save_paths)
+    if (templates.length === 0) {
+      setGameActivity(uuid, 'No known save folders for this game.')
+      setStatus('The save manifest does not list folders for this game yet.', 'info')
+      return
+    }
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath ?? null
+    const folders = await expandSaveFolders(
+      templates,
+      await tauriResolvers(async () => installPath),
+    )
+    if (folders.length === 0) {
+      setGameActivity(uuid, 'Its save folders do not apply to this computer.')
+      return
+    }
+    const { appDataDir, join } = await import('@tauri-apps/api/path')
+    const outcome = await syncGameSaves({
+      server: { baseUrl, token },
+      gameUuid: uuid,
+      folders,
+      backupDir: await join(await appDataDir(), 'save-backups', uuid),
+      deviceName: `Companion on ${navigator.platform || 'this computer'}`,
+      resolve,
+    })
+    if (outcome.kind === 'conflict') saveConflicts.set(uuid, outcome.head)
+    else saveConflicts.delete(uuid)
+    const message = describeSyncOutcome(outcome)
+    setGameActivity(uuid, message)
+    setStatus(message, outcome.kind === 'conflict' ? 'info' : 'success')
+  } catch (error) {
+    const message = formatDesktopApiError(error)
+    setGameActivity(uuid, `Error: ${message}`)
+    setStatus(message, 'error')
+  } finally {
+    busyGames.delete(uuid)
+    renderLibrary()
+  }
+}
+
 /** Reveal a path from a queued web command (library / unmatched) or local install. */
 async function runOpenPathCommand(
   rawPath: string,
@@ -1249,6 +1318,17 @@ function handleLibraryClick(event: Event): void {
       renderLibrary()
       setStatus(message, 'error')
     })
+    return
+  }
+  if (action === 'save_sync' || action === 'save_keep_local' || action === 'save_use_server') {
+    void runSaveSync(
+      uuid,
+      action === 'save_keep_local'
+        ? 'keep_local'
+        : action === 'save_use_server'
+          ? 'use_server'
+          : undefined,
+    )
     return
   }
   if (action === 'sideload') {

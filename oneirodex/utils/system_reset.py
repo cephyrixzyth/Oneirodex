@@ -159,6 +159,9 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # Harvest member records (INSP-18 and later); private to the member.
         'user_game_copies',
         'list_feeds',
+        # Companion pairing requests (INSP-12) and uploaded PC saves (INSP-1).
+        'device_pairings',
+        'pc_save_snapshots',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

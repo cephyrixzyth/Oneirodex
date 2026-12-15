@@ -261,6 +261,52 @@ def pairing_approve(ctx: JsonContext):
     return _pairing_call(approve_pairing, ctx.user, body_dict(ctx).get('code'))
 
 
+# -- INSP-1 cross-device PC save sync ----------------------------------------
+
+def _save_call(fn, *args, **kwargs):
+    from oneirodex.utils.pc_save_sync import SaveSyncError
+
+    try:
+        return fn(*args, **kwargs)
+    except SaveSyncError as exc:
+        raise ApiFailure(str(exc), exc.code, detail=exc.detail) from None
+
+
+def pc_saves(ctx: JsonContext):
+    from oneirodex.utils import pc_save_sync as sync
+
+    game = require_game(ctx)
+    if ctx.method == 'GET':
+        return sync.list_snapshots(ctx.user.id, game.uuid)
+    headers = ctx.request.headers
+    parent_raw = (headers.get('x-parent-revision') or '').strip()
+    try:
+        parent = int(parent_raw) if parent_raw else None
+    except ValueError:
+        raise ApiFailure('X-Parent-Revision must be a number', 'bad_request') from None
+    force = (headers.get('x-force') or '').strip().lower() in ('1', 'true', 'yes')
+    result = _save_call(
+        sync.store_snapshot, ctx.user.id, game.uuid, ctx.body or b'',
+        parent_revision=parent, device_name=headers.get('x-device-name') or '', force=force,
+    )
+    return result, (200 if result['unchanged'] else 201)
+
+
+def pc_save_archive(ctx: JsonContext):
+    from starlette.responses import FileResponse
+
+    from oneirodex.utils import pc_save_sync as sync
+
+    game = require_game(ctx)
+    try:
+        revision = int(ctx.path_params.get('revision'))
+    except (TypeError, ValueError):
+        raise ApiFailure('Revision not found', 'not_found') from None
+    path = _save_call(sync.archive_file, ctx.user.id, game.uuid, revision)
+    return FileResponse(path, media_type='application/zip',
+                        filename=f'{game.uuid}-saves-r{revision}.zip')
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -277,6 +323,11 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/feeds/{feed_id}', ['DELETE'], my_feed, role='user')
     routes.add('/api/feeds/{token}.rss', ['GET'], public_feed_rss, anonymous=True)
     routes.add('/api/feeds/{token}.json', ['GET'], public_feed_json, anonymous=True)
+    from oneirodex.utils.pc_save_sync import max_upload_bytes
+
+    routes.add('/api/games/{game_uuid}/pc_saves', ['GET', 'POST'], pc_saves,
+               write_scope='write:download', max_body=max_upload_bytes(), raw_body=True)
+    routes.add('/api/games/{game_uuid}/pc_saves/{revision}/archive', ['GET'], pc_save_archive)
     routes.add('/api/pairing/start', ['POST'], pairing_start, anonymous=True, csrf=False,
                max_body=2048)
     routes.add('/api/pairing/claim', ['POST'], pairing_claim, anonymous=True, csrf=False,

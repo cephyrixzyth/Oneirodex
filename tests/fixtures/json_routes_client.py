@@ -34,12 +34,14 @@ class JsonRoutesClient:
             for name, user in users.items()
         }
 
-    def request(self, method, path, *, as_user=None, json=None):
+    def request(self, method, path, *, as_user=None, json=None, content=None, headers=None):
         async def perform():
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app),
                                          base_url='http://testserver') as client:
                 if as_user:
                     client.cookies.set('session', self.cookies[as_user])
-                return await client.request(method, path, json=json)
+                if content is not None:
+                    return await client.request(method, path, content=content, headers=headers)
+                return await client.request(method, path, json=json, headers=headers)
 
         return asyncio.run(perform())
