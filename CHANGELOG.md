@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Game details offer Open in GOG Galaxy, Amazon Games, Heroic or the Epic library when you own the game there, beside Launch in Steam.
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
 
 ## [1.7.4] - 2026-12-15

@@ -88,6 +88,8 @@ export interface DetailsGame {
   native_ports?: NativePort[] | null
   /** HEROIC-LAUNCH-01: this member's companions that report the game installed. */
   installed_on?: InstalledDevice[] | null
+  /** INSP-30 — open-in-launcher links from the game's Steam id and this member's own store records. */
+  launcher_links?: LauncherLink[] | null
   /** INSP-1 — where the saves live; templated paths the companion expands. null = manifest silent. */
   save_paths?: SavePath[] | null
   /** INSP-35 — community anti-cheat reports; null when the list is silent. */
@@ -189,3 +191,10 @@ export interface NativePort {
 }
 
 export type InstalledDevice = { device_id: string; device_name?: string | null }
+
+export interface LauncherLink {
+  store: string
+  label: string
+  url: string
+  kind: 'launch' | 'open'
+}
