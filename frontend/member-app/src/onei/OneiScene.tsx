@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react'
 import { LAMP_COUNT, PLACE_NAMES, type OneiScene } from './story'
-import { Backdrop, Foreground, LAMP_X, Lamps, lampBase, GROUND, H, W } from './plates'
+import { Backdrop, Foreground, LAMP_X, Lamps, lampBase, GROUND, H, STAND_TALLER, W } from './plates'
 import { currentScene, type OneiLight, type OneiWeather } from './oneiClock'
 import { useOneiNight } from './oneiWorld'
 import './OneiScene.css'
@@ -44,7 +44,7 @@ function titanFor(scene: OneiScene): Titan {
   // rest. Behind the Archive Steps Onei stands taller so its face clears the lamps.
   const lift =
     (scene.pose === 'rise' ? 34 : scene.pose === 'rest' ? 44 : 62) +
-    (scene.place === 'archive' ? 18 : 0)
+    (STAND_TALLER[scene.place] ?? 0)
   const top = GROUND - lift - 14 * s
   const restLeft: [number, number] = [cx - 46, GROUND - 6]
   const restRight: [number, number] = [cx + 46, GROUND - 6]
