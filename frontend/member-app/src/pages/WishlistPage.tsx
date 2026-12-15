@@ -5,6 +5,7 @@ import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { PageStatus } from '../components/PageStatus'
 import './WishlistPage.css'
 import { Button, useResource, useResourceMutation, useShellConfig } from '@oneirodex/ui'
+import { OneiTonight } from '../onei/OneiScene'
 
 const WISHLIST_QUERY_KEY = ['wishlist']
 
@@ -250,6 +251,9 @@ export function WishlistPage() {
           onRetry={reload}
         />
 
+        {!error && requests && requests.length === 0 ? (
+          <OneiTonight className="od-onei--compact" />
+        ) : null}
         {!error && requests && requests.length === 0 ? (
           <p className="od-wishlist__empty">
             {useNewChrome

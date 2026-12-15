@@ -4,7 +4,11 @@
 > recommendation on 2026-12-10). Phase 1 is implemented: the seed list
 > (`oneirodex/data/native_ports.json`), `oneirodex/utils/native_ports.py`, the
 > details-page line and the `play_mode=port` filter. Librarian-added ports are
-> not built yet.
+> built: Admin → Play → Native ports (`/admin/native_ports`,
+> `GET/PUT /api/admin/native-ports`) stores the household's own port records
+> in the GlobalSettings JSON (`native_ports_custom`), validated like the seed
+> list, matched by title or attached to games by UUID. Companion install,
+> ROM hand-off and launch (phase 2) are not built yet.
 
 **Audience:** Backend · Member UI · Desktop companion
 **Related:** [current-backlog.md](current-backlog.md) · [browser-play.md](../user/browser-play.md) · [controllers-and-vr.md](../user/controllers-and-vr.md) (headset records, the same "record and link" pattern) · [desktop-companion.md](../user/desktop-companion.md)

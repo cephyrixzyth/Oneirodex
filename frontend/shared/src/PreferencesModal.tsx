@@ -4,6 +4,7 @@ import { getPreferences, putPreferences, type PreferencesPayload } from './prefe
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { RailIcon } from './railIcons.js'
+import { oneiIdleEnabled, setOneiIdleEnabled } from './oneiIdle.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
 import './PreferencesModal.css'
 
@@ -89,6 +90,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [installDismissed, setInstallDismissed] = useState(false)
   const [installed, setInstalled] = useState(false)
+  const [oneiIdle, setOneiIdle] = useState(() => oneiIdleEnabled())
   const [collapsedSections, setCollapsedSections] = useState<string[]>(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem('od.prefs.collapsedSections') || '[]')
@@ -457,6 +459,17 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                   }
                 />
                 Show titles under tiles
+              </label>
+              <label className="od-preferences__check">
+                <input
+                  type="checkbox"
+                  checked={oneiIdle}
+                  onChange={(event) => {
+                    setOneiIdle(event.target.checked)
+                    setOneiIdleEnabled(event.target.checked)
+                  }}
+                />
+                Show Onei&rsquo;s night city when this device sits idle
               </label>
               {data.is_admin && (
                 <div className="od-preferences__hint">

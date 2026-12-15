@@ -82,6 +82,10 @@ In **Look → Themes**, compact cards show each theme's preview, name and descri
 - Separate from UI locale (`en` / `es`). Used for ROM language chips and translation-patch prompts on game details.
 - Details: [translation-patches.md](translation-patches.md).
 
+## Onei's night city when idle
+
+After five minutes without a touch, key or mouse move, the member app shows tonight's scene of Onei walking the lantern route. Any key, tap or mouse move brings the page back; that first press only wakes the screen, so it never clicks anything. The night is shared by everyone in the household and moves forward one night a day, plus one for each household milestone (the first game, ten games, the first play and so on). It stays away on Trailers, VR and Chat and while a video or song plays. To turn it off on one device, clear **Show Onei's night city when this device sits idle** in Preferences; the choice is kept in that browser.
+
 ## Tips
 
 - A theme or icon-pack change takes effect on a normal reload. Hard-refreshing used to be necessary and no longer is — if it makes a difference for you, that is worth reporting rather than repeating.

@@ -185,6 +185,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
     { href: '/admin/emulator_profiles', label: 'Emulators', icon: 'emulators' },
     { href: '/admin/achievements', label: 'Achievements', icon: 'favorites' },
     { href: '/admin/remote_play', label: 'Remote play', icon: 'remote' },
+    { href: '/admin/native_ports', label: 'Native ports', icon: 'emulators' },
   ],
   connections: [
     {

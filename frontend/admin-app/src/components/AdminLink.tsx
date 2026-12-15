@@ -19,6 +19,7 @@ const ADMIN_EXACT_PATHS = new Set([
   '/admin/art_studio',
   '/admin/images',
   '/admin/remote_play',
+  '/admin/native_ports',
   '/admin/quality_profiles',
   '/admin/storage',
   '/admin/smtp_settings',

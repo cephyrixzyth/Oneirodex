@@ -144,7 +144,7 @@ def run_browse_query(args, user) -> BrowseQueryResult:
         query = query.filter(Game.library.has(Library.platform.in_(matching)))
     elif play_mode == "port":
         # RECOMP-01: titles a curated native port recompiles, on that port's system.
-        from oneirodex.utils.native_ports import port_title_filters
+        from oneirodex.utils.native_ports import port_game_uuids, port_title_filters
 
         clauses = []
         for platform_name, titles in port_title_filters().items():
@@ -157,6 +157,9 @@ def run_browse_query(args, user) -> BrowseQueryResult:
                     func.lower(Game.name).in_(sorted(titles)),
                 )
             )
+        attached = port_game_uuids()
+        if attached:
+            clauses.append(Game.uuid.in_(sorted(attached)))
         if not clauses:
             return BrowseQueryResult.empty(page)
         query = query.filter(or_(*clauses))
