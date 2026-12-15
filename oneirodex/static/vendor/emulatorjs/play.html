@@ -34,6 +34,9 @@
     (function () {
       var params = new URLSearchParams(window.location.search);
       var guid = params.get('guid') || '';
+      // INSP-20: the server applies a patch from the game's extras first.
+      var patchId = params.get('patch') || '';
+      var patchQuery = /^[0-9a-f-]{36}$/i.test(patchId) ? '?patch=' + patchId : '';
       var core = params.get('core') || '';
       var platform = params.get('platform') || '';
       var statusEl = document.getElementById('status');
@@ -51,7 +54,7 @@
       }
 
       // Absolute same-origin ROM URL, exactly as the pilot does it.
-      var romUrl = new URL('/api/downloadrom/' + encodeURIComponent(guid), window.location.origin).href;
+      var romUrl = new URL('/api/downloadrom/' + encodeURIComponent(guid) + patchQuery, window.location.origin).href;
 
       // EmulatorJS reads its configuration from globals set before loader.js.
       window.EJS_player = '#game';

@@ -440,6 +440,7 @@ export function GameDetailsPage() {
                   setVersionActionStatus={setVersionActionStatus}
                   setRetryCount={setRetryCount}
                   canDownload={canDownload}
+                  playHref={playHref}
                 />
               ) : null,
             },

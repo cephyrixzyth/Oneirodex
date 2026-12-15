@@ -34,7 +34,7 @@ import {
   type PortInstall,
 } from './ports.js'
 import { installRelativeSavePaths } from './save-retention.js'
-import { kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
+import { fetchServerPatchedRom, kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
 import {
   fetchModsSummaryGameUuids,
   kickoffApplyModPack,
@@ -1021,7 +1021,7 @@ async function runApplyPatchCommand(
       throw new Error(staged.error)
     }
     setGameActivity(uuid, 'Applying patch with Flips…')
-    const applied = await kickoffApplyPatch({
+    let applied = await kickoffApplyPatch({
       gameUuid: uuid,
       patchPath: staged.path,
       romPath,
@@ -1030,7 +1030,19 @@ async function runApplyPatchCommand(
       await invoke('remove_path', { path: staged.path }).catch(() => undefined)
     })
     if (!applied.ok) {
-      throw new Error(applied.error)
+      // INSP-20: Flips reads IPS and BPS only and needs FLIPS_PATH; the server
+      // applies every supported format (xdelta, PPF, UPS too).
+      const flipsError = applied.error
+      setGameActivity(uuid, 'Asking the server to apply the patch…')
+      applied = await fetchServerPatchedRom({
+        gameUuid: uuid,
+        patchUuid: versionUuid,
+        apiBase: auth.getBaseUrl() || undefined,
+        authHeader: authHeader || undefined,
+      })
+      if (!applied.ok) {
+        throw new Error(`${applied.error} (Flips: ${flipsError})`)
+      }
     }
     setStatus(`Patched ROM written to ${applied.outputPath}`, 'success')
   } catch (error) {
