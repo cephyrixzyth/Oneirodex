@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -113,7 +114,36 @@ def store_snapshot(
     device_name: str,
     force: bool = False,
 ) -> dict:
+    """Keep ``data`` as the next revision, or raise a conflict.
+
+    Two devices can upload at once. The revision row is flushed before the
+    archive is written, so the unique (member, game, revision) index makes the
+    second upload wait; it then starts over against the new head and gets the
+    same answer it would have had arriving a moment later.
+    """
+    from sqlalchemy.exc import IntegrityError
+
     validate_archive(data)
+    for _attempt in range(3):
+        try:
+            return _store_snapshot_once(
+                user_id, game_uuid, data,
+                parent_revision=parent_revision, device_name=device_name, force=force,
+            )
+        except IntegrityError:
+            db.session.rollback()
+    raise SaveSyncError('Another device is saving this game right now. Try again.', 'conflict')
+
+
+def _store_snapshot_once(
+    user_id: int,
+    game_uuid: str,
+    data: bytes,
+    *,
+    parent_revision: int | None,
+    device_name: str,
+    force: bool = False,
+) -> dict:
     digest = hashlib.sha256(data).hexdigest()
     current = head(user_id, game_uuid)
     if current is not None and current.content_sha256 == digest:
@@ -129,11 +159,6 @@ def store_snapshot(
             PcSaveSnapshot.user_id == user_id, PcSaveSnapshot.game_uuid == game_uuid,
         )
     ).scalar() or 0) + 1
-    path = _archive_path(user_id, game_uuid, next_revision)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix('.part')
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
     row = PcSaveSnapshot(
         user_id=user_id,
         game_uuid=game_uuid,
@@ -144,6 +169,17 @@ def store_snapshot(
         size_bytes=len(data),
     )
     db.session.add(row)
+    db.session.flush()  # claims the revision; a concurrent upload waits here
+    path = _archive_path(user_id, game_uuid, next_revision)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'{path.name}.{uuid.uuid4().hex}.part')
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        db.session.rollback()
+        raise
     db.session.commit()
     _prune(user_id, game_uuid)
     return {'snapshot': row.to_dict(), 'unchanged': False}

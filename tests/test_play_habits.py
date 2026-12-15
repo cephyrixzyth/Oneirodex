@@ -69,3 +69,12 @@ def test_notes_are_owner_only(played):
     assert all(row['user_id'] == member.id for row in recent)
     heat = client.request('GET', '/api/playtime/heatmap?days=7', as_user='member')
     assert heat.status_code == 200 and 'days' in heat.json()
+
+
+def test_streak_is_still_alive_before_todays_first_session(played):
+    member, _other, _game, _sessions = played
+    # Played on the 15th (UTC); on the 16th with nothing yet, the streak holds.
+    next_day = heatmap(member, days=30, today=date(2026, 12, 16))
+    assert next_day['current_streak'] == 1
+    # A whole day without play ends it.
+    assert heatmap(member, days=30, today=date(2026, 12, 17))['current_streak'] == 0

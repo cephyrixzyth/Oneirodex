@@ -153,10 +153,15 @@ def discover(
                 except OSError:
                     pass
         for target in targets:
-            try:
-                sock.sendto(info_request(), target)
-            except OSError:
-                continue
+            for _retry in range(2):
+                try:
+                    sock.sendto(info_request(), target)
+                    break
+                except BlockingIOError:
+                    # Send buffer is full: give it a moment to drain, once.
+                    select.select([], [sock], [], 0.2)
+                except OSError:
+                    break
         deadline = time.monotonic() + timeout
         while True:
             left = deadline - time.monotonic()

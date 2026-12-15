@@ -88,6 +88,20 @@ def play_session_note(ctx: JsonContext):
 
 # -- INSP-26 private list feeds -----------------------------------------------
 
+def _feed_base(ctx: JsonContext) -> str:
+    """Site URL from Settings when set, else the address this request used.
+
+    Behind a reverse proxy the request address can be the internal one, and a
+    feed link is pasted into a reader that needs the public one.
+    """
+    from oneirodex.utils.public_origin import configured_site_url, is_local_site_url
+
+    configured = configured_site_url()
+    if configured and not is_local_site_url(configured):
+        return configured
+    return str(ctx.request.base_url).rstrip('/')
+
+
 def my_feeds(ctx: JsonContext):
     from oneirodex.utils.list_feeds import FeedError, create_feed, list_feeds
 
@@ -97,7 +111,7 @@ def my_feeds(ctx: JsonContext):
             feed, token = create_feed(ctx.user, str(body.get('kind') or ''), body.get('collection_uuid'))
         except FeedError as exc:
             raise ApiFailure(str(exc), 'bad_request') from None
-        base = str(ctx.request.base_url).rstrip('/')
+        base = _feed_base(ctx)
         return {'feed': feed, 'rss_url': f'{base}/api/feeds/{token}.rss',
                 'json_url': f'{base}/api/feeds/{token}.json'}, 201
     return {'feeds': list_feeds(ctx.user)}
@@ -122,7 +136,7 @@ def _public_feed(ctx: JsonContext, fmt: str):
     if feed is None:
         raise ApiFailure('Feed not found', 'not_found')
     title, items = feed_items(feed, owner)
-    base = str(ctx.request.base_url).rstrip('/')
+    base = _feed_base(ctx)
     headers = {'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex'}
     if fmt == 'rss':
         return Response(render_rss(title, items, base_url=base), media_type='application/rss+xml',
@@ -317,9 +331,18 @@ def _pairing_call(fn, *args):
 
 
 def pairing_start(ctx: JsonContext):
+    from oneirodex.utils import login_rate_limit as limiter
     from oneirodex.utils.device_pairing import start_pairing
+    from oneirodex.utils.trusted_proxy import forwarded_client_ip
 
     body = body_dict(ctx)
+    # Anyone can start a pairing and only so many may be open at once, so one
+    # address must not be able to take every slot.
+    key = limiter.auth_endpoint_key('pairing_start', forwarded_client_ip(ctx.request, ctx.flask_app.config))
+    if limiter.is_rate_limited(key):
+        raise ApiFailure('Too many pairing codes from this device. Try again in a few minutes.',
+                         'rate_limited')
+    limiter.record_failure(key)
     return _pairing_call(start_pairing, body.get('device_name'), body.get('preset'))
 
 

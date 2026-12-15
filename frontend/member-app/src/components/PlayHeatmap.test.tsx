@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { PlayHeatmap, heatmapWeeks } from './PlayHeatmap'
+import { PlayHeatmap, heatmapWeeks, localDay } from './PlayHeatmap'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -60,4 +60,13 @@ test('shows streaks, shades played days and saves a session note', async () => {
   await userEvent.type(screen.getByLabelText('Note for Habit Game'), 'Beat the boss')
   await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
   expect(await screen.findByText(/Beat the boss/)).toBeInTheDocument()
+})
+
+test('session dates use the local day and read zoneless stamps as UTC', () => {
+  const local = new Date('2026-12-15T02:30:00Z')
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const expected = `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`
+  expect(localDay('2026-12-15T02:30:00')).toBe(expected)
+  expect(localDay('2026-12-15T02:30:00+00:00')).toBe(expected)
+  expect(localDay(null)).toBe('')
 })

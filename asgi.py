@@ -4011,7 +4011,11 @@ class LazyASGIApp:
             game_is_dir = os.path.isdir(real_game)
             cache_root = os.path.join(library_dir(self._flask_app.root_path), 'rom_cache')
             os.makedirs(cache_root, exist_ok=True)
-            needs_expansion = game_is_dir or Path(real_game).suffix.lower() in {
+            # A patched ROM is built on the server too (in memory, or as a
+            # full copy for disc images), so it takes the same single slot and
+            # byte budget as archive expansion.
+            patch_uuid = _query_value(scope, 'patch')
+            needs_expansion = bool(patch_uuid) or game_is_dir or Path(real_game).suffix.lower() in {
                 '.zip', '.7z', '.rar', '.gz', '.cue', '.gdi', '.ccd',
             }
             if needs_expansion and not _ROM_EXTRACTION_LIMITER.acquire(blocking=False):
@@ -4117,11 +4121,10 @@ class LazyASGIApp:
                     )
                     return
 
-                patch_uuid = _query_value(scope, 'patch')
                 if patch_uuid:
                     patched = await self._apply_rom_patch(
                         send, game, patch_uuid, target, root, root_is_resolved,
-                        filename, cache_dir, allowed_bases,
+                        filename, cache_dir, allowed_bases, rom_budget,
                     )
                     if patched is None:
                         return
@@ -4168,7 +4171,7 @@ class LazyASGIApp:
 
     async def _apply_rom_patch(
         self, send, game, patch_uuid, target, root, root_is_resolved, filename,
-        cache_dir, allowed_bases,
+        cache_dir, allowed_bases, rom_budget,
     ):
         """INSP-20: apply one of the game's patch extras before browser play.
 
@@ -4210,11 +4213,22 @@ class LazyASGIApp:
             return None
         out_name = f'{Path(filename).stem} (patched){Path(filename).suffix}'
         out_path = os.path.join(cache_dir, f'patched-{uuid.uuid4().hex}{Path(filename).suffix}')
+        from oneirodex.utils.rom_archive_types import ArchiveRomError
+
         def apply():
-            return rom_patching.apply_patch_file(str(target), real_patch, out_path)
+            # The output counts against what this request may still write.
+            limit = min(rom_patching.DEFAULT_MAX_BYTES, rom_budget.remaining)
+            kind = rom_patching.apply_patch_file(
+                str(target), real_patch, out_path, max_bytes=limit, max_copy_bytes=rom_budget.remaining,
+            )
+            rom_budget.consume(os.path.getsize(out_path))
+            return kind
 
         try:
             await run_in_threadpool(apply)
+        except ArchiveRomError as exc:
+            await self._send_error(send, exc.status_code, exc.message, code=exc.code, hint=exc.hint)
+            return None
         except rom_patching.PatchMismatch as exc:
             await self._send_error(send, 409, str(exc), code='conflict')
             return None

@@ -114,3 +114,23 @@ def test_admin_route_lists_and_test_runs(client, monkeypatch):
     assert res.status_code == 404
     res = client.request('GET', '/api/admin/plugin_hooks', as_user='member')
     assert res.status_code == 403
+
+
+def test_a_script_in_the_hook_folder_wins_over_path(tmp_path):
+    folder = _hook(tmp_path, 'local', command=['python3', 'echo.py'])
+    (folder / 'python3').write_text('#!/bin/sh\necho local\n')
+    hook = hooks.load_hooks(tmp_path)[0]
+    assert hooks._resolve_program(hook) == str((folder / 'python3').resolve())
+
+
+def test_a_running_hook_is_killed_when_the_server_stops(tmp_path):
+    import threading
+
+    folder = _hook(tmp_path, 'slow', command=[sys.executable, 'slow.py'], timeout_s=60)
+    (folder / 'slow.py').write_text('import time\ntime.sleep(60)\n')
+    stop = threading.Event()
+    threading.Timer(0.3, stop.set).start()
+    started = time.monotonic()
+    run = hooks.run_hook(hooks.load_hooks(tmp_path)[0], {'type': 'test'}, stop)
+    assert run.status == 'stopped'
+    assert time.monotonic() - started < 10
