@@ -75,6 +75,7 @@ import {
 } from './offline-shelf.js'
 import { checkServerUrl } from './transport-policy.js'
 import { applyPadLayout, fetchPadMapping } from './gamepad-profile.js'
+import { bindServersPanel, listServers, removeServer } from './servers.js'
 import {
   describeRedistReport,
   forgetRedists,
@@ -771,6 +772,7 @@ async function forgetAccount(): Promise<void> {
     setStatus('Finish or cancel the active local operation before forgetting the account.', 'info')
     return
   }
+  const forgottenUrl = auth.getBaseUrl()
   const epoch = ++connectionEpoch
   stopAllLaunchWatchers()
   heartbeatScheduler?.stop()
@@ -809,6 +811,8 @@ async function forgetAccount(): Promise<void> {
     }
     try {
       await keychainAdapter.clear()
+      const saved = listServers().find((row) => row.baseUrl === forgottenUrl)
+      if (saved) await removeServer(saved.id)
     } catch {
       problems.push('OS credential store')
     }
@@ -1571,6 +1575,16 @@ export async function mountApp(root: HTMLElement): Promise<void> {
           <button id="open-library-btn" type="button" class="secondary">Open full library</button>
           <button id="friends-btn" type="button" class="secondary">Open friends window</button>
         </form>
+        <div class="server-row">
+          <label>
+            Saved servers
+            <select id="server-select" aria-label="Saved servers"></select>
+          </label>
+          <button id="server-switch" type="button" class="secondary">Switch</button>
+          <button id="server-save" type="button" class="secondary">Save this server</button>
+          <button id="server-remove" type="button" class="secondary">Remove</button>
+          <p id="server-status" class="status" data-tone="info" role="status" aria-live="polite"></p>
+        </div>
         <div id="pair-panel" class="pair-panel" hidden>
           <p class="pair-code-label">Pairing code</p>
           <p id="pair-code" class="pair-code"></p>
@@ -1579,7 +1593,7 @@ export async function mountApp(root: HTMLElement): Promise<void> {
           <p id="pair-status" class="status" data-tone="info" role="status" aria-live="polite"></p>
           <button id="pair-cancel" type="button" class="secondary">Cancel pairing</button>
         </div>
-        <p class="muted">To switch accounts, enter the new server and token, then Connect. Forget removes this device’s saved credentials and cached titles; game files and saves stay on disk. Library and Friends windows have separate site sign-ins.</p>
+        <p class="muted">To switch accounts, enter the new server and token, then Connect, or pick a saved server and Switch. Forget removes this device’s saved credentials and cached titles; game files and saves stay on disk. Library and Friends windows have separate site sign-ins.</p>
         <p id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <section class="panel">
@@ -1691,6 +1705,14 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       })
   })
   bindTrustedShares(root)
+  bindServersPanel(root, {
+    current: () => ({ baseUrl: auth.getBaseUrl() || '', token: auth.getToken() || '' }),
+    connect: (base, token) => {
+      els.baseUrl.value = base
+      els.token.value = token
+      void handleConnect()
+    },
+  })
   bindPairingPanel(root, {
     baseUrl: () => {
       const base = normalizeBaseUrl(els.baseUrl.value)
