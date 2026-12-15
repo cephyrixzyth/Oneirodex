@@ -122,6 +122,31 @@ def test_browse_play_mode_port_lists_only_ported_titles(
     assert names == {"The Legend of Zelda: Majora's Mask", 'Banjo-Kazooie'}
 
 
+def test_browse_play_mode_port_folds_titles_like_the_details_page(
+    client, db_session, port_user, n64_library, monkeypatch,
+):
+    port = validate_custom_port(_custom(titles=['Mystery Game: Deluxe']))
+    monkeypatch.setattr(native_ports_module, 'custom_ports', lambda: [port])
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(port_user.id)
+        sess['_fresh'] = True
+    games = {}
+    for name in ('MYSTERY GAME - DELUXE', 'Mystery Game Deluxe 2', 'Pokémon Snap'):
+        game = Game(uuid=str(uuid4()), name=name, library_uuid=n64_library.uuid,
+                    full_disk_path=f'/test/port/{uuid4().hex}')
+        games[name] = game
+        db_session.add(game)
+    db_session.commit()
+    # The details page and the filter agree on which games have a port.
+    assert [p['slug'] for p in native_ports_for(games['MYSTERY GAME - DELUXE'])] == ['mystery-recompiled']
+
+    response = client.get(
+        f'/browse_games?library_uuid={n64_library.uuid}&per_page=100&play_mode=port'
+    )
+    assert response.status_code == 200
+    assert {g['name'] for g in response.get_json()['games']} == {'MYSTERY GAME - DELUXE'}
+
+
 # --- Librarian-added ports -------------------------------------------------
 
 from oneirodex.utils import native_ports as native_ports_module  # noqa: E402
