@@ -116,6 +116,7 @@ chapter that was released while they waited.
 | 3 | The Last Tram | Launch Gate, Tram Yard, Arcade Row | Two yard lamps on the fallen wire, until night 15 | The mended wire in the yard and the tram running; a new wire over the gate from night 21 |
 | 4 | Lamps That Grow | Tram Yard, Moss Market, Black-water Harbor | The market's bare bed, until night 14 | A lamp grown from the market's seed beside the harbor stone (seedling from night 9, lit from night 21) |
 | 5 | The View from the Hill | Moss Market, Observatory Hill, Archive Steps | The great lamp on the dome, until night 16 | The great lamp, also seen as a small far light from every other place; the dark far lighthouse is first seen |
+| 6 | High Tide | Observatory Hill, Tidal Library, Black-water Harbor | Two drifted shelf lamps, until nights 11 and 18 | A raised causeway at the Tidal Library from night 18 |
 
 ## Scene system
 
