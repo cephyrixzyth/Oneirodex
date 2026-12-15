@@ -175,7 +175,7 @@ export function resolveExtractPath(
 export async function initiateDownloadRequest(
   api: OneirodexClient,
   gameUuid: string,
-  options: { kind?: 'base' | 'update' | 'extra'; versionUuid?: string } = {},
+  options: { kind?: 'base' | 'update' | 'extra' | 'port'; versionUuid?: string } = {},
 ): Promise<InitiateDownloadResponse> {
   return api.downloads.initiateGameDownload(gameUuid, {
     ...options,
@@ -441,7 +441,7 @@ export async function downloadGameArchive(
   options: {
     fetchImpl?: typeof fetch
     onProgress?: DownloadProgressCallback
-    kind?: 'base' | 'update' | 'extra'
+    kind?: 'base' | 'update' | 'extra' | 'port'
     versionUuid?: string
     /** Isolated update generation; never overwrite the working archive/record. */
     generation?: string

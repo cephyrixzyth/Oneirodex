@@ -166,14 +166,15 @@ def resolve_version_file(
     """
     Resolve (file_location, zip_file_path_hint, version_uuid) for a download.
 
-    kind: base | update | extra (default base)
+    kind: base | update | extra | port (default base). A port's
+    ``version_uuid`` is ``"<slug>:<windows|linux|macos>"``.
     """
     kind = (kind or 'base').strip().lower()
     if kind in ('', 'base', 'game'):
         return game.full_disk_path, game.full_disk_path, None
 
     if not version_uuid:
-        raise ValueError('version_uuid required for update/extra downloads')
+        raise ValueError('version_uuid required for update/extra/port downloads')
 
     if kind == 'update':
         row = db.session.execute(
@@ -191,4 +192,8 @@ def resolve_version_file(
             raise LookupError('Extra version not found')
         return row.file_path, row.file_path, row.uuid
 
-    raise ValueError('kind must be base, update, or extra')
+    if kind == 'port':
+        from oneirodex.utils.native_port_packages import resolve_port_file
+        return resolve_port_file(game, version_uuid)
+
+    raise ValueError('kind must be base, update, extra, or port')

@@ -11,7 +11,7 @@ export interface InitiateDownloadResponse {
 
 export interface InitiateDownloadOptions {
   representation?: 'companion_zip'
-  kind?: 'base' | 'update' | 'extra'
+  kind?: 'base' | 'update' | 'extra' | 'port'
   versionUuid?: string
   version_uuid?: string
 }

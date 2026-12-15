@@ -79,8 +79,9 @@ Work proceeds in phases, one pull request each, starting with these.
 
 ## Existing backlog
 
-- Native recomp catalog and launch support (RECOMP-01). Design with open
-  decisions: docs/dev/recomp-support.md.
+- Native recomp catalog and launch support (RECOMP-01): phases 1 and 2 and
+  librarian-added ports are built (docs/dev/recomp-support.md). Left: try a
+  real port install on a Windows, Linux and macOS companion.
 - Heroic architecture and contract research (HEROIC-REA-01).
 - Assess local install profiles, provider acquisition, update authority, PC save
   sync and its UI, store discovery, support diagnostics, companion self-update,
