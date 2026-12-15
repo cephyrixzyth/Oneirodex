@@ -40,6 +40,7 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('emu.emulatorjs', 'EmulatorJS', 'emulator', 'Bundled browser engine B — own shell + cores (BP-2)'),
     PluginInfo('emu.retroarch', 'RetroArch', 'emulator', 'Native companion profiles'),
     PluginInfo('compat.anticheat', 'Anti-cheat reports', 'metadata', 'Community anti-cheat compatibility list, read-only; one keyless fetch a day (INSP-35)'),
+    PluginInfo('compat.linux', 'Linux / Steam Deck', 'metadata', 'ProtonDB tier and Valve Deck rating for Steam titles, keyless, cached 3 days (INSP-9)'),
     PluginInfo('compat.save_paths', 'Save locations', 'metadata', 'Community save-location manifest, read-only; one keyless fetch a day (INSP-1)'),
     PluginInfo('achievements.retroachievements', 'RetroAchievements', 'emulator', 'Community achievement sets matched by ROM hash; member progress read-only (R1/R2)'),
     PluginInfo('store.xbox', 'Xbox ownership', 'ownership', 'Register-only, opt-in, unofficial (python-xbox); CSV always (INSP-42)'),

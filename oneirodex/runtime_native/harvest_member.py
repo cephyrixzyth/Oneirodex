@@ -139,11 +139,21 @@ def public_feed_json(ctx: JsonContext):
     return _public_feed(ctx, 'json')
 
 
+# -- INSP-9 Linux / Steam Deck compatibility --------------------------------
+
+def game_linux_compat(ctx: JsonContext):
+    from oneirodex.utils.linux_compat import linux_compat_for_game
+
+    game = require_game(ctx)
+    return {'linux_compat': linux_compat_for_game(game)}
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
     routes.add('/api/games/{game_uuid}/copies/{copy_id}', ['PUT', 'DELETE'], game_copy)
     routes.add('/api/me/copies', ['GET'], my_copies)
+    routes.add('/api/games/{game_uuid}/linux_compat', ['GET'], game_linux_compat)
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
