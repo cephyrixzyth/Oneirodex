@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-Updated: 2026-12-09
+Updated: 2026-12-15
 
 This is a planning snapshot. Check current code, the private rebuild task ledger,
 and saved decisions before starting work. Unlisted historical research and open
@@ -35,13 +35,13 @@ because it appears here.
   in three phases: read-only plan, approved moves with undo, opt-in automatic
   mode. Phase 11: the read-only plan is built (Unmatched › Organize updates).
   Phase 12: selected ready updates can be moved, with a move log, undo and
-  crash recovery. Open: the opt-in automatic mode.
+  crash recovery. The opt-in automatic mode shipped in 1.7.1.
 - Onei artwork story: develop the night-city lantern-route story, consistent
   locations, persistent world changes, scenes and suitable cover backdrops.
   Existing direction: docs/admin/settings-modules.md, Onei scene direction.
   Story and scene design with open decisions: docs/dev/onei-story.md.
-  Phases 1 and 2 are built (chapter one, household night, idle screen and
-  empty states); lighting and weather passes and cover backdrops remain.
+  Phases 1 to 3 are built (chapter one, household night, idle screen, empty
+  states, lighting and weather); cover backdrops and later chapters remain.
 - Theme icon and button artwork: remove stray decoration from boundaries across
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
   around their glyphs (UID-239); the visual review is done and the Filled, Duotone and Mono key, refresh and Mono Discover glyphs were redrawn.
