@@ -358,6 +358,16 @@ The React admin page serves the existing Scan / match policy page. Numeric contr
 
 The React admin page now serves Settings and Plugins at their existing URLs. Settings sections support arrow keys, Home and End while retaining the existing destination links. The registry table supports sorting and a named keyboard scroll region; a failed registry load offers Retry without retaining the loading indicator. This page reports registered connectors and does not install plugins.
 
+#### Event hooks
+
+Plugins › Event hooks runs your own scripts when something happens. Set `ENABLE_PLUGIN_HOOKS=true` and put one folder per hook under `PLUGIN_HOOKS_DIR` (default `config/hooks`, mount it as a volume in Docker). Each folder holds a `plugin.json`:
+
+```json
+{"name": "Scan ping", "events": ["scan", "notify"], "command": ["python3", "ping.py"], "timeout_s": 20}
+```
+
+Events are `scan`, `download`, `activity` (play sessions starting and ending), `notify` (every admin or household notification) and `test`, or `*` for all. The command is a list with no shell; a program beside `plugin.json` is found there. It runs in the hook's folder with the event JSON on stdin, `ONEIRODEX_EVENT` set, and only `PATH`, `HOME`, `LANG` and `TZ` from the server's environment, so database URLs, API keys and other secrets never reach it. Runs happen one at a time with a timeout (default 30 s, at most 300 s); per-user events are skipped. The panel lists each hook, why a broken one was not loaded, a Test button and the last 50 runs with their output.
+
 ### Detail layout and emulator preferences
 
 The React admin page serves both pages at their existing URLs. Detail layout rows wrap on narrow screens and visibility controls are named for their section. Layout Save and Reset defaults prevent concurrent edits; failed saves keep the draft. Preferred emulator cores use shared controls and preserve the selected values when saving fails. Browser player, Achievements and Firmware panels remain available through the existing keyboard-accessible tabs.

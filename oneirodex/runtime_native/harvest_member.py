@@ -219,6 +219,29 @@ def game_server_discover(ctx: JsonContext):
     return {'subnet': subnet, 'servers': servers}
 
 
+# -- Plugin event hooks (admin) ----------------------------------------------
+
+def plugin_hooks(ctx: JsonContext):
+    import time
+
+    from oneirodex.utils import plugin_hooks as hooks
+
+    if ctx.method == 'GET':
+        return hooks.status()
+    if not hooks.hooks_enabled():
+        raise ApiFailure('Plugin hooks are off. Set ENABLE_PLUGIN_HOOKS=true.', 'unavailable')
+    slug = str(body_dict(ctx).get('slug') or '').strip()
+    if not slug:
+        raise ApiFailure('slug is required', 'bad_request')
+    run = hooks.get_runner().run_now(slug, {
+        'type': 'test', 'payload': {'message': 'Test run from the admin Plugins page'},
+        'ts': time.time(),
+    })
+    if run is None:
+        raise ApiFailure('No hook with that folder name', 'not_found')
+    return {'run': run.to_dict()}
+
+
 # -- INSP-16 game-server power (admin) --------------------------------------
 
 _POWER_CODES = {400: 'bad_request', 404: 'not_found', 503: 'unavailable'}
@@ -373,6 +396,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
                max_body=2048)
     routes.add('/api/pairing/approve', ['GET', 'POST'], pairing_approve, write_scope='admin')
     routes.add('/api/game-servers/discover', ['POST'], game_server_discover, role='admin',
+               max_body=1024)
+    routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
                role='admin')

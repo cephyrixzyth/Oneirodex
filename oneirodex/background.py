@@ -139,6 +139,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[SAVE PATHS] Could not start: {exc}")
             try:
+                # Operator event hooks: off unless ENABLE_PLUGIN_HOOKS is set.
+                from oneirodex.utils.plugin_hooks import start_plugin_hooks
+                _record_handle(start_plugin_hooks(app))
+            except Exception as exc:
+                logger.warning(f"[PLUGIN HOOKS] Could not start: {exc}")
+            try:
                 from oneirodex.utils.user_deletion import start_file_cleanup_worker
                 _record_handle(start_file_cleanup_worker(app))
             except Exception as exc:

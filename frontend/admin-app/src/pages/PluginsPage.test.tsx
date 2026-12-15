@@ -1,17 +1,30 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { PluginsPage } from './PluginsPage'
-import { getJson } from '../api/adminApi'
-vi.mock('../api/adminApi', () => ({ getJson: vi.fn() }))
+import { getJson, postJson } from '../api/adminApi'
+vi.mock('../api/adminApi', () => ({ getJson: vi.fn(), postJson: vi.fn() }))
 afterEach(() => vi.resetAllMocks())
 
+const HOOKS = { enabled: false, dir: 'config/hooks', events: ['scan'], hooks: [], runs: [] }
+
+/** Answer the hook panel by URL so each test only describes the registry. */
+function registry(...answers: Array<() => Promise<unknown>>) {
+  let index = 0
+  vi.mocked(getJson).mockImplementation(async (url: string) => {
+    if (url === '/api/admin/plugin_hooks') return HOOKS
+    const answer = answers[Math.min(index, answers.length - 1)]
+    index += 1
+    return answer()
+  })
+}
+
 test('registry uses a captioned, named table and retains sorting/filtering', async () => {
-  vi.mocked(getJson).mockResolvedValue({
+  registry(async () => ({
     plugins: [
       { id: 'review-b', name: 'Review metadata', category: 'metadata', status: 'ready' },
       { id: 'review-a', name: 'Review export', category: 'export', status: 'built-in' },
     ],
-  })
+  }))
   render(<PluginsPage />)
   const table = await screen.findByRole('table', { name: 'Registered plugins and connectors' })
   expect(table).toBeInTheDocument()
@@ -26,9 +39,12 @@ test('registry uses a captioned, named table and retains sorting/filtering', asy
 })
 
 test('failure stops loading and retry recovers real empty state', async () => {
-  vi.mocked(getJson)
-    .mockRejectedValueOnce(new Error('Registry unavailable'))
-    .mockResolvedValueOnce({ plugins: [] })
+  registry(
+    async () => {
+      throw new Error('Registry unavailable')
+    },
+    async () => ({ plugins: [] }),
+  )
   render(<PluginsPage />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load plugins.')
   expect(document.querySelector('[aria-busy="true"]')).toBeNull()
@@ -39,17 +55,46 @@ test('failure stops loading and retry recovers real empty state', async () => {
 })
 
 test('malformed response does not pretend registry is empty', async () => {
-  vi.mocked(getJson).mockResolvedValue({ plugins: 'bad' })
+  registry(async () => ({ plugins: 'bad' }))
   render(<PluginsPage />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load plugins.')
   expect(screen.queryByText('No plugins registered.')).not.toBeInTheDocument()
 })
 
 test('unmount aborts the pending registry fetch', () => {
-  vi.mocked(getJson).mockImplementation(() => new Promise(() => {}))
+  registry(() => new Promise(() => {}))
   const { unmount } = render(<PluginsPage />)
-  const options = vi.mocked(getJson).mock.calls[0][1]
+  const call = vi.mocked(getJson).mock.calls.find(([url]) => url === '/api/plugins')
+  const options = call?.[1]
   expect(options?.signal?.aborted).toBe(false)
   unmount()
   expect(options?.signal?.aborted).toBe(true)
+})
+
+test('event hooks list installed hooks and test-run one', async () => {
+  const hook = {
+    slug: 'ping',
+    name: 'Scan ping',
+    events: ['scan'],
+    command: ['python3', 'ping.py'],
+    timeout_s: 30,
+    error: null,
+  }
+  vi.mocked(getJson).mockImplementation(async (url: string) =>
+    url === '/api/plugins' ? { plugins: [] } : { ...HOOKS, enabled: true, hooks: [hook] },
+  )
+  vi.mocked(postJson).mockResolvedValue({ run: {} })
+  render(<PluginsPage />)
+  const button = await screen.findByRole('button', { name: 'Test Scan ping' })
+  fireEvent.click(button)
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/admin/plugin_hooks', { slug: 'ping' }),
+  )
+  // The panel reloads its status after a run.
+  await waitFor(() =>
+    expect(
+      vi.mocked(getJson).mock.calls.filter(([url]) => url === '/api/admin/plugin_hooks'),
+    ).toHaveLength(2),
+  )
+  expect(await screen.findByText(/Hooks are on/)).toBeInTheDocument()
 })
