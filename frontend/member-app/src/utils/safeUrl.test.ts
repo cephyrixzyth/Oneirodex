@@ -1,4 +1,4 @@
-import { safeClaimUrl, safeHttpUrl } from './safeUrl'
+import { safeClaimUrl, safeHttpUrl, safeLauncherUrl } from './safeUrl'
 
 test('safeHttpUrl allows http(s) and blocks javascript', () => {
   expect(safeHttpUrl('https://igdb.com/games/1')).toBe('https://igdb.com/games/1')
@@ -34,4 +34,23 @@ test('safeClaimUrl keeps http(s) and the store launcher deeplinks, nothing else'
   for (const url of hostile) {
     expect(safeClaimUrl(url)).toBeNull()
   }
+})
+
+describe('safeLauncherUrl', () => {
+  it('allows the launcher schemes the server builds', () => {
+    expect(safeLauncherUrl('goggalaxy://openGameView/1207658924')).toBe(
+      'goggalaxy://openGameView/1207658924',
+    )
+    expect(safeLauncherUrl('heroic://launch?appName=1&runner=gog')).toBe(
+      'heroic://launch?appName=1&runner=gog',
+    )
+    expect(safeLauncherUrl('amazon-games://play/x')).toBe('amazon-games://play/x')
+    expect(safeLauncherUrl('steam://run/440')).toBe('steam://run/440')
+  })
+
+  it('refuses everything else', () => {
+    expect(safeLauncherUrl('javascript:alert(1)')).toBeNull()
+    expect(safeLauncherUrl('https://example.com')).toBeNull()
+    expect(safeLauncherUrl(null)).toBeNull()
+  })
 })
