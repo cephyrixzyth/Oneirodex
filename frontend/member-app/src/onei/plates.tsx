@@ -20,6 +20,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   archive: [52, 104, 156, 208, 260],
   arcade: [40, 100, 160, 220, 280],
   tramyard: [34, 104, 182, 262],
+  market: [44, 112, 170, 236, 290],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -33,6 +34,7 @@ const FAR: Record<OneiPlace, string> = {
   archive: 'M0 96h40V70h30v26h170V64h34v32h46v26H0Z',
   arcade: 'M0 100h26v-18h30v18h20v-26h44v26h24v-14h40v14h22v-22h36v22h18v-12h60v34H0Z',
   tramyard: 'M0 102h36V84l18-9v9l18-9v9l18-9v27h52V86h26v16h44V76l22-8 22 8v26h64v20H0Z',
+  market: 'M0 100q20-16 40 0q22-18 44 0h30q24-20 48 0h40q20-14 40 0q24-18 48 0h30v22H0Z',
 }
 
 /** Far skyline, drawn behind Onei. */
@@ -40,11 +42,38 @@ export function Backdrop({ place }: { place: OneiPlace; marks?: OneiMark[] }) {
   return <path className="od-onei__far" d={FAR[place]} />
 }
 
-function Harbor() {
+/** The lamp grown from the market's seed beside the stone (chapter four). */
+function HarborSprout({ marks }: { marks: OneiMark[] }) {
+  if (marks.includes('harbor-sprout')) {
+    return (
+      <g className="od-onei__grown" data-mark="harbor-sprout">
+        <path className="od-onei__stalk" d="M250 118q-5-12 2-22t-1-14" />
+        <path
+          className="od-onei__leaf"
+          d="M250 106q-10-2-12-10q9 1 12 10ZM252 100q8-4 13-1q-6 5-13 1Z"
+        />
+        <circle className="od-onei__glow" cx="251" cy="80" r="8" />
+        <circle className="od-onei__grown-bulb" cx="251" cy="80" r="3.2" />
+      </g>
+    )
+  }
+  if (marks.includes('harbor-seedling')) {
+    return (
+      <g className="od-onei__grown" data-mark="harbor-seedling">
+        <path className="od-onei__stalk" d="M250 118q-2-5 1-9" />
+        <path className="od-onei__leaf" d="M251 111q-6-1-7-5q5 0 7 5ZM251 109q5-3 8-1q-4 3-8 1Z" />
+      </g>
+    )
+  }
+  return null
+}
+
+function Harbor({ scene }: { scene: OneiScene }) {
   return (
     <g className="od-onei__plate">
       <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
       <path className="od-onei__stone" d="M128 123q30-10 64 0Z" />
+      <HarborSprout marks={scene.marks} />
       <rect className="od-onei__ground" x="0" y={GROUND - 3} width="96" height="4" />
       <rect className="od-onei__ground" x="226" y={GROUND - 3} width="94" height="4" />
     </g>
@@ -156,12 +185,35 @@ function TramYard({ scene }: { scene: OneiScene }) {
   )
 }
 
+/**
+ * Moss Market: stalls under fern roofs between the lamps. Its lamps are
+ * grown, so their posts are stalks.
+ */
+function Market() {
+  const stalls = [78, 141, 203, 263]
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+      {stalls.map((x) => (
+        <g key={x} className="od-onei__stall">
+          <rect x={x - 12} y={GROUND - 16} width="24" height="16" />
+          <path
+            className="od-onei__fern"
+            d={`M${x - 17} ${GROUND - 15}q17-16 34 0q-8-4-17-4t-17 4Z`}
+          />
+        </g>
+      ))}
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
-  harbor: () => <Harbor />,
+  harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
   archive: () => <Archive />,
   arcade: (scene) => <Arcade scene={scene} />,
   tramyard: (scene) => <TramYard scene={scene} />,
+  market: () => <Market />,
 }
 
 /** The place's foreground, drawn over Onei. */
@@ -194,6 +246,7 @@ export function Lamps({ scene }: { scene: OneiScene }) {
           'od-onei__lamp',
           on ? 'is-lit' : 'is-dark',
           on && flicker ? 'is-flicker' : '',
+          place === 'market' ? 'is-grown' : '',
         ]
         return (
           <g
