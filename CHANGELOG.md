@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Fold more admin cards: AI assist, Arr, the artwork editor, quality profile scoring, emulator firmware and release watch, browser player, RetroAchievements and ambient lighting.
+### Added
+
+- Admins can add their own native ports, or attach a port to specific games, under Admin → Play → Native ports.
+- Onei's night city now follows the household: every member sees the same night, and library milestones move the story on. It appears after five idle minutes (off per device in Preferences) and on empty favorites, wishlist and filtered library pages.
 
 ## [1.7.3] - 2026-12-14
 

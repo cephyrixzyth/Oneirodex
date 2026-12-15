@@ -1,10 +1,11 @@
 import { CHAPTER_ONE_NIGHTS, sceneFor, type OneiPlace, type OneiScene } from './chapterOne'
 
 /**
- * Which scene to show (phase 1). The night is how many nights this browser
- * has seen the city, so the chapter moves forward one night per day and a
- * relit lamp stays lit. Phase 2 moves this count to the household on the
- * server (docs/dev/onei-story.md).
+ * Which scene to show. Phase 2: the night comes from the household on the
+ * server (oneiWorld.ts), shared by every member and moved forward by
+ * household milestones. Until the server answers, or when it cannot, the
+ * night is how many nights this browser has seen the city, as in phase 1.
+ * Either way the chapter only moves forward, so a relit lamp stays lit.
  */
 export type OneiLight = 'dusk' | 'night' | 'predawn'
 
@@ -50,7 +51,12 @@ export function currentScene(
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof window !== 'undefined'
     ? window.localStorage
     : null,
+  householdNight: number | null = null,
 ): { scene: OneiScene; light: OneiLight } {
   const { place, light } = placeAndLight(now)
-  return { scene: sceneFor(nightIndex(now, storage), place), light }
+  const night =
+    householdNight !== null && Number.isFinite(householdNight)
+      ? Math.max(0, Math.min(CHAPTER_ONE_NIGHTS - 1, Math.floor(householdNight)))
+      : nightIndex(now, storage)
+  return { scene: sceneFor(night, place), light }
 }

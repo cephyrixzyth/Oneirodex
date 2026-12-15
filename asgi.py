@@ -561,6 +561,7 @@ class LazyASGIApp:
             '/api/discover/surprise',
             '/api/discover/pins',
             '/api/account/summary',
+            '/api/onei/world',
             '/api/account/invites',
             '/api/account/preferences',
             '/settings_panel',
@@ -667,6 +668,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.social_writes import mount_social_writes_routes
             from oneirodex.runtime_native.oidc_status import mount_oidc_status_routes
             from oneirodex.runtime_native.remote_play_status import mount_remote_play_status_routes
+            from oneirodex.runtime_native.native_ports_admin import mount_native_ports_admin_routes
             from oneirodex.runtime_native.settings_module_status import mount_settings_module_status_routes
             from oneirodex.runtime_native.library_health import mount_library_health_routes
             from oneirodex.runtime_native.game_health import mount_game_health_routes
@@ -685,6 +687,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.arr_status import mount_arr_status_routes
             from oneirodex.runtime_native.discover_reads import mount_discover_reads_routes
             from oneirodex.runtime_native.account_summary import mount_account_summary_routes
+            from oneirodex.runtime_native.onei_world import mount_onei_world_routes
             from oneirodex.runtime_native.account_preferences import mount_account_preferences_routes
             from oneirodex.runtime_native.room_games import mount_room_games_routes
             from oneirodex.runtime_native.locale import mount_locale_routes
@@ -1075,6 +1078,15 @@ class LazyASGIApp:
                 login_manager=manager,
                 database_scope=lambda app: self._native_database_scope(app),
             )
+            mount_native_ports_admin_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
             mount_settings_module_status_routes(
                 self._native_read_api_app,
                 self._flask_app,
@@ -1426,6 +1438,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_account_summary_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_onei_world_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,

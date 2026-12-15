@@ -59,6 +59,7 @@ const CASES = [
   ['/admin/reference_sets', 'Rules'],
   ['/admin/edit_filters', 'Rules'],
   ['/admin/remote_play', 'Remote play'],
+  ['/admin/native_ports', 'Native ports'],
   ['/admin/quality_profiles', 'Downloads'],
   ['/admin/announcements', 'Messages'],
   ['/admin/newsletter', 'Messages'],

@@ -10,6 +10,7 @@ import {
 import { formatRelativeTime } from '../utils/formatRelativeTime'
 import { showToast } from '../utils/toast'
 import { PageStatus } from './PageStatus'
+import { SaveHistoryDialog } from './SaveHistoryDialog'
 import './SavedStatesPanel.css'
 
 /**
@@ -29,7 +30,10 @@ export function SavedStatesPanel({
 }) {
   const [states, setStates] = useState<GameSave[]>([])
   const [enabled, setEnabled] = useState(true)
+  const [batterySaves, setBatterySaves] = useState<GameSave[]>([])
   const [canDelete, setCanDelete] = useState(true)
+  const [canWrite, setCanWrite] = useState(true)
+  const [historyFor, setHistoryFor] = useState<GameSave | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busySlot, setBusySlot] = useState<string | null>(null)
@@ -46,13 +50,16 @@ export function SavedStatesPanel({
         if (!active) return
         setStates(data.states)
         setEnabled(data.enabled)
+        setBatterySaves(data.batterySaves ?? [])
         setCanDelete(data.canDelete)
+        setCanWrite(data.canWrite)
         setLoading(false)
       })
       .catch((err: { name?: string }) => {
         if (!active || err?.name === 'AbortError') return
         setError(err)
         setStates([])
+        setBatterySaves([])
         setLoading(false)
       })
     return () => {
@@ -75,6 +82,20 @@ export function SavedStatesPanel({
     } finally {
       setBusySlot(null)
     }
+  }
+
+  function historyButton(row: GameSave, label: string) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setHistoryFor(row)}
+        aria-label={`Earlier versions of ${label}`}
+      >
+        History
+      </Button>
+    )
   }
 
   return (
@@ -124,6 +145,7 @@ export function SavedStatesPanel({
                       Resume
                     </a>
                   ) : null}
+                  {historyButton(row, label)}
                   {canDelete ? (
                     <Button
                       type="button"
@@ -142,6 +164,39 @@ export function SavedStatesPanel({
           })}
         </ul>
       )}
+      {!loading && !error && enabled && batterySaves.length > 0 ? (
+        <>
+          <h3 className="od-saved-states__subhead">Battery saves</h3>
+          <ul className="od-saved-states__list">
+            {batterySaves.map((row) => {
+              const label = slotLabel(row.slot_name)
+              return (
+                <li key={row.slot_name} className="od-saved-states__row" data-slot={row.slot_name}>
+                  <span className="od-saved-states__meta">
+                    <strong className="od-saved-states__name">{label}</strong>
+                    <span className="od-saved-states__when">
+                      {formatRelativeTime(row.updated_at)}
+                    </span>
+                  </span>
+                  <span className="od-saved-states__actions">{historyButton(row, label)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : null}
+      {historyFor ? (
+        <SaveHistoryDialog
+          gameUuid={gameUuid}
+          save={historyFor}
+          canRestore={canWrite}
+          onClose={() => setHistoryFor(null)}
+          onRestored={() => {
+            setHistoryFor(null)
+            setReloadTick((n) => n + 1)
+          }}
+        />
+      ) : null}
     </section>
   )
 }
