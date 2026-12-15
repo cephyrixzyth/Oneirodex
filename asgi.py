@@ -668,6 +668,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.social_writes import mount_social_writes_routes
             from oneirodex.runtime_native.oidc_status import mount_oidc_status_routes
             from oneirodex.runtime_native.remote_play_status import mount_remote_play_status_routes
+            from oneirodex.runtime_native.native_ports_admin import mount_native_ports_admin_routes
             from oneirodex.runtime_native.settings_module_status import mount_settings_module_status_routes
             from oneirodex.runtime_native.library_health import mount_library_health_routes
             from oneirodex.runtime_native.game_health import mount_game_health_routes
@@ -1069,6 +1070,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_remote_play_status_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_native_ports_admin_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,

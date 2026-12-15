@@ -47,6 +47,7 @@ const KEYWORDS: Record<string, string> = {
   '/admin/reference_sets': 'dat no-intro redump rom completeness',
   '/admin/emulator_profiles': 'webretro bios cores saves nostalgist nes',
   '/admin/remote_play': 'sunshine wolf moonlight streaming',
+  '/admin/native_ports': 'recomp recompiled native port n64 pc',
   '/admin/plugins': 'export esde pegasus connector',
   '/admin/attract_mode_settings': 'idle screensaver trailer',
   '/admin/discovery_sections': 'shelves storefront curated',
