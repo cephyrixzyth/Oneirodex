@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-14
+
+### Added
+
+- Open the server folder browser by clicking any folder path field in admin.
+- Rebuilt admin Help with topics, and game trivia while pages load.
+
+### Fixed
+
+- Explain why an IGDB secret can't be saved when the store credential key ring is missing, warn on the page, and trim pasted credentials.
+- Reset the cached IGDB token after new credentials are saved and show Twitch's reason when sign-in fails.
+- Show page titles in the admin rail and tidy the Find tools.
+
+### Changed
+
+- Update FastAPI, SQLAlchemy, uvicorn, httpx2, cryptography, a2wsgi, TanStack Query and Virtual, Prettier, typescript-eslint and serde.
+
 ## [1.7.2] - 2026-12-13
 
 ### Added
