@@ -73,8 +73,18 @@ def test_signed_out_request_does_not_read_world():
     assert data.calls == 0
 
 
+def _fake_settings(monkeypatch, settings=None):
+    from oneirodex.utils import global_settings
+
+    row = SimpleNamespace(settings=settings if settings is not None else {})
+    monkeypatch.setattr(global_settings, 'global_settings_row', lambda: row)
+    monkeypatch.setattr(onei_world, '_commit', lambda: None)
+    return row
+
+
 def _world(monkeypatch, started, record=None):
     saved = []
+    _fake_settings(monkeypatch)
     monkeypatch.setattr(onei_world, '_started_on', lambda _today: started)
     monkeypatch.setattr(onei_world, '_chapter_record', lambda: dict(record or {}))
     monkeypatch.setattr(onei_world, '_save_chapter_record',
@@ -150,7 +160,7 @@ def test_saving_a_chapter_keeps_the_first_day(monkeypatch):
     onei_world._save_chapter_record(2, date(2026, 12, 26), 4)
     assert row.settings == {'x': 1, 'onei_world': {
         'started_on': '2026-12-01', 'chapter': 2,
-        'chapter_started_on': '2026-12-26', 'chapter_milestones': 4}}
+        'chapter_started_on': '2026-12-26', 'chapter_milestones': 4, 'best_night': 0}}
     assert onei_world._chapter_record()['chapter'] == 2
 
 
@@ -178,3 +188,49 @@ def test_future_start_day_is_reset_to_today(monkeypatch):
     monkeypatch.setattr(onei_world, '_commit', lambda: None)
     assert onei_world._started_on(date(2026, 12, 14)) == date(2026, 12, 14)
     assert row.settings['onei_world']['started_on'] == '2026-12-14'
+
+
+def test_night_never_goes_back_when_a_milestone_is_lost(monkeypatch):
+    row = _fake_settings(monkeypatch)
+    monkeypatch.setattr(onei_world, '_started_on', lambda _today: date(2026, 12, 10))
+    first = onei_world.world_state(
+        today=date(2026, 12, 14), counts={'games': 12, 'plays': 1, 'members': 2},
+    )
+    assert first['night'] == 4 + 4
+    assert row.settings['onei_world']['best_night'] == 8
+    # Games removed and a member deleted: the lamps already lit stay lit.
+    later = onei_world.world_state(
+        today=date(2026, 12, 14), counts={'games': 3, 'plays': 1, 'members': 1},
+    )
+    assert later['night'] == 8
+
+
+def test_clock_moving_back_keeps_the_furthest_night(monkeypatch):
+    row = _fake_settings(monkeypatch, {'onei_world': {'started_on': '2026-12-01', 'best_night': 12}})
+    state = onei_world.world_state(
+        today=date(2026, 11, 20), counts={'games': 0, 'plays': 0, 'members': 1},
+    )
+    assert state['night'] == 12
+    assert row.settings['onei_world'] == {'started_on': '2026-11-20', 'best_night': 12}
+
+
+def test_unreadable_best_night_is_ignored(monkeypatch):
+    row = _fake_settings(monkeypatch, {'onei_world': {'started_on': '2026-12-10', 'best_night': 'x'}})
+    state = onei_world.world_state(
+        today=date(2026, 12, 12), counts={'games': 0, 'plays': 0, 'members': 1},
+    )
+    assert state['night'] == 2
+    assert row.settings['onei_world']['best_night'] == 2
+
+
+def test_opening_a_chapter_starts_its_furthest_night_again(monkeypatch):
+    row = _fake_settings(monkeypatch, {'onei_world': {'started_on': '2026-01-01', 'best_night': 24}})
+    state = onei_world.world_state(
+        today=date(2026, 12, 14), counts={'games': 0, 'plays': 0, 'members': 1},
+    )
+    assert (state['chapter'], state['night']) == (2, 0)
+    assert row.settings['onei_world']['best_night'] == 0
+    nxt = onei_world.world_state(
+        today=date(2026, 12, 16), counts={'games': 0, 'plays': 0, 'members': 1},
+    )
+    assert (nxt['chapter'], nxt['night']) == (2, 2)
