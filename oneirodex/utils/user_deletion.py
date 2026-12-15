@@ -80,6 +80,18 @@ def _user_file_candidates(session, user) -> list[tuple[str, str, str]]:
         relative = _relative_path(saves_root, path)
         candidates.add(('save', str(saves_root), relative))
 
+    from oneirodex.models import PcSaveSnapshot
+    from oneirodex.utils.pc_save_sync import pc_saves_root
+
+    pc_root = pc_saves_root()
+    for game_uuid, revision in session.execute(
+        select(PcSaveSnapshot.game_uuid, PcSaveSnapshot.revision).where(
+            PcSaveSnapshot.user_id == user.id,
+        ),
+    ).all():
+        if game_uuid and Path(game_uuid).name == game_uuid:
+            candidates.add(('pc_save', str(pc_root), f'{int(user.id)}/{game_uuid}/{int(revision)}.zip'))
+
     return sorted(candidates)
 
 
@@ -144,6 +156,19 @@ def _candidate_still_referenced(
                 ).limit(1),
             ).first() is not None
         )
+    if kind == 'pc_save':
+        from oneirodex.models import PcSaveSnapshot
+
+        parts = Path(relative).parts
+        if len(parts) != 3 or not parts[0].isdigit() or not parts[2].removesuffix('.zip').isdigit():
+            return False
+        return session.execute(
+            select(PcSaveSnapshot.id).where(
+                PcSaveSnapshot.user_id == int(parts[0]),
+                PcSaveSnapshot.game_uuid == parts[1],
+                PcSaveSnapshot.revision == int(parts[2].removesuffix('.zip')),
+            ).limit(1),
+        ).first() is not None
     raise ValueError('Unknown user deletion file kind')
 
 

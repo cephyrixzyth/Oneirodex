@@ -8,7 +8,7 @@ from sqlalchemy import Date, Numeric
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot']
 
 
 def _now():
@@ -113,4 +113,40 @@ class DevicePairing(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class PcSaveSnapshot(db.Model):
+    """One uploaded copy of a member's PC save folders for a game (INSP-1).
+
+    The desktop companion zips the game's save folders (from the community
+    save-location manifest) and uploads them with the revision it last synced.
+    A different parent than the newest revision is a conflict the companion
+    resolves with the member. Archives live on disk under the library volume;
+    the newest few revisions per member and game are kept.
+    """
+
+    __tablename__ = 'pc_save_snapshots'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'game_uuid', 'revision', name='uq_pc_save_revision'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    revision = db.Column(db.Integer, nullable=False)
+    parent_revision = db.Column(db.Integer, nullable=True)
+    device_name = db.Column(db.String(100), nullable=False)
+    content_sha256 = db.Column(db.String(64), nullable=False)
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+    def to_dict(self):
+        return {
+            'revision': self.revision,
+            'parent_revision': self.parent_revision,
+            'device_name': self.device_name,
+            'content_sha256': self.content_sha256,
+            'size_bytes': self.size_bytes,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
 
