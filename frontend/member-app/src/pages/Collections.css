@@ -253,3 +253,24 @@
   flex-wrap: wrap;
   gap: var(--od-space-2);
 }
+
+.od-collections__feeds {
+  margin-top: 1.5rem;
+}
+
+.od-collections__feed-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.od-collections__feed-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}

@@ -86,6 +86,59 @@ def play_session_note(ctx: JsonContext):
         raise ApiFailure(str(exc), 'bad_request') from None
 
 
+# -- INSP-26 private list feeds -----------------------------------------------
+
+def my_feeds(ctx: JsonContext):
+    from oneirodex.utils.list_feeds import FeedError, create_feed, list_feeds
+
+    if ctx.method == 'POST':
+        body = body_dict(ctx)
+        try:
+            feed, token = create_feed(ctx.user, str(body.get('kind') or ''), body.get('collection_uuid'))
+        except FeedError as exc:
+            raise ApiFailure(str(exc), 'bad_request') from None
+        base = str(ctx.request.base_url).rstrip('/')
+        return {'feed': feed, 'rss_url': f'{base}/api/feeds/{token}.rss',
+                'json_url': f'{base}/api/feeds/{token}.json'}, 201
+    return {'feeds': list_feeds(ctx.user)}
+
+
+def my_feed(ctx: JsonContext):
+    from oneirodex.utils.list_feeds import revoke_feed
+
+    try:
+        revoke_feed(ctx.user, int(ctx.path_params['feed_id']))
+    except (KeyError, ValueError, LookupError):
+        raise ApiFailure('Feed not found', 'not_found') from None
+    return {'revoked': True}
+
+
+def _public_feed(ctx: JsonContext, fmt: str):
+    from starlette.responses import Response
+
+    from oneirodex.utils.list_feeds import feed_items, render_json, render_rss, resolve_token
+
+    feed, owner = resolve_token(ctx.path_params.get('token') or '')
+    if feed is None:
+        raise ApiFailure('Feed not found', 'not_found')
+    title, items = feed_items(feed, owner)
+    base = str(ctx.request.base_url).rstrip('/')
+    headers = {'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex'}
+    if fmt == 'rss':
+        return Response(render_rss(title, items, base_url=base), media_type='application/rss+xml',
+                        headers=headers)
+    return Response(render_json(title, items, base_url=base), media_type='application/feed+json',
+                    headers=headers)
+
+
+def public_feed_rss(ctx: JsonContext):
+    return _public_feed(ctx, 'rss')
+
+
+def public_feed_json(ctx: JsonContext):
+    return _public_feed(ctx, 'json')
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -94,6 +147,10 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
+    routes.add('/api/me/feeds', ['GET', 'POST'], my_feeds, role='user')
+    routes.add('/api/me/feeds/{feed_id}', ['DELETE'], my_feed, role='user')
+    routes.add('/api/feeds/{token}.rss', ['GET'], public_feed_rss, anonymous=True)
+    routes.add('/api/feeds/{token}.json', ['GET'], public_feed_json, anonymous=True)
     return routes
 
 

@@ -8,7 +8,7 @@ from sqlalchemy import Date, Numeric
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy']
+__all__ = ['UserGameCopy', 'ListFeed']
 
 
 def _now():
@@ -59,4 +59,34 @@ class UserGameCopy(db.Model):
             'lent_on': self.lent_on.isoformat() if self.lent_on else None,
             'notes': self.notes,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class ListFeed(db.Model):
+    """A private RSS/JSON feed of one of a member's lists (INSP-26).
+
+    The URL carries a random token; only its SHA-256 is stored. Anyone holding
+    the URL can read the list's game names, so the member creates, sees and
+    revokes each feed deliberately. The feed shows what its owner can see.
+    """
+
+    __tablename__ = 'list_feeds'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    kind = db.Column(db.String(16), nullable=False)  # collection | favorites | wishlist
+    collection_uuid = db.Column(db.String(36), nullable=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    token_hint = db.Column(db.String(8), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    last_read_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'kind': self.kind,
+            'collection_uuid': self.collection_uuid,
+            'token_hint': self.token_hint,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'last_read_at': self.last_read_at.isoformat() if self.last_read_at else None,
         }
