@@ -266,7 +266,9 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
         return error
     if not csv_text.strip():
         return _error(400, 'bad_request', 'csv content required')
-    preview = request.query_params.get('preview') in ('1', 'true', 'yes')
+    from .query_compat import first_query_value
+
+    preview = first_query_value(request.query_params, 'preview') in ('1', 'true', 'yes')
     try:
         if preview:
             from starlette.concurrency import run_in_threadpool
