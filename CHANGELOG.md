@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Game details show a Linux / Deck fact for Steam games: the ProtonDB community tier with its report count, and Valve's Steam Deck rating, each linking to its source. Answers are cached for three days; set ENABLE_LINUX_COMPAT=false to turn the lookups off.
 - The desktop companion can add the games installed on a PC to Steam as non-Steam shortcuts, with cover and backdrop art, for Steam, Big Picture and Steam Deck Game Mode. Each shortcut opens the game through the companion. Other launchers' shortcuts are left alone, and the original shortcuts file is backed up the first time.
 - Games now keep their age ratings (PEGI, ESRB, USK, CERO and others from IGDB, plus Steam's age gate), shown on game details. A child account can have an age limit under Users, with an option to also hide unrated games. Libraries › Library tools › Age ratings fetches ratings for games matched before this release.
+- Game details have a History tab: a timeline of when the game came out and arrived, its update and extra files, and your own downloads, play sessions with notes, saves and copies. Other members' activity is never shown.
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
 
 ## [1.7.4] - 2026-12-15

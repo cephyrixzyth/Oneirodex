@@ -3,7 +3,13 @@ import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 
 type Status = { rated: number; unrated: number; unchecked: number }
-type Backfill = { checked: number; rated: number; failed: number; remaining: number; status: Status }
+type Backfill = {
+  checked: number
+  rated: number
+  failed: number
+  remaining: number
+  status: Status
+}
 
 const ENDPOINT = '/api/library_tools/age_ratings'
 
@@ -70,7 +76,11 @@ export function AgeRatingsPanel() {
             : `Checked ${last.checked}, ${last.rated} had a rating.`}
         </p>
       ) : null}
-      <Button type="button" onClick={() => void fetchNext()} disabled={busy || status?.unchecked === 0}>
+      <Button
+        type="button"
+        onClick={() => void fetchNext()}
+        disabled={busy || status?.unchecked === 0}
+      >
         {busy ? 'Fetching…' : 'Fetch next 50'}
       </Button>
     </section>
