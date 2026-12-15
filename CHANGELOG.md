@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-12-15
+
 ### Added
 
 - muOS and KNULLI handhelds can sync with Oneirodex: a small shell script pairs with a code, copies the games in your favorites (or one collection) into the firmware's ROM folders, and keeps battery saves in step with browser play, keeping both copies when they disagree. See docs/user/handheld-sync.md.
@@ -49,6 +51,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Onei's chapter eight, "The Humming Wood": a silent mast in the new Signal Grove is tuned with the tram bell, and a mast in the Tram Yard sends the song out to sea.
 - Onei's chapter nine, "Fruit of Light": lamps ripen like fruit on the new Orchard Roofs, and Moss Market keeps a stall of light-fruit for the long walk ahead.
 - Onei's chapter ten, "The Quiet Lighthouse": Onei carries light-fruit out along the causeway and relights the lighthouse. Its beam then crosses every place, and the story ends with every lamp lit.
+
+### Fixed
+
+- xdelta patches larger than one window no longer fail as damaged; BPS patches are read within bounds and UPS patches apply in linear time.
+- Patched ROM downloads share the extraction slot and size budget with other downloads.
+- Two PC save uploads at the same moment no longer overwrite each other.
+- JSON API routes stop reading a request body once it passes the route's limit, and an approved device pairing can only be claimed once. Pairing starts are rate limited per address.
+- ClassInd 10 and 14 and other ratings IGDB spells out as words now carry an age and count toward a child's age limit. Changing only one of a child's age limit settings keeps the other.
+- The desktop companion picks the newest Proton by version, so Proton 10 wins over Proton 9.
+- The downloaded LaunchBox dump is now refreshed instead of kept forever, and a dump that fails to index is tried once instead of for every scanned game.
+- Event hooks prefer a script in the hook's own folder over one on PATH, and a running hook is stopped on shutdown.
+- Feed links use the Site URL from Settings, LAN server discovery no longer drops servers, and the play streak holds until a full day passes without play.
+- Removing a copy, revoking a feed link and stopping or restarting a game server now ask first. Feed links get copy buttons, Age ratings can fetch all remaining games in one go, and an event hook test shows its result in place.
 
 ## [1.7.4] - 2026-12-15
 
