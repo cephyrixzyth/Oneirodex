@@ -15,6 +15,7 @@ vi.mock('../api/gameServers', () => ({
   createGameServer: vi.fn(),
   updateGameServer: vi.fn(),
   deleteGameServer: vi.fn(),
+  discoverGameServers: vi.fn(),
 }))
 
 const SERVER = {
@@ -91,5 +92,48 @@ test('admins can add a server', async () => {
       connect_string: 'mc.local:25565',
       game_uuid: null,
     }),
+  )
+})
+
+test('admins find a server on the network and add it with its address filled in', async () => {
+  vi.mocked(api.fetchGameServerAcl).mockResolvedValue({ can_manage: true })
+  vi.mocked(api.fetchGameServerStatus).mockResolvedValue({
+    reachable: true,
+    method: 'a2s',
+    players: 3,
+    max_players: 10,
+    map: 'Meadows',
+  })
+  vi.mocked(api.discoverGameServers).mockResolvedValue({
+    subnet: '192.168.1.0/24',
+    servers: [
+      {
+        host: '192.168.1.20',
+        port: 27015,
+        name: 'Friday TF2',
+        map: 'cp_badlands',
+        game: 'Team Fortress',
+        players: 2,
+        max_players: 24,
+        password: false,
+      },
+    ],
+  })
+  vi.mocked(api.createGameServer).mockResolvedValue(SERVER as never)
+  const user = userEvent.setup()
+  renderPage()
+  expect(await screen.findByText('Online · 3/10 playing · Meadows')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Find servers on the network' }))
+  expect(await screen.findByText('Friday TF2')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.getByLabelText('Address')).toHaveValue('udp://192.168.1.20:27015')
+  await user.click(screen.getByRole('button', { name: 'Add server' }))
+  await waitFor(() =>
+    expect(api.createGameServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        display_name: 'Friday TF2',
+        connect_string: 'udp://192.168.1.20:27015',
+      }),
+    ),
   )
 })

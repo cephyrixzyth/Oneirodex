@@ -13,6 +13,10 @@ import { showToast } from '../../utils/toast'
 
 function healthLabel(health: GameServerHealth | null) {
   if (!health) return 'Checking…'
+  if (health.reachable === true && typeof health.players === 'number') {
+    const limit = health.max_players ? `/${health.max_players}` : ''
+    return `Online · ${health.players}${limit} playing${health.map ? ` · ${health.map}` : ''}`
+  }
   if (health.reachable === true) return 'Online'
   if (health.reachable === false) return health.error || 'Offline'
   return health.error || 'No health check'

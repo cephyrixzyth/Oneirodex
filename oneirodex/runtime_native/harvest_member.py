@@ -205,6 +205,20 @@ def age_ratings_tool(ctx: JsonContext):
     return {'status': age_rating_status()}
 
 
+# -- LAN / A2S game-server discovery (admin) ---------------------------------
+
+def game_server_discover(ctx: JsonContext):
+    from oneirodex.utils import a2s
+
+    body = body_dict(ctx)
+    subnet = str(body.get('subnet') or '').strip() or a2s.default_subnet()
+    try:
+        servers = a2s.discover(subnet)
+    except a2s.A2SError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    return {'subnet': subnet, 'servers': servers}
+
+
 # -- INSP-16 game-server power (admin) --------------------------------------
 
 _POWER_CODES = {400: 'bad_request', 404: 'not_found', 503: 'unavailable'}
@@ -358,6 +372,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/pairing/claim', ['POST'], pairing_claim, anonymous=True, csrf=False,
                max_body=2048)
     routes.add('/api/pairing/approve', ['GET', 'POST'], pairing_approve, write_scope='admin')
+    routes.add('/api/game-servers/discover', ['POST'], game_server_discover, role='admin',
+               max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
                role='admin')
     return routes

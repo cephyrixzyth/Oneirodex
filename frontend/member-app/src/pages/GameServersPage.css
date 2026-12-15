@@ -80,3 +80,38 @@
   display: flex;
   gap: 0.5rem;
 }
+
+.od-game-servers__discover {
+  margin-top: 0.75rem;
+}
+
+.od-game-servers__discover-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.od-game-servers__discover-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--od-font-sm);
+}
+
+.od-game-servers__discovered {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.od-game-servers__discovered li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
