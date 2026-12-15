@@ -160,7 +160,15 @@ function Props({ scene, titan }: { scene: OneiScene; titan: Titan }) {
         />
       ) : null}
       {props.includes('tram') ? (
-        <g className="od-onei__prop" data-prop="tram">
+        <g
+          className={
+            // The last tram sleeps dark in its shed until the yard's wire is mended.
+            scene.place === 'tramyard' && !scene.marks.includes('tram-wire')
+              ? 'od-onei__prop is-asleep'
+              : 'od-onei__prop'
+          }
+          data-prop="tram"
+        >
           <rect x="246" y={GROUND - 14} width="34" height="12" rx="2" />
           <rect className="od-onei__window" x="250" y={GROUND - 11} width="6" height="5" />
           <rect className="od-onei__window" x="260" y={GROUND - 11} width="6" height="5" />

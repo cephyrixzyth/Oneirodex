@@ -19,6 +19,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   gate: [36, 92, 228, 284],
   archive: [52, 104, 156, 208, 260],
   arcade: [40, 100, 160, 220, 280],
+  tramyard: [34, 104, 182, 262],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -31,6 +32,7 @@ const FAR: Record<OneiPlace, string> = {
   gate: 'M0 100h20v-22h24v22h16v-34h22v34H238v-28h20v28h18v-18h20v18h24v22H0Z',
   archive: 'M0 96h40V70h30v26h170V64h34v32h46v26H0Z',
   arcade: 'M0 100h26v-18h30v18h20v-26h44v26h24v-14h40v14h22v-22h36v22h18v-12h60v34H0Z',
+  tramyard: 'M0 102h36V84l18-9v9l18-9v9l18-9v27h52V86h26v16h44V76l22-8 22 8v26h64v20H0Z',
 }
 
 /** Far skyline, drawn behind Onei. */
@@ -49,9 +51,15 @@ function Harbor() {
   )
 }
 
-function Gate() {
+function Gate({ scene }: { scene: OneiScene }) {
   return (
     <g className="od-onei__plate">
+      {scene.marks.includes('gate-wire') ? (
+        <g className="od-onei__wire" data-mark="gate-wire">
+          <path className="od-onei__pole" d="M20 122V78h2v44ZM298 122V78h2v44Z" />
+          <path className="od-onei__wire-line" d="M21 80Q160 88 299 80" />
+        </g>
+      ) : null}
       <path className="od-onei__gate" d="M100 122V96h12v26ZM208 122V96h12v26ZM94 88h132v9H94Z" />
       <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
     </g>
@@ -116,11 +124,44 @@ function Arcade({ scene }: { scene: OneiScene }) {
   )
 }
 
+/**
+ * The Tram Yard: rails, the open shed on the right and the line's poles.
+ * Until the wire is mended (mark tram-wire) its middle span hangs broken.
+ */
+function TramYard({ scene }: { scene: OneiScene }) {
+  const mended = scene.marks.includes('tram-wire')
+  const top = GROUND - 44
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+      <path className="od-onei__rail" d={`M0 ${GROUND + 6}H${W}M0 ${GROUND + 11}H${W}`} />
+      <path className="od-onei__shed" d={`M238 ${GROUND}V${GROUND - 30}l26-8 26 8V${GROUND}`} />
+      <path
+        className="od-onei__pole"
+        d={`M68 ${GROUND}V${top}h2V${GROUND}ZM146 ${GROUND}V${top}h2V${GROUND}ZM222 ${GROUND}V${top}h2V${GROUND}Z`}
+      />
+      {mended ? (
+        <path
+          className="od-onei__wire-line"
+          data-mark="tram-wire"
+          d={`M0 ${top + 2}Q34 ${top + 6} 69 ${top + 2}Q108 ${top + 6} 147 ${top + 2}Q185 ${top + 6} 223 ${top + 2}Q272 ${top + 6} ${W} ${top + 2}`}
+        />
+      ) : (
+        <path
+          className="od-onei__wire-line is-broken"
+          d={`M0 ${top + 2}Q34 ${top + 6} 69 ${top + 2}Q108 ${top + 6} 147 ${top + 2}Q160 ${top + 14} 166 ${top + 30}M223 ${top + 2}Q206 ${top + 12} 200 ${top + 34}M223 ${top + 2}Q272 ${top + 6} ${W} ${top + 2}`}
+        />
+      )}
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: () => <Harbor />,
-  gate: () => <Gate />,
+  gate: (scene) => <Gate scene={scene} />,
   archive: () => <Archive />,
   arcade: (scene) => <Arcade scene={scene} />,
+  tramyard: (scene) => <TramYard scene={scene} />,
 }
 
 /** The place's foreground, drawn over Onei. */
