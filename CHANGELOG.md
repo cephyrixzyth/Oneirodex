@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Onei's chapter three, "The Last Tram": a fallen wire in the new Tram Yard keeps the last tram asleep until Onei holds it together.
 - Onei's chapter four, "Lamps That Grow": in the new Moss Market lamps grow from seed, and Onei plants one by the harbor stone that stays lit.
 - Onei's chapter five, "The View from the Hill": the great lamp on Observatory Hill is relit and shines over every place of the city from then on.
+- Onei's chapter six, "High Tide": the new Tidal Library floods, two shelf lamps drift away, and Onei builds a higher causeway that stays.
 
 ## [1.7.4] - 2026-12-15
 

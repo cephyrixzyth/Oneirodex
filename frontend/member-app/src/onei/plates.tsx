@@ -22,6 +22,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   tramyard: [34, 104, 182, 262],
   market: [44, 112, 170, 236, 290],
   observatory: [30, 80, 130, 180, 257],
+  tidal: [36, 96, 160, 224, 284],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -29,6 +30,8 @@ export function lampBase(place: OneiPlace, index: number): number {
   if (place === 'archive') return GROUND - 4 - index * 9
   // The hill path climbs; the last lamp is the great lamp on the dome.
   if (place === 'observatory') return [121, 117, 110, 100, 30][index]
+  // Shelf lamps float just above the water.
+  if (place === 'tidal') return GROUND - 3
   return GROUND
 }
 
@@ -43,6 +46,7 @@ const FAR: Record<OneiPlace, string> = {
   tramyard: 'M0 102h36V84l18-9v9l18-9v9l18-9v27h52V86h26v16h44V76l22-8 22 8v26h64v20H0Z',
   market: 'M0 100q20-16 40 0q22-18 44 0h30q24-20 48 0h40q20-14 40 0q24-18 48 0h30v22H0Z',
   observatory: 'M0 104h28v-12h22v12h40v-18h24v18h50v18H0Z',
+  tidal: 'M0 102h20V80h70v22h14V72l42-14 42 14v30h18V82h64v20h50v20H0Z',
 }
 
 /** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
@@ -245,6 +249,42 @@ function Observatory() {
   )
 }
 
+/**
+ * The Tidal Library at high tide: water to the doors, a floating shelf under
+ * each lamp, and the causeway: sunk under the waves until Onei raises a new
+ * one (mark tidal-causeway).
+ */
+function Tidal({ scene }: { scene: OneiScene }) {
+  const raised = scene.marks.includes('tidal-causeway')
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
+      {raised ? (
+        <path
+          className="od-onei__causeway"
+          data-mark="tidal-causeway"
+          d={`M0 ${GROUND + 2}h${W}v7h-14q-12-6-24 0h-40q-12-6-24 0h-40q-12-6-24 0h-40q-12-6-24 0h-40q-12-6-24 0H0Z`}
+        />
+      ) : (
+        <path className="od-onei__sunk" d={`M0 ${GROUND + 9}h${W}`} />
+      )}
+      {LAMP_X.tidal.map((x, i) =>
+        scene.lit.includes(i) ? (
+          <rect
+            key={x}
+            className="od-onei__shelf"
+            x={x - 10}
+            y={GROUND - 4}
+            width="20"
+            height="5"
+            rx="1"
+          />
+        ) : null,
+      )}
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
@@ -253,6 +293,7 @@ const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   tramyard: (scene) => <TramYard scene={scene} />,
   market: () => <Market />,
   observatory: () => <Observatory />,
+  tidal: (scene) => <Tidal scene={scene} />,
 }
 
 /** The place's foreground, drawn over Onei. */
@@ -280,6 +321,8 @@ export function Lamps({ scene }: { scene: OneiScene }) {
         const x = LAMP_X[place][i]
         const base = lampBase(place, i)
         const on = lit.includes(i)
+        // A shelf lamp that drifted away is simply not there.
+        if (!on && place === 'tidal') return null
         const hue = on ? lampHue(scene, i) : null
         const classes = [
           'od-onei__lamp',

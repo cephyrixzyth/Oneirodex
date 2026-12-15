@@ -405,3 +405,20 @@
 .od-onei__far-light {
   fill: var(--od-warning);
 }
+
+/* Tidal Library: floating shelves and the causeway, sunk or raised. */
+.od-onei__shelf {
+  fill: color-mix(in srgb, var(--od-surface-2) 70%, var(--od-warning) 30%);
+}
+
+.od-onei__causeway {
+  fill: color-mix(in srgb, var(--od-surface-2) 60%, var(--od-text-muted) 40%);
+}
+
+.od-onei__sunk {
+  fill: none;
+  stroke: var(--od-surface-2);
+  stroke-width: 3;
+  stroke-dasharray: 10 6;
+  opacity: 0.6;
+}
