@@ -6,8 +6,10 @@ changes: each one the library reaches moves the story one night further, so
 a busy household relights the missing lamp sooner. Lit lamps never go dark
 again, because the night only ever counts up.
 
-The only stored value is the day the city was first seen, kept in the
-GlobalSettings JSON so no schema change is needed.
+The stored values are the day the city was first seen and the furthest
+night shown so far, kept in the GlobalSettings JSON so no schema change is
+needed. The furthest night is what keeps lamps lit when a count drops (games
+removed, a member deleted) or the server clock moves back.
 """
 from __future__ import annotations
 
@@ -51,10 +53,34 @@ def _started_on(today: date) -> date:
         started = None
     if started is not None and started <= today:
         return started
-    settings[SETTINGS_KEY] = {'started_on': today.isoformat()}
+    settings[SETTINGS_KEY] = {
+        **(world if isinstance(world, dict) else {}),
+        'started_on': today.isoformat(),
+    }
     row.settings = settings
     _commit()
     return today
+
+
+def _remember_night(night: int) -> int:
+    """The furthest night reached, ``night`` included, recorded when it grows."""
+    from oneirodex.utils.global_settings import global_settings_row
+
+    row = global_settings_row()
+    if row is None:
+        return night
+    settings = dict(row.settings or {})
+    world = settings.get(SETTINGS_KEY)
+    world = dict(world) if isinstance(world, dict) else {}
+    best = world.get('best_night')
+    best = best if isinstance(best, int) and 0 <= best < CHAPTER_ONE_NIGHTS else -1
+    if night <= best:
+        return best
+    world['best_night'] = night
+    settings[SETTINGS_KEY] = world
+    row.settings = settings
+    _commit()
+    return night
 
 
 def _commit() -> None:
@@ -87,7 +113,7 @@ def world_state(*, today: date | None = None, counts: dict[str, int] | None = No
     ]
     reached = sum(1 for item in milestones if item['reached'])
     nights_seen = max(0, (today - started).days)
-    night = min(CHAPTER_ONE_NIGHTS - 1, nights_seen + reached)
+    night = _remember_night(min(CHAPTER_ONE_NIGHTS - 1, nights_seen + reached))
     return {
         'chapter': 1,
         'night': night,
