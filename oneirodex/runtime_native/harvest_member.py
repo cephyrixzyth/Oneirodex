@@ -139,7 +139,7 @@ def public_feed_json(ctx: JsonContext):
     return _public_feed(ctx, 'json')
 
 
-# -- INSP-9 Linux / Steam Deck compatibility --------------------------------
+# -- INSP-11 Linux / Steam Deck compatibility --------------------------------
 
 def game_linux_compat(ctx: JsonContext):
     from oneirodex.utils.linux_compat import linux_compat_for_game

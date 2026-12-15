@@ -1,4 +1,4 @@
-"""Linux / Steam Deck compatibility chip data (INSP-9)."""
+"""Linux / Steam Deck compatibility chip data (INSP-11)."""
 
 from uuid import uuid4
 

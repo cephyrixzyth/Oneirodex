@@ -1,6 +1,6 @@
 import { getJson } from './client'
 
-/** ProtonDB community summary for a Steam title (INSP-9). Reports, not a promise. */
+/** ProtonDB community summary for a Steam title (INSP-11). Reports, not a promise. */
 export interface ProtonSummary {
   tier: string
   reports: number

@@ -31,7 +31,7 @@ function SourceLink({ href, children }: { href: string; children: string }) {
 }
 
 /**
- * The Details "Linux / Deck" fact (INSP-9): ProtonDB tier and Steam Deck status
+ * The Details "Linux / Deck" fact (INSP-11): ProtonDB tier and Steam Deck status
  * for Steam titles. Loads after the page so a slow lookup never holds it up, and
  * renders nothing when neither source knows the game.
  */

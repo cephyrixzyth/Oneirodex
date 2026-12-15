@@ -531,7 +531,7 @@
   font-size: var(--od-font-sm);
 }
 
-/* INSP-9 — Linux / Deck fact: ProtonDB tier and Deck status chips. */
+/* INSP-11 — Linux / Deck fact: ProtonDB tier and Deck status chips. */
 .od-details-page__linux-compat {
   display: flex;
   flex-wrap: wrap;
