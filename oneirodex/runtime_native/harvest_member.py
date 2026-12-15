@@ -148,6 +148,29 @@ def game_linux_compat(ctx: JsonContext):
     return {'linux_compat': linux_compat_for_game(game)}
 
 
+# -- INSP-25 gamepad-to-keyboard profiles ---------------------------------------
+
+def controller_profile(ctx: JsonContext):
+    from oneirodex.utils import controller_profiles as profiles
+
+    game = require_game(ctx)
+    if ctx.method == 'GET':
+        row = profiles.get_profile(ctx.user.id, game.uuid)
+        return {
+            'profile': row.to_dict() if row else None,
+            'controls': list(profiles.CONTROLS),
+            'keys': sorted(profiles.KEYS, key=lambda k: (len(k) > 1, k)),
+        }
+    if ctx.method == 'DELETE':
+        profiles.save_profile(ctx.user.id, game.uuid, {})
+        return {'profile': None}
+    try:
+        row = profiles.save_profile(ctx.user.id, game.uuid, body_dict(ctx).get('mapping'))
+    except profiles.ProfileError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    return {'profile': row.to_dict() if row else None}
+
+
 # -- game history timeline ------------------------------------------------------
 
 def game_history(ctx: JsonContext):
@@ -314,6 +337,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/copies', ['GET'], my_copies)
     routes.add('/api/games/{game_uuid}/linux_compat', ['GET'], game_linux_compat)
     routes.add('/api/games/{game_uuid}/history', ['GET'], game_history)
+    routes.add('/api/games/{game_uuid}/controller_profile', ['GET', 'PUT', 'DELETE'],
+               controller_profile)
     routes.add('/api/games/{game_uuid}/play_routes', ['GET'], game_play_routes)
     routes.add('/api/library_tools/age_ratings', ['GET', 'POST'], age_ratings_tool, role='librarian')
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)

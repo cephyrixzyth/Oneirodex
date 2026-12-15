@@ -74,6 +74,7 @@ import {
   type OfflineShelfGame,
 } from './offline-shelf.js'
 import { checkServerUrl } from './transport-policy.js'
+import { applyPadLayout, fetchPadMapping } from './gamepad-profile.js'
 import {
   describeRedistReport,
   forgetRedists,
@@ -862,6 +863,14 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
   try {
     setGameActivity(uuid, 'Launching…')
     renderLibrary()
+    // INSP-25: load (or unload) this game's gamepad-to-keyboard layout first.
+    const padNote = await fetchPadMapping(
+      connectionMode === 'online' ? operationAuth.getBaseUrl() : null,
+      operationAuth.getToken(),
+      uuid,
+    )
+      .then((mapping) => (port ? null : applyPadLayout(uuid, mapping)))
+      .catch(() => null)
     const binding = await launchProfileBinding({
       serverUrl: operationAuth.getBaseUrl(),
       accountId,
@@ -887,7 +896,7 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
         ? `Launched ${uuid}. Another companion owns playtime reporting for this game.`
         : sessionId === null
           ? `Launched ${uuid}. Playtime tracking is unavailable.`
-          : `Launched ${uuid}.`,
+          : `Launched ${uuid}.${padNote ? ` ${padNote}` : ''}`,
       'success',
     )
   } finally {
