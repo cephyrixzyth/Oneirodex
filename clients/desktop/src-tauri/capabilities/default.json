@@ -68,6 +68,8 @@
 
     "allow-sideload",
 
+    "allow-steam-shortcuts",
+
     "allow-reveal-path-in-os",
 
     "allow-trusted-shares",

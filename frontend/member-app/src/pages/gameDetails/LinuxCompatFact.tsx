@@ -74,7 +74,9 @@ export function LinuxCompatFact({
             </span>
             <SourceLink href={proton.url}>
               {`ProtonDB, ${reports} report${reports === 1 ? '' : 's'}${
-                proton.trending ? `, trending ${TIER_LABEL[proton.trending] || proton.trending}` : ''
+                proton.trending
+                  ? `, trending ${TIER_LABEL[proton.trending] || proton.trending}`
+                  : ''
               }`}
             </SourceLink>
           </>

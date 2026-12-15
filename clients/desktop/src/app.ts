@@ -18,6 +18,7 @@ import { confirmLinkLaunch, startLaunchLinks } from './launch-links.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { registerSideload } from './sideload.js'
+import { bindSteamShortcutsPanel, fetchServerImage } from './steam-shortcuts.js'
 import {
   currentPortOs,
   fetchPortGameUuids,
@@ -1419,6 +1420,16 @@ export async function mountApp(root: HTMLElement): Promise<void> {
         <p id="trusted-shares-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <section class="panel">
+        <h2>Steam library</h2>
+        <p class="muted">Add the games installed here to Steam as non-Steam shortcuts with their cover art, so they show in Steam and in Big Picture or Game Mode. Starting one from Steam opens it through this app. Restart Steam afterward to see them.</p>
+        <label class="checkbox-row">
+          <input id="steam-sync-prune" type="checkbox" checked />
+          Remove Oneirodex shortcuts for games no longer installed
+        </label>
+        <button id="steam-sync-btn" type="button" class="secondary">Add installed games to Steam</button>
+        <p id="steam-sync-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+      <section class="panel">
         <h2>Installed games · Library preview</h2>
         <div id="library"></div>
       </section>
@@ -1496,6 +1507,25 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       })
   })
   bindTrustedShares(root)
+  bindSteamShortcutsPanel(root, {
+    installedGames: () =>
+      Object.keys(localInstalls).flatMap((uuid) => {
+        if (!lifecycle || !canLaunchGame(lifecycle.get(uuid))) return []
+        const name = libraryGames.find((game) => game.uuid === uuid)?.name
+        return name ? [{ uuid, name }] : []
+      }),
+    loadArtwork: async (uuid) => {
+      if (!sessionActive) return null
+      const details = await createDesktopApi(auth).game.details(uuid)
+      const text = (value: unknown) => (typeof value === 'string' ? value : null)
+      const base = auth.getBaseUrl()
+      const token = auth.getToken()
+      return {
+        portrait: await fetchServerImage(base, token, text(details.cover_url)),
+        hero: await fetchServerImage(base, token, text(details.backdrop_url)),
+      }
+    },
+  })
   els.library.addEventListener('click', handleLibraryClick)
   els.lifecyclePanel.addEventListener('click', handleLibraryClick)
   await ensureLifecycleRegistry()

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Collections can hand out private RSS and JSON feed links for a shelf, your favorites or your wishlist. Each link shows game names only, follows what you can see, and can be revoked.
 - Metadata enrichment can fall back to Wikidata, with no key, for a description, release date, developer, publisher and genres when every other source misses. It matches exact titles only and can be switched off under Metadata providers.
 - Game details show a Linux / Deck fact for Steam games: the ProtonDB community tier with its report count, and Valve's Steam Deck rating, each linking to its source. Answers are cached for three days; set ENABLE_LINUX_COMPAT=false to turn the lookups off.
+- The desktop companion can add the games installed on a PC to Steam as non-Steam shortcuts, with cover and backdrop art, for Steam, Big Picture and Steam Deck Game Mode. Each shortcut opens the game through the companion. Other launchers' shortcuts are left alone, and the original shortcuts file is backed up the first time.
 - Games without cover art now show Onei's night city along the foot of their placeholder cover, lit in the theme's colors.
 
 ## [1.7.4] - 2026-12-15
