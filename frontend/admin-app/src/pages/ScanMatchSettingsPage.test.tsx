@@ -257,3 +257,31 @@ describe('ScanMatchSettingsPage', () => {
     expect(screen.queryByRole('button', { name: 'Retry loading settings' })).not.toBeInTheDocument()
   })
 })
+
+test('agreeing sources setting loads, clamps and saves', async () => {
+  const user = userEvent.setup()
+  let putBody: any = null
+  globalThis.fetch = vi.fn(async (url, init) => {
+    const method = (init?.method || 'GET').toUpperCase()
+    if (String(url).includes('/api/admin/scan-match/config') && method === 'GET') {
+      return jsonOk({ propose_only_scan: false, identify_agreement_min: 1 })
+    }
+    if (String(url).includes('/api/admin/scan-match/config') && method === 'PUT') {
+      putBody = JSON.parse(init.body)
+      return jsonOk({ ...putBody })
+    }
+    throw new Error(`unexpected ${method} ${url}`)
+  }) as unknown as typeof globalThis.fetch
+
+  render(<ScanMatchSettingsPage />)
+  const field = await screen.findByLabelText(/Agreeing sources before import/i)
+  await user.clear(field)
+  await user.type(field, '2')
+  await user.click(screen.getByRole('button', { name: /Save settings/i }))
+  await waitFor(() =>
+    expect(putBody).toEqual({ propose_only_scan: false, identify_agreement_min: 2 }),
+  )
+  expect(bodyFromForm({ identify_agreement_min: 9 }, ['identify_agreement_min'])).toEqual({
+    identify_agreement_min: 4,
+  })
+})

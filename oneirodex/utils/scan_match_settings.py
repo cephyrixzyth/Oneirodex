@@ -29,7 +29,12 @@ SAFE_VARIANT_DEFAULTS = {
     'enable_sequel_numeral_variant': True,
 }
 
+# H1d: sources that must name the same title before a scan auto-imports it.
+AGREEMENT_MIN_DEFAULT = 1
+AGREEMENT_MIN_MAX = 4
+
 CORE_DEFAULTS = {
+    'identify_agreement_min': AGREEMENT_MIN_DEFAULT,
     'dupe_title_threshold': float(DEFAULT_TITLE_THRESHOLD),
     'match_high_threshold': float(DEFAULT_HIGH_THRESHOLD),
     'match_ambiguous_gap': float(DEFAULT_AMBIGUOUS_GAP),
@@ -48,7 +53,16 @@ CAMEL_TO_SNAKE = {
     'enableEditionPeelVariant': 'enable_edition_peel_variant',
     'enableSequelNumeralVariant': 'enable_sequel_numeral_variant',
     'proposeOnlyScan': 'propose_only_scan',
+    'identifyAgreementMin': 'identify_agreement_min',
 }
+
+
+def normalize_agreement_min(value: Any, fallback: int = AGREEMENT_MIN_DEFAULT) -> int:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return int(fallback)
+    return max(1, min(number, AGREEMENT_MIN_MAX))
 
 
 def _settings_row() -> GlobalSettings | None:
@@ -193,6 +207,7 @@ def resolve_scan_match_policy(settings: Any = None) -> dict:
             CORE_DEFAULTS['match_ambiguous_gap'],
         ),
         'peel_profile': normalize_peel_profile(fragment.get('peel_profile')),
+        'identify_agreement_min': normalize_agreement_min(fragment.get('identify_agreement_min')),
     }
     for key, default in SAFE_VARIANT_DEFAULTS.items():
         policy[key] = _boolish(fragment.get(key), default)
@@ -247,6 +262,18 @@ def save_scan_match_config(data: dict) -> dict:
             data.get('peel_profile', data.get('peelProfile')),
         )
 
+    if 'identify_agreement_min' in data or 'identifyAgreementMin' in data:
+        raw = data.get('identify_agreement_min', data.get('identifyAgreementMin'))
+        if isinstance(raw, bool):
+            raise ValueError('identify_agreement_min must be a whole number from 1 to 4')
+        try:
+            number = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError('identify_agreement_min must be a whole number from 1 to 4') from None
+        if not 1 <= number <= AGREEMENT_MIN_MAX:
+            raise ValueError('identify_agreement_min must be a whole number from 1 to 4')
+        current['identify_agreement_min'] = number
+
     for snake, camel in (
         ('enable_year_drop_variant', 'enableYearDropVariant'),
         ('enable_pack_peel_variant', 'enablePackPeelVariant'),
@@ -269,6 +296,7 @@ def save_scan_match_config(data: dict) -> dict:
         'enable_pack_peel_variant': current['enable_pack_peel_variant'],
         'enable_edition_peel_variant': current['enable_edition_peel_variant'],
         'enable_sequel_numeral_variant': current['enable_sequel_numeral_variant'],
+        'identify_agreement_min': current['identify_agreement_min'],
     }
     settings[POLICY_STORAGE_KEY] = stored
     # Keep camelCase mirrors for classic server-settings merges.
