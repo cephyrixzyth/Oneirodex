@@ -166,6 +166,10 @@
 
             var args = getQueryStringArgs();
             var guid = args.guid || '';
+            // INSP-20: a translation patch from the game's extras, applied by
+            // the server before the ROM is streamed.
+            var patchId = /^[0-9a-f-]{36}$/i.test(String(args.patch || '')) ? String(args.patch) : '';
+            var romPath = encodeURIComponent(guid) + (patchId ? '?patch=' + patchId : '');
             var core = args.core || '';
             var platform = args.platform || '';
             var cheatSurface = String(args.cheat_surface || '').toLowerCase();
@@ -1120,7 +1124,7 @@
                 if (guid) {
                     // Warm HTTP cache with credentials (link prefetch cannot send cookies reliably).
                     // Surface API JSON failures (error + optional hint) instead of a silent catch.
-                    fetch('/api/downloadrom/' + encodeURIComponent(guid), {
+                    fetch('/api/downloadrom/' + romPath, {
                         credentials: 'same-origin',
                         priority: 'low',
                     }).then(function (response) {
@@ -1146,7 +1150,7 @@
                 apiUrl = link.href;
                 // nobundle=1 skips dozens of CDN RetroArch asset fetches on cold start.
                 frame.src = path + '?core=' + encodeURIComponent(queries.core || '') +
-                    '&rom=' + encodeURIComponent(apiUrl + queries.guid) +
+                    '&rom=' + encodeURIComponent(apiUrl + queries.romPath) +
                     '&od_profile=' + encodeURIComponent(queries.profile) +
                     '&od_game=' + encodeURIComponent(queries.guid) +
                     '&nobundle=1' +
@@ -1161,7 +1165,7 @@
                 // A guest or an unreachable identity service gets a fresh cache.
                 // Playback still works without assigning legacy saves to a household member.
                 var profile = owner || 'session-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
-                emuFrame = webretroEmbed(document.getElementById('webretro'), path, { core: core, guid: guid, profile: profile });
+                emuFrame = webretroEmbed(document.getElementById('webretro'), path, { core: core, guid: guid, romPath: romPath, profile: profile });
                 // Defer cloud pull until after ROM/main — do not compete with core WASM download.
                 emuFrame.addEventListener('load', function () {
                     window.setTimeout(function () { pullCloudIntoEmu(); }, 500);
