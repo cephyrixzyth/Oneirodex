@@ -36,6 +36,7 @@ test('lists states newest first with a Resume that carries the slot', async () =
     enabled: true,
     canWrite: true,
     canDelete: true,
+    batterySaves: [],
     states: [
       {
         id: 1,
@@ -78,6 +79,7 @@ test('delete removes the row through the API', async () => {
       enabled: true,
       canWrite: true,
       canDelete: true,
+      batterySaves: [],
       states: [
         {
           id: 3,
@@ -92,7 +94,13 @@ test('delete removes the row through the API', async () => {
         },
       ],
     })
-    .mockResolvedValueOnce({ enabled: true, canWrite: true, canDelete: true, states: [] })
+    .mockResolvedValueOnce({
+      enabled: true,
+      canWrite: true,
+      canDelete: true,
+      states: [],
+      batterySaves: [],
+    })
   vi.mocked(savesApi.deleteSavedState).mockResolvedValue({ status: 'deleted', slot_name: 'qs-lab' })
   render(<SavedStatesPanel gameUuid={GAME_UUID} playHref={PLAY} />)
   const del = await screen.findByRole('button', { name: 'Delete lab' })
@@ -108,8 +116,52 @@ test('says so when sync is off on the server', async () => {
     enabled: false,
     canWrite: false,
     canDelete: false,
+    batterySaves: [],
     states: [],
   })
   render(<SavedStatesPanel gameUuid={GAME_UUID} playHref={PLAY} />)
   expect(await screen.findByText(/Save sync is off/)).toBeInTheDocument()
+})
+
+test('offers History on states and battery saves', async () => {
+  vi.mocked(savesApi.fetchSavedStates).mockResolvedValue({
+    enabled: true,
+    canWrite: true,
+    canDelete: true,
+    states: [
+      {
+        id: 1,
+        game_uuid: 'g-1',
+        filename: 'auto.state',
+        size_bytes: 1024,
+        encrypted: false,
+        revision: 1,
+        slot_name: 'auto',
+        updated_at: new Date().toISOString(),
+        is_state: true,
+      },
+    ],
+    batterySaves: [
+      {
+        id: 3,
+        game_uuid: 'g-1',
+        filename: 'game.srm',
+        size_bytes: 8192,
+        encrypted: false,
+        revision: 2,
+        slot_name: 'cloud-sram',
+        updated_at: new Date().toISOString(),
+        is_state: false,
+      },
+    ],
+  })
+  render(<SavedStatesPanel gameUuid={GAME_UUID} playHref={PLAY} />)
+  expect(
+    await screen.findByRole('button', { name: 'Earlier versions of Where you left off' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Battery saves' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Earlier versions of Battery save' }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Resume Battery save' })).toBeNull()
 })
