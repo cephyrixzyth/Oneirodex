@@ -26,6 +26,8 @@ mod mod_profile;
 mod moonlight_apps;
 mod patch_inputs;
 mod pc_saves;
+#[cfg(any(target_os = "linux", test))]
+mod proton;
 mod redist;
 mod sideload;
 mod steam_shortcuts;
@@ -388,7 +390,37 @@ fn is_launchable_file(_path: &Path) -> bool {
 }
 
 fn find_likely_exe(dir: &Path, max_depth: u32) -> Option<String> {
-    find_likely_exe_inner(dir, 0, max_depth)
+    let native = find_likely_exe_inner(dir, 0, max_depth);
+    // A Windows build on a Linux seat: no native entry point, so the game's
+    // `.exe` runs through Proton (see `proton.rs`).
+    #[cfg(target_os = "linux")]
+    if native.is_none() {
+        return find_windows_exe(dir, 0, max_depth);
+    }
+    native
+}
+
+#[cfg(target_os = "linux")]
+fn find_windows_exe(dir: &Path, depth: u32, max_depth: u32) -> Option<String> {
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    if let Some(exe) = entries
+        .iter()
+        .find(|p| p.is_file() && proton::is_windows_exe(p) && !proton::is_helper_exe(p))
+    {
+        return Some(exe.to_string_lossy().into_owned());
+    }
+    if depth >= max_depth {
+        return None;
+    }
+    entries
+        .iter()
+        .filter(|p| p.is_dir())
+        .find_map(|p| find_windows_exe(p, depth + 1, max_depth))
 }
 
 fn find_likely_exe_inner(dir: &Path, depth: u32, max_depth: u32) -> Option<String> {
