@@ -119,6 +119,7 @@ chapter that was released while they waited.
 | 6 | High Tide | Observatory Hill, Tidal Library, Black-water Harbor | Two drifted shelf lamps, until nights 11 and 18 | A raised causeway at the Tidal Library from night 18 |
 | 7 | Paper Boats | Tidal Library, Paper Docks, Launch Gate | Two torn paper lanterns, until nights 9 and 16 | A garland of tiny lanterns across the docks from night 21; notes from someone at the dark lighthouse |
 | 8 | The Humming Wood | Paper Docks, Signal Grove, Tram Yard | The silent mast's lamp, until night 14 | The grove sings in tune with the tram bell; a small mast in the Tram Yard from night 20 sends the tune out to sea |
+| 9 | Fruit of Light | Signal Grove, Orchard Roofs, Moss Market | Two green fruit lamps, until nights 10 and 17 | A stall of light-fruit at Moss Market from night 20, kept for the walk to the lighthouse |
 
 ## Scene system
 

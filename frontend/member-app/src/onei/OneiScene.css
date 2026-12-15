@@ -484,3 +484,32 @@
     animation: none;
   }
 }
+
+/* Orchard Roofs and the market's light-fruit stall. */
+.od-onei__roof {
+  fill: var(--od-surface-2);
+}
+
+.od-onei__trunk {
+  fill: var(--od-text-muted);
+}
+
+.od-onei__canopy {
+  fill: color-mix(in srgb, var(--od-success) 35%, var(--od-surface) 65%);
+}
+
+.od-onei__stem {
+  fill: none;
+  stroke: var(--od-text-muted);
+  stroke-width: 0.8;
+}
+
+.od-onei__lamp.is-fruit.is-lit .od-onei__bulb,
+.od-onei__fruit-stall circle {
+  fill: color-mix(in srgb, var(--od-warning) 75%, var(--od-danger) 25%);
+}
+
+.od-onei__lamp.is-fruit.is-dark .od-onei__bulb {
+  fill: color-mix(in srgb, var(--od-success) 60%, var(--od-surface) 40%);
+  stroke: none;
+}
