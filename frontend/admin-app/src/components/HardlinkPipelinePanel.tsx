@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useEffect, useState } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
@@ -123,8 +124,11 @@ export function HardlinkPipelinePanel() {
 
   const disabled = busy || !moduleOn
   return (
-    <section className="od-admin-panel od-arr__panel" aria-labelledby="od-arr-hardlink-title">
-      <h2 id="od-arr-hardlink-title">Hardlink completed downloads</h2>
+    <CollapsibleAdminCard
+      title="Hardlink completed downloads"
+      className="od-arr__panel"
+      headingId="od-arr-hardlink-title"
+    >
       <p className="od-admin-hint">
         Preview completed qBittorrent downloads in a library folder. Preview is read-only; Apply
         requires the pipeline, helper and apply gates.
@@ -214,6 +218,6 @@ export function HardlinkPipelinePanel() {
           ) : null}
         </>
       ) : null}
-    </section>
+    </CollapsibleAdminCard>
   )
 }

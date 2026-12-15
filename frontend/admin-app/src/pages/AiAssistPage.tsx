@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { Page } from '../components/Page'
@@ -228,69 +229,71 @@ export function AiAssistPage() {
       ) : null}
       {config ? (
         <>
-          <form className="od-admin-panel od-ai-assist__panel" onSubmit={save}>
-            <h2>Module and Ollama</h2>
-            <p className="od-admin-hint">
-              Enable here or with <code>ENABLE_AI_ASSIST=true</code>. Environment status:{' '}
-              <strong>{config.env_enabled ? 'on' : 'off'}</strong>. AI auto-apply remains
-              environment-gated.
-            </p>
-            <fieldset className="od-admin-fieldset" disabled={disabled}>
-              <label className="od-admin-check">
-                <input
-                  type="checkbox"
-                  checked={enabled}
-                  onChange={(e) => setEnabled(e.target.checked)}
-                />{' '}
-                Enable AI Assist (admin toggle)
-              </label>
-              <label className="od-admin-field">
-                Ollama base URL
-                <input
-                  className="od-admin-input"
-                  type="url"
-                  autoComplete="url"
-                  value={baseUrl}
-                  placeholder="http://127.0.0.1:11434"
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                />
-              </label>
-              <label className="od-admin-field">
-                Ollama model
-                <input
-                  className="od-admin-input"
-                  value={model}
-                  placeholder="llama3.2"
-                  onChange={(e) => setModel(e.target.value)}
-                />
-              </label>
-            </fieldset>
-            <div className="od-admin-actions-row">
-              <Button variant="primary" type="submit" disabled={disabled}>
-                {busy ? 'Working…' : 'Save settings'}
-              </Button>
-              <Button disabled={disabled} onClick={() => void testConnection()}>
-                Test connection
-              </Button>
-            </div>
-            <PageStatus announcement="status" className="od-admin-hint">
-              Effective status: {config.enabled ? 'on' : 'off'}
-              {status
-                ? ` · Ollama ${status.reachable ? 'reachable' : 'unreachable'} · model ${status.model || '—'}`
-                : ''}
-            </PageStatus>
-            {status?.error ? <p className="od-ai-assist__error">{status.error}</p> : null}
-            {!config.auto_apply_enabled ? (
+          <CollapsibleAdminCard title="Module and Ollama" className="od-ai-assist__panel">
+            <form onSubmit={save}>
               <p className="od-admin-hint">
-                Rename apply is disabled until <code>ENABLE_AI_AUTO_APPLY=true</code> is configured.
+                Enable here or with <code>ENABLE_AI_ASSIST=true</code>. Environment status:{' '}
+                <strong>{config.env_enabled ? 'on' : 'off'}</strong>. AI auto-apply remains
+                environment-gated.
               </p>
-            ) : null}
-          </form>
-          <section
-            className="od-admin-panel od-ai-assist__panel"
-            aria-labelledby="od-ai-triage-title"
+              <fieldset className="od-admin-fieldset" disabled={disabled}>
+                <label className="od-admin-check">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(e) => setEnabled(e.target.checked)}
+                  />{' '}
+                  Enable AI Assist (admin toggle)
+                </label>
+                <label className="od-admin-field">
+                  Ollama base URL
+                  <input
+                    className="od-admin-input"
+                    type="url"
+                    autoComplete="url"
+                    value={baseUrl}
+                    placeholder="http://127.0.0.1:11434"
+                    onChange={(e) => setBaseUrl(e.target.value)}
+                  />
+                </label>
+                <label className="od-admin-field">
+                  Ollama model
+                  <input
+                    className="od-admin-input"
+                    value={model}
+                    placeholder="llama3.2"
+                    onChange={(e) => setModel(e.target.value)}
+                  />
+                </label>
+              </fieldset>
+              <div className="od-admin-actions-row">
+                <Button variant="primary" type="submit" disabled={disabled}>
+                  {busy ? 'Working…' : 'Save settings'}
+                </Button>
+                <Button disabled={disabled} onClick={() => void testConnection()}>
+                  Test connection
+                </Button>
+              </div>
+              <PageStatus announcement="status" className="od-admin-hint">
+                Effective status: {config.enabled ? 'on' : 'off'}
+                {status
+                  ? ` · Ollama ${status.reachable ? 'reachable' : 'unreachable'} · model ${status.model || '—'}`
+                  : ''}
+              </PageStatus>
+              {status?.error ? <p className="od-ai-assist__error">{status.error}</p> : null}
+              {!config.auto_apply_enabled ? (
+                <p className="od-admin-hint">
+                  Rename apply is disabled until <code>ENABLE_AI_AUTO_APPLY=true</code> is
+                  configured.
+                </p>
+              ) : null}
+            </form>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Suggest game matches"
+            className="od-ai-assist__panel"
+            headingId="od-ai-triage-title"
           >
-            <h2 id="od-ai-triage-title">Suggest game matches</h2>
             <label className="od-admin-field">
               Folder or title
               <input
@@ -325,12 +328,12 @@ export function AiAssistPage() {
             {!config.enabled ? (
               <p className="od-admin-hint">Enable AI Assist to request suggestions.</p>
             ) : null}
-          </section>
-          <section
-            className="od-admin-panel od-ai-assist__panel"
-            aria-labelledby="od-ai-apply-title"
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Apply a selected title"
+            className="od-ai-assist__panel"
+            headingId="od-ai-apply-title"
           >
-            <h2 id="od-ai-apply-title">Apply a selected title</h2>
             <p className="od-admin-hint">
               Applies only to an existing game. This action is disabled unless the environment
               setting enables AI auto-apply.
@@ -360,12 +363,12 @@ export function AiAssistPage() {
             >
               Apply title…
             </Button>
-          </section>
-          <section
-            className="od-admin-panel od-ai-assist__panel"
-            aria-labelledby="od-ai-doctor-title"
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Explain library issues"
+            className="od-ai-assist__panel"
+            headingId="od-ai-doctor-title"
           >
-            <h2 id="od-ai-doctor-title">Explain library issues</h2>
             <label className="od-admin-field">
               Game UUID (optional)
               <input
@@ -387,7 +390,7 @@ export function AiAssistPage() {
             <Button disabled={disabled || !config.enabled} onClick={() => void doctorNotes()}>
               Explain issues
             </Button>
-          </section>
+          </CollapsibleAdminCard>
           {output ? (
             <section className="od-admin-panel od-ai-assist__output" aria-label="AI Assist result">
               <h2>Result</h2>

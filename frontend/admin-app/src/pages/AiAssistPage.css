@@ -39,3 +39,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Folded cards (UID-236): the card's grid spacing moves to its body. */
+.od-ai-assist__panel > .od-admin-card-fold__body,
+.od-ai-assist__panel > .od-admin-card-fold__body > form {
+  display: grid;
+  gap: 1rem;
+}

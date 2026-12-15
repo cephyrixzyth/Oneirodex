@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 // Toasts on every mutation (GT-B25). Outcomes were reported inline only,
 // which is easy to miss when the triggering control has scrolled away.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -266,10 +267,11 @@ export function EmulatorFirmwarePanel() {
             : null
 
   return (
-    <section className="od-admin-panel" aria-labelledby="od-firmware-heading">
-      <h2 id="od-firmware-heading" className="od-section-head__title">
-        Firmware / BIOS
-      </h2>
+    <CollapsibleAdminCard
+      title="Firmware / BIOS"
+      headingId="od-firmware-heading"
+      headingClassName="od-section-head__title"
+    >
       <p className="od-admin-lede">
         Some cores need system files you legally own. Upload one file, scan a folder of dumps you
         already have, or mount them at <code>EMULATOR_BIOS_PATH</code>. Oneirodex never downloads
@@ -552,6 +554,6 @@ export function EmulatorFirmwarePanel() {
         markdown={reportMarkdown}
         onClose={() => setReportOpen(false)}
       />
-    </section>
+    </CollapsibleAdminCard>
   )
 }

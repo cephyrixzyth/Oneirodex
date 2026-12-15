@@ -74,3 +74,14 @@
     width: 100%;
   }
 }
+
+/* Folded cards (UID-236): the card's grid spacing moves to its body. */
+.od-arr__panel > .od-admin-card-fold__body,
+.od-arr__panel > .od-admin-card-fold__body > form:not(.od-arr__form-grid) {
+  display: grid;
+  gap: 1rem;
+}
+
+.od-arr__panel > .od-admin-card-fold__body > .od-arr__form-grid {
+  gap: 1rem;
+}
