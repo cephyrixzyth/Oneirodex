@@ -1,0 +1,172 @@
+import type { ReactNode } from 'react'
+import { LAMP_COUNT, type OneiMark, type OneiPlace, type OneiScene } from './story'
+
+/**
+ * The places of Onei's city, one plate each: a far skyline drawn behind
+ * Onei, a foreground drawn over it (so Onei rises out of water or stands
+ * behind the buildings), and where the route's lamps stand. Lasting changes
+ * (marks) are drawn on the plate they belong to. Colors come from theme
+ * tokens in OneiScene.css.
+ */
+
+export const W = 320
+export const H = 150
+export const GROUND = 122
+
+/** Lamp x positions along each plate's route. */
+export const LAMP_X: Record<OneiPlace, number[]> = {
+  harbor: [40, 110, 210, 285],
+  gate: [36, 92, 228, 284],
+  archive: [52, 104, 156, 208, 260],
+  arcade: [40, 100, 160, 220, 280],
+}
+
+/** Where a lamp's post meets the ground; archive lamps climb the steps. */
+export function lampBase(place: OneiPlace, index: number): number {
+  return place === 'archive' ? GROUND - 4 - index * 9 : GROUND
+}
+
+const FAR: Record<OneiPlace, string> = {
+  harbor: 'M0 98h30v-14h18v8h22v-20h16v26h40v-12h20v12H320v24H0Z',
+  gate: 'M0 100h20v-22h24v22h16v-34h22v34H238v-28h20v28h18v-18h20v18h24v22H0Z',
+  archive: 'M0 96h40V70h30v26h170V64h34v32h46v26H0Z',
+  arcade: 'M0 100h26v-18h30v18h20v-26h44v26h24v-14h40v14h22v-22h36v22h18v-12h60v34H0Z',
+}
+
+/** Far skyline, drawn behind Onei. */
+export function Backdrop({ place }: { place: OneiPlace; marks?: OneiMark[] }) {
+  return <path className="od-onei__far" d={FAR[place]} />
+}
+
+function Harbor() {
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
+      <path className="od-onei__stone" d="M128 123q30-10 64 0Z" />
+      <rect className="od-onei__ground" x="0" y={GROUND - 3} width="96" height="4" />
+      <rect className="od-onei__ground" x="226" y={GROUND - 3} width="94" height="4" />
+    </g>
+  )
+}
+
+function Gate() {
+  return (
+    <g className="od-onei__plate">
+      <path className="od-onei__gate" d="M100 122V96h12v26ZM208 122V96h12v26ZM94 88h132v9H94Z" />
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+    </g>
+  )
+}
+
+function Archive() {
+  return (
+    <g className="od-onei__plate">
+      <path
+        className="od-onei__steps"
+        d={`M0 ${GROUND}h${W}v${H - GROUND}H0Z M30 ${GROUND}v-4h50v-9h52v-9h52v-9h52v-9h52v40Z`}
+      />
+      {[0, 1, 2, 3].map((i) => (
+        <rect
+          key={i}
+          className="od-onei__box"
+          x={116 + i * 52}
+          y={GROUND - 22 - i * 9}
+          width="14"
+          height="9"
+        />
+      ))}
+    </g>
+  )
+}
+
+/** Arcade Row: a cabinet beside each lamp; a dark lamp's cabinet is shuttered. */
+function Arcade({ scene }: { scene: OneiScene }) {
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+      {LAMP_X.arcade.map((lx, i) => {
+        const x = lx + 6
+        const y = GROUND - 26
+        const open = scene.lit.includes(i)
+        return (
+          <g key={i} className="od-onei__cabinet" data-cabinet={i}>
+            <rect x={x} y={y} width="16" height="26" rx="2" />
+            {open ? (
+              <rect
+                className="od-onei__screen"
+                data-hue={i}
+                x={x + 3}
+                y={y + 4}
+                width="10"
+                height="8"
+              />
+            ) : (
+              <path className="od-onei__shutter" d={`M${x + 2} ${y + 3}h12v11h-12Z`} />
+            )}
+            {open ? null : (
+              <path
+                className="od-onei__shutter-line"
+                d={`M${x + 2} ${y + 6}h12M${x + 2} ${y + 9}h12M${x + 2} ${y + 12}h12`}
+              />
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
+  harbor: () => <Harbor />,
+  gate: () => <Gate />,
+  archive: () => <Archive />,
+  arcade: (scene) => <Arcade scene={scene} />,
+}
+
+/** The place's foreground, drawn over Onei. */
+export function Foreground({ scene }: { scene: OneiScene }) {
+  return <>{FRONT[scene.place](scene)}</>
+}
+
+/**
+ * A lamp's color, when it is not the plain warm light: the Row's lamps take
+ * the colors of their cabinets, and Wick's glass colors one gate lamp.
+ */
+export function lampHue(scene: OneiScene, index: number): number | null {
+  if (scene.place === 'arcade') return index
+  if (scene.place === 'gate' && index === 3 && scene.marks.includes('gate-glass')) return 2
+  return null
+}
+
+export function Lamps({ scene }: { scene: OneiScene }) {
+  const { place, lit } = scene
+  // Before the last shutter opens, the Row's lamps flicker.
+  const flicker = place === 'arcade' && !scene.marks.includes('arcade-steady')
+  return (
+    <g className="od-onei__lamps">
+      {Array.from({ length: LAMP_COUNT[place] }, (_, i) => {
+        const x = LAMP_X[place][i]
+        const base = lampBase(place, i)
+        const on = lit.includes(i)
+        const hue = on ? lampHue(scene, i) : null
+        const classes = [
+          'od-onei__lamp',
+          on ? 'is-lit' : 'is-dark',
+          on && flicker ? 'is-flicker' : '',
+        ]
+        return (
+          <g
+            key={i}
+            className={classes.filter(Boolean).join(' ')}
+            data-lamp={i}
+            data-hue={hue ?? undefined}
+          >
+            {on ? <circle className="od-onei__glow" cx={x} cy={base - 22} r="9" /> : null}
+            <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />
+            <circle className="od-onei__bulb" cx={x} cy={base - 22} r="2.6" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}

@@ -1,0 +1,45 @@
+/**
+ * Every written chapter of Onei's story, in order (docs/dev/onei-story.md).
+ * Add a chapter here and on the server (oneirodex/utils/onei_world.py,
+ * CHAPTERS_WRITTEN) together.
+ */
+import { CHAPTER_ONE } from './chapterOne'
+import { CHAPTER_TWO } from './chapterTwo'
+import {
+  buildStory,
+  NIGHTS_PER_CHAPTER,
+  storyNight,
+  type OneiChapter,
+  type OneiPlace,
+  type OneiScene,
+} from './story'
+
+export const CHAPTERS: OneiChapter[] = [CHAPTER_ONE, CHAPTER_TWO]
+
+export const STORY: OneiScene[] = buildStory(CHAPTERS)
+
+/** Nights in the whole written story; past the end, the last night holds. */
+export const STORY_NIGHTS = CHAPTERS.length * NIGHTS_PER_CHAPTER
+
+export function chapterOf(number: number): OneiChapter {
+  return CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, number - 1))]
+}
+
+/** The record for one chapter, night and place; nights past the chapter hold the last one. */
+export function sceneFor(chapter: number, night: number, place: OneiPlace): OneiScene {
+  const c = chapterOf(chapter)
+  const n = Math.max(0, Math.min(NIGHTS_PER_CHAPTER - 1, Math.floor(night)))
+  const found = STORY.find((s) => s.chapter === c.number && s.night === n && s.place === place)
+  return found ?? STORY.find((s) => s.chapter === c.number && s.night === n)!
+}
+
+/**
+ * The scene for a night counted across the whole story and a part of the
+ * night: 0 at dusk, 1 in deep night, 2 before dawn.
+ */
+export function sceneAt(storyNightIndex: number, slot: 0 | 1 | 2): OneiScene {
+  const at = Math.max(0, Math.min(STORY_NIGHTS - 1, Math.floor(storyNightIndex)))
+  const chapter = Math.floor(at / NIGHTS_PER_CHAPTER) + 1
+  const night = at - storyNight(chapter, 0)
+  return sceneFor(chapter, night, chapterOf(chapter).places[slot])
+}

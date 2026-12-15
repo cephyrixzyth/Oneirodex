@@ -12,7 +12,7 @@ const memory = () => {
 test('the household night from the server wins over this browser', () => {
   const night = new Date(2026, 11, 14, 22, 0)
   expect(currentScene(night, memory(), 18).scene.night).toBe(18)
-  expect(currentScene(night, memory(), 99).scene.night).toBe(24)
+  expect(currentScene(night, memory(), 9999).scene).toMatchObject({ night: 24 })
   expect(currentScene(night, memory(), -3).scene.night).toBe(0)
 })
 
