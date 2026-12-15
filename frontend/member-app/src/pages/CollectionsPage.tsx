@@ -269,9 +269,9 @@ export function CollectionsPage() {
         ) : null}
         {collections ? (
           <ListFeedsPanel
-            shelves={collections
-              .filter((row: any) => row.can_edit)
-              .map((row: any) => ({ uuid: row.uuid, name: row.name }))}
+            shelves={(collections as Array<{ uuid: string; name: string; can_edit?: boolean }>)
+              .filter((row) => row.can_edit)
+              .map((row) => ({ uuid: row.uuid, name: row.name }))}
           />
         ) : null}
       </div>
