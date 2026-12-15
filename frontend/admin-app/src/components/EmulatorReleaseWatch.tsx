@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useState } from 'react'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson } from '../api/adminApi'
@@ -41,10 +42,7 @@ export function EmulatorReleaseWatch() {
   }
 
   return (
-    <section className="od-admin-panel" aria-labelledby="od-emulator-release-heading">
-      <h2 className="od-admin-panel-title" id="od-emulator-release-heading">
-        Emulator release watch
-      </h2>
+    <CollapsibleAdminCard title="Emulator release watch" headingId="od-emulator-release-heading">
       <p className="od-admin-lede">Check upstream releases. Installed versions are unknown here.</p>
       <label className="od-admin-field">
         Release channel
@@ -89,6 +87,6 @@ export function EmulatorReleaseWatch() {
           ))}
         </ul>
       )}
-    </section>
+    </CollapsibleAdminCard>
   )
 }

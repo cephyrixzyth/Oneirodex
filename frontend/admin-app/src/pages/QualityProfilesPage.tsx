@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button, confirmAction, Modal, PageStatus } from '@oneirodex/ui'
 import { deleteJson, getJson, postJson, putJson } from '../api/adminApi'
@@ -432,8 +433,7 @@ export function QualityProfilesPage() {
         </div>
       </form>
 
-      <div className="od-admin-panel od-admin-panel--stacked">
-        <h2 className="od-admin-panel-title">Test title score</h2>
+      <CollapsibleAdminCard title="Test title score">
         <p className="od-admin-lede">
           Probe <code>POST /api/quality-profiles/score</code> against the selected profile.
         </p>
@@ -463,7 +463,7 @@ export function QualityProfilesPage() {
                 }`}
           </p>
         ) : null}
-      </div>
+      </CollapsibleAdminCard>
     </Page>
   )
 }

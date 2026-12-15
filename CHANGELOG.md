@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Fold more admin cards: AI assist, Arr, the artwork editor, quality profile scoring, emulator firmware and release watch, browser player, RetroAchievements and ambient lighting.
 ### Added
 
 - Admins can add their own native ports, or attach a port to specific games, under Admin → Play → Native ports.

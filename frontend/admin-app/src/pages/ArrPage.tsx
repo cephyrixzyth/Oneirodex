@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 import { LABELS, useArrController } from './useArrController'
@@ -68,35 +69,36 @@ export function ArrPage() {
           {message}
         </PageStatus>
       ) : null}
-      <form className="od-admin-panel od-arr__panel" onSubmit={saveModule}>
-        <h2>Module enable</h2>
-        <p className="od-admin-hint">
-          Enable here or with <code>ENABLE_ARR_MODULE=true</code>. Environment status:{' '}
-          <strong>{envEnabled ? 'on' : 'off'}</strong>.
-        </p>
-        <label className="od-admin-check">
-          <input
-            type="checkbox"
-            checked={moduleDraft}
-            disabled={disabled}
-            onChange={(event) => setModuleDraft(event.target.checked)}
-          />{' '}
-          Enable Arr module (admin setting)
-        </label>
-        <Button variant="primary" type="submit" disabled={disabled}>
-          {busy ? 'Working…' : 'Save enable'}
-        </Button>
-        <p className="od-admin-hint">
-          Effective status: <strong>{effectiveEnabled ? 'on' : 'off'}</strong>
-        </p>
-      </form>
+      <CollapsibleAdminCard title="Module enable" className="od-arr__panel">
+        <form onSubmit={saveModule}>
+          <p className="od-admin-hint">
+            Enable here or with <code>ENABLE_ARR_MODULE=true</code>. Environment status:{' '}
+            <strong>{envEnabled ? 'on' : 'off'}</strong>.
+          </p>
+          <label className="od-admin-check">
+            <input
+              type="checkbox"
+              checked={moduleDraft}
+              disabled={disabled}
+              onChange={(event) => setModuleDraft(event.target.checked)}
+            />{' '}
+            Enable Arr module (admin setting)
+          </label>
+          <Button variant="primary" type="submit" disabled={disabled}>
+            {busy ? 'Working…' : 'Save enable'}
+          </Button>
+          <p className="od-admin-hint">
+            Effective status: <strong>{effectiveEnabled ? 'on' : 'off'}</strong>
+          </p>
+        </form>
+      </CollapsibleAdminCard>
       {effectiveEnabled ? (
         <>
-          <section
-            className="od-admin-panel od-arr__panel"
-            aria-labelledby="od-arr-connectors-title"
+          <CollapsibleAdminCard
+            title="Connector status"
+            className="od-arr__panel"
+            headingId="od-arr-connectors-title"
           >
-            <h2 id="od-arr-connectors-title">Connector status</h2>
             {connectors.length ? (
               <ul className="od-arr__connector-list">
                 {connectors.map((item) => (
@@ -113,9 +115,12 @@ export function ArrPage() {
                 Indexer warnings: {indexerWarnings.join(' · ')}
               </PageStatus>
             ) : null}
-          </section>
-          <section className="od-admin-panel od-arr__panel" aria-labelledby="od-arr-indexer-title">
-            <h2 id="od-arr-indexer-title">Native indexers</h2>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Native indexers"
+            className="od-arr__panel"
+            headingId="od-arr-indexer-title"
+          >
             <p className="od-admin-hint">
               API keys are never returned by the server. Native indexer URLs cannot target private
               LAN addresses.
@@ -268,60 +273,61 @@ export function ArrPage() {
             >
               Enable selected presets
             </Button>
-          </section>
-          <form
-            className="od-admin-panel od-arr__panel od-arr__form-grid"
-            onSubmit={saveConnectors}
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard title="Hubs and download clients" className="od-arr__panel">
+            <form className="od-arr__form-grid" onSubmit={saveConnectors}>
+              {[...URL_FIELDS, ...USER_FIELDS, ...SECRET_FIELDS].map((key) => (
+                <label className="od-admin-field" key={key}>
+                  {LABELS[key]}
+                  {URL_FIELDS.includes(key as (typeof URL_FIELDS)[number]) ? (
+                    <input
+                      className="od-admin-input"
+                      type="url"
+                      value={config[key] || ''}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setConfig((values) => ({ ...values, [key]: event.target.value }))
+                      }
+                      placeholder={key.includes('url') ? 'http://host:port' : ''}
+                    />
+                  ) : (
+                    <input
+                      className="od-admin-input"
+                      type={
+                        SECRET_FIELDS.includes(key as (typeof SECRET_FIELDS)[number])
+                          ? 'password'
+                          : 'text'
+                      }
+                      autoComplete="off"
+                      value={config[key] || ''}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setConfig((values) => ({ ...values, [key]: event.target.value }))
+                      }
+                      placeholder={
+                        SECRET_FIELDS.includes(key as (typeof SECRET_FIELDS)[number])
+                          ? secretPresence[key]
+                            ? 'Saved — leave blank to keep'
+                            : 'Not configured'
+                          : ''
+                      }
+                    />
+                  )}
+                </label>
+              ))}
+              <p className="od-admin-hint">
+                Secret fields are write-only. Leaving a saved secret blank preserves it.
+              </p>
+              <Button variant="primary" type="submit" disabled={disabled}>
+                {busy ? 'Working…' : 'Save connector settings'}
+              </Button>
+            </form>
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Search indexers"
+            className="od-arr__panel"
+            headingId="od-arr-search-title"
           >
-            <h2>Hubs and download clients</h2>
-            {[...URL_FIELDS, ...USER_FIELDS, ...SECRET_FIELDS].map((key) => (
-              <label className="od-admin-field" key={key}>
-                {LABELS[key]}
-                {URL_FIELDS.includes(key as (typeof URL_FIELDS)[number]) ? (
-                  <input
-                    className="od-admin-input"
-                    type="url"
-                    value={config[key] || ''}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setConfig((values) => ({ ...values, [key]: event.target.value }))
-                    }
-                    placeholder={key.includes('url') ? 'http://host:port' : ''}
-                  />
-                ) : (
-                  <input
-                    className="od-admin-input"
-                    type={
-                      SECRET_FIELDS.includes(key as (typeof SECRET_FIELDS)[number])
-                        ? 'password'
-                        : 'text'
-                    }
-                    autoComplete="off"
-                    value={config[key] || ''}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setConfig((values) => ({ ...values, [key]: event.target.value }))
-                    }
-                    placeholder={
-                      SECRET_FIELDS.includes(key as (typeof SECRET_FIELDS)[number])
-                        ? secretPresence[key]
-                          ? 'Saved — leave blank to keep'
-                          : 'Not configured'
-                        : ''
-                    }
-                  />
-                )}
-              </label>
-            ))}
-            <p className="od-admin-hint">
-              Secret fields are write-only. Leaving a saved secret blank preserves it.
-            </p>
-            <Button variant="primary" type="submit" disabled={disabled}>
-              {busy ? 'Working…' : 'Save connector settings'}
-            </Button>
-          </form>
-          <section className="od-admin-panel od-arr__panel" aria-labelledby="od-arr-search-title">
-            <h2 id="od-arr-search-title">Search indexers</h2>
             <form
               className="od-arr__search"
               onSubmit={(event) => {
@@ -394,7 +400,7 @@ export function ArrPage() {
                 No results shown. Search to see configured indexer results.
               </p>
             ) : null}
-          </section>
+          </CollapsibleAdminCard>
         </>
       ) : (
         <section className="od-admin-panel" aria-live="polite">

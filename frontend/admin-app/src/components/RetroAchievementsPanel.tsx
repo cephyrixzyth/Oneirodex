@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useCallback, useEffect, useState } from 'react'
 import { getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -78,14 +79,12 @@ export function RetroAchievementsPanel() {
   )
 
   return (
-    <section
-      className="od-admin-panel"
+    <CollapsibleAdminCard
+      title="RetroAchievements"
+      headingId="od-retroachievements-heading"
+      headingClassName="od-section-head__title"
       id="retroachievements"
-      aria-labelledby="od-retroachievements-heading"
     >
-      <h2 id="od-retroachievements-heading" className="od-section-head__title">
-        RetroAchievements
-      </h2>
       <p className="od-admin-lede">
         Matches cartridge ROMs to community achievement sets by the hash RetroAchievements uses, so
         a title can say it has a set and a member can see their own progress. Read-only: nothing
@@ -165,6 +164,6 @@ export function RetroAchievementsPanel() {
           ) : null}
         </>
       )}
-    </section>
+    </CollapsibleAdminCard>
   )
 }
