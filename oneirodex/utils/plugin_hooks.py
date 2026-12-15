@@ -146,15 +146,16 @@ def load_hooks(root: Path | None = None) -> list[Hook]:
 
 
 def _resolve_program(hook: Hook) -> str:
+    # A script beside plugin.json wins over a program of the same name on PATH.
     program = hook.command[0]
     local = (hook.folder / program).resolve()
     folder = hook.folder.resolve()
+    if local.is_file() and folder in local.parents:
+        return str(local)
     if os.sep not in program and '/' not in program:
         found = shutil.which(program)
         if found:
             return found
-    if local.is_file() and folder in local.parents:
-        return str(local)
     return program
 
 
@@ -164,8 +165,12 @@ def _hook_env(event_type: str) -> dict[str, str]:
     return env
 
 
-def run_hook(hook: Hook, event: dict[str, Any]) -> HookRun:
-    """Run one hook synchronously with ``event`` on stdin."""
+def run_hook(hook: Hook, event: dict[str, Any], stop: threading.Event | None = None) -> HookRun:
+    """Run one hook synchronously with ``event`` on stdin.
+
+    When ``stop`` is set while the hook runs, the hook is killed so server
+    shutdown never waits out a hook's whole timeout.
+    """
     event_type = str(event.get('type') or 'unknown')
     run = HookRun(hook.slug, event_type, time.time())
     if hook.error:
@@ -175,22 +180,37 @@ def run_hook(hook: Hook, event: dict[str, Any]) -> HookRun:
     argv = [_resolve_program(hook), *hook.command[1:]]
     start = time.monotonic()
     try:
-        proc = subprocess.run(  # noqa: S603 -- argv list, no shell, operator-installed hook
+        proc = subprocess.Popen(  # noqa: S603 -- argv list, no shell, operator-installed hook
             argv,
-            input=json.dumps(event, default=str).encode('utf-8'),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             cwd=str(hook.folder),
             env=_hook_env(event_type),
-            capture_output=True,
-            timeout=hook.timeout_s,
-            check=False,
         )
-        run.exit_code = proc.returncode
-        run.status = 'ok' if proc.returncode == 0 else 'failed'
-        text = (proc.stdout or b'') + (b'\n' + proc.stderr if proc.stderr else b'')
-        run.output = text.decode('utf-8', 'replace').strip()[:OUTPUT_LIMIT]
-    except subprocess.TimeoutExpired:
-        run.status = 'timeout'
-        run.output = f'Stopped after {hook.timeout_s}s'
+        payload: bytes | None = json.dumps(event, default=str).encode('utf-8')
+        deadline = start + hook.timeout_s
+        stdout = stderr = b''
+        while True:
+            left = deadline - time.monotonic()
+            stopping = stop is not None and stop.is_set()
+            if left <= 0 or stopping:
+                proc.kill()
+                proc.communicate()
+                run.status = 'stopped' if stopping else 'timeout'
+                run.output = ('Stopped because the server is shutting down' if stopping
+                              else f'Stopped after {hook.timeout_s}s')
+                break
+            try:
+                stdout, stderr = proc.communicate(input=payload, timeout=min(left, 0.5))
+            except subprocess.TimeoutExpired:
+                payload = None  # already handed over; communicate resumes
+                continue
+            run.exit_code = proc.returncode
+            run.status = 'ok' if proc.returncode == 0 else 'failed'
+            text = (stdout or b'') + (b'\n' + stderr if stderr else b'')
+            run.output = text.decode('utf-8', 'replace').strip()[:OUTPUT_LIMIT]
+            break
     except OSError as exc:
         run.status = 'failed'
         run.output = f'Could not start: {exc.strerror or type(exc).__name__}'
@@ -273,7 +293,7 @@ class HookRunner:
             event_bus.unsubscribe(self._bus_queue)
             self._bus_queue = None
         if self._thread:
-            self._thread.join(timeout=MAX_TIMEOUT_S + 5)
+            self._thread.join(timeout=10)
             if self._thread.is_alive():
                 raise RuntimeError('plugin hook still running')
             self._thread = None
@@ -303,7 +323,7 @@ class HookRunner:
                 continue
             if float(event.get('ts') or started) < started:
                 continue
-            self._record(run_hook(hook, event))
+            self._record(run_hook(hook, event, self._stop))
 
 
 _runner: HookRunner | None = None

@@ -443,8 +443,13 @@ _IN_MEMORY = {'ips': apply_ips, 'bps': apply_bps, 'ups': apply_ups, 'xdelta': ap
 
 def apply_patch_file(
     rom_path: str, patch_path: str, out_path: str, *, max_bytes: int = DEFAULT_MAX_BYTES,
+    max_copy_bytes: int | None = None,
 ) -> str:
-    """Write the patched ROM to ``out_path``; returns the format applied."""
+    """Write the patched ROM to ``out_path``; returns the format applied.
+
+    ``max_bytes`` bounds what is held in memory. PPF patches a disc image as a
+    copy on disk instead; ``max_copy_bytes`` bounds that copy when given.
+    """
     patch_size = os.path.getsize(patch_path)
     if patch_size > max_bytes:
         raise PatchError('The patch file is too large')
@@ -453,7 +458,15 @@ def apply_patch_file(
     if kind is None:
         raise PatchError('Unknown patch format')
     if kind == 'ppf':
-        apply_ppf_file(rom_path, patch, out_path)
+        if max_copy_bytes is not None and os.path.getsize(rom_path) > max_copy_bytes:
+            raise PatchError('The disc image is too large to patch here')
+        tmp = f'{out_path}.part'
+        try:
+            apply_ppf_file(rom_path, patch, tmp)
+            os.replace(tmp, out_path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
         return kind
     if os.path.getsize(rom_path) > max_bytes:
         raise PatchError('The ROM is too large to patch here')
