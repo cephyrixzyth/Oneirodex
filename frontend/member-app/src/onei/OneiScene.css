@@ -444,3 +444,43 @@
 .od-onei__garland rect[data-hue='3'] {
   fill: var(--od-danger);
 }
+
+/* Signal Grove: pines, masts and their hum. */
+.od-onei__pine {
+  fill: color-mix(in srgb, var(--od-success) 30%, var(--od-surface) 70%);
+}
+
+.od-onei__mast path:first-child {
+  fill: none;
+  stroke: var(--od-text-muted);
+  stroke-width: 0.9;
+}
+
+.od-onei__hum {
+  fill: none;
+  stroke: var(--od-warning);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.od-onei__hum.is-song {
+  stroke: var(--od-accent-2, var(--od-info));
+  opacity: 0.8;
+  animation: od-onei-hum 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes od-onei-hum {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-onei__hum.is-song {
+    animation: none;
+  }
+}
