@@ -25,6 +25,7 @@ mod mod_profile;
 mod moonlight_apps;
 mod patch_inputs;
 mod pc_saves;
+mod redist;
 mod sideload;
 mod steam_shortcuts;
 mod steam_vdf;
@@ -2659,6 +2660,8 @@ pub fn run() {
             moonlight_apps::stream_sync_apps,
             pc_saves::pc_save_pack,
             pc_saves::pc_save_restore,
+            redist::redist_scan,
+            redist::redist_run,
             steam_shortcuts::steam_users,
             steam_shortcuts::steam_sync_shortcuts,
             steam_shortcuts::steam_write_artwork,
