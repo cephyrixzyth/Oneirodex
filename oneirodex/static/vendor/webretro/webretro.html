@@ -42,6 +42,7 @@
             <button type="button" class="od-play-ctrl" data-od-play="power" title="Leave this game">Power</button>
         </div>
         <button type="button" id="od-sync-save" class="od-play-ctrl" aria-expanded="false" aria-controls="od-saves-panel" title="Save states: resume, name, sync">Saves</button>
+        <button type="button" id="od-ach-toggle" class="od-play-ctrl" aria-expanded="false" aria-controls="od-ach-panel" title="Achievements and your progress" hidden>Achievements</button>
         <label id="od-cheat-label" hidden>Cheats <select id="od-cheat-select"><option value="">None</option></select></label>
         <button type="button" id="od-load-cheat" hidden>Apply .cht</button>
         <span id="od-emu-status" role="status" aria-live="polite"></span>
@@ -57,6 +58,11 @@
         </form>
         <ul id="od-local-saves" class="od-saves-list" aria-label="Locally pending saves"></ul>
         <ul id="od-saves-list" class="od-saves-list" aria-label="Saved states"></ul>
+    </div>
+    <div id="od-ach-panel" class="od-saves-panel od-ach-panel" hidden>
+        <p id="od-ach-summary"></p>
+        <p class="od-saves-hint">Unlocks count when you play in RetroArch or another RetroAchievements emulator. Browser play shows your progress but cannot unlock achievements.</p>
+        <ul id="od-ach-list" class="od-saves-list" aria-label="Achievements"></ul>
     </div>
     <div id="od-resume-bar" class="od-resume-bar" role="dialog" aria-live="polite" aria-label="Resume where you left off?" hidden>
         <span id="od-resume-text"></span>
@@ -106,6 +112,7 @@
     </div>
     <script src="./constants.js"></script>
     <script src="./save-outbox.js"></script>
+    <script src="./od-achievements.js"></script>
     <script>
         (function () {
             function getQueryStringArgs() {
@@ -981,6 +988,17 @@
                     setStatus(res && res.autoLoaded ? 'Loaded ' + slotLabel(slot) : (res && res.hint) || 'Imported');
                 }).catch(function (err) {
                     setStatus(err.message || 'Load failed');
+                });
+            }
+
+            if (window.OneirodexAchievements) {
+                window.OneirodexAchievements.init({
+                    guid: guid,
+                    toggle: document.getElementById('od-ach-toggle'),
+                    panel: document.getElementById('od-ach-panel'),
+                    summary: document.getElementById('od-ach-summary'),
+                    list: document.getElementById('od-ach-list'),
+                    announce: setStatus,
                 });
             }
 
