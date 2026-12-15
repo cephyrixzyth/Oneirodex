@@ -21,12 +21,19 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   arcade: [40, 100, 160, 220, 280],
   tramyard: [34, 104, 182, 262],
   market: [44, 112, 170, 236, 290],
+  observatory: [30, 80, 130, 180, 257],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
 export function lampBase(place: OneiPlace, index: number): number {
-  return place === 'archive' ? GROUND - 4 - index * 9 : GROUND
+  if (place === 'archive') return GROUND - 4 - index * 9
+  // The hill path climbs; the last lamp is the great lamp on the dome.
+  if (place === 'observatory') return [121, 117, 110, 100, 30][index]
+  return GROUND
 }
+
+/** How much taller Onei stands on plates where the ground in front rises. */
+export const STAND_TALLER: Partial<Record<OneiPlace, number>> = { archive: 18, observatory: 4 }
 
 const FAR: Record<OneiPlace, string> = {
   harbor: 'M0 98h30v-14h18v8h22v-20h16v26h40v-12h20v12H320v24H0Z',
@@ -35,11 +42,25 @@ const FAR: Record<OneiPlace, string> = {
   arcade: 'M0 100h26v-18h30v18h20v-26h44v26h24v-14h40v14h22v-22h36v22h18v-12h60v34H0Z',
   tramyard: 'M0 102h36V84l18-9v9l18-9v9l18-9v27h52V86h26v16h44V76l22-8 22 8v26h64v20H0Z',
   market: 'M0 100q20-16 40 0q22-18 44 0h30q24-20 48 0h40q20-14 40 0q24-18 48 0h30v22H0Z',
+  observatory: 'M0 104h28v-12h22v12h40v-18h24v18h50v18H0Z',
 }
 
-/** Far skyline, drawn behind Onei. */
-export function Backdrop({ place }: { place: OneiPlace; marks?: OneiMark[] }) {
-  return <path className="od-onei__far" d={FAR[place]} />
+/** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
+export function Backdrop({ place, marks = [] }: { place: OneiPlace; marks?: OneiMark[] }) {
+  const beacon = place !== 'observatory' && marks.includes('far-beacon')
+  return (
+    <>
+      {beacon ? (
+        <g className="od-onei__far-hill" data-mark="far-beacon">
+          <path d="M262 104q26-40 58-46v46Z" />
+          <rect x="290" y="47" width="14" height="10" rx="5" />
+          <circle className="od-onei__glow" cx="297" cy="46" r="6" />
+          <circle className="od-onei__far-light" cx="297" cy="46" r="1.8" />
+        </g>
+      ) : null}
+      <path className="od-onei__far" d={FAR[place]} />
+    </>
+  )
 }
 
 /** The lamp grown from the market's seed beside the stone (chapter four). */
@@ -207,6 +228,23 @@ function Market() {
   )
 }
 
+/**
+ * Observatory Hill: a path climbing to the dome, the one thing taller than
+ * Onei. The great lamp stands on the dome (lamp 4).
+ */
+function Observatory() {
+  return (
+    <g className="od-onei__plate">
+      <path
+        className="od-onei__hill"
+        d={`M0 ${H}V122L80 118Q150 112 190 98Q215 88 230 84L${W} 80V${H}Z`}
+      />
+      <path className="od-onei__dome" d="M222 88V62h70v26ZM225 62a32 32 0 0 1 64 0Z" />
+      <path className="od-onei__dome-slit" d="M254 32h6v30h-6Z" />
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
@@ -214,6 +252,7 @@ const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   arcade: (scene) => <Arcade scene={scene} />,
   tramyard: (scene) => <TramYard scene={scene} />,
   market: () => <Market />,
+  observatory: () => <Observatory />,
 }
 
 /** The place's foreground, drawn over Onei. */
