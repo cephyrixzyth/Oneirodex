@@ -15,6 +15,22 @@ export interface GameSave {
   is_state: boolean
 }
 
+/** One retained earlier version of a save slot. */
+export interface GameSaveGeneration {
+  id: number
+  filename: string
+  size_bytes: number
+  /** When this version was replaced and kept. */
+  retained_at: string | null
+}
+
+export interface GameSaveHistoryResponse {
+  /** Newest first, at most 25 per page. */
+  generations: GameSaveGeneration[]
+  /** Pass as `before` for the next page; null on the last page. */
+  next_before: number | null
+}
+
 export interface GameSavesResponse {
   enabled: boolean
   game_uuid: string
@@ -26,7 +42,8 @@ export interface GameSavesResponse {
 
 /**
  * Emulator save states — per member, per game. Upload happens from the play
- * shell (multipart from the WebRetro bridge), so only list / delete live here.
+ * shell (multipart from the WebRetro bridge), so only list, delete, history
+ * and restore live here.
  */
 export function createSavesApi(request: Requester) {
   return {
@@ -40,6 +57,35 @@ export function createSavesApi(request: Requester) {
       return request(
         `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slotName)}`,
         { method: 'DELETE' },
+      )
+    },
+
+    history(
+      gameUuid: string,
+      slotName: string,
+      { before, signal }: { before?: number | null; signal?: AbortSignal } = {},
+    ): Promise<GameSaveHistoryResponse> {
+      const query = before ? `?before=${encodeURIComponent(String(before))}` : ''
+      return request<GameSaveHistoryResponse>(
+        `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slotName)}/history${query}`,
+        { signal },
+      )
+    },
+
+    /**
+     * Makes a retained version current again. The version it replaces is kept
+     * in history, so a restore can itself be undone. `expectedRevision` must
+     * match the slot's current revision or the server answers 409.
+     */
+    restore(
+      gameUuid: string,
+      slotName: string,
+      generationId: number,
+      expectedRevision: number,
+    ): Promise<GameSave> {
+      return request<GameSave>(
+        `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slotName)}/history/${encodeURIComponent(String(generationId))}/restore?expected_revision=${encodeURIComponent(String(expectedRevision))}`,
+        { method: 'POST' },
       )
     },
   }

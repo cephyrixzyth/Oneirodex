@@ -561,6 +561,7 @@ class LazyASGIApp:
             '/api/discover/surprise',
             '/api/discover/pins',
             '/api/account/summary',
+            '/api/onei/world',
             '/api/account/invites',
             '/api/account/preferences',
             '/settings_panel',
@@ -686,6 +687,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.arr_status import mount_arr_status_routes
             from oneirodex.runtime_native.discover_reads import mount_discover_reads_routes
             from oneirodex.runtime_native.account_summary import mount_account_summary_routes
+            from oneirodex.runtime_native.onei_world import mount_onei_world_routes
             from oneirodex.runtime_native.account_preferences import mount_account_preferences_routes
             from oneirodex.runtime_native.room_games import mount_room_games_routes
             from oneirodex.runtime_native.locale import mount_locale_routes
@@ -1436,6 +1438,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_account_summary_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_onei_world_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,
