@@ -24,6 +24,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   observatory: [30, 80, 130, 180, 257],
   tidal: [36, 96, 160, 224, 284],
   docks: [40, 100, 160, 220, 280],
+  grove: [40, 100, 160, 220, 280],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -49,6 +50,8 @@ const FAR: Record<OneiPlace, string> = {
   observatory: 'M0 104h28v-12h22v12h40v-18h24v18h50v18H0Z',
   tidal: 'M0 102h20V80h70v22h14V72l42-14 42 14v30h18V82h64v20h50v20H0Z',
   docks: 'M0 104h34v-10h26v10h30v-20l14-8 14 8v20h60v-12h34v12h50v-16h26v16h32v18H0Z',
+  grove:
+    'M0 106l14-30 14 30 10-22 12 22 16-36 16 36h30l14-28 14 28 12-20 12 20h40l16-34 16 34 10-24 12 24 14-30 14 30h20v16H0Z',
 }
 
 /** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
@@ -208,6 +211,17 @@ function TramYard({ scene }: { scene: OneiScene }) {
       <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
       <path className="od-onei__rail" d={`M0 ${GROUND + 6}H${W}M0 ${GROUND + 11}H${W}`} />
       <path className="od-onei__shed" d={`M238 ${GROUND}V${GROUND - 30}l26-8 26 8V${GROUND}`} />
+      {scene.marks.includes('yard-mast') ? (
+        <g className="od-onei__mast" data-mark="yard-mast">
+          <path
+            d={`M300 ${GROUND}L304 ${GROUND - 62}L308 ${GROUND}M301 ${GROUND - 24}h6M302 ${GROUND - 44}h4`}
+          />
+          <path
+            className="od-onei__hum is-song"
+            d={`M299 ${GROUND - 66}q5-5 10 0M296 ${GROUND - 69}q8-8 16 0`}
+          />
+        </g>
+      ) : null}
       <path
         className="od-onei__pole"
         d={`M68 ${GROUND}V${top}h2V${GROUND}ZM146 ${GROUND}V${top}h2V${GROUND}ZM222 ${GROUND}V${top}h2V${GROUND}Z`}
@@ -319,6 +333,44 @@ function Docks() {
   )
 }
 
+/**
+ * Signal Grove: a radio mast beside each lamp, among pines. A mast hums (arcs
+ * at its tip) while its lamp is lit; once the grove sings with the tram bell
+ * (grove-song) the hum is wider.
+ */
+function Grove({ scene }: { scene: OneiScene }) {
+  const song = scene.marks.includes('grove-song')
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__ground" x="0" y={GROUND} width={W} height={H - GROUND} />
+      {[70, 190, 250].map((x) => (
+        <path key={x} className="od-onei__pine" d={`M${x} ${GROUND}l-9 0 9-26 9 26Z`} />
+      ))}
+      {LAMP_X.grove.map((lx, i) => {
+        const x = lx + 12
+        const top = GROUND - 58
+        return (
+          <g key={i} className="od-onei__mast" data-mast={i}>
+            <path
+              d={`M${x - 3} ${GROUND}L${x} ${top}L${x + 3} ${GROUND}M${x - 2} ${GROUND - 20}h4M${x - 1} ${GROUND - 40}h2`}
+            />
+            {scene.lit.includes(i) ? (
+              <path
+                className={song ? 'od-onei__hum is-song' : 'od-onei__hum'}
+                d={
+                  song
+                    ? `M${x - 5} ${top - 3}q5-5 10 0M${x - 8} ${top - 6}q8-8 16 0M${x - 11} ${top - 9}q11-11 22 0`
+                    : `M${x - 4} ${top - 3}q4-4 8 0M${x - 7} ${top - 6}q7-7 14 0`
+                }
+              />
+            ) : null}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
@@ -329,6 +381,7 @@ const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   observatory: () => <Observatory />,
   tidal: (scene) => <Tidal scene={scene} />,
   docks: () => <Docks />,
+  grove: (scene) => <Grove scene={scene} />,
 }
 
 /** The place's foreground, drawn over Onei. */

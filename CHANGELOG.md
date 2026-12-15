@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Onei's chapter five, "The View from the Hill": the great lamp on Observatory Hill is relit and shines over every place of the city from then on.
 - Onei's chapter six, "High Tide": the new Tidal Library floods, two shelf lamps drift away, and Onei builds a higher causeway that stays.
 - Onei's chapter seven, "Paper Boats": paper boats bring notes to the new Paper Docks, including some from far out at sea, and a garland of lanterns stays across the docks.
+- Onei's chapter eight, "The Humming Wood": a silent mast in the new Signal Grove is tuned with the tram bell, and a mast in the Tram Yard sends the song out to sea.
 
 ## [1.7.4] - 2026-12-15
 
