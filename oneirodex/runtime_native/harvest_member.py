@@ -219,6 +219,23 @@ def game_server_discover(ctx: JsonContext):
     return {'subnet': subnet, 'servers': servers}
 
 
+# -- INSP-27 handheld custom-firmware sync -----------------------------------
+
+def handheld_manifest(ctx: JsonContext):
+    from starlette.responses import PlainTextResponse
+
+    from oneirodex.utils import handheld_sync as handheld
+
+    cfw = str(ctx.query.get('cfw') or '').strip().lower()
+    source = str(ctx.query.get('source') or 'favorites').strip()
+    try:
+        rows = handheld.build_manifest(ctx.user, cfw=cfw, source=source)
+    except handheld.HandheldError as exc:
+        raise ApiFailure(str(exc), exc.code) from None
+    return PlainTextResponse(handheld.render_manifest(rows, cfw=cfw),
+                             headers={'Cache-Control': 'no-store'})
+
+
 # -- Plugin event hooks (admin) ----------------------------------------------
 
 def plugin_hooks(ctx: JsonContext):
@@ -397,6 +414,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/pairing/approve', ['GET', 'POST'], pairing_approve, write_scope='admin')
     routes.add('/api/game-servers/discover', ['POST'], game_server_discover, role='admin',
                max_body=1024)
+    routes.add('/api/handheld/manifest', ['GET'], handheld_manifest)
     routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,

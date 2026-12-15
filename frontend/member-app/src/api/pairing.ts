@@ -3,7 +3,7 @@ import { getJson, postJson } from './client'
 /** A device waiting to be paired by short code (INSP-12). */
 export interface PendingPairing {
   device_name: string
-  preset: 'companion' | 'thin'
+  preset: 'companion' | 'thin' | 'handheld'
   code: string
 }
 
