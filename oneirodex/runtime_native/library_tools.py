@@ -115,6 +115,10 @@ class LibraryToolsData:
         from oneirodex.utils.library_doctor import doctor_dry_run
         return doctor_dry_run(roots, template=template, limit=limit)
 
+    def disk_health(self, app, library_uuid):
+        from oneirodex.utils.disk_health import disk_health_report
+        return disk_health_report(self.allowed_bases(app), library_uuid)
+
 
 def create_library_tools_router(
     flask_app, *, find_user: Callable[[int], Any | None],
@@ -163,6 +167,10 @@ def create_library_tools_router(
         from starlette.responses import HTMLResponse
 
         return HTMLResponse('', status_code=200, headers={'Allow': 'OPTIONS, POST'})
+
+    @router.api_route('/api/library_tools/disk_health', methods=['GET', 'HEAD'])
+    async def disk_health(request: Request):
+        return await _run(request, **opts, handler=_disk_health)
 
     @router.api_route('/api/library_tools/doctor/dry_run', methods=['POST'])
     async def doctor_dry_run(request: Request):
@@ -239,6 +247,17 @@ async def _manual_preview(request, app, data):
         'folder': os.path.normpath(folder), 'scan_mode': mode,
         'games': games, 'count': len(games), 'read_only': True,
     }, headers={'Cache-Control': 'no-store'})
+
+
+async def _disk_health(request, app, data):
+    """INSP-23: identical files, loose files and missing paths. Report only."""
+    from starlette.concurrency import run_in_threadpool
+
+    library_uuid = (first_query_value(request.query_params, 'library_uuid') or '').strip() or None
+    if library_uuid and not await run_in_threadpool(data.library, app, library_uuid):
+        return _error(400, 'bad_request', 'Choose a valid library')
+    report = await run_in_threadpool(data.disk_health, app, library_uuid)
+    return _ok(report, headers={'Cache-Control': 'no-store'})
 
 
 async def _propose_leaf(request, app, data):
