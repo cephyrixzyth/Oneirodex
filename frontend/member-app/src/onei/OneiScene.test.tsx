@@ -24,3 +24,15 @@ test('the relit lamp and the spark show on the night it comes back', () => {
   expect(container.querySelector('[data-prop="spark"]')).toBeTruthy()
   expect(container.querySelector('[data-prop="wick"]')).toBeTruthy()
 })
+
+test('weather is laid over the scene and named for screen readers', () => {
+  const scene = sceneFor(3, 'gate')
+  const { container, rerender } = render(<OneiSceneView scene={scene} weather="rain" />)
+  expect(container.querySelector('[data-weather="rain"]')).toBeTruthy()
+  expect(container.querySelector('.od-onei__stars')).toBeNull()
+  expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/Rain is falling\.$/)
+  rerender(<OneiSceneView scene={scene} weather="clear" light="dusk" />)
+  expect(container.querySelector('.od-onei__weather')).toBeNull()
+  expect(container.querySelector('.od-onei__stars')).toBeTruthy()
+  expect(container.querySelector('.od-onei__horizon')).toBeTruthy()
+})
