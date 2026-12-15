@@ -121,7 +121,7 @@ export function PluginHooksPanel() {
             </ul>
           )}
           {lastTest ? (
-            <div role="status">
+            <PageStatus announcement="status">
               <p>
                 Test of <code>{lastTest.slug}</code>:{' '}
                 {lastTest.status === 'ok' ? 'finished' : lastTest.status}
@@ -129,7 +129,7 @@ export function PluginHooksPanel() {
                 {lastTest.duration_ms} ms
               </p>
               {lastTest.output ? <pre>{lastTest.output}</pre> : null}
-            </div>
+            </PageStatus>
           ) : null}
           {status.runs.length ? (
             <details>
