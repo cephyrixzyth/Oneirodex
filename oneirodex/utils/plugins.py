@@ -22,6 +22,7 @@ class PluginInfo:
 _BUILTIN: list[PluginInfo] = [
     PluginInfo('provider.igdb', 'IGDB', 'metadata', 'Primary game metadata provider'),
     PluginInfo('provider.steamgriddb', 'SteamGridDB', 'metadata', 'Cover / hero art'),
+    PluginInfo('provider.wikidata', 'Wikidata', 'metadata', 'Keyless last-resort enrichment for exact titles: description, date, credits, genres (INSP-7b)'),
     PluginInfo('provider.hash_identify', 'Hash identify', 'metadata', 'Keyless community hash lookup for console ROMs after an IGDB + DAT miss (INSP-31)'),
     PluginInfo('arr.native', 'Native indexers', 'acquire', 'Torznab/Newznab registry + curated presets'),
     PluginInfo('arr.prowlarr', 'Prowlarr', 'acquire', 'Optional BYO indexer manager hub'),
