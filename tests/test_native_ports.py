@@ -120,3 +120,77 @@ def test_browse_play_mode_port_lists_only_ported_titles(
     assert response.status_code == 200
     names = {g['name'] for g in response.get_json()['games']}
     assert names == {"The Legend of Zelda: Majora's Mask", 'Banjo-Kazooie'}
+
+
+# --- Librarian-added ports -------------------------------------------------
+
+from oneirodex.utils import native_ports as native_ports_module  # noqa: E402
+from oneirodex.utils.native_ports import validate_custom_port, validate_custom_ports  # noqa: E402
+
+GAME_UUID = '123e4567-e89b-42d3-a456-426614174000'
+
+
+def _custom(**overrides):
+    port = {
+        'name': 'Mystery Recompiled',
+        'platform': 'N64',
+        'titles': ['Mystery Game'],
+        'project_url': 'https://example.org/mystery',
+        'accepted_hashes': [{'algo': 'MD5', 'value': 'ABCDEF0123456789ABCDEF0123456789'}],
+        'os': ['linux', 'beos'],
+    }
+    port.update(overrides)
+    return port
+
+
+def test_custom_port_is_cleaned_and_gets_an_id():
+    port = validate_custom_port(_custom(), platforms={'N64'})
+    assert port['slug'] == 'mystery-recompiled'
+    assert port['accepted_hashes'] == [{'algo': 'md5', 'value': 'abcdef0123456789abcdef0123456789'}]
+    assert port['os'] == ['linux']
+    assert port['source'] == 'librarian'
+
+
+@pytest.mark.parametrize(('overrides', 'message'), [
+    ({'name': ''}, 'name'),
+    ({'project_url': 'http://example.org'}, 'https://'),
+    ({'project_url': 'javascript:alert(1)'}, 'https://'),
+    ({'platform': 'Atari'}, 'system'),
+    ({'titles': [], 'game_uuids': []}, 'title or game ID'),
+    ({'game_uuids': ['../etc']}, 'not a game ID'),
+    ({'accepted_hashes': [{'algo': 'md5', 'value': 'xyz'}]}, 'valid md5'),
+])
+def test_custom_port_rejects_unsafe_or_incomplete_input(overrides, message):
+    with pytest.raises(ValueError, match=message):
+        validate_custom_port(_custom(**overrides), platforms={'N64'})
+
+
+def test_custom_ids_cannot_reuse_a_release_port_or_each_other():
+    with pytest.raises(ValueError, match='already used'):
+        validate_custom_ports([_custom(slug='zelda64recomp')])
+    with pytest.raises(ValueError, match='already used'):
+        validate_custom_ports([_custom(), _custom()])
+
+
+def test_custom_port_matches_by_title_or_attached_game(monkeypatch):
+    port = validate_custom_port(_custom(titles=['Mystery Game'], game_uuids=[GAME_UUID]))
+    monkeypatch.setattr(native_ports_module, 'custom_ports', lambda: [port])
+    by_title = native_ports_for(_game('Mystery Game', md5='abcdef0123456789abcdef0123456789'))
+    assert [(p['slug'], p['rom_status'], p['source']) for p in by_title] == [
+        ('mystery-recompiled', 'verified', 'librarian'),
+    ]
+    attached = SimpleNamespace(**vars(_game('Another Name', platform='SNES')), uuid=GAME_UUID)
+    assert [p['slug'] for p in native_ports_for(attached)] == ['mystery-recompiled']
+    assert native_ports_module.port_game_uuids() == {GAME_UUID}
+    assert 'mystery game' in native_ports_module.port_title_filters()['N64']
+
+
+def test_custom_ports_round_trip_through_settings(db_session, n64_library):
+    saved = native_ports_module.save_custom_ports([_custom()], platforms={'N64'})
+    assert [port['slug'] for port in saved] == ['mystery-recompiled']
+    assert [port['slug'] for port in native_ports_module.custom_ports()] == ['mystery-recompiled']
+    row = db_session.execute(select(GlobalSettings).order_by(GlobalSettings.id)).scalars().first()
+    db_session.refresh(row)
+    assert row.settings['native_ports_custom'][0]['project_url'] == 'https://example.org/mystery'
+    native_ports_module.save_custom_ports([], platforms={'N64'})
+    assert native_ports_module.custom_ports() == []

@@ -14,6 +14,7 @@ ADMIN_STATIC_ROUTES = (
     '/admin/extensions',
     '/admin/whitelist',
     '/admin/remote_play',
+    '/admin/native_ports',
     '/admin/quality_profiles',
     '/admin/storage',
     '/admin/smtp_settings',
