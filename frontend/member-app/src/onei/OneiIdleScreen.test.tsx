@@ -86,3 +86,42 @@ test('respects the device setting', () => {
   })
   expect(screen.queryByTestId('onei-idle')).toBeNull()
 })
+
+test('controller input keeps the page awake and wakes the city', () => {
+  let timestamp = 1
+  const pad = {
+    index: 0,
+    connected: true,
+    get timestamp() {
+      return timestamp
+    },
+  }
+  const original = Object.getOwnPropertyDescriptor(navigator, 'getGamepads')
+  Object.defineProperty(navigator, 'getGamepads', {
+    configurable: true,
+    value: () => [pad],
+  })
+  try {
+    renderAt('/library')
+    // Playing with a pad only: no pointer or key events reach the page.
+    for (let i = 0; i < 4; i += 1) {
+      act(() => {
+        timestamp += 1
+        vi.advanceTimersByTime(500)
+      })
+    }
+    expect(screen.queryByTestId('onei-idle')).toBeNull()
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(screen.getByTestId('onei-idle')).toBeInTheDocument()
+    act(() => {
+      timestamp += 1
+      vi.advanceTimersByTime(500)
+    })
+    expect(screen.queryByTestId('onei-idle')).toBeNull()
+  } finally {
+    if (original) Object.defineProperty(navigator, 'getGamepads', original)
+    else delete (navigator as { getGamepads?: unknown }).getGamepads
+  }
+})
