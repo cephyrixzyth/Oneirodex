@@ -14,7 +14,7 @@
  */
 
 export type OneiPlace =
-  'harbor' | 'gate' | 'archive' | 'arcade' | 'tramyard' | 'market' | 'observatory'
+  'harbor' | 'gate' | 'archive' | 'arcade' | 'tramyard' | 'market' | 'observatory' | 'tidal'
 export type OneiPose = 'rise' | 'walk' | 'tend' | 'rest' | 'lift'
 export type OneiProp = 'tram' | 'wick' | 'note' | 'moths' | 'boat' | 'spark'
 
@@ -27,6 +27,7 @@ export type OneiMark =
   | 'harbor-seedling'
   | 'harbor-sprout'
   | 'far-beacon'
+  | 'tidal-causeway'
 
 export interface OneiScene {
   id: string
@@ -55,6 +56,7 @@ export const PLACE_NAMES: Record<OneiPlace, string> = {
   tramyard: 'Tram Yard',
   market: 'Moss Market',
   observatory: 'Observatory Hill',
+  tidal: 'Tidal Library',
 }
 
 /** Lamps per plate. */
@@ -66,6 +68,7 @@ export const LAMP_COUNT: Record<OneiPlace, number> = {
   tramyard: 4,
   market: 5,
   observatory: 5,
+  tidal: 5,
 }
 
 export type Row = [pose: OneiPose, x: number, props: OneiProp[], caption: string]
