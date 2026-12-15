@@ -52,11 +52,48 @@ def my_copies(ctx: JsonContext):
     return my_shelf(ctx.user.id)
 
 
+# -- INSP-19 play heatmap and session notes ----------------------------------
+
+def play_heatmap(ctx: JsonContext):
+    from oneirodex.utils.play_habits import heatmap
+
+    try:
+        days = int(ctx.query.get('days') or 366)
+    except ValueError:
+        days = 366
+    return heatmap(ctx.user, days=days, offset_minutes=ctx.query.get('offset'))
+
+
+def play_sessions_recent(ctx: JsonContext):
+    from oneirodex.utils.play_habits import recent_sessions
+
+    try:
+        limit = int(ctx.query.get('limit') or 30)
+    except ValueError:
+        limit = 30
+    return {'sessions': recent_sessions(ctx.user, limit=limit, game_uuid=ctx.query.get('game_uuid') or None)}
+
+
+def play_session_note(ctx: JsonContext):
+    from oneirodex.utils.play_habits import set_note
+
+    try:
+        session_id = int(ctx.path_params['session_id'])
+        return {'session': set_note(ctx.user, session_id, body_dict(ctx).get('note'))}
+    except (KeyError, LookupError):
+        raise ApiFailure('Session not found', 'not_found') from None
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
     routes.add('/api/games/{game_uuid}/copies/{copy_id}', ['PUT', 'DELETE'], game_copy)
     routes.add('/api/me/copies', ['GET'], my_copies)
+    routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
+    routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
+    routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
     return routes
 
 

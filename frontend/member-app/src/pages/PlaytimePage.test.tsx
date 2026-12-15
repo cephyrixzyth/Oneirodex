@@ -7,6 +7,17 @@ import { ShellHarness } from '../testShell'
 
 vi.mock('../api/playtime', () => ({
   fetchMyPlaytime: vi.fn(),
+  fetchPlayHeatmap: vi.fn().mockResolvedValue({
+    start: '2026-07-01',
+    end: '2026-07-20',
+    days: {},
+    active_days: 0,
+    current_streak: 0,
+    longest_streak: 0,
+    total_seconds: 0,
+  }),
+  fetchRecentSessions: vi.fn().mockResolvedValue([]),
+  saveSessionNote: vi.fn(),
 }))
 
 beforeEach(() => {
