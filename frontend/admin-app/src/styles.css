@@ -931,6 +931,14 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   gap: 0.75rem;
 }
 
+.od-admin-list__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .od-admin-panel label {
   display: block;
   font-size: var(--od-font-md);
