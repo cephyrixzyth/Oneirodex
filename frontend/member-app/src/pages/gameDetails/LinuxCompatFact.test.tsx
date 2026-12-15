@@ -35,10 +35,9 @@ test('shows ProtonDB tier and Deck status with their sources', async () => {
   )
   expect(await screen.findByText('Gold')).toBeInTheDocument()
   expect(screen.getByText('Deck Verified')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /ProtonDB, 120 reports, trending Platinum/ })).toHaveAttribute(
-    'href',
-    'https://www.protondb.com/app/620',
-  )
+  expect(
+    screen.getByRole('link', { name: /ProtonDB, 120 reports, trending Platinum/ }),
+  ).toHaveAttribute('href', 'https://www.protondb.com/app/620')
   expect(String(fetchMock.mock.calls[0][0])).toContain('/api/games/g1/linux_compat')
 })
 

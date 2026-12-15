@@ -24,6 +24,8 @@ mod launch_tracking;
 mod mod_profile;
 mod patch_inputs;
 mod sideload;
+mod steam_shortcuts;
+mod steam_vdf;
 mod trusted_shares;
 
 /// Fallback service name for OS credential store entries when the bundle
@@ -2651,6 +2653,9 @@ pub fn run() {
             launch_links::take_pending_deep_link,
             sideload::pick_sideload_folder,
             sideload::forget_sideload,
+            steam_shortcuts::steam_users,
+            steam_shortcuts::steam_sync_shortcuts,
+            steam_shortcuts::steam_write_artwork,
             reveal_path_in_os,
             load_trusted_shares,
             save_trusted_shares,
