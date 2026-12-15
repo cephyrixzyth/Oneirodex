@@ -87,3 +87,19 @@ def test_open_pairings_are_capped(setup, monkeypatch, db_session):
     monkeypatch.setattr(dp, 'MAX_OPEN', already_open + 1)
     assert client.request('POST', '/api/pairing/start', json={}).status_code == 200
     assert client.request('POST', '/api/pairing/start', json={}).status_code == 429
+
+
+def test_anonymous_start_stops_reading_an_oversized_body(setup, db_session):
+    client, _me = setup
+    before = db_session.query(DevicePairing).count()
+
+    async def chunks():
+        for _ in range(64):
+            yield b'x' * 1024
+
+    # No Content-Length: the limit has to hold while the body streams in.
+    res = client.request('POST', '/api/pairing/start', content=chunks())
+    assert res.status_code == 413, res.text
+    res = client.request('POST', '/api/pairing/start', content=b'{"device_name":"' + b'x' * 4096 + b'"}')
+    assert res.status_code == 413, res.text
+    assert db_session.query(DevicePairing).count() == before
