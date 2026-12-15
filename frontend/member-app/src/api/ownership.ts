@@ -417,3 +417,38 @@ export async function disconnectPsn() {
 export async function syncPsn() {
   return postJson('/api/ownership/psn/sync', {}, { label: 'sync_psn' })
 }
+
+/** One row of an import preview: what the import would do with it, and why. */
+export interface ImportPreviewRow {
+  external_app_id: string
+  name?: string | null
+  action: 'link' | 'review' | 'keep' | 'relink' | 'skip' | 'over_limit'
+  reason: string
+  game_name?: string | null
+  line?: number
+}
+
+export interface ImportPreview {
+  store: string
+  counts: Record<ImportPreviewRow['action'], number>
+  rows: ImportPreviewRow[]
+  truncated: boolean
+  will_fail: boolean
+}
+
+/** What importing `csv` (or `file`) would do, row by row. Writes nothing. */
+export async function previewCsv(
+  store: string,
+  { csv, file }: { csv?: string; file?: File | null } = {},
+): Promise<ImportPreview> {
+  const url = `/api/ownership/${store}/csv?preview=1`
+  const label = `preview_${store}_csv`
+  if (file) {
+    const body = new FormData()
+    body.append('file', file)
+    const token = getCsrfToken()
+    if (token) body.append('csrf_token', token)
+    return (await send(url, { method: 'POST', body, label })) as ImportPreview
+  }
+  return (await postJson(url, { csv }, { label })) as ImportPreview
+}

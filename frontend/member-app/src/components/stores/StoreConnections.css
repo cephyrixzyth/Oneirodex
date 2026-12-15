@@ -204,3 +204,34 @@
   display: flex;
   gap: 0.4rem;
 }
+
+/* Ownership import preview: counts, then each row with its reason. */
+.od-store-card__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow: auto;
+  font-size: var(--od-font-sm);
+}
+
+.od-store-card__preview-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.od-store-card__preview-table th,
+.od-store-card__preview-table td {
+  text-align: start;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--od-border);
+}
+
+.od-store-card__preview-table tr[data-action='skip'],
+.od-store-card__preview-table tr[data-action='over_limit'] {
+  color: var(--od-warning);
+}
+
+.od-store-card__preview-warning {
+  color: var(--od-warning);
+}
