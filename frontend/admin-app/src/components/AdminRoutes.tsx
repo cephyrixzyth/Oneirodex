@@ -7,6 +7,7 @@ import { NativeLibrariesPage, NativeLibraryAddPage } from '../pages/NativeLibrar
 import { OpsPage } from '../pages/OpsPage'
 import { OwnershipDiagnosticsPage } from '../pages/OwnershipDiagnosticsPage'
 import { RemotePlayPage } from '../pages/RemotePlayPage'
+import { NativePortsPage } from '../pages/NativePortsPage'
 import { AttractModePage } from '../pages/AttractModePage'
 import { FeaturesPage } from '../pages/FeaturesPage'
 import { ServerSettingsPage } from '../pages/ServerSettingsPage'
@@ -109,6 +110,7 @@ export function AdminRoutes() {
       <Route path="/admin/art_studio" element={<ArtStudioPage />} />
       <Route path="/admin/images" element={<ImagesPage />} />
       <Route path="/admin/remote_play" element={<RemotePlayPage />} />
+      <Route path="/admin/native_ports" element={<NativePortsPage />} />
       <Route path="/admin/quality_profiles" element={<DownloadsPipelinePage />} />
       <Route path="/admin/storage" element={<DownloadsPipelinePage />} />
       <Route path="/admin/smtp_settings" element={<MailSsoPage />} />

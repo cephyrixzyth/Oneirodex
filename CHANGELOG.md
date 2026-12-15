@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Admins can add their own native ports, or attach a port to specific games, under Admin → Play → Native ports.
+
 ## [1.7.3] - 2026-12-14
 
 ### Added
