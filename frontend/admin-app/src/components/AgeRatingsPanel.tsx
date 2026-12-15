@@ -70,7 +70,7 @@ export function AgeRatingsPanel() {
         </p>
       ) : null}
       {last ? (
-        <p role="status">
+        <p className="od-admin-lede">
           {last.failed
             ? 'IGDB could not be reached; check the IGDB credentials and try again.'
             : `Checked ${last.checked}, ${last.rated} had a rating.`}
