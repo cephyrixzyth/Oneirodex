@@ -46,6 +46,7 @@ from oneirodex.utils.secondary_scrapers import (
     search_mobygames_games,
     search_thegamesdb_games,
 )
+from oneirodex.utils.providers.wikidata import search_wikidata_games
 
 # Platforms whose titles plausibly exist on a PC storefront. Everything else is
 # console/handheld/arcade and goes straight to the catalogue databases.
@@ -83,18 +84,23 @@ _ITCH = SourceSpec('itch', 'itch.io', search_fn=search_itch_games)
 _GIANTBOMB = SourceSpec('giantbomb', 'Giant Bomb', search_fn=search_giantbomb_games)
 _MOBYGAMES = SourceSpec('mobygames', 'MobyGames', search_fn=search_mobygames_games)
 _THEGAMESDB = SourceSpec('thegamesdb', 'TheGamesDB', search_fn=search_thegamesdb_games)
+# Keyless CC0 knowledge base (INSP-7b): a description, date, credits and genres
+# when every keyed catalogue is unconfigured or missed. Never covers or ids.
+_WIKIDATA = SourceSpec('wikidata', 'Wikidata', search_fn=search_wikidata_games)
 
 # PC: storefronts first (they have the title and the marketing copy), then the
-# catalogue databases as backstop.
+# catalogue databases as backstop. Wikidata sits before the keyed catalogues so
+# it stays inside the default ``max_sources`` window: an unkeyed GiantBomb or
+# MobyGames is a guaranteed miss, Wikidata is not.
 PC_ORDER: tuple[SourceSpec, ...] = (
-    _STEAM, _GOG, _EPIC, _ITCH, _GIANTBOMB, _MOBYGAMES, _RAWG, _THEGAMESDB,
+    _STEAM, _GOG, _EPIC, _ITCH, _WIKIDATA, _GIANTBOMB, _MOBYGAMES, _RAWG, _THEGAMESDB,
 )
 
 # Console / handheld / arcade: catalogue databases only. Steam and GOG are
 # skipped deliberately — a console ROM matching a PC store listing by exact
 # title is far more likely to be a different product than the same one.
 CONSOLE_ORDER: tuple[SourceSpec, ...] = (
-    _THEGAMESDB, _MOBYGAMES, _GIANTBOMB, _RAWG,
+    _THEGAMESDB, _MOBYGAMES, _GIANTBOMB, _RAWG, _WIKIDATA,
 )
 
 

@@ -23,7 +23,9 @@ STORAGE_KEY = 'metadata_providers'
 STORE_PROVIDER_IDS = ('steam', 'gog', 'epic')
 # meta_quest searches the Meta Quest store by title for PC-family folders every
 # other store missed (meta_store_search), and reads a linked store page.
-PROVIDER_IDS = STORE_PROVIDER_IDS + ('hash_identify', 'meta_quest')
+# wikidata (INSP-7b) is an enrichment-only keyless fallback with no Stage D role.
+ENRICH_ONLY_PROVIDER_IDS = ('wikidata',)
+PROVIDER_IDS = STORE_PROVIDER_IDS + ('hash_identify', 'meta_quest') + ENRICH_ONLY_PROVIDER_IDS
 DEFAULTS = {provider: True for provider in PROVIDER_IDS}
 
 
@@ -58,7 +60,7 @@ def _boolish(value: Any, default: bool) -> bool:
 
 
 def resolve_metadata_providers(settings: Any = None) -> dict[str, bool]:
-    """Return ``{steam,gog,epic,hash_identify,meta_quest: bool}`` with defaults filled."""
+    """Return ``{steam,gog,epic,hash_identify,meta_quest,wikidata: bool}`` with defaults filled."""
     fragment: dict = {}
     try:
         if settings is None:
@@ -115,7 +117,9 @@ def meta_store_enabled() -> bool:
 def disabled_enrich_sources() -> frozenset[str]:
     """Source ids the enrichment cascade should skip."""
     flags = resolve_metadata_providers()
-    return frozenset(key for key in STORE_PROVIDER_IDS if not flags.get(key))
+    return frozenset(
+        key for key in STORE_PROVIDER_IDS + ENRICH_ONLY_PROVIDER_IDS if not flags.get(key)
+    )
 
 
 def get_metadata_providers_config() -> dict:
@@ -132,6 +136,7 @@ def get_metadata_providers_config() -> dict:
                 '(a [meta <app id>] tag in the folder name, or a store-link .url/.txt '
                 'file inside it). Metadata only; never a download.'
             ),
+            'wikidata': 'Keyless last-resort enrichment: description, release date, credits and genres for exact titles. Never covers, ids or a download.',
             'hash_identify': "Console identify after an IGDB and local-DAT miss: the file's own hashes against a keyless community lookup. Identity only, never enrichment; never a download.",
         },
     }

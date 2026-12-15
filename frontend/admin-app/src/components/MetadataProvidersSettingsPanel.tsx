@@ -14,6 +14,11 @@ const FIELDS = [
     'Keyless console ROM identity lookup after IGDB and local DAT miss. Never enrichment or a download.',
   ],
   [
+    'wikidata',
+    'Wikidata',
+    'Keyless last-resort enrichment for exact titles: description, release date, credits and genres. Never covers, ids or a download.',
+  ],
+  [
     'meta_quest',
     'Meta Quest store',
     "Searches the Meta Quest store for PC and VR folders no other store has, using Meta's store search (and Brave Search when BRAVE_SEARCH_API_KEY is set). Metadata only.",
