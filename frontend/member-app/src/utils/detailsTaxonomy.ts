@@ -2,6 +2,11 @@
 
 const PC_LIBRARY_PLATFORMS = new Set(['PCWIN', 'PCDOS', 'MAC', 'OTHER'])
 
+/** Windows, DOS and Mac libraries (and unsorted ones): games that run on a computer. */
+export function isPcLibraryPlatform(platform: unknown): boolean {
+  return PC_LIBRARY_PLATFORMS.has(String(platform || '').toUpperCase())
+}
+
 /**
  * Every taxonomy chip goes to the catalog, filtered.
  *

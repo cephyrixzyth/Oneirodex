@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-gamepad-mapper"
+description = "Allows writing a game's controller layout as an AntiMicroX profile and asking AntiMicroX to load or unload it."
+commands.allow = ["gamepad_profile_apply"]

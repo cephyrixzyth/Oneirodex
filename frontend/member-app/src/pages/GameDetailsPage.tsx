@@ -46,6 +46,8 @@ import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
+import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
+import { isPcLibraryPlatform } from '../utils/detailsTaxonomy'
 import { deviceCoreForGame } from '../utils/deviceCores'
 import { useShellConfig } from '@oneirodex/ui'
 import './GameDetailsPage.css'
@@ -510,6 +512,14 @@ export function GameDetailsPage() {
               id: 'copies',
               label: 'My copies',
               content: <MyCopiesPanel gameUuid={game.uuid} />,
+            },
+            {
+              // INSP-25: gamepad-to-keyboard layout for PC games.
+              id: 'controller',
+              label: 'Controller',
+              content: isPcLibraryPlatform(game.library_platform) ? (
+                <ControllerProfilePanel gameUuid={game.uuid} />
+              ) : null,
             },
             {
               // The game's timeline plus this member's own activity with it.

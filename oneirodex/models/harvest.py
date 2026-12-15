@@ -8,7 +8,7 @@ from sqlalchemy import Date, Numeric
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile']
 
 
 def _now():
@@ -150,3 +150,30 @@ class PcSaveSnapshot(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
 
+
+class ControllerProfile(db.Model):
+    """A member's gamepad-to-keyboard mapping for one PC game (INSP-25).
+
+    ``mapping`` holds control name -> key name pairs (see
+    ``oneirodex.utils.controller_profiles``). The desktop companion turns it
+    into an AntiMicroX profile and loads it while the game runs, so a game
+    without controller support plays from a pad on every device.
+    """
+
+    __tablename__ = 'controller_profiles'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'game_uuid', name='uq_controller_profile_user_game'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    mapping = db.Column(db.JSON, nullable=False, default=dict)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            'game_uuid': self.game_uuid,
+            'mapping': dict(self.mapping or {}),
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }

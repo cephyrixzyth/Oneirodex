@@ -72,6 +72,7 @@
     "allow-stream-apps",
     "allow-pc-saves",
     "allow-redist",
+    "allow-gamepad-mapper",
 
     "allow-reveal-path-in-os",
 
