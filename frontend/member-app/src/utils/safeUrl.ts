@@ -48,3 +48,29 @@ export function safeClaimUrl(url: unknown): string | null {
 
   return null
 }
+
+// Open-in-launcher links on game details (INSP-30). Keep in step with
+// oneirodex/utils/launcher_links.py LAUNCHER_SCHEMES.
+const LAUNCHER_PROTOCOLS = new Set([
+  'steam:',
+  'goggalaxy:',
+  'com.epicgames.launcher:',
+  'amazon-games:',
+  'heroic:',
+])
+
+/** A launcher deep link the server built, or null for any other scheme. */
+export function safeLauncherUrl(url: unknown): string | null {
+  if (!url || typeof url !== 'string') {
+    return null
+  }
+  try {
+    const parsed = new URL(url)
+    if (LAUNCHER_PROTOCOLS.has(parsed.protocol)) {
+      return url.trim()
+    }
+  } catch {
+    return null
+  }
+  return null
+}

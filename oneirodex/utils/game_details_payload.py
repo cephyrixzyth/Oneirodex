@@ -275,6 +275,15 @@ def _installed_on(user_id, game_uuid):
         return []
 
 
+def _launcher_links(user_id, game):
+    try:
+        from oneirodex.utils.launcher_links import launcher_links
+
+        return launcher_links(user_id, game)
+    except Exception:  # noqa: BLE001 -- a row never breaks the details page
+        return []
+
+
 def _native_ports(game):
     try:
         from oneirodex.utils.native_ports import native_ports_for
@@ -497,6 +506,8 @@ def build_game_details_payload(game, user) -> dict:
         'summary': game.summary,
         'storyline': game.storyline,
         'cover_url': resolve_game_cover_url(game, cover_image),
+        'age_rating_years': getattr(game, 'age_rating_years', None),
+        'age_ratings': list(getattr(game, 'age_ratings', None) or []),
         'local_version': getattr(game, 'local_version', None),
         'remote_version_summary': getattr(game, 'remote_version_summary', None),
         'aggregated_rating': game.aggregated_rating,
@@ -614,6 +625,8 @@ def build_game_details_payload(game, user) -> dict:
         # RECOMP-01 -- recompiled native ports for this ROM (project links only)
         'native_ports': _native_ports(game),
         'installed_on': _installed_on(user_id, game.uuid),
+        # INSP-30 -- open-in-launcher links from this member's own records
+        'launcher_links': _launcher_links(user_id, game),
         **web_lifecycle_fields(
             game,
             updates_count=len(updates),

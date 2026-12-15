@@ -4,11 +4,13 @@ Rules:
 - admin, librarian, user → unrestricted (helper returns None)
 - child → allow-list only; empty allow-list means no libraries visible
 - child → optional genre/theme deny-list (case-insensitive match)
+- child → optional age limit from game age ratings (INSP-17); unrated games
+  stay visible unless the child is also set to hide unrated games
 """
 
 from __future__ import annotations
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Game, Genre, Library, Theme, UserContentFilter, UserLibraryAccess
@@ -16,6 +18,9 @@ from oneirodex.utils.role_catalog import normalize_role
 
 FILTER_TYPE_GENRE = 'genre'
 FILTER_TYPE_THEME = 'theme'
+FILTER_TYPE_MAX_AGE = 'max_age'
+FILTER_TYPE_UNRATED = 'unrated'
+_AGE_FILTER_TYPES = (FILTER_TYPE_MAX_AGE, FILTER_TYPE_UNRATED)
 
 
 def uses_library_allowlist(user) -> bool:
@@ -67,10 +72,47 @@ def denied_theme_names(user) -> set[str] | None:
     return {_normalize_filter_name(name) for name in rows if name}
 
 
+def age_limit(user) -> tuple[int | None, bool]:
+    """``(max_age, hide_unrated)`` for a restricted user; ``(None, False)`` otherwise."""
+    if not uses_content_denylist(user):
+        return None, False
+    rows = db.session.execute(
+        select(UserContentFilter.filter_type, UserContentFilter.name).where(
+            UserContentFilter.user_id == user.id,
+            UserContentFilter.filter_type.in_(_AGE_FILTER_TYPES),
+        )
+    ).all()
+    max_age: int | None = None
+    hide_unrated = False
+    for filter_type, name in rows:
+        if filter_type == FILTER_TYPE_MAX_AGE:
+            try:
+                max_age = int(name)
+            except (TypeError, ValueError):
+                max_age = None
+        elif filter_type == FILTER_TYPE_UNRATED and name == 'hide':
+            hide_unrated = True
+    if max_age is None:
+        return None, False
+    return max_age, hide_unrated
+
+
+def game_blocked_by_age(user, game: Game | None) -> bool:
+    max_age, hide_unrated = age_limit(user)
+    if max_age is None or game is None:
+        return False
+    years = getattr(game, 'age_rating_years', None)
+    if years is None:
+        return hide_unrated
+    return years > max_age
+
+
 def game_matches_content_denylist(user, game: Game | None) -> bool:
-    """True when the game is blocked by genre/theme deny-list."""
+    """True when the game is blocked by genre/theme deny-list or the age limit."""
     if not game or not uses_content_denylist(user):
         return False
+    if game_blocked_by_age(user, game):
+        return True
     denied_genres = denied_genre_names(user) or set()
     denied_themes = denied_theme_names(user) or set()
     if not denied_genres and not denied_themes:
@@ -108,6 +150,14 @@ def apply_game_content_filters(query, user):
         query = query.filter(
             ~Game.themes.any(func.lower(func.trim(Theme.name)).in_(list(denied_themes)))
         )
+    max_age, hide_unrated = age_limit(user)
+    if max_age is not None:
+        if hide_unrated:
+            query = query.filter(Game.age_rating_years.isnot(None), Game.age_rating_years <= max_age)
+        else:
+            query = query.filter(
+                or_(Game.age_rating_years.is_(None), Game.age_rating_years <= max_age)
+            )
     return query
 
 
@@ -183,8 +233,13 @@ def set_user_content_filters(
     denied_genres: list[str] | None,
     denied_themes: list[str] | None,
 ) -> dict[str, list[str]]:
-    """Replace genre/theme deny-list rows for a user."""
-    db.session.execute(delete(UserContentFilter).where(UserContentFilter.user_id == user_id))
+    """Replace genre/theme deny-list rows for a user (the age limit is kept)."""
+    db.session.execute(
+        delete(UserContentFilter).where(
+            UserContentFilter.user_id == user_id,
+            UserContentFilter.filter_type.in_((FILTER_TYPE_GENRE, FILTER_TYPE_THEME)),
+        )
+    )
     cleaned_genres: list[str] = []
     cleaned_themes: list[str] = []
     seen_genres: set[str] = set()
@@ -218,3 +273,44 @@ def set_user_content_filters(
 
     db.session.flush()
     return {'denied_genres': cleaned_genres, 'denied_themes': cleaned_themes}
+
+
+def get_user_age_limit(user_id: int) -> dict:
+    rows = db.session.execute(
+        select(UserContentFilter.filter_type, UserContentFilter.name).where(
+            UserContentFilter.user_id == user_id,
+            UserContentFilter.filter_type.in_(_AGE_FILTER_TYPES),
+        )
+    ).all()
+    out = {'max_age': None, 'hide_unrated': False}
+    for filter_type, name in rows:
+        if filter_type == FILTER_TYPE_MAX_AGE:
+            try:
+                out['max_age'] = int(name)
+            except (TypeError, ValueError):
+                pass
+        elif filter_type == FILTER_TYPE_UNRATED and name == 'hide':
+            out['hide_unrated'] = True
+    if out['max_age'] is None:
+        out['hide_unrated'] = False
+    return out
+
+
+def set_user_age_limit(user_id: int, max_age: int | None, hide_unrated: bool) -> dict:
+    """Replace a user's age limit. ``max_age=None`` removes it (and hide-unrated)."""
+    db.session.execute(
+        delete(UserContentFilter).where(
+            UserContentFilter.user_id == user_id,
+            UserContentFilter.filter_type.in_(_AGE_FILTER_TYPES),
+        )
+    )
+    if max_age is not None:
+        db.session.add(
+            UserContentFilter(user_id=user_id, filter_type=FILTER_TYPE_MAX_AGE, name=str(int(max_age)))
+        )
+        if hide_unrated:
+            db.session.add(
+                UserContentFilter(user_id=user_id, filter_type=FILTER_TYPE_UNRATED, name='hide')
+            )
+    db.session.flush()
+    return get_user_age_limit(user_id)

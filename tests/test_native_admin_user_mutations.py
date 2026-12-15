@@ -298,3 +298,37 @@ def test_content_filters_are_bounded_before_admin_database_mutation(field, value
     assert payload is None
     assert error[:2] == (message, 'bad_request')
     assert refresh is False
+
+
+def test_admin_sets_and_reads_a_child_age_limit(db_session):
+    from oneirodex.models import User
+    from oneirodex.runtime_native.admin_user_mutations import AdminUserMutationData
+    from oneirodex.runtime_native.admin_users_read import AdminUsersReadData
+
+    actor = _persist_admin(db_session, 'age_admin')
+    kid = User(
+        name=f'age_kid_{uuid4().hex[:10]}', email=f'{uuid4().hex}@example.org',
+        role='child', state=True, is_email_verified=True, user_id=str(uuid4()),
+    )
+    kid.set_password('long enough test password')
+    db_session.add(kid)
+    db_session.flush()
+    adapter = AdminUserMutationData()
+
+    payload, error, _ = adapter.update(kid.id, {'max_age': 12, 'hide_unrated': True}, actor.id)
+    assert error is None and payload == {}
+    detail = AdminUsersReadData().detail(kid.id)
+    assert detail['max_age'] == 12 and detail['hide_unrated'] is True
+
+    payload, error, _ = adapter.update(kid.id, {'hide_unrated': False}, actor.id)
+    assert error is None
+    assert AdminUsersReadData().detail(kid.id)['max_age'] == 12
+    assert AdminUsersReadData().detail(kid.id)['hide_unrated'] is False
+
+    for bad in ({'max_age': 99}, {'max_age': 'teen'}, {'hide_unrated': 'yes'}):
+        payload, error, _ = adapter.update(kid.id, bad, actor.id)
+        assert payload is None and error[1] == 'bad_request'
+
+    payload, error, _ = adapter.update(kid.id, {'max_age': None}, actor.id)
+    assert error is None
+    assert AdminUsersReadData().detail(kid.id)['max_age'] is None

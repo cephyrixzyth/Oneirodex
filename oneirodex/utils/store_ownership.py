@@ -193,11 +193,8 @@ def _parse_store_csv_row(row: list[str], store: str) -> tuple[str, str | None] |
     return external_id, name
 
 
-def import_store_csv(user_id: int, store: str, csv_text: str) -> dict:
-    """
-    Import owned titles from CSV (register-only manual sync).
-    Accepts product IDs in the first column, optional name in the second.
-    """
+def _read_store_csv(store: str, csv_text: str) -> tuple[list[tuple[str, str | None]], list[dict]]:
+    """Parse an export into ``(pending, skipped)``; ``skipped`` rows carry a reason."""
     if store not in VALID_STORES:
         raise ValueError(f'Unsupported store: {store}')
     if not is_ownership_sync_enabled():
@@ -207,18 +204,38 @@ def import_store_csv(user_id: int, store: str, csv_text: str) -> dict:
 
     reader = csv.reader(io.StringIO(csv_text))
     pending: list[tuple[str, str | None]] = []
-    skipped = 0
-    for row in reader:
+    skipped: list[dict] = []
+    seen: set[str] = set()
+    for line, row in enumerate(reader, start=1):
         parsed = _parse_store_csv_row(row, store)
         if not parsed:
+            first = (row[0].strip() if row else '')
+            if first and first.lower() not in _CSV_ID_HEADERS:
+                skipped.append({'line': line, 'external_app_id': first[:64],
+                                'reason': 'Not a Steam App ID (numbers only)'})
             continue
         external_id, name = parsed
         if len(external_id) > EXTERNAL_APP_ID_MAX:
-            skipped += 1
+            skipped.append({'line': line, 'external_app_id': external_id[:64], 'name': name,
+                            'reason': 'ID is longer than Oneirodex records'})
             continue
+        if external_id in seen:
+            skipped.append({'line': line, 'external_app_id': external_id, 'name': name,
+                            'reason': 'Listed twice in this file'})
+            continue
+        seen.add(external_id)
         if len(pending) >= MAX_TITLES:
             raise ValueError(f'That export has more than {MAX_TITLES} titles')
         pending.append((external_id, name))
+    return pending, skipped
+
+
+def import_store_csv(user_id: int, store: str, csv_text: str) -> dict:
+    """
+    Import owned titles from CSV (register-only manual sync).
+    Accepts product IDs in the first column, optional name in the second.
+    """
+    pending, skipped = _read_store_csv(store, csv_text)
 
     count = 0
     matched = 0
@@ -228,7 +245,88 @@ def import_store_csv(user_id: int, store: str, csv_text: str) -> dict:
         if title_row.matched_game_uuid:
             matched += 1
     db.session.commit()
-    return {'imported': count, 'matched': matched, 'skipped': skipped, 'store': store}
+    return {'imported': count, 'matched': matched, 'skipped': len(skipped), 'store': store}
+
+
+PREVIEW_ROW_LIMIT = 500
+
+
+def preview_store_csv(user_id: int, store: str, csv_text: str) -> dict:
+    """What :func:`import_store_csv` would do, with a reason per row. Writes nothing.
+
+    Actions: ``link`` (new, links to a library game by its exact store id),
+    ``review`` (new, no exact id match; it lands in the review list), ``keep``
+    (already registered; its link or review decision stays), ``relink``
+    (already registered, unlinked and unreviewed; now links), ``skip`` (not
+    imported) and ``over_limit`` (would pass the per-member register cap).
+    """
+    from oneirodex.models import Game
+    from oneirodex.utils.store_ownership_common import MAX_OWNED_TITLES_PER_USER
+
+    pending, skipped = _read_store_csv(store, csv_text)
+    existing = {
+        row.external_app_id: row
+        for row in db.session.execute(
+            select(UserOwnedTitle).where(
+                UserOwnedTitle.user_id == user_id, UserOwnedTitle.store == store,
+            )
+        ).scalars()
+    }
+    total = db.session.execute(
+        select(func.count(UserOwnedTitle.id)).where(UserOwnedTitle.user_id == user_id)
+    ).scalar_one()
+    names: dict[str, str] = {}
+
+    def game_name(uuid: str | None) -> str | None:
+        if not uuid:
+            return None
+        if uuid not in names:
+            names[uuid] = db.session.execute(
+                select(Game.name).where(Game.uuid == uuid)
+            ).scalar_one_or_none() or uuid
+        return names[uuid]
+
+    id_label = 'Steam App ID' if store == 'steam' else 'store id'
+    rows: list[dict] = []
+    counts = {'link': 0, 'review': 0, 'keep': 0, 'relink': 0, 'skip': len(skipped), 'over_limit': 0}
+    for external_id, name in pending:
+        current = existing.get(external_id)
+        candidate = match_title_to_library_game(store, external_id)
+        row = {'external_app_id': external_id, 'name': name or (current.name if current else None)}
+        if current is not None:
+            if current.matched_game_uuid:
+                row.update(action='keep', game_uuid=current.matched_game_uuid,
+                           game_name=game_name(current.matched_game_uuid),
+                           reason='Already linked; the link stays')
+            elif current.match_reviewed:
+                row.update(action='keep', reason='You reviewed this before; your decision stays')
+            elif candidate:
+                row.update(action='relink', game_uuid=candidate, game_name=game_name(candidate),
+                           reason=f'Already registered; now links by its {id_label}')
+            else:
+                row.update(action='keep', reason='Already registered; still waiting for review')
+        elif total >= MAX_OWNED_TITLES_PER_USER:
+            row.update(action='over_limit', reason='Your ownership register is full')
+        else:
+            total += 1
+            if candidate:
+                row.update(action='link', game_uuid=candidate, game_name=game_name(candidate),
+                           reason=f'Its {id_label} matches a library game')
+            else:
+                row.update(action='review',
+                           reason=('No library game has this Steam App ID' if store == 'steam'
+                                   else 'Names are only hints, so it goes to review'))
+        counts[row['action']] += 1
+        rows.append(row)
+    for skip in skipped:
+        rows.append({**skip, 'action': 'skip'})
+    return {
+        'store': store,
+        'counts': counts,
+        'rows': rows[:PREVIEW_ROW_LIMIT],
+        'truncated': len(rows) > PREVIEW_ROW_LIMIT,
+        'will_fail': counts['over_limit'] > 0,
+    }
 
 
 def import_steam_csv(user_id: int, csv_text: str) -> dict:

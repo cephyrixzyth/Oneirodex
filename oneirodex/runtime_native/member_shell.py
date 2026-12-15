@@ -35,6 +35,8 @@ STATIC_MEMBER_TITLES = {
     '/updates': 'Updates',
     '/acquire': 'Acquire',
     '/playtime': 'Playtime',
+    '/servers': 'Game servers',
+    '/pair': 'Pair a device',
     '/activity': 'Activity',
     '/social-companion': 'Friends',
     '/chat': 'Chat',

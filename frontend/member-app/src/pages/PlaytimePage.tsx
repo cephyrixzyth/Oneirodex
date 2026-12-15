@@ -2,6 +2,7 @@
 import { ContextBar } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { PageStatus } from '../components/PageStatus'
+import { PlayHeatmap } from '../components/PlayHeatmap'
 import './PlaytimePage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
 
@@ -69,6 +70,8 @@ export function PlaytimePage() {
                 </span>
               </section>
             )}
+
+            {games.length ? <PlayHeatmap /> : null}
 
             {games.length === 0 ? (
               <p className="od-playtime__empty">

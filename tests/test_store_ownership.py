@@ -894,3 +894,47 @@ def test_unofficial_store_routes(client, app, db_session, user, monkeypatch):
     resp = client.post('/api/ownership/psn/csv', json={'csv': 'title_id,name\nNPWR1,Game\n'})
     assert resp.status_code == 200 and resp.get_json()['imported'] >= 1
     assert client.delete('/api/ownership/xbox').status_code == 200
+
+
+def test_preview_steam_csv_explains_each_row_and_writes_nothing(db_session, lib, user):
+    from oneirodex.utils.store_ownership import preview_store_csv
+
+    _ensure_global_settings(db_session, enable_store_ownership_sync=True)
+    linked_id, orphan_id, kept_id, relink_id = (_unique_steam_app_id() for _ in range(4))
+    game = Game(uuid=str(uuid4()), name='Preview Linked', library_uuid=lib.uuid,
+                steam_app_id=linked_id)
+    relink_game = Game(uuid=str(uuid4()), name='Preview Relink', library_uuid=lib.uuid,
+                       steam_app_id=relink_id)
+    db_session.add_all([game, relink_game])
+    db_session.add_all([
+        UserOwnedTitle(user_id=user.id, store='steam', external_app_id=str(kept_id),
+                       name='Kept', match_reviewed=True),
+        UserOwnedTitle(user_id=user.id, store='steam', external_app_id=str(relink_id),
+                       name='Was unlinked'),
+    ])
+    db_session.commit()
+    before = db_session.execute(
+        select(UserOwnedTitle).filter_by(user_id=user.id)
+    ).scalars().all()
+
+    csv_text = f'appid,name\n{linked_id},A\n{orphan_id},B\n{kept_id},C\n{relink_id},D\nabc,E\n{linked_id},A again\n'
+    result = preview_store_csv(user.id, 'steam', csv_text)
+    actions = {row['external_app_id']: row for row in result['rows'] if row['action'] != 'skip'}
+    assert actions[str(linked_id)]['action'] == 'link'
+    assert actions[str(linked_id)]['game_name'] == 'Preview Linked'
+    assert actions[str(orphan_id)]['action'] == 'review'
+    assert actions[str(kept_id)]['action'] == 'keep'
+    assert 'reviewed' in actions[str(kept_id)]['reason']
+    assert actions[str(relink_id)]['action'] == 'relink'
+    skips = [row for row in result['rows'] if row['action'] == 'skip']
+    assert {row['reason'] for row in skips} == {
+        'Not a Steam App ID (numbers only)', 'Listed twice in this file',
+    }
+    assert result['counts'] == {'link': 1, 'review': 1, 'keep': 1, 'relink': 1, 'skip': 2,
+                                'over_limit': 0}
+    assert result['will_fail'] is False
+
+    after = db_session.execute(
+        select(UserOwnedTitle).filter_by(user_id=user.id)
+    ).scalars().all()
+    assert len(after) == len(before)

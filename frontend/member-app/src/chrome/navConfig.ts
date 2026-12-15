@@ -41,6 +41,7 @@ export function getMoreLinks({
     { id: 'ownership', to: '/ownership', label: 'Ownership' },
     { id: 'big-picture', to: '/big-picture', label: 'Big Picture' },
     { id: 'ways-to-play', to: '/ways-to-play', label: 'Ways to Play' },
+    { id: 'servers', to: '/servers', label: 'Game servers' },
   ]
   if (enableActivity) {
     // Keep its original position in the list rather than appending.
@@ -91,7 +92,7 @@ export function getMoreGroups(options: LooseProps = {}) {
     {
       id: 'play',
       label: 'Play',
-      ids: ['ways-to-play', 'big-picture', 'playtime', 'vr', 'trailers'],
+      ids: ['ways-to-play', 'big-picture', 'playtime', 'servers', 'vr', 'trailers'],
     },
     { id: 'support', label: 'Support', ids: ['report', 'help'] },
   ]
@@ -150,6 +151,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/updates': { to: '/updates', label: 'Updates' },
   '/acquire': { to: '/acquire', label: 'Acquire' },
   '/playtime': { to: '/playtime', label: 'Playtime' },
+  '/servers': { to: '/servers', label: 'Game servers' },
   '/activity': { to: '/activity', label: 'Activity' },
   '/social-companion': { to: '/social-companion', label: 'Friends' },
   '/chat': { to: '/chat', label: 'Chat' },

@@ -53,6 +53,9 @@ export interface DetailsGame {
   url_igdb?: string | null
   steam_url?: string | null
   steam_app_id?: number | string | null
+  /** Strictest minimum age across rating boards (INSP-17), and the board labels. */
+  age_rating_years?: number | null
+  age_ratings?: string[] | null
   play_url?: string | null
   play_blocker?: string | null
   cheat_surface?: string | null
@@ -88,6 +91,8 @@ export interface DetailsGame {
   native_ports?: NativePort[] | null
   /** HEROIC-LAUNCH-01: this member's companions that report the game installed. */
   installed_on?: InstalledDevice[] | null
+  /** INSP-30 — open-in-launcher links from the game's Steam id and this member's own store records. */
+  launcher_links?: LauncherLink[] | null
   /** INSP-1 — where the saves live; templated paths the companion expands. null = manifest silent. */
   save_paths?: SavePath[] | null
   /** INSP-35 — community anti-cheat reports; null when the list is silent. */
@@ -189,3 +194,10 @@ export interface NativePort {
 }
 
 export type InstalledDevice = { device_id: string; device_name?: string | null }
+
+export interface LauncherLink {
+  store: string
+  label: string
+  url: string
+  kind: 'launch' | 'open'
+}

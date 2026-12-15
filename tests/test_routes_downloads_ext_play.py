@@ -261,3 +261,45 @@ class TestSecurityIntegration:
         # This test doesn't create any persistent data, just verifies cleanup
         # In a real scenario, the fixtures handle cleanup automatically
         assert True  # Placeholder assertion
+
+
+def test_downloadrom_applies_a_patch_extra(
+    client, app, authenticated_user, test_library, db_session, tmp_path, monkeypatch,
+):
+    from oneirodex.models import GameExtra
+    from tests.test_rom_patching import ROM, TARGET, XDELTA_LZMA, _bps
+
+    monkeypatch.setitem(app.config, 'DATA_FOLDER_GAMES', str(tmp_path))
+    monkeypatch.setenv('ONEIRODEX_LIBRARY_DIR', str(tmp_path / 'runtime'))
+    test_library.platform = LibraryPlatform.SNES
+    rom = tmp_path / 'Game (Japan).sfc'
+    rom.write_bytes(ROM)
+    patch = tmp_path / 'Game English.xdelta'
+    patch.write_bytes(XDELTA_LZMA)
+    wrong = tmp_path / 'Other.bps'
+    wrong.write_bytes(_bps(ROM[::-1], TARGET))
+    game = Game(name='Patch sample', library_uuid=test_library.uuid, full_disk_path=str(rom))
+    db_session.add(game)
+    db_session.flush()
+    good = GameExtra(game_uuid=game.uuid, file_path=str(patch), extra_kind='translation_patch',
+                     patch_format='xdelta')
+    bad = GameExtra(game_uuid=game.uuid, file_path=str(wrong), extra_kind='translation_patch',
+                    patch_format='bps')
+    db_session.add_all([good, bad])
+    db_session.commit()
+    with client.session_transaction() as sess:
+        sess['_user_id'] = str(authenticated_user.id)
+        sess['_fresh'] = True
+
+    plain = client.get(f'/api/downloadrom/{game.uuid}')
+    assert plain.status_code == 200 and plain.data == ROM
+    patched = client.get(f'/api/downloadrom/{game.uuid}?patch={good.uuid}')
+    assert patched.status_code == 200
+    assert patched.data == TARGET
+    assert 'patched' in patched.headers.get('Content-Disposition', '')
+    assert rom.read_bytes() == ROM
+    mismatch = client.get(f'/api/downloadrom/{game.uuid}?patch={bad.uuid}')
+    assert mismatch.status_code == 409
+    assert 'different version' in mismatch.get_json()['error']
+    other = client.get(f'/api/downloadrom/{game.uuid}?patch=00000000-0000-0000-0000-000000000000')
+    assert other.status_code == 404

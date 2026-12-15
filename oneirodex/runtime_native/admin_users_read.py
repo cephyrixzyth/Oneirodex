@@ -33,7 +33,7 @@ class AdminUsersReadData:
         from oneirodex.models import User
         from oneirodex.utils.accounts import display_email, is_placeholder_email
         from oneirodex.utils.library_acl import (
-            get_user_content_filters, get_user_library_allowlist,
+            get_user_age_limit, get_user_content_filters, get_user_library_allowlist,
         )
 
         user = db.session.get(User, user_id)
@@ -48,6 +48,7 @@ class AdminUsersReadData:
             'allowed_library_uuids': get_user_library_allowlist(user.id),
             'denied_genres': filters['denied_genres'],
             'denied_themes': filters['denied_themes'],
+            **get_user_age_limit(user.id),
         }
 
 

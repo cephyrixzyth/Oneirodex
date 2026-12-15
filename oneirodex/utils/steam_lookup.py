@@ -97,6 +97,7 @@ def fetch_steam_app_details(app_id: int, *, timeout: float = 10.0, fast: bool = 
             'mac_requirements': data.get('mac_requirements'),
             'linux_requirements': data.get('linux_requirements'),
             'supported_languages': data.get('supported_languages'),
+            'required_age': data.get('required_age'),
         }
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
         logger.warning('Steam appdetails for %s failed: %s', app_id, type(exc).__name__)

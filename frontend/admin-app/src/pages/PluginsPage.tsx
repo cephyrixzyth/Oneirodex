@@ -3,6 +3,7 @@ import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson } from '../api/adminApi'
 import { DataTable } from '../components/DataTable'
 import { Page } from '../components/Page'
+import { PluginHooksPanel } from '../components/PluginHooksPanel'
 
 export function PluginsPage() {
   const [plugins, setPlugins] = useState<any[]>([])
@@ -71,6 +72,7 @@ export function PluginsPage() {
           />
         ) : null}
       </div>
+      <PluginHooksPanel />
     </Page>
   )
 }

@@ -14,6 +14,21 @@ const FIELDS = [
     'Keyless console ROM identity lookup after IGDB and local DAT miss. Never enrichment or a download.',
   ],
   [
+    'wikidata',
+    'Wikidata',
+    'Keyless last-resort enrichment for exact titles: description, release date, credits and genres. Never covers, ids or a download.',
+  ],
+  [
+    'launchbox',
+    'LaunchBox Games DB',
+    'Offline dump set with LAUNCHBOX_METADATA_PATH (or LAUNCHBOX_METADATA_DOWNLOAD=true). Description, date, credits, genres and box art by exact title and platform.',
+  ],
+  [
+    'vndb',
+    'VNDB',
+    'Keyless visual-novel catalogue for exact titles: description, date, developer, content tags and a safe-rated cover.',
+  ],
+  [
     'meta_quest',
     'Meta Quest store',
     "Searches the Meta Quest store for PC and VR folders no other store has, using Meta's store search (and Brave Search when BRAVE_SEARCH_API_KEY is set). Metadata only.",

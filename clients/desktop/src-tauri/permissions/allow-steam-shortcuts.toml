@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-steam-shortcuts"
+description = "Allows listing Steam accounts on this computer and writing Oneirodex's own non-Steam shortcuts and their grid artwork."
+commands.allow = ["steam_users", "steam_sync_shortcuts", "steam_write_artwork"]

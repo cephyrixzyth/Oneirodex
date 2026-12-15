@@ -364,6 +364,16 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <circle cx="15.8" cy="11.6" r="1.5" fill="currentColor" stroke="none" />
     </>
   ),
+  // Two stacked server units with status lights.
+  servers: (
+    <>
+      <rect x="3.5" y="4" width="17" height="7" rx="1.6" />
+      <rect x="3.5" y="13" width="17" height="7" rx="1.6" />
+      <path d="M7 7.5h5M7 16.5h5" />
+      <circle cx="16.5" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="16.5" cy="16.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
   'ways-to-play': (
     <>
       <rect x="3.5" y="8" width="17" height="10.5" rx="3.2" />

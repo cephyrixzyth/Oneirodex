@@ -18,6 +18,9 @@ import { confirmLinkLaunch, startLaunchLinks } from './launch-links.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { registerSideload } from './sideload.js'
+import { bindSteamShortcutsPanel, fetchServerImage } from './steam-shortcuts.js'
+import { bindPairingPanel } from './pairing.js'
+import { bindStreamAppsPanel } from './stream-apps.js'
 import {
   currentPortOs,
   fetchPortGameUuids,
@@ -31,7 +34,7 @@ import {
   type PortInstall,
 } from './ports.js'
 import { installRelativeSavePaths } from './save-retention.js'
-import { kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
+import { fetchServerPatchedRom, kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
 import {
   fetchModsSummaryGameUuids,
   kickoffApplyModPack,
@@ -71,6 +74,22 @@ import {
   type OfflineShelfGame,
 } from './offline-shelf.js'
 import { checkServerUrl } from './transport-policy.js'
+import { applyPadLayout, fetchPadMapping } from './gamepad-profile.js'
+import { bindServersPanel, listServers, removeServer } from './servers.js'
+import {
+  describeRedistReport,
+  forgetRedists,
+  pendingRedists,
+  runPendingRedists,
+  scanRedists,
+} from './redist.js'
+import {
+  describeSyncOutcome,
+  expandSaveFolders,
+  saveTemplates,
+  syncGameSaves,
+  type SaveRevision,
+} from './pc-saves.js'
 import {
   hydrateLifecycleRegistry,
   pullLifecycleRegistryFromServer,
@@ -115,6 +134,8 @@ let portGameUuids = new Set<string>()
 let portInstalls: Record<string, PortInstall> = {}
 const gameActivity = new Map<string, string>()
 const busyGames = new Set<string>()
+/** INSP-1: games whose save sync is waiting on the member's choice. */
+const saveConflicts = new Map<string, SaveRevision>()
 const archiveInstallOperations = new Map<string, string>()
 async function ensureLifecycleRegistry(): Promise<LifecycleRegistry> {
   if (!lifecycle) {
@@ -309,6 +330,18 @@ function renderLibrary(): void {
           ? `<button type="button" class="action-btn secondary action-btn--sideload" data-action="sideload" data-uuid="${escapeHtml(uuid)}" title="Already installed this game yourself? Pick its folder." ${isBusy ? 'disabled' : ''}>Add installed folder…</button>`
           : ''
       const portHtml = portControls(uuid, isBusy)
+      const redistCount = canLaunchGame(state) ? pendingRedists(uuid).length : 0
+      const redistButton =
+        redistCount > 0 && currentPortOs() === 'windows'
+          ? `<button type="button" class="action-btn secondary" data-action="redist_install" data-uuid="${escapeHtml(uuid)}" title="This game ships runtimes it needs (Visual C++, DirectX and similar). Each asks Windows for permission." ${isBusy ? 'disabled' : ''}>Install runtimes (${redistCount})</button>`
+          : ''
+      const saveConflict = saveConflicts.get(uuid)
+      const saveSyncButton =
+        connectionMode === 'online' && canLaunchGame(state)
+          ? saveConflict
+            ? `<button type="button" class="action-btn secondary" data-action="save_keep_local" data-uuid="${escapeHtml(uuid)}" ${isBusy ? 'disabled' : ''}>Keep this computer's saves</button><button type="button" class="action-btn secondary" data-action="save_use_server" data-uuid="${escapeHtml(uuid)}" ${isBusy ? 'disabled' : ''}>Use ${escapeHtml(saveConflict.device_name)}'s saves</button>`
+            : `<button type="button" class="action-btn secondary" data-action="save_sync" data-uuid="${escapeHtml(uuid)}" title="Upload this computer's saves, or restore newer ones from another device." ${isBusy ? 'disabled' : ''}>Sync saves</button>`
+          : ''
       const activityHtml = activity ? `<p class="activity">${escapeHtml(activity)}</p>` : ''
       return `
         <article class="game-card" data-game-uuid="${escapeHtml(uuid)}">
@@ -316,7 +349,7 @@ function renderLibrary(): void {
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
           ${activityHtml}${portHtml}
-          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
+          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${redistButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
     })
@@ -739,6 +772,7 @@ async function forgetAccount(): Promise<void> {
     setStatus('Finish or cancel the active local operation before forgetting the account.', 'info')
     return
   }
+  const forgottenUrl = auth.getBaseUrl()
   const epoch = ++connectionEpoch
   stopAllLaunchWatchers()
   heartbeatScheduler?.stop()
@@ -777,6 +811,8 @@ async function forgetAccount(): Promise<void> {
     }
     try {
       await keychainAdapter.clear()
+      const saved = listServers().find((row) => row.baseUrl === forgottenUrl)
+      if (saved) await removeServer(saved.id)
     } catch {
       problems.push('OS credential store')
     }
@@ -831,6 +867,14 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
   try {
     setGameActivity(uuid, 'Launching…')
     renderLibrary()
+    // INSP-25: load (or unload) this game's gamepad-to-keyboard layout first.
+    const padNote = await fetchPadMapping(
+      connectionMode === 'online' ? operationAuth.getBaseUrl() : null,
+      operationAuth.getToken(),
+      uuid,
+    )
+      .then((mapping) => (port ? null : applyPadLayout(uuid, mapping)))
+      .catch(() => null)
     const binding = await launchProfileBinding({
       serverUrl: operationAuth.getBaseUrl(),
       accountId,
@@ -856,9 +900,106 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
         ? `Launched ${uuid}. Another companion owns playtime reporting for this game.`
         : sessionId === null
           ? `Launched ${uuid}. Playtime tracking is unavailable.`
-          : `Launched ${uuid}.`,
+          : `Launched ${uuid}.${padNote ? ` ${padNote}` : ''}`,
       'success',
     )
+  } finally {
+    busyGames.delete(uuid)
+    renderLibrary()
+  }
+}
+
+/** INSP-14: look for runtime installers a freshly installed Windows game ships. */
+async function offerRedists(uuid: string): Promise<void> {
+  if (currentPortOs() !== 'windows') return
+  try {
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath
+    if (!installPath) return
+    const pending = await scanRedists(uuid, installPath)
+    if (pending.length) {
+      setGameActivity(
+        uuid,
+        `This game ships ${pending.length} runtime installer${pending.length === 1 ? '' : 's'}. Use Install runtimes if it does not start.`,
+      )
+    }
+  } catch {
+    forgetRedists(uuid)
+  }
+}
+
+async function runRedistInstall(uuid: string): Promise<void> {
+  if (busyGames.has(uuid)) return
+  busyGames.add(uuid)
+  try {
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath
+    if (!installPath) throw new Error('No local install folder for this game.')
+    const report = await runPendingRedists(uuid, installPath, (label, index, total) => {
+      setGameActivity(
+        uuid,
+        `Installing ${label} (${index} of ${total})… Approve the Windows prompt.`,
+      )
+      renderLibrary()
+    })
+    const message = describeRedistReport(report)
+    setGameActivity(uuid, message)
+    setStatus(message, report.failed.length ? 'error' : 'success')
+  } catch (error) {
+    const message = formatDesktopApiError(error)
+    setGameActivity(uuid, `Error: ${message}`)
+    setStatus(message, 'error')
+  } finally {
+    busyGames.delete(uuid)
+    renderLibrary()
+  }
+}
+
+/** Cross-device PC save sync for one installed game (INSP-1). */
+async function runSaveSync(uuid: string, resolve?: 'keep_local' | 'use_server'): Promise<void> {
+  if (busyGames.has(uuid)) return
+  const baseUrl = auth.getBaseUrl()
+  const token = auth.getToken()
+  if (!baseUrl || !token) {
+    setStatus('Connect to your server before syncing saves.', 'error')
+    return
+  }
+  busyGames.add(uuid)
+  setGameActivity(uuid, 'Syncing saves…')
+  renderLibrary()
+  try {
+    const details = await createDesktopApi(auth).game.details(uuid)
+    const templates = saveTemplates(details.save_paths)
+    if (templates.length === 0) {
+      setGameActivity(uuid, 'No known save folders for this game.')
+      setStatus('The save manifest does not list folders for this game yet.', 'info')
+      return
+    }
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath ?? null
+    const folders = await expandSaveFolders(
+      templates,
+      await tauriResolvers(async () => installPath),
+    )
+    if (folders.length === 0) {
+      setGameActivity(uuid, 'Its save folders do not apply to this computer.')
+      return
+    }
+    const { appDataDir, join } = await import('@tauri-apps/api/path')
+    const outcome = await syncGameSaves({
+      server: { baseUrl, token },
+      gameUuid: uuid,
+      folders,
+      backupDir: await join(await appDataDir(), 'save-backups', uuid),
+      deviceName: `Companion on ${navigator.platform || 'this computer'}`,
+      resolve,
+    })
+    if (outcome.kind === 'conflict') saveConflicts.set(uuid, outcome.head)
+    else saveConflicts.delete(uuid)
+    const message = describeSyncOutcome(outcome)
+    setGameActivity(uuid, message)
+    setStatus(message, outcome.kind === 'conflict' ? 'info' : 'success')
+  } catch (error) {
+    const message = formatDesktopApiError(error)
+    setGameActivity(uuid, `Error: ${message}`)
+    setStatus(message, 'error')
   } finally {
     busyGames.delete(uuid)
     renderLibrary()
@@ -949,7 +1090,7 @@ async function runApplyPatchCommand(
       throw new Error(staged.error)
     }
     setGameActivity(uuid, 'Applying patch with Flips…')
-    const applied = await kickoffApplyPatch({
+    let applied = await kickoffApplyPatch({
       gameUuid: uuid,
       patchPath: staged.path,
       romPath,
@@ -958,7 +1099,19 @@ async function runApplyPatchCommand(
       await invoke('remove_path', { path: staged.path }).catch(() => undefined)
     })
     if (!applied.ok) {
-      throw new Error(applied.error)
+      // INSP-20: Flips reads IPS and BPS only and needs FLIPS_PATH; the server
+      // applies every supported format (xdelta, PPF, UPS too).
+      const flipsError = applied.error
+      setGameActivity(uuid, 'Asking the server to apply the patch…')
+      applied = await fetchServerPatchedRom({
+        gameUuid: uuid,
+        patchUuid: versionUuid,
+        apiBase: auth.getBaseUrl() || undefined,
+        authHeader: authHeader || undefined,
+      })
+      if (!applied.ok) {
+        throw new Error(`${applied.error} (Flips: ${flipsError})`)
+      }
     }
     setStatus(`Patched ROM written to ${applied.outputPath}`, 'success')
   } catch (error) {
@@ -1094,6 +1247,7 @@ async function runGameAction(
         },
       })
       setStatus(`Installed ${uuid}.`, 'success')
+      await offerRedists(uuid)
     } else if (action === 'update') {
       setGameActivity(uuid, 'Updating…')
       await kickoffUpdate(api, operationAuth, registry, uuid, {
@@ -1246,6 +1400,21 @@ function handleLibraryClick(event: Event): void {
       renderLibrary()
       setStatus(message, 'error')
     })
+    return
+  }
+  if (action === 'redist_install') {
+    void runRedistInstall(uuid)
+    return
+  }
+  if (action === 'save_sync' || action === 'save_keep_local' || action === 'save_use_server') {
+    void runSaveSync(
+      uuid,
+      action === 'save_keep_local'
+        ? 'keep_local'
+        : action === 'save_use_server'
+          ? 'use_server'
+          : undefined,
+    )
     return
   }
   if (action === 'sideload') {
@@ -1401,11 +1570,30 @@ export async function mountApp(root: HTMLElement): Promise<void> {
             <input id="token" name="token" type="password" placeholder="gt_… (paste from Account → API tokens)" autocomplete="off" />
           </label>
           <button id="connect-btn" type="submit" class="primary">Connect</button>
+          <button id="pair-btn" type="button" class="secondary">Pair with a code</button>
           <button id="forget-account-btn" type="button" class="secondary">Forget account and cached titles</button>
           <button id="open-library-btn" type="button" class="secondary">Open full library</button>
           <button id="friends-btn" type="button" class="secondary">Open friends window</button>
         </form>
-        <p class="muted">To switch accounts, enter the new server and token, then Connect. Forget removes this device’s saved credentials and cached titles; game files and saves stay on disk. Library and Friends windows have separate site sign-ins.</p>
+        <div class="server-row">
+          <label>
+            Saved servers
+            <select id="server-select" aria-label="Saved servers"></select>
+          </label>
+          <button id="server-switch" type="button" class="secondary">Switch</button>
+          <button id="server-save" type="button" class="secondary">Save this server</button>
+          <button id="server-remove" type="button" class="secondary">Remove</button>
+          <p id="server-status" class="status" data-tone="info" role="status" aria-live="polite"></p>
+        </div>
+        <div id="pair-panel" class="pair-panel" hidden>
+          <p class="pair-code-label">Pairing code</p>
+          <p id="pair-code" class="pair-code"></p>
+          <div id="pair-qr" class="pair-qr" aria-label="QR code of the pairing link"></div>
+          <p id="pair-link" class="muted pair-link"></p>
+          <p id="pair-status" class="status" data-tone="info" role="status" aria-live="polite"></p>
+          <button id="pair-cancel" type="button" class="secondary">Cancel pairing</button>
+        </div>
+        <p class="muted">To switch accounts, enter the new server and token, then Connect, or pick a saved server and Switch. Forget removes this device’s saved credentials and cached titles; game files and saves stay on disk. Library and Friends windows have separate site sign-ins.</p>
         <p id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <section class="panel">
@@ -1417,6 +1605,27 @@ export async function mountApp(root: HTMLElement): Promise<void> {
         </label>
         <button id="trusted-shares-save" type="button" class="secondary">Save shares</button>
         <p id="trusted-shares-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+      <section class="panel">
+        <h2>Steam library</h2>
+        <p class="muted">Add the games installed here to Steam as non-Steam shortcuts with their cover art, so they show in Steam and in Big Picture or Game Mode. Starting one from Steam opens it through this app. Restart Steam afterward to see them.</p>
+        <label class="checkbox-row">
+          <input id="steam-sync-prune" type="checkbox" checked />
+          Remove Oneirodex shortcuts for games no longer installed
+        </label>
+        <button id="steam-sync-btn" type="button" class="secondary">Add installed games to Steam</button>
+        <p id="steam-sync-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+      <section class="panel">
+        <h2>Stream to Moonlight</h2>
+        <p class="muted">If this computer streams with Apollo or Sunshine, publish the games installed here as Moonlight apps. Apollo gives each client its own virtual display at the client's resolution. Starting a game from Moonlight opens it through this app. Restart Apollo or Sunshine afterward.</p>
+        <p id="stream-hosts" class="muted"></p>
+        <label class="checkbox-row">
+          <input id="stream-sync-prune" type="checkbox" checked />
+          Remove Oneirodex apps for games no longer installed
+        </label>
+        <button id="stream-sync-btn" type="button" class="secondary">Publish installed games to Moonlight</button>
+        <p id="stream-sync-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <section class="panel">
         <h2>Installed games · Library preview</h2>
@@ -1496,6 +1705,47 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       })
   })
   bindTrustedShares(root)
+  bindServersPanel(root, {
+    current: () => ({ baseUrl: auth.getBaseUrl() || '', token: auth.getToken() || '' }),
+    connect: (base, token) => {
+      els.baseUrl.value = base
+      els.token.value = token
+      void handleConnect()
+    },
+  })
+  bindPairingPanel(root, {
+    baseUrl: () => {
+      const base = normalizeBaseUrl(els.baseUrl.value)
+      return base && checkServerUrl(base).ok ? base : ''
+    },
+    deviceName: () => `Companion on ${navigator.platform || 'this computer'}`.slice(0, 100),
+    onPaired: (base, token) => {
+      els.baseUrl.value = base
+      els.token.value = token
+      void handleConnect()
+    },
+  })
+  const installedForHosts = () =>
+    Object.keys(localInstalls).flatMap((uuid) => {
+      if (!lifecycle || !canLaunchGame(lifecycle.get(uuid))) return []
+      const name = libraryGames.find((game) => game.uuid === uuid)?.name
+      return name ? [{ uuid, name }] : []
+    })
+  bindStreamAppsPanel(root, { installedGames: installedForHosts })
+  bindSteamShortcutsPanel(root, {
+    installedGames: installedForHosts,
+    loadArtwork: async (uuid) => {
+      if (!sessionActive) return null
+      const details = await createDesktopApi(auth).game.details(uuid)
+      const text = (value: unknown) => (typeof value === 'string' ? value : null)
+      const base = auth.getBaseUrl()
+      const token = auth.getToken()
+      return {
+        portrait: await fetchServerImage(base, token, text(details.cover_url)),
+        hero: await fetchServerImage(base, token, text(details.backdrop_url)),
+      }
+    },
+  })
   els.library.addEventListener('click', handleLibraryClick)
   els.lifecyclePanel.addEventListener('click', handleLibraryClick)
   await ensureLifecycleRegistry()

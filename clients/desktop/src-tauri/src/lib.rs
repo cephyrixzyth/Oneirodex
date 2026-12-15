@@ -17,13 +17,21 @@ use url::{Host, Url};
 use zip::ZipArchive;
 #[cfg(any(target_os = "macos", test))]
 mod app_bundle;
+mod gamepad_mapper;
 mod install_recovery;
 mod launch_links;
 mod launch_supervisor;
 mod launch_tracking;
 mod mod_profile;
+mod moonlight_apps;
 mod patch_inputs;
+mod pc_saves;
+#[cfg(any(target_os = "linux", test))]
+mod proton;
+mod redist;
 mod sideload;
+mod steam_shortcuts;
+mod steam_vdf;
 mod trusted_shares;
 
 /// Fallback service name for OS credential store entries when the bundle
@@ -382,7 +390,37 @@ fn is_launchable_file(_path: &Path) -> bool {
 }
 
 fn find_likely_exe(dir: &Path, max_depth: u32) -> Option<String> {
-    find_likely_exe_inner(dir, 0, max_depth)
+    let native = find_likely_exe_inner(dir, 0, max_depth);
+    // A Windows build on a Linux seat: no native entry point, so the game's
+    // `.exe` runs through Proton (see `proton.rs`).
+    #[cfg(target_os = "linux")]
+    if native.is_none() {
+        return find_windows_exe(dir, 0, max_depth);
+    }
+    native
+}
+
+#[cfg(target_os = "linux")]
+fn find_windows_exe(dir: &Path, depth: u32, max_depth: u32) -> Option<String> {
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    if let Some(exe) = entries
+        .iter()
+        .find(|p| p.is_file() && proton::is_windows_exe(p) && !proton::is_helper_exe(p))
+    {
+        return Some(exe.to_string_lossy().into_owned());
+    }
+    if depth >= max_depth {
+        return None;
+    }
+    entries
+        .iter()
+        .filter(|p| p.is_dir())
+        .find_map(|p| find_windows_exe(p, depth + 1, max_depth))
 }
 
 fn find_likely_exe_inner(dir: &Path, depth: u32, max_depth: u32) -> Option<String> {
@@ -2651,6 +2689,16 @@ pub fn run() {
             launch_links::take_pending_deep_link,
             sideload::pick_sideload_folder,
             sideload::forget_sideload,
+            moonlight_apps::stream_hosts,
+            moonlight_apps::stream_sync_apps,
+            pc_saves::pc_save_pack,
+            pc_saves::pc_save_restore,
+            redist::redist_scan,
+            redist::redist_run,
+            gamepad_mapper::gamepad_profile_apply,
+            steam_shortcuts::steam_users,
+            steam_shortcuts::steam_sync_shortcuts,
+            steam_shortcuts::steam_write_artwork,
             reveal_path_in_os,
             load_trusted_shares,
             save_trusted_shares,

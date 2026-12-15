@@ -65,7 +65,7 @@ _LANG_NORMALIZE = {
     'ar': 'ar',
 }
 
-_PATCH_EXTS = frozenset({'.ips', '.bps', '.ups'})
+_PATCH_EXTS = frozenset({'.ips', '.bps', '.ups', '.ppf', '.xdelta', '.vcdiff'})
 
 # Preferred locale → language tags that satisfy it
 _LOCALE_LANGS = {
@@ -244,7 +244,7 @@ def apply_rom_language_fields(
 
 
 def classify_patch_file(filename: str) -> dict[str, Any] | None:
-    """Return translation_patch metadata when filename is .ips/.bps/.ups."""
+    """Return translation_patch metadata for a ROM patch file (.ips/.bps/.ups/.ppf/.xdelta)."""
     base = _basename(filename)
     root, ext = os.path.splitext(base)
     lower = ext.lower()
@@ -261,6 +261,6 @@ def classify_patch_file(filename: str) -> dict[str, Any] | None:
         target = 'en'
     return {
         'extra_kind': 'translation_patch',
-        'patch_format': lower.lstrip('.'),
+        'patch_format': 'xdelta' if lower == '.vcdiff' else lower.lstrip('.'),
         'target_language': target or 'en',
     }

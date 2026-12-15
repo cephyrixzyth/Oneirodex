@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-stream-apps"
+description = "Allows finding Apollo or Sunshine on this computer and writing Oneirodex's own apps into its apps.json."
+commands.allow = ["stream_hosts", "stream_sync_apps"]

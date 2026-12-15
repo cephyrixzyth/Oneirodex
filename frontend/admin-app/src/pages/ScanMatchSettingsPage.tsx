@@ -120,6 +120,7 @@ export function ScanMatchSettingsPage() {
   const showHigh = exposed.includes('match_high_threshold')
   const showGap = exposed.includes('match_ambiguous_gap')
   const showPeel = exposed.includes('peel_profile')
+  const showAgreement = exposed.includes('identify_agreement_min')
   const variantKeys = SAFE_VARIANT_KEYS.filter((key) => exposed.includes(key))
 
   return (
@@ -177,6 +178,22 @@ export function ScanMatchSettingsPage() {
                   </span>
                 </span>
               </label>
+            </fieldset>
+          ) : null}
+
+          {showAgreement ? (
+            <fieldset className="od-admin-fieldset" disabled={busy}>
+              <legend>Sources that must agree</legend>
+              <FieldNumber
+                id="identify_agreement_min"
+                label="Agreeing sources before import"
+                hint="How many sources must name the same game before a scan imports a folder or adds it to a game you already have. 1 trusts a confident IGDB match alone; 2 also needs Steam, GOG, MobyGames, TheGamesDB or a DAT/hash match to agree, otherwise the folder waits in Review."
+                value={form.identify_agreement_min ?? SCAN_MATCH_DEFAULTS.identify_agreement_min}
+                onChange={(v) => updateField('identify_agreement_min', v)}
+                min={1}
+                max={4}
+                step={1}
+              />
             </fieldset>
           ) : null}
 

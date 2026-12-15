@@ -1,0 +1,54 @@
+.od-play-heatmap {
+  margin-bottom: 1.25rem;
+}
+
+.od-play-heatmap__grid {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+}
+
+.od-play-heatmap__week {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.od-play-heatmap__day {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: var(--od-radius-sm);
+  background: color-mix(in srgb, var(--od-border) 60%, transparent);
+}
+
+.od-play-heatmap__day--out {
+  background: transparent;
+}
+
+.od-play-heatmap__day--1 {
+  background: color-mix(in srgb, var(--od-accent) 30%, transparent);
+}
+
+.od-play-heatmap__day--2 {
+  background: color-mix(in srgb, var(--od-accent) 55%, transparent);
+}
+
+.od-play-heatmap__day--3 {
+  background: color-mix(in srgb, var(--od-accent) 78%, transparent);
+}
+
+.od-play-heatmap__day--4 {
+  background: var(--od-accent);
+}
+
+.od-play-heatmap__subhead {
+  margin: 0.9rem 0 0.45rem;
+  font-size: var(--od-font-md);
+}
+
+.od-play-heatmap__note {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
