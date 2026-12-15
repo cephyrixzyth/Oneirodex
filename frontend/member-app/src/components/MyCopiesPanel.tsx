@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, confirmAction } from '@oneirodex/ui'
 import {
   addCopy,
   listCopies,
@@ -12,7 +12,13 @@ import { PageStatus } from './PageStatus'
 import { showToast } from '../utils/toast'
 import './MyCopiesPanel.css'
 
-const CONDITIONS = ['sealed', 'mint', 'good', 'fair', 'poor']
+const CONDITIONS: Record<string, string> = {
+  sealed: 'Sealed',
+  mint: 'Mint',
+  good: 'Good',
+  fair: 'Fair',
+  poor: 'Poor',
+}
 const COMPLETENESS: Record<string, string> = {
   cib: 'Complete in box',
   boxed: 'Boxed, no manual',
@@ -27,7 +33,7 @@ function summary(copy: GameCopy) {
     copy.edition,
     copy.region,
     copy.completeness ? COMPLETENESS[copy.completeness] || copy.completeness : null,
-    copy.condition,
+    copy.condition ? CONDITIONS[copy.condition] || copy.condition : null,
     copy.price_paid ? `${copy.price_paid}${copy.currency ? ` ${copy.currency}` : ''}` : null,
     copy.location ? `at ${copy.location}` : null,
   ]
@@ -69,7 +75,7 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
         setCopies((rows) => (rows || []).map((item) => (item.id === row.id ? row : item)))
       }
       setEditing(null)
-      showToast('Copy saved')
+      showToast('Copy saved', 'success')
     } catch (err) {
       setError(err)
     } finally {
@@ -78,10 +84,20 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
   }
 
   async function remove(copy: GameCopy) {
+    const confirmed = await confirmAction({
+      title: 'Remove this copy record?',
+      body: [summary(copy), 'Its notes, price and lending details go with it.'],
+      confirmLabel: 'Remove copy',
+    })
+    if (!confirmed) return
     setBusy(true)
+    setError(null)
     try {
       await removeCopy(gameUuid, copy.id)
       setCopies((rows) => (rows || []).filter((item) => item.id !== copy.id))
+      // The form may be open on the copy that just went away.
+      setEditing((current) => (current === copy.id ? null : current))
+      showToast('Copy removed', 'success')
     } catch (err) {
       setError(err)
     } finally {
@@ -176,9 +192,9 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
             Condition
             <select value={text('condition')} onChange={(e) => field('condition', e.target.value)}>
               <option value="">Not recorded</option>
-              {CONDITIONS.map((value) => (
+              {Object.entries(CONDITIONS).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {value}
+                  {label}
                 </option>
               ))}
             </select>
