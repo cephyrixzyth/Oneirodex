@@ -221,8 +221,13 @@ def all_ports() -> tuple[dict[str, Any], ...]:
     return seed_ports() + tuple(extra)
 
 
-def native_ports_for(game) -> list[dict[str, Any]]:
-    """Ports for the details payload: ``[]`` when none apply."""
+def native_ports_for(game, *, with_packages: bool = True) -> list[dict[str, Any]]:
+    """Ports for the details payload: ``[]`` when none apply.
+
+    With ``with_packages`` each port also lists the builds the operator
+    placed in a ``Ports/<slug>/`` folder (see ``native_port_packages``), as
+    ``packages: [{os, filename, size}]``; the server path stays private.
+    """
     if game is None:
         return []
     platform = _platform_key(game)
@@ -244,6 +249,14 @@ def native_ports_for(game) -> list[dict[str, Any]]:
             'rom_status': _rom_status(game, port),
             'source': port.get('source') or 'seed',
         })
+    if with_packages and out:
+        from oneirodex.utils.native_port_packages import port_packages
+        rom_path = getattr(game, 'full_disk_path', None)
+        for item in out:
+            item['packages'] = [
+                {'os': pkg['os'], 'filename': pkg['filename'], 'size': pkg['size']}
+                for pkg in port_packages(rom_path, item['slug'])
+            ]
     return out
 
 

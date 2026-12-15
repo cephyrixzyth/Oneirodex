@@ -48,3 +48,18 @@ test('renders nothing without ports', () => {
   const { container } = renderLine(null)
   expect(container).toBeEmptyDOMElement()
 })
+
+test('points at the companion when the server keeps a build of the port', () => {
+  renderLine([
+    {
+      ...port('verified'),
+      packages: [
+        { os: 'windows', filename: 'Z-Windows.zip', size: 1 },
+        { os: 'linux', filename: 'Z-Linux.zip', size: 1 },
+      ],
+    },
+  ])
+  expect(
+    screen.getByText(/Your server has it for Windows, Linux: use Get native port/),
+  ).toBeInTheDocument()
+})
