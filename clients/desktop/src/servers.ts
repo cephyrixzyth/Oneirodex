@@ -103,6 +103,8 @@ export function bindServersPanel(root: HTMLElement, options: ServersPanelOptions
   const removeBtn = root.querySelector<HTMLButtonElement>('#server-remove')
   const status = root.querySelector<HTMLElement>('#server-status')
   if (!select || !switchBtn || !saveBtn || !removeBtn || !status) return () => {}
+  // Window tests mount the app on stand-in elements; the server list needs a real select.
+  if (typeof select.replaceChildren !== 'function') return () => {}
 
   const say = (text: string, tone: 'info' | 'error' | 'success' = 'info') => {
     status.textContent = text
