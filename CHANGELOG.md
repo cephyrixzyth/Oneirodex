@@ -7,20 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## [1.7.4] - 2026-12-15
 
-- Redraw the Filled, Duotone and Mono icon packs' key and refresh glyphs, which showed detached pieces, and give Mono a compass for Discover instead of a second star.
+### Added
+
+- The desktop companion can install and launch a native port (such as Zelda 64: Recompiled) that your server keeps in a `Ports/<port id>/` folder beside the ROMs, and shows where the game's ROM is when the port asks for it.
+- Admins can add their own native ports, or attach a port to specific games, under Admin → Play → Native ports.
+- Members can see each save's history in the game's Saved states panel, preview an older version and restore it. Battery saves are listed too.
+- Onei's night city now follows the household: every member sees the same night, and library milestones move the story on. It appears after five idle minutes (off per device in Preferences) and on empty favorites, wishlist and filtered library pages.
+- Onei's night city now has weather: rain, fog and, in winter, snow, the same for everyone in the household each night, plus a horizon glow at dusk and before dawn.
 
 ### Changed
 
 - Fold more admin cards: AI assist, Arr, the artwork editor, quality profile scoring, emulator firmware and release watch, browser player, RetroAchievements and ambient lighting.
 
-### Added
+### Fixed
 
-- Onei's night city now has weather: rain, fog and, in winter, snow, the same for everyone in the household each night, plus a horizon glow at dusk and before dawn.
-- The desktop companion can install and launch a native port (such as Zelda 64: Recompiled) that your server keeps in a `Ports/<port id>/` folder beside the ROMs, and shows where the game's ROM is when the port asks for it.
-- Admins can add their own native ports, or attach a port to specific games, under Admin → Play → Native ports.
-- Onei's night city now follows the household: every member sees the same night, and library milestones move the story on. It appears after five idle minutes (off per device in Preferences) and on empty favorites, wishlist and filtered library pages.
+- Redraw the Filled, Duotone and Mono icon packs' key and refresh glyphs, which showed detached pieces, and give Mono a compass for Discover instead of a second star.
 
 ## [1.7.3] - 2026-12-14
 
