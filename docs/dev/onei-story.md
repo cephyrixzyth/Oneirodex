@@ -3,8 +3,14 @@
 > **Doc status:** Active (design; the owner accepted every recommendation on
 > 2026-12-10). Phase 1 is implemented in `frontend/member-app/src/onei/`: the
 > 75 chapter-one scene records, the layered SVG renderer and the empty-library
-> placement. Night progress is kept per browser until phase 2 moves it to the
-> household.
+> placement. Phase 2 is implemented: `GET /api/onei/world`
+> (`oneirodex/utils/onei_world.py`) counts the household's night from the day
+> the city was first seen plus one night per household milestone reached
+> (games, plays, a second member), capped at the chapter's last night; the
+> member app shows the scene on an idle screen after five untouched minutes
+> (off per device in Preferences; not on Trailers, VR or Chat, nor while
+> media plays) and on empty library, favorites and wishlist pages. Browsers
+> fall back to their own night count when the server cannot answer.
 
 **Audience:** Art · Member UI · Backend
 **Related:** [settings-modules.md](../admin/settings-modules.md) (Onei scene direction) · [theme-art-direction.md](theme-art-direction.md) · [current-backlog.md](current-backlog.md)
