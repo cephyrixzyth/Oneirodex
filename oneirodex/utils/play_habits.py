@@ -52,8 +52,12 @@ def heatmap(user, *, days: int = MAX_DAYS, offset_minutes=0, today: date | None 
         if day < first or day > local_today:
             continue
         per_day[day.isoformat()] = per_day.get(day.isoformat(), 0) + int(seconds or 0)
+    # A streak is still alive on a day with no play yet; it ends when a whole
+    # day passes without one.
     streak = 0
     cursor = local_today
+    if not per_day.get(cursor.isoformat()):
+        cursor -= timedelta(days=1)
     while per_day.get(cursor.isoformat()):
         streak += 1
         cursor -= timedelta(days=1)

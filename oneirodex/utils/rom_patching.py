@@ -155,8 +155,12 @@ def apply_bps(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -> b
         if out_pos + length > target_size:
             raise PatchError('BPS patch writes past the end of the ROM')
         if action == 0:  # SourceRead
+            if out_pos + length > len(source):
+                raise PatchError('BPS patch reads outside the ROM')
             out[out_pos:out_pos + length] = source[out_pos:out_pos + length]
         elif action == 1:  # TargetRead
+            if pos + length > end:
+                raise PatchError('Patch ends early')
             out[out_pos:out_pos + length] = patch[pos:pos + length]
             pos += length
         else:
@@ -203,7 +207,9 @@ def apply_ups(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -> b
     while pos < end:
         skip, pos = _varint_bps(patch, pos)
         cursor += skip
-        stop = patch.index(b'\0', pos, end) if b'\0' in patch[pos:end] else end
+        stop = patch.find(b'\0', pos, end)
+        if stop < 0:
+            stop = end
         block = patch[pos:stop]
         pos = stop + 1
         if cursor + len(block) > target_size:
@@ -268,15 +274,21 @@ _NEAR, _SAME = 4, 3
 _LZMA_ID = 2
 
 
-def _unlzma(section: bytes, max_bytes: int) -> bytes:
-    """xdelta3 secondary section: varint decoded size, then an xz stream."""
+def _unlzma(section: bytes, max_bytes: int, decoder: lzma.LZMADecompressor) -> bytes:
+    """xdelta3 secondary section: varint decoded size, then LZMA data.
+
+    xdelta3 keeps one xz stream per section kind (data, instructions,
+    addresses) for the whole patch and sync-flushes it at the end of every
+    window, so ``decoder`` must be the same object for each window's section
+    of that kind. Only the first window's section starts with an xz header.
+    """
     reader = _Reader(section)
     size = reader.varint()
     if size > max_bytes:
         raise PatchError('xdelta section is too large')
     try:
-        out = lzma.LZMADecompressor().decompress(section[reader.pos:], max_length=size + 1)
-    except lzma.LZMAError as exc:
+        out = decoder.decompress(section[reader.pos:], max_length=size + 1)
+    except (lzma.LZMAError, EOFError) as exc:
         raise PatchError('xdelta patch is damaged') from exc
     if len(out) != size:
         raise PatchError('xdelta patch is damaged')
@@ -348,6 +360,7 @@ def apply_vcdiff(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -
     if indicator & 0x04:
         reader.take(reader.varint())
     out = bytearray()
+    decoders: dict[int, lzma.LZMADecompressor] = {}
     while reader.pos < reader.end:
         win = reader.byte()
         if win & _VCD_SOURCE and win & _VCD_TARGET:
@@ -374,7 +387,10 @@ def apply_vcdiff(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -
         sections = []
         for bit, length in ((0x01, data_len), (0x02, inst_len), (0x04, addr_len)):
             raw = reader.take(length)
-            sections.append(_Reader(_unlzma(raw, max_bytes) if compressed & bit else raw))
+            if compressed & bit:
+                decoder = decoders.setdefault(bit, lzma.LZMADecompressor())
+                raw = _unlzma(raw, max_bytes, decoder)
+            sections.append(_Reader(raw))
         data, inst, addr = sections
         window = bytearray()
         near = [0] * _NEAR
@@ -427,8 +443,13 @@ _IN_MEMORY = {'ips': apply_ips, 'bps': apply_bps, 'ups': apply_ups, 'xdelta': ap
 
 def apply_patch_file(
     rom_path: str, patch_path: str, out_path: str, *, max_bytes: int = DEFAULT_MAX_BYTES,
+    max_copy_bytes: int | None = None,
 ) -> str:
-    """Write the patched ROM to ``out_path``; returns the format applied."""
+    """Write the patched ROM to ``out_path``; returns the format applied.
+
+    ``max_bytes`` bounds what is held in memory. PPF patches a disc image as a
+    copy on disk instead; ``max_copy_bytes`` bounds that copy when given.
+    """
     patch_size = os.path.getsize(patch_path)
     if patch_size > max_bytes:
         raise PatchError('The patch file is too large')
@@ -437,7 +458,15 @@ def apply_patch_file(
     if kind is None:
         raise PatchError('Unknown patch format')
     if kind == 'ppf':
-        apply_ppf_file(rom_path, patch, out_path)
+        if max_copy_bytes is not None and os.path.getsize(rom_path) > max_copy_bytes:
+            raise PatchError('The disc image is too large to patch here')
+        tmp = f'{out_path}.part'
+        try:
+            apply_ppf_file(rom_path, patch, tmp)
+            os.replace(tmp, out_path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
         return kind
     if os.path.getsize(rom_path) > max_bytes:
         raise PatchError('The ROM is too large to patch here')

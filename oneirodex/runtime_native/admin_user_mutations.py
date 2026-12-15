@@ -83,8 +83,8 @@ class AdminUserMutationData:
                 max_age = parse_max_age(body.get('max_age')) if 'max_age' in body else None
             except ValueError as exc:
                 return None, (str(exc), 'bad_request', None), False
-            hide_unrated = body.get('hide_unrated', False)
-            if not isinstance(hide_unrated, bool):
+            hide_unrated = body.get('hide_unrated')
+            if hide_unrated is not None and not isinstance(hide_unrated, bool):
                 return None, ('hide_unrated must be true or false', 'bad_request', None), False
             age_update = (max_age, hide_unrated)
 
@@ -192,9 +192,14 @@ class AdminUserMutationData:
             changes.append('content deny-list')
 
         if age_update is not None:
+            # Either field may come alone; the one left out keeps its value.
+            current_limit = get_user_age_limit(user.id)
+            new_max_age, new_hide = age_update
             if 'max_age' not in body:
-                age_update = (get_user_age_limit(user.id)['max_age'], age_update[1])
-            set_user_age_limit(user.id, *age_update)
+                new_max_age = current_limit['max_age']
+            if new_hide is None:
+                new_hide = current_limit['hide_unrated']
+            set_user_age_limit(user.id, new_max_age, new_hide)
             changes.append('age limit')
 
         try:

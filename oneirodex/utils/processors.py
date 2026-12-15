@@ -15,16 +15,11 @@ def get_global_settings():
         'enableGameExtras': True,
         'extrasFolderName': 'extras',
         'siteUrl': 'http://127.0.0.1',
-        'showSystemLogo': True,
-        'showHelpButton': True,
         'enableWebLinksOnDetailsPage': True,
         'enableServerStatusFeature': True,
         'enableNewsletterFeature': True,
         'showVersion': True,
         'enableDeleteGameOnDisk': True,
-        'enableGameUpdates': True,
-        'enableGameExtras': True,
-        'siteUrl': 'http://127.0.0.1'
     }
     
     settings = default_settings.copy()

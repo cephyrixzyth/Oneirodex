@@ -25,6 +25,19 @@ function hours(seconds: number) {
   return minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`
 }
 
+/**
+ * The local calendar day of a server timestamp, as YYYY-MM-DD, so the list
+ * agrees with the calendar above. Timestamps without a zone are UTC.
+ */
+export function localDay(stamp: string | null | undefined): string {
+  if (!stamp) return ''
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/.test(stamp) ? stamp : `${stamp}Z`
+  const date = new Date(zoned)
+  if (Number.isNaN(date.getTime())) return stamp.slice(0, 10)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 /** Week columns from the first Sunday on or before start, one cell per day. */
 export function heatmapWeeks(start: string, end: string): string[][] {
   const first = new Date(`${start}T00:00:00Z`)
@@ -129,8 +142,7 @@ export function PlayHeatmap() {
                   <strong>{row.game_name}</strong>
                 </a>
                 <span className="od-playtime__meta">
-                  {row.started_at ? row.started_at.slice(0, 10) : ''} ·{' '}
-                  {hours(row.duration_seconds)}
+                  {localDay(row.started_at)} · {hours(row.duration_seconds)}
                   {row.note ? ` · ${row.note}` : ''}
                 </span>
                 {noteFor === row.id ? (

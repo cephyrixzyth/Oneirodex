@@ -184,3 +184,70 @@ def test_apply_patch_file_dispatches(tmp_path):
     with pytest.raises(rp.PatchError, match='Unknown'):
         rp.apply_patch_file(str(rom), str(bad), str(tmp_path / 'x'))
 
+
+
+# xdelta3 3.0.11: `-e -A -S lzma -W 16384` over a 48 KB file, so the patch has
+# three windows. xdelta3 continues one LZMA stream per section across windows.
+def _multi_window_pair() -> tuple[bytes, bytes]:
+    import hashlib
+
+    source = b''.join(hashlib.sha256(i.to_bytes(4, 'big')).digest() for i in range(1500))
+    target = bytearray(source)
+    for i in range(0, len(target), 700):
+        target[i:i + 24] = hashlib.sha256(b't%d' % i).digest()[:24]
+    return source, bytes(target)
+
+
+XDELTA_LZMA_WINDOWS = base64.b64decode(
+    '1sPEAAECBf9oGIVVgYAAB4RcPTDcbttOhD/9N3pYWgAAAP8S2UECACEBDAAAAI+YQZwBAj5RLyato8PWNKw8axK3szy1'
+    'C7CWPD9tmSRyHZBcAo00RnTH3F2gKS6oc9lsyJ8q13db7SB6bDyGInD3fGgvCPT/d13jmADk4FPiYKa+qR+ECEIwihvL'
+    'v2Sw5S1/1jBMC9lAPLzAg6alyMjO1zcP5FzWhqGa5f/bP/oAywMsLGGlUwiXsyFp+iEkQVRqPed22JIXNs8jPpUg6wGV'
+    'X7skwKaMy7d68SJ6b6G6Hw5fA0AJnOvW2n1LzwT31k+BIP/w4yJJW5rTKyXbqC+qgibPMf+JUaEgZpUhqEO8TIwBSi5f'
+    '0ObLzg6fRQ4bb75iXIUG7HYUDtA/hKV3ak7JMRRlwFfzmRSmZZfTlRr7s+zb0bk0Guzu2KHMZiodNdczW4sny4sOAB1G'
+    'rfit42/YMYTQehiMrjzCVNHcY6FZfuakFZdnFWZGfvNOnEmjbvSW/el5crXl9tjGWhvseNPaRqFh2JX8UGFq7oWQdoZH'
+    'AuLQB0vqgPQ+qLeqEuZgUtpLu4x6lHnCK1/8aPhAVVbS3Zj/AMF7KxBlRZ3bowD+pxEaYempuHUkaJR1P8yyFbs1fIQw'
+    'jF55KUDY/rYCLzLyt2heB+HWVwFWNFfbHus5XkQqLZESqxjyTigSoHtwE3C35ozai1QylilI3xasrT1iWf+zemKCVZFx'
+    'cDxcC7XjdF1prIQkXLIKrBEBapkOLHuwQzHxvOix3VkoQsLwcKdvnCHKjNsDcw1XrXKyXd8LKyiDtdNCMTgHI/oLyz/W'
+    'dAOGqMVwC3j9N3pYWgAAAP8S2UECACEBDAAAAI+YQZzgAHcAHV0AAIanAwL4DU581qvTtoYKekoYmOLI45wDnIjqAAAv'
+    '/Td6WFoAAAD/EtlBAgAhAQwAAACPmEGc4AAuABBdAAAiPNBDIF1+Oqh/I/Mq4AAFgYAAgYAAhF+BgAAHhC0VEerVxTiE'
+    'KAICJxG/2kmp0VNdul46iEbFgbW9uDBna+owugoKmt7qVffkQGUZ6Ne55n+1erg2SbKa4JwroBif9eldCXPa04ZVonF+'
+    '/ur8Unq3xscEpH8V5vcmvkPiLn9beX/3+8q9JLEdEG8Gk4GcNGQMPJ9B2+fX8OkrfxvyDRa2puvJote1xTbf75b+VziW'
+    'j0CcCyMW4ambCW7wMPrNsqGttyWu0Jf71ia2glNVP0/zCSv1U+icnPKAzgtuA87DK4M+uTbvHoxZPF9cRyFqG4TsSb1v'
+    '5rKshfnY2aIYNu6YzfcR82MnKSUZlcu+usWFjJWgkHOfbRr5Tduak9srHuigKz1ezyZU3djIW/GU2tzVUs/Wz9Xc4Fec'
+    'TA+VEmuQ2mY/aaSOT0dxJK3iZAKOLOzv2iBOcn25osRm314Fsozl6Va6kyE2N5BcCs5LUj+1NbwffShoqbkKDrgoGU1p'
+    'qHSZiRoOVG/vxt9J+qbz6ap46pG1c26IhTPtTzi4srdKqvDC88bx1JivDMiUL1/lHhauEcUE+fMMs+TkCBucUTa6IGsq'
+    '19ME8iFOWVvruCStfyXDp/Xjg8JxrHB5pB29uzsXp3C07rPtWIeO+EPjpoOENSAlaK6ufL4sjjxwE4MqjtLBb6CQxcIo'
+    '/Gojd4P6f7YPj67xl3aVW2SXRV9bpCdDtfT/MvsX9GKSx3rq2/y+mac3bFd/j4W31YpiWiu4hzx7gygDtkOdfW1coQZN'
+    'U+OQ2naAAHUADgALfTNLzhhP88LXp9KEAC+AAC4ACgAAINLoif+F/KAABfcAgoAAhEP3AAeEFRIRquHvpIQQAgIP9vjz'
+    'Px+//HGb7VYy1w5NixVwMrQMHA9eW76F1Vx1p7vl22vRMTPzYUH4aaYRZ7ik49amSZKnIo8ZUFFnzvMMktbyl3iWhYb2'
+    'DJB2RP5E2LNpFI1JcsKhyH8E5OnbIleIbAPASERWixhUTEQaPVvZ/fYM6VNMkFqqD6LtI9mBSvnsvVUFG8YiO6OhOhNg'
+    'Y35uk/9qCCZz4zfyv6pLGIoqwryFw5ROUti3zry12afafxSE1upi05LkjiDgKwttc3j6yAhFS4u6UX1UQzMqgnXguP8W'
+    'eUYjMeE7rbVRUjJCZW6V+UGePHUFRR1Feyni5/gTcZmh4eaRbRGEMdb1+r+y4ZPoo3DD4TSPmjipzbQX0iC9EqPKem92'
+    '3xh8D+3crn1zZa9tHi5aW5w2tI/DcKetfR0NU2gFGbmqYTKnnJkBe8PEuY/+hTTIgzRHZC1OpmcDjWr10gTXQeDjVltN'
+    'LqIGFRE8kFIVqZ0ufXmUTYsvgJriy209lBb8zGIGIFtNyV9meokChjzyDsLFBb+8QNkoXsXvDWhE1J2AaWdE6tbfzpkP'
+    '1Kf42rzSEEmO8wrrjqTWg4+f+pI9zZm8RPVePtil5GqFTXgUpxYirNoL52iPQIg7xMk0kHjxycqNwUrqZ8aPsf9wkQ9B'
+    'Xq4bzm5baC0U6D25nm3ceq/ZfcMsp2yxPvohjD4RQulQ2ADsz6dVB3d7cYAAcAALAAmh9wFGiSkMZxoALYAALAAKAAAo'
+    'FHuMXZWkvQA='
+)
+
+
+def test_xdelta_lzma_across_several_windows():
+    source, target = _multi_window_pair()
+    assert rp.apply_vcdiff(source, XDELTA_LZMA_WINDOWS) == target
+
+
+def test_ups_many_blocks_is_not_quadratic():
+    source = bytes(300_000)
+    target = bytes(1 if i % 2 else 0 for i in range(300_000))
+    assert rp.apply_ups(source, _ups(source, target)) == target
+
+
+def test_bps_refuses_source_read_past_the_rom():
+    patch = bytearray(b'BPS1')
+    patch += _varint(4) + _varint(8) + _varint(0)
+    patch += _varint((8 - 1) << 2)  # SourceRead 8 bytes from a 4-byte source
+    rom = b'ABCD'
+    patch += zlib.crc32(rom).to_bytes(4, 'little') + bytes(4)
+    patch += zlib.crc32(bytes(patch)).to_bytes(4, 'little')
+    with pytest.raises(rp.PatchError):
+        rp.apply_bps(rom, bytes(patch))
