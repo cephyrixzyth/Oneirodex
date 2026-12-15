@@ -7,8 +7,17 @@
 > built: Admin → Play → Native ports (`/admin/native_ports`,
 > `GET/PUT /api/admin/native-ports`) stores the household's own port records
 > in the GlobalSettings JSON (`native_ports_custom`), validated like the seed
-> list, matched by title or attached to games by UUID. Companion install,
-> ROM hand-off and launch (phase 2) are not built yet.
+> list, matched by title or attached to games by UUID. Phase 2 is built:
+> the operator places a port's release archives in a `Ports/<slug>/` folder in
+> the ROM's folder or one of its three nearest parents
+> (`oneirodex/utils/native_port_packages.py`; the OS comes from the file
+> name, newest archive per OS wins). The details payload lists them as
+> `packages`, the download route serves them as `kind=port` with
+> `version_uuid=<slug>:<os>`, and the companion (`clients/desktop/src/ports.ts`)
+> offers Get native port, unpacks it to `installs/<game>-port-<slug>`, launches
+> it under the game's id (playtime counts for the game) and shows where the
+> game's ROM is for the port's own first-run picker. The Ports folder must sit
+> inside an allowed library path, or the download is refused.
 
 **Audience:** Backend · Member UI · Desktop companion
 **Related:** [current-backlog.md](current-backlog.md) · [browser-play.md](../user/browser-play.md) · [controllers-and-vr.md](../user/controllers-and-vr.md) (headset records, the same "record and link" pattern) · [desktop-companion.md](../user/desktop-companion.md)

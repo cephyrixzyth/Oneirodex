@@ -164,6 +164,16 @@ button:disabled {
   margin: 0.5rem 0;
 }
 
+.port-row {
+  margin: 0.35rem 0;
+}
+
+.port-hint {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+
 .activity {
   margin: 0.35rem 0;
   font-size: 0.8rem;

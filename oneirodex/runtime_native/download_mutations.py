@@ -398,7 +398,7 @@ async def _run_download(request, *, flask_app, data, find_user, find_token,
                                         'download_id': row.id, 'status': row.status,
                                         'stream_url': stream_url + ('?representation=companion_zip' if companion_zip else ''),
                                         **({'representation': 'companion_zip'} if companion_zip else {}),
-                                        'kind': kind if kind in ('base', 'update', 'extra') else 'base',
+                                        'kind': kind if kind in ('base', 'update', 'extra', 'port') else 'base',
                                         'version_uuid': resolved,
                                     }))
                                 except Exception:

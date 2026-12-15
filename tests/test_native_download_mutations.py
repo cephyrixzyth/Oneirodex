@@ -136,6 +136,18 @@ def test_download_request_creation_checks_scope_path_and_returns_stream_url():
     assert data.download_events == [('User initiated download for game: Fixture', 7)]
 
 
+def test_port_download_echoes_port_kind_and_version():
+    data = FakeDownloads()
+    response = make_client(role='user', data=data).post(
+        '/api/downloads/games/12345678-1234-1234-1234-123456789abc',
+        json={'kind': 'port', 'version_uuid': 'zelda64recomp:linux', 'representation': 'companion_zip'},
+    )
+
+    assert response.status_code == 200
+    assert response.json()['kind'] == 'port'
+    assert response.json()['version_uuid'] == 'zelda64recomp:linux'
+
+
 def test_download_started_event_is_attributed_to_authenticated_user(monkeypatch):
     from oneirodex.runtime_native.download_mutations import DownloadMutationData
     import oneirodex.utils.event_logging as event_logging

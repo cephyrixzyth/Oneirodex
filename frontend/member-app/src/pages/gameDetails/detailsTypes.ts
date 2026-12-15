@@ -184,6 +184,8 @@ export interface NativePort {
   os: string[]
   /** verified: this dump is the one the port accepts; mismatch: it is not; unverified: unknown. */
   rom_status: 'verified' | 'mismatch' | 'unverified'
+  /** Builds the server keeps in a Ports/<slug>/ folder; the companion installs these. */
+  packages?: Array<{ os: 'windows' | 'linux' | 'macos'; filename: string; size: number }>
 }
 
 export type InstalledDevice = { device_id: string; device_name?: string | null }

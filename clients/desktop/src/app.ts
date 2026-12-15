@@ -18,6 +18,18 @@ import { confirmLinkLaunch, startLaunchLinks } from './launch-links.js'
 import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { registerSideload } from './sideload.js'
+import {
+  currentPortOs,
+  fetchPortGameUuids,
+  fetchPortOffers,
+  installablePort,
+  installPort,
+  loadPortInstalls,
+  portLaunchRecord,
+  removePort,
+  romHandoffHint,
+  type PortInstall,
+} from './ports.js'
 import { installRelativeSavePaths } from './save-retention.js'
 import { kickoffApplyPatch, stagePatchFile } from './apply_patch.js'
 import {
@@ -99,6 +111,8 @@ let localInstalls: Record<
 let heartbeatScheduler: HeartbeatScheduler | null = null
 let gamesWithEnabledMods = new Set<string>()
 let modsTrackingEnabled = true
+let portGameUuids = new Set<string>()
+let portInstalls: Record<string, PortInstall> = {}
 const gameActivity = new Map<string, string>()
 const busyGames = new Set<string>()
 const archiveInstallOperations = new Map<string, string>()
@@ -212,6 +226,7 @@ function lifecycleActionsFor(state: GameLifecycleState): LifecycleAction[] {
 }
 function renderLibrary(): void {
   const registry = lifecycle
+  portInstalls = typeof localStorage === 'undefined' ? {} : loadPortInstalls()
   if (!sessionActive) {
     els.library.innerHTML = '<p class="muted">Connect to load your library preview.</p>'
     renderLifecyclePanel()
@@ -293,13 +308,14 @@ function renderLibrary(): void {
         connectionMode === 'online' && !canLaunchGame(state) && !archiveInstallOperations.has(uuid)
           ? `<button type="button" class="action-btn secondary action-btn--sideload" data-action="sideload" data-uuid="${escapeHtml(uuid)}" title="Already installed this game yourself? Pick its folder." ${isBusy ? 'disabled' : ''}>Add installed folder…</button>`
           : ''
+      const portHtml = portControls(uuid, isBusy)
       const activityHtml = activity ? `<p class="activity">${escapeHtml(activity)}</p>` : ''
       return `
         <article class="game-card" data-game-uuid="${escapeHtml(uuid)}">
           <h3>${escapeHtml(name)}</h3>
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
-          ${activityHtml}
+          ${activityHtml}${portHtml}
           <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
@@ -308,6 +324,67 @@ function renderLibrary(): void {
   els.library.innerHTML = `${offlineBanner}<div class="game-grid">${cards}</div>`
   renderLifecyclePanel()
 }
+/** Native port row (RECOMP-01): Get, or Play / Remove once it is installed here. */
+function portControls(uuid: string, isBusy: boolean): string {
+  const id = escapeHtml(uuid)
+  const disabled = isBusy ? 'disabled' : ''
+  const port = portInstalls[uuid]
+  if (port) {
+    const hint = romHandoffHint(localInstalls[uuid]?.extractPath)
+    return `<div class="port-row">
+      <p class="muted port-hint">${escapeHtml(hint)}</p>
+      <div class="actions">
+        <button type="button" class="action-btn primary" data-action="port_play" data-uuid="${id}" ${disabled}>Play ${escapeHtml(port.name)}</button>
+        <button type="button" class="action-btn secondary" data-action="port_remove" data-uuid="${id}" title="Delete the port's folder. The game and its ROM stay." ${disabled}>Remove port</button>
+      </div>
+    </div>`
+  }
+  if (connectionMode !== 'online' || !portGameUuids.has(uuid)) return ''
+  return `<div class="port-row actions">
+    <button type="button" class="action-btn secondary" data-action="port_install" data-uuid="${id}" title="Install the native port your server keeps for this game." ${disabled}>Get native port</button>
+  </div>`
+}
+
+async function runPortAction(action: string, uuid: string): Promise<void> {
+  if (busyGames.has(uuid)) return
+  if (action === 'port_play') {
+    const port = portInstalls[uuid]
+    if (port) await runPlayAction(uuid, port)
+    return
+  }
+  busyGames.add(uuid)
+  try {
+    if (action === 'port_remove') {
+      await removePort(uuid)
+      setGameActivity(uuid, 'Removed the native port.')
+      setStatus('Native port removed. The game and its ROM were not touched.', 'success')
+      return
+    }
+    const operationAuth = auth
+    const api = createDesktopApi(operationAuth)
+    setGameActivity(uuid, 'Looking for a native port…')
+    renderLibrary()
+    const os = currentPortOs()
+    const choice = installablePort(await fetchPortOffers(api, uuid), os)
+    if (!choice) {
+      setGameActivity(uuid, 'Your server has no build of this port for this system.')
+      setStatus('Ask your librarian to add a build for this system to the Ports folder.', 'info')
+      return
+    }
+    setGameActivity(uuid, `Downloading ${choice.offer.name}…`)
+    renderLibrary()
+    const install = await installPort(api, operationAuth, uuid, choice.offer, choice.pkg.os)
+    setGameActivity(uuid, `${install.name} is installed.`)
+    setStatus(
+      `${install.name} is installed. ${romHandoffHint(localInstalls[uuid]?.extractPath)}`,
+      'success',
+    )
+  } finally {
+    busyGames.delete(uuid)
+    renderLibrary()
+  }
+}
+
 async function hydrateFromDisk(): Promise<void> {
   const stored = await loadStoredConfig()
   try {
@@ -434,6 +511,10 @@ async function refreshAccount(
     gameUuids: new Set<string>(),
     trackingEnabled: false,
   }))
+  const ports = await fetchPortGameUuids(
+    api,
+    [...games, ...installed].map((game) => game.uuid),
+  ).catch(() => new Set<string>())
   if (!latest()) return null
   let warning: string | null = null
   try {
@@ -457,6 +538,7 @@ async function refreshAccount(
   libraryGames = [...new Map([...games, ...installed].map((game) => [game.uuid, game])).values()]
   localInstalls = installs
   gamesWithEnabledMods = mods.gameUuids
+  portGameUuids = ports
   modsTrackingEnabled = mods.trackingEnabled
   sessionActive = true
   const profileCurrent = () => current() && verifiedAccountId === identity.account_id
@@ -735,7 +817,7 @@ async function handleLaunchLink(uuid: string): Promise<void> {
   }
 }
 
-async function runPlayAction(uuid: string): Promise<void> {
+async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
   if (!lifecycle || busyGames.has(uuid)) {
     return
   }
@@ -755,11 +837,16 @@ async function runPlayAction(uuid: string): Promise<void> {
       deviceId: getOrCreateDeviceId(),
       token: operationAuth.getToken() ?? '',
     }).catch(() => null)
-    const { pid, sessionId, trackingOwnedElsewhere } = await kickoffLaunch(api, uuid, {
-      profileBinding: binding,
-      current: profileCurrent,
-      canReport: () => connectionMode === 'online',
-    })
+    const { pid, sessionId, trackingOwnedElsewhere } = await kickoffLaunch(
+      api,
+      uuid,
+      {
+        profileBinding: binding,
+        current: profileCurrent,
+        canReport: () => connectionMode === 'online',
+      },
+      port ? portLaunchRecord(port) : undefined,
+    )
     if (!profileCurrent()) return
     lastPlayedGameUuid = uuid
     setGameActivity(uuid, `Playing (pid ${pid})`)
@@ -1150,6 +1237,15 @@ function handleLibraryClick(event: Event): void {
         setStatus(message, 'error')
       }
     })()
+    return
+  }
+  if (action === 'port_install' || action === 'port_play' || action === 'port_remove') {
+    void runPortAction(action, uuid).catch((error) => {
+      const message = formatDesktopApiError(error)
+      setGameActivity(uuid, `Error: ${message}`)
+      renderLibrary()
+      setStatus(message, 'error')
+    })
     return
   }
   if (action === 'sideload') {

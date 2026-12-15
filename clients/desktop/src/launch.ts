@@ -36,13 +36,15 @@ export async function kickoffLaunch(
   api: OneirodexClient,
   gameUuid: string,
   profile?: LaunchProfileOptions,
+  /** Launch this install instead of the game's own (a native port beside it). */
+  installOverride?: GameInstallRecord,
 ): Promise<{ pid: number; sessionId: number | null; trackingOwnedElsewhere?: boolean }> {
   if (!isTauriRuntime()) {
     throw new Error('Launch is only available in the desktop app')
   }
   if (profile && !profile.current()) throw new Error('Account profile changed before launch')
 
-  const record = await getInstallRecord(gameUuid)
+  const record = installOverride ?? (await getInstallRecord(gameUuid))
   if (!record) {
     throw new Error(`No local install found for ${gameUuid}`)
   }
@@ -55,7 +57,7 @@ export async function kickoffLaunch(
     ...(profile ? { profileBinding: profile.profileBinding } : {}),
   })
 
-  if (launchResult.resolved_exe_path) {
+  if (launchResult.resolved_exe_path && !installOverride) {
     try {
       await persistResolvedExePath(gameUuid, record, launchResult.resolved_exe_path)
     } catch {
