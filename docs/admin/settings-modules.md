@@ -74,6 +74,7 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 | `ENABLE_MOD_CATALOG` | on | *Browse catalogue* in a game's Mods panel: Thunderstore, Modrinth and GameBanana (keyless) plus Nexus Mods behind `NEXUS_API_KEY`, all read-only. A hit is a name, version, loader and registry page — never a file. Integrations lists the four plus CurseForge as *declined* |
 | `NEXUS_API_KEY` | unset | Personal key from your Nexus account page; turns on the Nexus tab (trending + latest for the game). Browse only — Nexus's terms forbid third-party download automation, and nothing here downloads |
 | `ENABLE_ANTICHEAT_COMPAT` | on | Community anti-cheat compatibility list, one keyless fetch a day into `static/library/anticheat/`; downloads are streamed with a 16 MiB decoded-body and 100,000-row limit. Details show the status as *community reports*. `ANTICHEAT_FEED_URL` / `ANTICHEAT_CACHE_PATH` override the source and the file. Integrations lists it as **Anti-cheat reports**, configured once the first fetch has landed |
+| `ENABLE_LINUX_COMPAT` | on | Linux / Deck fact on game details for Steam titles: the ProtonDB community tier with its report count and Valve's Steam Deck rating, looked up when a member opens the game and cached for three days (a miss for one day) under `static/library/linux_compat/`. `LINUX_COMPAT_CACHE_DIR` moves the cache |
 | `ENABLE_EMAIL_DIGEST` | on | Scheduler on; members still opt in |
 | `ENABLE_LOGIN_RATE_LIMIT` | on | In-process login and password-reset rate limits; reset email requests are limited by source IP and by an HMAC-keyed recipient bucket |
 | `OIDC_ENABLED` | **off** | Also requires Admin → Integrations toggle |
@@ -285,6 +286,8 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ENABLE_ANTICHEAT_COMPAT` | Community anti-cheat list, daily fetch + details fact (default on) |
 | `ANTICHEAT_FEED_URL` | Where the list is fetched from (default: the public games.json) |
 | `ANTICHEAT_CACHE_PATH` | Where the fetched file lives (default `static/library/anticheat/games.json`) |
+| `ENABLE_LINUX_COMPAT` | ProtonDB + Steam Deck fact on Steam game details (default on) |
+| `LINUX_COMPAT_CACHE_DIR` | Where those answers are cached (default `static/library/linux_compat/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |
 | `ENABLE_EMAIL_DIGEST` | Batched digest scheduler (default on; members still opt in) |
 | `EMAIL_DIGEST_INTERVAL_HOURS` | Digest poll interval (default 24; clamp 1–168) |

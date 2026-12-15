@@ -19,6 +19,8 @@ _MIN_INTERVAL_SEC = {
     'mobygames': 1.0,
     # TheGamesDB free tier is monthly-quota limited — keep polite spacing.
     'thegamesdb': 1.0,
+    # ProtonDB summaries are a static CDN file per app, but be polite.
+    'protondb': 1.0,
     # Wikidata Query Service is shared public infrastructure — be gentle.
     'wikidata': 2.0,
     # CheapShark public deals API — keep polite spacing.
