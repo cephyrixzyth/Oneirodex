@@ -23,6 +23,7 @@ export const LAMP_X: Record<OneiPlace, number[]> = {
   market: [44, 112, 170, 236, 290],
   observatory: [30, 80, 130, 180, 257],
   tidal: [36, 96, 160, 224, 284],
+  docks: [40, 100, 160, 220, 280],
 }
 
 /** Where a lamp's post meets the ground; archive lamps climb the steps. */
@@ -47,6 +48,7 @@ const FAR: Record<OneiPlace, string> = {
   market: 'M0 100q20-16 40 0q22-18 44 0h30q24-20 48 0h40q20-14 40 0q24-18 48 0h30v22H0Z',
   observatory: 'M0 104h28v-12h22v12h40v-18h24v18h50v18H0Z',
   tidal: 'M0 102h20V80h70v22h14V72l42-14 42 14v30h18V82h64v20h50v20H0Z',
+  docks: 'M0 104h34v-10h26v10h30v-20l14-8 14 8v20h60v-12h34v12h50v-16h26v16h32v18H0Z',
 }
 
 /** Far skyline, drawn behind Onei; once the hill's great lamp is lit it shows far off. */
@@ -63,6 +65,22 @@ export function Backdrop({ place, marks = [] }: { place: OneiPlace; marks?: Onei
         </g>
       ) : null}
       <path className="od-onei__far" d={FAR[place]} />
+      {place === 'docks' && marks.includes('docks-garland') ? (
+        <g className="od-onei__garland" data-mark="docks-garland">
+          <path className="od-onei__wire-line" d="M0 58Q80 76 160 62Q240 76 320 58" />
+          {[20, 50, 80, 110, 140, 180, 210, 240, 270, 300].map((x, i) => (
+            <rect
+              key={x}
+              data-hue={i % 5}
+              x={x - 2}
+              y={x < 160 ? 62 + ((x * 7) % 9) : 62 + (((320 - x) * 7) % 9)}
+              width="4"
+              height="5"
+              rx="1.2"
+            />
+          ))}
+        </g>
+      ) : null}
     </>
   )
 }
@@ -285,6 +303,22 @@ function Tidal({ scene }: { scene: OneiScene }) {
   )
 }
 
+/**
+ * The Paper Docks: piers over the water. The garland (docks-garland) hangs
+ * behind Onei, in the backdrop.
+ */
+function Docks() {
+  return (
+    <g className="od-onei__plate">
+      <rect className="od-onei__water" x="0" y={GROUND} width={W} height={H - GROUND} />
+      <path
+        className="od-onei__pier"
+        d={`M0 ${GROUND - 3}h${W}v4H0ZM30 ${GROUND}v10h3v-10ZM130 ${GROUND}v10h3v-10ZM190 ${GROUND}v10h3v-10ZM300 ${GROUND}v10h3v-10Z`}
+      />
+    </g>
+  )
+}
+
 const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   harbor: (scene) => <Harbor scene={scene} />,
   gate: (scene) => <Gate scene={scene} />,
@@ -294,6 +328,7 @@ const FRONT: Record<OneiPlace, (scene: OneiScene) => ReactNode> = {
   market: () => <Market />,
   observatory: () => <Observatory />,
   tidal: (scene) => <Tidal scene={scene} />,
+  docks: () => <Docks />,
 }
 
 /** The place's foreground, drawn over Onei. */
@@ -339,7 +374,12 @@ export function Lamps({ scene }: { scene: OneiScene }) {
           >
             {on ? <circle className="od-onei__glow" cx={x} cy={base - 22} r="9" /> : null}
             <rect className="od-onei__post" x={x - 0.8} y={base - 20} width="1.6" height="20" />
-            <circle className="od-onei__bulb" cx={x} cy={base - 22} r="2.6" />
+            {place === 'docks' ? (
+              // Paper lanterns on the docks.
+              <rect className="od-onei__bulb" x={x - 3} y={base - 26} width="6" height="8" rx="2" />
+            ) : (
+              <circle className="od-onei__bulb" cx={x} cy={base - 22} r="2.6" />
+            )}
           </g>
         )
       })}
