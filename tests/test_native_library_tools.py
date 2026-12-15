@@ -82,6 +82,10 @@ class FakeToolsData:
         self.calls.append(('doctor', roots, template, limit))
         return [{'path': '/safe/Game', 'proposed_name': 'Game'}]
 
+    def disk_health(self, _app, library_uuid):
+        self.calls.append(('disk_health', library_uuid))
+        return {'identical': [], 'loose_files': [], 'missing_paths': [], 'counts': {}, 'read_only': True}
+
 
 @pytest.fixture
 def runtime():
@@ -472,3 +476,20 @@ def test_native_library_helpers_use_explicit_config_without_app_context(tmp_path
         monkeypatch.setattr(gamenames, 'get_game_names_from_folder', lambda *args, **kwargs: ['Folder'])
         assert data.games_in_files(flask_app, str(tmp_path), ['.iso']) == ['Disc']
         assert data.games_in_folder(flask_app, str(tmp_path), SimpleNamespace(scan_depth=1)) == ['Folder']
+
+
+def test_disk_health_is_admin_only_and_validates_the_library(runtime):
+    app, data, cookies = runtime
+    ok = _request(app, '/api/library_tools/disk_health?library_uuid=lib-1', cookie=cookies['admin'])
+    assert ok.status_code == 200
+    assert ok.json()['read_only'] is True
+    assert ('disk_health', 'lib-1') in data.calls
+    every = _request(app, '/api/library_tools/disk_health', cookie=cookies['admin'])
+    assert every.status_code == 200
+    assert ('disk_health', None) in data.calls
+    bad = _request(app, '/api/library_tools/disk_health?library_uuid=nope', cookie=cookies['admin'])
+    assert bad.status_code == 400
+    member = _request(app, '/api/library_tools/disk_health', cookie=cookies['member'])
+    assert member.status_code == 403
+    signed_out = _request(app, '/api/library_tools/disk_health')
+    assert signed_out.status_code == 302
