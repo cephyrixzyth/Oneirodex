@@ -144,19 +144,29 @@ def run_browse_query(args, user) -> BrowseQueryResult:
         query = query.filter(Game.library.has(Library.platform.in_(matching)))
     elif play_mode == "port":
         # RECOMP-01: titles a curated native port recompiles, on that port's system.
-        from oneirodex.utils.native_ports import port_game_uuids, port_title_filters
+        from oneirodex.utils.native_ports import (
+            normalize_title,
+            port_game_uuids,
+            port_title_filters,
+        )
 
         clauses = []
+        # Titles are compared the way the details page compares them (case,
+        # accents and punctuation folded, "Title, The" reordered), which SQL
+        # cannot do, so read the names of games on ported systems and match here.
+        ported = set()
         for platform_name, titles in port_title_filters().items():
             platform_enum = LibraryPlatform.__members__.get(platform_name)
             if platform_enum is None or not titles:
                 continue
-            clauses.append(
-                and_(
-                    Game.library.has(Library.platform == platform_enum),
-                    func.lower(Game.name).in_(sorted(titles)),
-                )
+            rows = db.session.execute(
+                select(Game.uuid, Game.name)
+                .join(Library, Game.library_uuid == Library.uuid)
+                .where(Library.platform == platform_enum)
             )
+            ported.update(uuid for uuid, name in rows if normalize_title(name) in titles)
+        if ported:
+            clauses.append(Game.uuid.in_(sorted(ported)))
         attached = port_game_uuids()
         if attached:
             clauses.append(Game.uuid.in_(sorted(attached)))
