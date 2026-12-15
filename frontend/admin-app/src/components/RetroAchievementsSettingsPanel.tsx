@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useEffect, useState } from 'react'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson, putJson } from '../api/adminApi'
@@ -62,14 +63,12 @@ export function RetroAchievementsSettingsPanel() {
   }
 
   return (
-    <section
-      className="od-admin-panel"
+    <CollapsibleAdminCard
+      title="RetroAchievements"
+      headingId="od-ra-settings-heading"
+      headingClassName="od-section-head__title"
       id="retro-achievements-settings"
-      aria-labelledby="od-ra-settings-heading"
     >
-      <h2 id="od-ra-settings-heading" className="od-section-head__title">
-        RetroAchievements
-      </h2>
       <p className="od-admin-lede">
         Connect the household account whose web API key will look up achievement sets and member
         progress. The key is never shown after saving. Environment values take precedence over these
@@ -153,6 +152,6 @@ export function RetroAchievementsSettingsPanel() {
           browser does not unlock achievements.
         </p>
       </PageStatus>
-    </section>
+    </CollapsibleAdminCard>
   )
 }

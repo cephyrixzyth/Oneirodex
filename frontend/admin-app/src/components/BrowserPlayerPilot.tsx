@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -155,10 +156,11 @@ export function BrowserPlayerPilot() {
   const emulatorjsAvailable = available.includes('emulatorjs')
 
   return (
-    <section className="od-admin-panel" aria-labelledby="od-browser-player-heading">
-      <h2 id="od-browser-player-heading" className="od-section-head__title">
-        Browser play engine
-      </h2>
+    <CollapsibleAdminCard
+      title="Browser play engine"
+      headingId="od-browser-player-heading"
+      headingClassName="od-section-head__title"
+    >
       <p className="od-admin-lede">
         WebRetro and EmulatorJS are available on this server. Keep WebRetro as the default, or
         disable EmulatorJS when the household does not need it. Unsupported systems continue to use
@@ -239,6 +241,6 @@ export function BrowserPlayerPilot() {
           </label>
         </>
       )}
-    </section>
+    </CollapsibleAdminCard>
   )
 }
