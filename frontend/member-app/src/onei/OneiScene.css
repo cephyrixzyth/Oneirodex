@@ -422,3 +422,25 @@
   stroke-dasharray: 10 6;
   opacity: 0.6;
 }
+
+/* Paper Docks: piers and the garland of tiny lanterns. */
+.od-onei__pier {
+  fill: color-mix(in srgb, var(--od-surface-2) 70%, var(--od-warning) 30%);
+}
+
+.od-onei__garland rect {
+  fill: var(--od-warning);
+  opacity: 0.9;
+}
+
+.od-onei__garland rect[data-hue='1'] {
+  fill: var(--od-accent-2, var(--od-info));
+}
+
+.od-onei__garland rect[data-hue='2'] {
+  fill: var(--od-info);
+}
+
+.od-onei__garland rect[data-hue='3'] {
+  fill: var(--od-danger);
+}
