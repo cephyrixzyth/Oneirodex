@@ -288,6 +288,8 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ANTICHEAT_CACHE_PATH` | Where the fetched file lives (default `static/library/anticheat/games.json`) |
 | `ENABLE_LINUX_COMPAT` | ProtonDB + Steam Deck fact on Steam game details (default on) |
 | `LINUX_COMPAT_CACHE_DIR` | Where those answers are cached (default `static/library/linux_compat/`) |
+| `ITAD_API_KEY` | IsThereAnyDeal key: adds ITAD deals and lowest-price flags to Discover's deep-discount row (CheapShark stays on without it) |
+| `ITAD_COUNTRY` | Price region for ITAD deals (default `US`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |
 | `ENABLE_EMAIL_DIGEST` | Batched digest scheduler (default on; members still opt in) |
 | `EMAIL_DIGEST_INTERVAL_HOURS` | Digest poll interval (default 24; clamp 1–168) |

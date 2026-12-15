@@ -180,3 +180,107 @@ def test_store_deals_scheduler_starts_once():
     finally:
         first.stop()
     assert not thread.is_alive()
+
+
+def _itad_payload():
+    return {
+        'list': [
+            {
+                'id': 'g-1',
+                'title': 'Deep Cut Adventure',
+                'type': 'game',
+                'assets': {'boxart': 'https://example.test/box.jpg'},
+                'deal': {
+                    'shop': {'id': 35, 'name': 'GOG'},
+                    'price': {'amount': 2.0, 'currency': 'USD'},
+                    'regular': {'amount': 10.0, 'currency': 'USD'},
+                    'historyLow': {'amount': 2.0, 'currency': 'USD'},
+                    'cut': 80,
+                    'url': 'https://itad.link/abc/',
+                },
+            },
+            {
+                'id': 'g-2',
+                'title': 'Only On ITAD',
+                'type': 'game',
+                'assets': {},
+                'deal': {
+                    'shop': {'id': 37, 'name': 'Humble'},
+                    'price': {'amount': 1.5, 'currency': 'USD'},
+                    'regular': {'amount': 15.0, 'currency': 'USD'},
+                    'historyLow': {'amount': 0.99, 'currency': 'USD'},
+                    'cut': 90,
+                    'url': 'https://itad.link/def/',
+                },
+            },
+            {
+                'id': 'g-3',
+                'title': 'Shallow',
+                'type': 'game',
+                'deal': {
+                    'shop': {'id': 61},
+                    'price': {'amount': 9.0},
+                    'cut': 10,
+                    'url': 'https://itad.link/x/',
+                },
+            },
+            {
+                'id': 'dlc',
+                'title': 'Some DLC',
+                'type': 'dlc',
+                'deal': {'shop': {'id': 61}, 'price': {'amount': 1.0}, 'cut': 95, 'url': 'https://itad.link/y/'},
+            },
+        ]
+    }
+
+
+def test_itad_is_skipped_without_a_key(monkeypatch):
+    monkeypatch.delenv('ITAD_API_KEY', raising=False)
+
+    def boom(*_a, **_k):
+        raise AssertionError('no ITAD call without a key')
+
+    monkeypatch.setattr(store_deals, 'request_with_backoff', boom)
+    assert store_deals.fetch_itad_deals() == []
+
+
+def test_itad_deals_parse_and_merge_with_cheapshark(monkeypatch):
+    _reset_cache()
+    monkeypatch.setenv('ITAD_API_KEY', 'k')
+    calls = []
+
+    def fake_get(url, *args, **kwargs):
+        calls.append((url, kwargs))
+        if 'isthereanydeal' in url:
+            return _FakeResponse(_itad_payload())
+        return _FakeResponse(_payload())
+
+    monkeypatch.setattr(store_deals, 'request_with_backoff', fake_get)
+    monkeypatch.setattr(store_deals, '_owned_keys', lambda _user: (set(), set()))
+
+    itad = store_deals.fetch_itad_deals()
+    assert [row['title'] for row in itad] == ['Deep Cut Adventure', 'Only On ITAD']
+    assert itad[0]['store'] == 'gog' and itad[0]['historical_low'] is True
+    assert itad[1]['historical_low'] is False and itad[1]['image_url'] is None
+    itad_call = next(kw for url, kw in calls if 'isthereanydeal' in url)
+    assert itad_call['params']['key'] == 'k'
+    assert itad_call['params']['country'] == 'US'
+
+    articles = store_deals.list_deep_discount_articles(None, limit=10)
+    titles = [a['title'] for a in articles]
+    # One row per (title, store); CheapShark's copy kept, ITAD lends the flag.
+    assert titles.count('Deep Cut Adventure') == 1
+    deep = next(a for a in articles if a['title'] == 'Deep Cut Adventure')
+    assert deep['href'].startswith('https://www.cheapshark.com/')
+    assert deep['summary'].endswith('lowest price yet')
+    assert titles[0] == 'Owned Steam Hit'  # 90% from CheapShark sorts first
+    assert 'Only On ITAD' in titles
+
+
+def test_cheapshark_failure_without_itad_keeps_snapshot(monkeypatch):
+    _reset_cache()
+    monkeypatch.delenv('ITAD_API_KEY', raising=False)
+    store_deals._cache['rows'] = [{'title': 'Kept', 'store': 'steam'}]
+    store_deals._cache['at'] = 0.0
+    monkeypatch.setattr(store_deals, 'request_with_backoff', lambda *a, **k: None)
+    assert store_deals.cached_deep_discounts(force=True) == [{'title': 'Kept', 'store': 'steam'}]
