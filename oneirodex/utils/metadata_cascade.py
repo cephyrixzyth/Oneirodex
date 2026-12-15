@@ -46,6 +46,8 @@ from oneirodex.utils.secondary_scrapers import (
     search_mobygames_games,
     search_thegamesdb_games,
 )
+from oneirodex.utils.providers import launchbox as _launchbox
+from oneirodex.utils.providers.vndb import search_vndb_games
 from oneirodex.utils.providers.wikidata import search_wikidata_games
 
 # Platforms whose titles plausibly exist on a PC storefront. Everything else is
@@ -73,6 +75,11 @@ class SourceSpec:
     label: str
     detail_fn: Callable[[str], dict | None] | None = None
     search_fn: Callable[..., list[dict]] | None = None
+    # Sources that can narrow by platform get ``platform=<library key>``.
+    wants_platform: bool = False
+    # Local sources that need setup: when this says no, the source is dropped
+    # before the ``max_sources`` window so it never costs a network source a slot.
+    available_fn: Callable[[], bool] | None = None
 
 
 # Richest first within each group; a source that answers early ends the walk.
@@ -87,20 +94,33 @@ _THEGAMESDB = SourceSpec('thegamesdb', 'TheGamesDB', search_fn=search_thegamesdb
 # Keyless CC0 knowledge base (INSP-7b): a description, date, credits and genres
 # when every keyed catalogue is unconfigured or missed. Never covers or ids.
 _WIKIDATA = SourceSpec('wikidata', 'Wikidata', search_fn=search_wikidata_games)
+# Local LaunchBox Games DB dump: offline, platform-aware, first wherever it is set up.
+_LAUNCHBOX = SourceSpec(
+    'launchbox',
+    'LaunchBox Games DB',
+    search_fn=lambda name, limit=10, platform=None: _launchbox.search_launchbox_games(
+        name, limit=limit, platform=platform,
+    ),
+    wants_platform=True,
+    available_fn=lambda: _launchbox.is_configured(),
+)
+# Keyless visual-novel catalogue: answers only exact visual-novel titles.
+_VNDB = SourceSpec('vndb', 'VNDB', search_fn=search_vndb_games)
 
 # PC: storefronts first (they have the title and the marketing copy), then the
 # catalogue databases as backstop. Wikidata sits before the keyed catalogues so
 # it stays inside the default ``max_sources`` window: an unkeyed GiantBomb or
 # MobyGames is a guaranteed miss, Wikidata is not.
 PC_ORDER: tuple[SourceSpec, ...] = (
-    _STEAM, _GOG, _EPIC, _ITCH, _WIKIDATA, _GIANTBOMB, _MOBYGAMES, _RAWG, _THEGAMESDB,
+    _STEAM, _LAUNCHBOX, _GOG, _EPIC, _ITCH, _WIKIDATA, _VNDB, _GIANTBOMB, _MOBYGAMES, _RAWG,
+    _THEGAMESDB,
 )
 
 # Console / handheld / arcade: catalogue databases only. Steam and GOG are
 # skipped deliberately — a console ROM matching a PC store listing by exact
 # title is far more likely to be a different product than the same one.
 CONSOLE_ORDER: tuple[SourceSpec, ...] = (
-    _THEGAMESDB, _MOBYGAMES, _GIANTBOMB, _RAWG, _WIKIDATA,
+    _LAUNCHBOX, _THEGAMESDB, _MOBYGAMES, _GIANTBOMB, _RAWG, _WIKIDATA,
 )
 
 
@@ -176,6 +196,15 @@ class CascadeTrace:
         }
 
 
+def _available(spec: SourceSpec) -> bool:
+    if spec.available_fn is None:
+        return True
+    try:
+        return bool(spec.available_fn())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def cascade_metadata(
     game_name: str,
     *,
@@ -215,7 +244,10 @@ def cascade_metadata(
         skipped |= {s.strip().lower() for s in disabled_enrich_sources()}
     except Exception:
         pass
-    order = tuple(s for s in source_order(library_platform) if s.id not in skipped)
+    order = tuple(
+        s for s in source_order(library_platform)
+        if s.id not in skipped and _available(s)
+    )
     for spec in order[:max_sources]:
         trace.queried.append(spec.id)
         try:
@@ -224,7 +256,11 @@ def cascade_metadata(
             if spec.detail_fn is not None:
                 found = spec.detail_fn(name)
             elif spec.search_fn is not None:
-                exact = _exact_hits(name, spec.search_fn(name, limit=10))
+                if spec.wants_platform:
+                    hits = spec.search_fn(name, limit=10, platform=library_platform)
+                else:
+                    hits = spec.search_fn(name, limit=10)
+                exact = _exact_hits(name, hits)
                 if len(exact) > 1:
                     # Two different games share this exact title on this source;
                     # picking one would be a coin flip written to the database.

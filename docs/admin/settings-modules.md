@@ -290,6 +290,9 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `LINUX_COMPAT_CACHE_DIR` | Where those answers are cached (default `static/library/linux_compat/`) |
 | `ITAD_API_KEY` | IsThereAnyDeal key: adds ITAD deals and lowest-price flags to Discover's deep-discount row (CheapShark stays on without it) |
 | `ITAD_COUNTRY` | Price region for ITAD deals (default `US`) |
+| `LAUNCHBOX_METADATA_PATH` | LaunchBox Games DB dump (`Metadata.zip` or `Metadata.xml`) used as an offline metadata source, matched by exact title and platform |
+| `LAUNCHBOX_METADATA_DOWNLOAD` | `true` fetches that dump monthly instead (default off) |
+| `LAUNCHBOX_CACHE_DIR` | Where the dump and its search index live (default `static/library/launchbox/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |
 | `ENABLE_EMAIL_DIGEST` | Batched digest scheduler (default on; members still opt in) |
 | `EMAIL_DIGEST_INTERVAL_HOURS` | Digest poll interval (default 24; clamp 1–168) |

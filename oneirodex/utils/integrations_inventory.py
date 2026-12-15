@@ -125,6 +125,37 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         configured=True,
         notes='Catalogue database backstop for PC and console',
     )
+    add(
+        id='wikidata',
+        name='Wikidata',
+        category='metadata',
+        admin_href='/admin/integrations#metadata',
+        configured=True,
+        notes='Keyless last-resort enrichment for exact titles',
+    )
+    add(
+        id='vndb',
+        name='VNDB',
+        category='metadata',
+        admin_href='/admin/integrations#metadata',
+        configured=True,
+        notes='Keyless visual-novel catalogue for exact titles',
+    )
+    launchbox_ready = False
+    try:
+        from oneirodex.utils.providers.launchbox import is_configured as _launchbox_configured
+
+        launchbox_ready = _launchbox_configured()
+    except Exception:
+        launchbox_ready = False
+    add(
+        id='launchbox',
+        name='LaunchBox Games DB',
+        category='metadata',
+        admin_href='/admin/integrations#metadata',
+        configured=launchbox_ready,
+        notes='Offline metadata dump; set LAUNCHBOX_METADATA_PATH or LAUNCHBOX_METADATA_DOWNLOAD=true',
+    )
 
     sgdb_key = ''
     try:

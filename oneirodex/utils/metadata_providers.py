@@ -24,7 +24,7 @@ STORE_PROVIDER_IDS = ('steam', 'gog', 'epic')
 # meta_quest searches the Meta Quest store by title for PC-family folders every
 # other store missed (meta_store_search), and reads a linked store page.
 # wikidata (INSP-7b) is an enrichment-only keyless fallback with no Stage D role.
-ENRICH_ONLY_PROVIDER_IDS = ('wikidata',)
+ENRICH_ONLY_PROVIDER_IDS = ('wikidata', 'launchbox', 'vndb')
 PROVIDER_IDS = STORE_PROVIDER_IDS + ('hash_identify', 'meta_quest') + ENRICH_ONLY_PROVIDER_IDS
 DEFAULTS = {provider: True for provider in PROVIDER_IDS}
 
@@ -60,7 +60,7 @@ def _boolish(value: Any, default: bool) -> bool:
 
 
 def resolve_metadata_providers(settings: Any = None) -> dict[str, bool]:
-    """Return ``{steam,gog,epic,hash_identify,meta_quest,wikidata: bool}`` with defaults filled."""
+    """Return ``{steam,gog,epic,hash_identify,meta_quest,wikidata,launchbox,vndb: bool}`` with defaults filled."""
     fragment: dict = {}
     try:
         if settings is None:
@@ -137,6 +137,8 @@ def get_metadata_providers_config() -> dict:
                 'file inside it). Metadata only; never a download.'
             ),
             'wikidata': 'Keyless last-resort enrichment: description, release date, credits and genres for exact titles. Never covers, ids or a download.',
+            'launchbox': 'Offline LaunchBox Games DB dump (LAUNCHBOX_METADATA_PATH, or LAUNCHBOX_METADATA_DOWNLOAD=true): description, date, credits, genres and box art, matched by exact title and platform.',
+            'vndb': 'Keyless visual-novel catalogue: description, date, developer, content tags and a safe-rated cover for exact visual-novel titles.',
             'hash_identify': "Console identify after an IGDB and local-DAT miss: the file's own hashes against a keyless community lookup. Identity only, never enrichment; never a download.",
         },
     }
