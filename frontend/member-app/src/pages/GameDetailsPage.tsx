@@ -46,6 +46,7 @@ import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
+import { deviceCoreForGame } from '../utils/deviceCores'
 import { useShellConfig } from '@oneirodex/ui'
 import './GameDetailsPage.css'
 
@@ -93,10 +94,13 @@ export function GameDetailsPage() {
   const [pathModal, setPathModal] = useState<any>(null)
 
   useEffect(() => {
-    if (game?.emulator_core) {
+    const onDevice = game ? deviceCoreForGame(game) : null
+    if (onDevice) {
+      setSelectedCore(onDevice)
+    } else if (game?.emulator_core) {
       setSelectedCore(game.emulator_core)
     }
-  }, [game?.emulator_core, game?.uuid])
+  }, [game?.emulator_core, game?.uuid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const videoEmbeds = useMemo(() => trailerEmbedUrls(game), [game])
 

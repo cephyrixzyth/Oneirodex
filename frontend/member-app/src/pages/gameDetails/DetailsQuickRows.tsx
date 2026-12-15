@@ -8,6 +8,7 @@ import { VrProfileEditor } from '../../components/VrProfileEditor'
 import { InstalledOnLine } from '../../components/InstalledOnLine'
 import { NativePortLine } from '../../components/NativePortLine'
 import { safeLauncherUrl } from '../../utils/safeUrl'
+import { setDeviceCore } from '../../utils/deviceCores'
 
 /** The three quick rows under the action bar: play/core, collections, freshness. */
 export function DetailsQuickRows({
@@ -41,11 +42,23 @@ export function DetailsQuickRows({
             {supportsWebRetroSaves(playHref) &&
             Array.isArray(game.emulator_cores) &&
             game.emulator_cores.length > 1 ? (
-              <label className="od-details-page__core-picker">
-                Core{' '}
+              <label
+                className="od-details-page__core-picker"
+                title="Remembered on this device for every game on this system"
+              >
+                Core on this device{' '}
                 <select
                   value={selectedCore || game.emulator_core || game.emulator_cores[0]}
-                  onChange={(event) => setSelectedCore(event.target.value)}
+                  onChange={(event) => {
+                    const core = event.target.value
+                    setSelectedCore(core)
+                    // The household default needs no override; anything else is
+                    // this device's own choice for the whole system (INSP-13).
+                    setDeviceCore(
+                      game.library_platform,
+                      core === (game.emulator_core || game.emulator_cores?.[0]) ? null : core,
+                    )
+                  }}
                 >
                   {game.emulator_cores.map((core: any) => (
                     <option key={core} value={core}>

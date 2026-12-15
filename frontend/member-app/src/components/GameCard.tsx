@@ -16,6 +16,7 @@ import { GamePreviewPopup } from './GamePreviewPopup'
 import { HOVER_TRAILER_MS, TileHoverTrailer } from './TileHoverTrailer'
 import { firmwareBlockMessage, isFirmwarePlayBlocked } from '../utils/playHonesty'
 import { showToast } from '../utils/toast'
+import { devicePlayHref } from '../utils/deviceCores'
 
 const DEFAULT_COVER = DEFAULT_COVER_URL
 
@@ -95,11 +96,10 @@ export function GameCard({
     (steamAppId ? `https://store.steampowered.com/app/${steamAppId}` : null)
   const steamRunUrl = steamAppId ? `steam://run/${steamAppId}` : null
   const firmwareBlocked = isFirmwarePlayBlocked(game)
-  // Browser play, not a demo. It was `playHref`, which read as "this is
-  // the demo link" and was the reason a "Play demo" item sat in the tile menu
-  // for a feature that does not exist. `demo_url` stays as a fallback because
-  // some rows genuinely carry one and it is still the thing PLAY should open.
-  const basePlayHref = firmwareBlocked ? null : game.play_url || game.demo_url || null
+  // Browser play (on this device's core, INSP-13), not a demo: `demo_url` is only
+  // a fallback because some rows genuinely carry one. It was once `playHref`,
+  // which read as "the demo link" and put a bogus "Play demo" in the tile menu.
+  const basePlayHref = firmwareBlocked ? null : devicePlayHref(game)
   // A state on the server turns Play into Resume: same room, the shell offers
   // that slot first and still asks before loading it. `demo_url` rows never
   // carry a state, so they keep reading Play.
