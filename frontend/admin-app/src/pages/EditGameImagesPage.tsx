@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 
 import { useParams } from 'react-router-dom'
@@ -181,13 +182,11 @@ export function EditGameImagesPage() {
       ) : null}
       {images ? (
         <>
-          <section
-            className="od-admin-panel od-edit-game-images__panel"
-            aria-labelledby="od-game-cover-title"
+          <CollapsibleAdminCard
+            title="Cover Image"
+            className="od-edit-game-images__panel"
+            headingId="od-game-cover-title"
           >
-            <h2 id="od-game-cover-title" className="od-admin-panel-title">
-              Cover Image
-            </h2>
             <div className="od-edit-game-images__cover-layout">
               <div className="od-edit-game-images__cover">
                 {byKind.cover?.[0]?.url ? (
@@ -226,7 +225,7 @@ export function EditGameImagesPage() {
                 ))}
               </div>
             </div>
-          </section>
+          </CollapsibleAdminCard>
           <section
             className="od-admin-panel od-edit-game-images__panel"
             aria-labelledby="od-artwork-search-title"
@@ -252,13 +251,11 @@ export function EditGameImagesPage() {
               />
             )}
           </section>
-          <section
-            className="od-admin-panel od-edit-game-images__panel"
-            aria-labelledby="od-game-screenshots-title"
+          <CollapsibleAdminCard
+            title="Screenshots"
+            className="od-edit-game-images__panel"
+            headingId="od-game-screenshots-title"
           >
-            <h2 id="od-game-screenshots-title" className="od-admin-panel-title">
-              Screenshots
-            </h2>
             {byKind.screenshot?.length ? (
               <div className="od-edit-game-images__grid">
                 {byKind.screenshot.map((image) => (
@@ -317,14 +314,12 @@ export function EditGameImagesPage() {
                 />
               </div>
             </label>
-          </section>
-          <section
-            className="od-admin-panel od-edit-game-images__panel"
-            aria-labelledby="od-game-other-images-title"
+          </CollapsibleAdminCard>
+          <CollapsibleAdminCard
+            title="Other artwork"
+            className="od-edit-game-images__panel"
+            headingId="od-game-other-images-title"
           >
-            <h2 id="od-game-other-images-title" className="od-admin-panel-title">
-              Other artwork
-            </h2>
             <p className="od-admin-lede">
               Box, cart, disc, logo, hero, and fan art. Singular kinds replace the previous primary
               image.
@@ -381,7 +376,7 @@ export function EditGameImagesPage() {
                 </div>
               ) : null,
             )}
-          </section>
+          </CollapsibleAdminCard>
         </>
       ) : (
         <PageStatus loading={!error} loadingMessage="Loading game artwork…" />

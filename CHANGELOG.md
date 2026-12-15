@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Fold more admin cards: AI assist, Arr, the artwork editor, quality profile scoring, emulator firmware and release watch, browser player, RetroAchievements and ambient lighting.
+
 ## [1.7.3] - 2026-12-14
 
 ### Added

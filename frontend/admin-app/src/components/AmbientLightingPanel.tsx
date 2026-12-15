@@ -1,3 +1,4 @@
+import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { getJson, postJson, putJson } from '../api/adminApi'
@@ -194,8 +195,7 @@ export function AmbientLightingPanel() {
 
   const disabled = loading || Boolean(loadError) || busy || !draft
   return (
-    <section className="od-admin-panel" aria-labelledby="ambient-lighting-title">
-      <h2 id="ambient-lighting-title">Ambient lighting</h2>
+    <CollapsibleAdminCard title="Ambient lighting" headingId="ambient-lighting-title">
       <p className="od-admin-hint">
         Optional Hyperion.ng or Home Assistant lighting while a game is playing. Saving settings
         never contacts the connector. Child accounts do not trigger lighting.
@@ -394,6 +394,6 @@ export function AmbientLightingPanel() {
           </div>
         </form>
       ) : null}
-    </section>
+    </CollapsibleAdminCard>
   )
 }
