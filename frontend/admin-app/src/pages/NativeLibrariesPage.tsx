@@ -6,6 +6,7 @@ import { LibraryDoctorPanel } from '../components/LibraryDoctorPanel'
 import { RenameGamePanel } from '../components/RenameGamePanel'
 import { LibraryFreshnessPanel } from '../components/LibraryFreshnessPanel'
 import { DiskHealthPanel } from '../components/DiskHealthPanel'
+import { AgeRatingsPanel } from '../components/AgeRatingsPanel'
 import { Page } from '../components/Page'
 import { ScanConflictModal } from '../components/ScanConflictModal'
 import { useLibraryRefreshAll } from '../hooks/useLibraryRefreshAll'
@@ -28,13 +29,14 @@ export function NativeLibraryAddPage() {
   )
 }
 
-type LibraryTool = 'names' | 'rename' | 'updates' | 'disk'
+type LibraryTool = 'names' | 'rename' | 'updates' | 'disk' | 'ages'
 
 const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string; icon: ActionMenuIconName }> = [
   { id: 'names', label: 'Tidy folder names', icon: 'broom' },
   { id: 'rename', label: 'Rename one game', icon: 'edit' },
   { id: 'updates', label: 'Check for updates', icon: 'refresh' },
   { id: 'disk', label: 'Disk health', icon: 'scan' },
+  { id: 'ages', label: 'Age ratings', icon: 'lock' },
 ]
 
 export function NativeLibrariesPage() {
@@ -81,6 +83,7 @@ export function NativeLibrariesPage() {
             {tool === 'rename' ? <RenameGamePanel defaultOpen /> : null}
             {tool === 'updates' ? <LibraryFreshnessPanel defaultOpen /> : null}
             {tool === 'disk' ? <DiskHealthPanel /> : null}
+            {tool === 'ages' ? <AgeRatingsPanel /> : null}
           </div>
         ) : null}
       </LibrariesPanel>

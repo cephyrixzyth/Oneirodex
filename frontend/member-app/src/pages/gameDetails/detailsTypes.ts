@@ -53,6 +53,9 @@ export interface DetailsGame {
   url_igdb?: string | null
   steam_url?: string | null
   steam_app_id?: number | string | null
+  /** Strictest minimum age across rating boards (INSP-17), and the board labels. */
+  age_rating_years?: number | null
+  age_ratings?: string[] | null
   play_url?: string | null
   play_blocker?: string | null
   cheat_surface?: string | null

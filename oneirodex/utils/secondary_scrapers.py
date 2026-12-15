@@ -721,6 +721,14 @@ def search_meta_quest_games(game_name, limit=10):
     return _search(game_name, limit=limit)
 
 
+def _steam_required_age(value):
+    try:
+        age = int(str(value or '0').strip().rstrip('+'))
+    except (TypeError, ValueError):
+        return None
+    return age if 0 < age <= 21 else None
+
+
 def fetch_steam_data(game_name):
     """Query Steam Store API for complete game details."""
     try:
@@ -789,6 +797,7 @@ def fetch_steam_data(game_name):
             'cover_url': app_info.get('header_image'),
             'is_vr': is_vr,
             'steam_app_id': app_id,
+            'required_age': _steam_required_age(app_info.get('required_age')),
         }
     except Exception as e:
         print(f"Steam API Metadata backfill error for {game_name}: {e}")

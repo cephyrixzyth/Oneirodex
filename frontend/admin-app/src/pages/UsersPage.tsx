@@ -13,6 +13,8 @@ import { showToast } from '../utils/toast'
 import { Page } from '../components/Page'
 
 const ROLES = ['user', 'librarian', 'child', 'admin']
+/** Age limits offered for child accounts (INSP-17); '' means no limit. */
+const AGE_LIMITS = ['', '3', '6', '7', '10', '12', '13', '15', '16', '17', '18']
 
 interface AdminUser {
   id: string
@@ -42,8 +44,26 @@ function UserEditor({
   onSaved?: () => void
 }) {
   const [role, setRole] = useState(user.role)
+  const [maxAge, setMaxAge] = useState('')
+  const [hideUnrated, setHideUnrated] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    getJson(`/admin/api/user/${user.id}`)
+      .then((data) => {
+        if (!live) return
+        setMaxAge(data?.max_age == null ? '' : String(data.max_age))
+        setHideUnrated(Boolean(data?.hide_unrated))
+      })
+      .catch(() => {
+        // The role editor still works; the age fields just start empty.
+      })
+    return () => {
+      live = false
+    }
+  }, [user.id])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -51,7 +71,12 @@ function UserEditor({
     setBusy(true)
     setError('')
     try {
-      await putJson(`/admin/api/user/${user.id}`, { role })
+      const body: Record<string, unknown> = { role }
+      if (role === 'child') {
+        body.max_age = maxAge === '' ? null : Number(maxAge)
+        body.hide_unrated = maxAge !== '' && hideUnrated
+      }
+      await putJson(`/admin/api/user/${user.id}`, body)
       showToast(`Saved ${user.name}.`, 'success')
       onSaved?.()
       onClose?.()
@@ -81,6 +106,38 @@ function UserEditor({
           ))}
         </select>
       </label>
+      {role === 'child' ? (
+        <>
+          <label className="od-admin-field">
+            Age limit
+            <select
+              className="od-admin-input"
+              value={maxAge}
+              onChange={(event) => setMaxAge(event.target.value)}
+              {...PM_IGNORE}
+            >
+              {AGE_LIMITS.map((age) => (
+                <option key={age || 'none'} value={age}>
+                  {age ? `Up to ${age}` : 'No age limit'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="od-admin-lede">
+            Uses the strictest age rating a game has (PEGI, ESRB, USK, CERO and others from IGDB,
+            and Steam&apos;s age gate).
+          </p>
+          <label className="od-admin-check">
+            <input
+              type="checkbox"
+              checked={hideUnrated}
+              disabled={maxAge === ''}
+              onChange={(event) => setHideUnrated(event.target.checked)}
+            />
+            Also hide games with no age rating
+          </label>
+        </>
+      ) : null}
       <div className="od-admin-actions-row">
         <Button type="submit" disabled={busy}>
           Save

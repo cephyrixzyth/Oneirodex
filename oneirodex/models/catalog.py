@@ -178,6 +178,11 @@ class Game(db.Model):
     freshness_checked_at = db.Column(db.DateTime, nullable=True)
     freshness_payload = db.Column(db.JSON, nullable=True)
 
+    # Age ratings (INSP-17): board labels such as "PEGI 12" and the strictest
+    # minimum age among them. ``age_ratings`` None = never looked up, [] = none.
+    age_rating_years = db.Column(db.Integer, nullable=True)
+    age_ratings = db.Column(db.JSON, nullable=True)
+
     # ROM region / language (parsed from No-Intro-style filenames)
     rom_region = db.Column(db.String(16), nullable=True)
     rom_languages = db.Column(db.String(64), nullable=True)  # CSV: en,ja,fr

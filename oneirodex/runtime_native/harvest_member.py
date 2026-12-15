@@ -148,12 +148,29 @@ def game_linux_compat(ctx: JsonContext):
     return {'linux_compat': linux_compat_for_game(game)}
 
 
+# -- INSP-17 age ratings (librarian backfill) --------------------------------
+
+def age_ratings_tool(ctx: JsonContext):
+    from oneirodex.utils.age_ratings import age_rating_status, backfill_age_ratings
+
+    if ctx.method == 'POST':
+        body = ctx.body if isinstance(ctx.body, dict) else {}
+        try:
+            limit = int(body.get('limit') or 50)
+        except (TypeError, ValueError):
+            raise ApiFailure('limit must be a number', 'bad_request') from None
+        result = backfill_age_ratings(limit)
+        return {**result, 'status': age_rating_status()}
+    return {'status': age_rating_status()}
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
     routes.add('/api/games/{game_uuid}/copies/{copy_id}', ['PUT', 'DELETE'], game_copy)
     routes.add('/api/me/copies', ['GET'], my_copies)
     routes.add('/api/games/{game_uuid}/linux_compat', ['GET'], game_linux_compat)
+    routes.add('/api/library_tools/age_ratings', ['GET', 'POST'], age_ratings_tool, role='librarian')
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)

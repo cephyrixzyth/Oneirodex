@@ -66,8 +66,10 @@ class AdminUserMutationData:
         from oneirodex.utils.admin_user_validation import validate_about, validate_email, validate_role
         from oneirodex.utils.event_logging import log_system_event
         from oneirodex.utils.library_acl import (
-            get_user_content_filters, set_user_content_filters, set_user_library_allowlist,
+            get_user_age_limit, get_user_content_filters, set_user_age_limit,
+            set_user_content_filters, set_user_library_allowlist,
         )
+        from oneirodex.utils.age_ratings import parse_max_age
 
         # Validate bounded filter data before locking or mutating any rows. The
         # model's primary key uses a 50-character name column and each submitted
@@ -75,6 +77,16 @@ class AdminUserMutationData:
         filter_error = _validate_content_filters(body)
         if filter_error is not None:
             return None, (filter_error, 'bad_request', None), False
+        age_update = None
+        if 'max_age' in body or 'hide_unrated' in body:
+            try:
+                max_age = parse_max_age(body.get('max_age')) if 'max_age' in body else None
+            except ValueError as exc:
+                return None, (str(exc), 'bad_request', None), False
+            hide_unrated = body.get('hide_unrated', False)
+            if not isinstance(hide_unrated, bool):
+                return None, ('hide_unrated must be true or false', 'bad_request', None), False
+            age_update = (max_age, hide_unrated)
 
         actor = self._lock_and_reload_actor(actor_id)
         if actor is None:
@@ -178,6 +190,12 @@ class AdminUserMutationData:
                 denied_themes if denied_themes is not None else existing['denied_themes'],
             )
             changes.append('content deny-list')
+
+        if age_update is not None:
+            if 'max_age' not in body:
+                age_update = (get_user_age_limit(user.id)['max_age'], age_update[1])
+            set_user_age_limit(user.id, *age_update)
+            changes.append('age limit')
 
         try:
             db.session.commit()
