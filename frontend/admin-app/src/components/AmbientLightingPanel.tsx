@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { getJson, postJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
+import { LightingDeviceFields } from './LightingDeviceFields'
 
-type LightingDraft = {
+export type LightingDraft = {
   enabled: boolean
-  provider: 'off' | 'hyperion' | 'homeassistant'
+  provider: 'off' | 'hyperion' | 'homeassistant' | 'wled' | 'openrgb'
   hyperion_url: string
   hyperion_token: string
   hyperion_priority: number
@@ -16,6 +17,12 @@ type LightingDraft = {
   ha_light_entities: string
   ha_play_scene: string
   ha_stop_scene: string
+  wled_url: string
+  wled_play_preset: string
+  wled_stop_preset: string
+  openrgb_host: string
+  openrgb_play_profile: string
+  openrgb_stop_profile: string
 }
 type LightingConfig = LightingDraft & {
   env_enabled: boolean
@@ -44,7 +51,14 @@ const EMPTY: LightingDraft = {
   ha_light_entities: '',
   ha_play_scene: '',
   ha_stop_scene: '',
+  wled_url: '',
+  wled_play_preset: '',
+  wled_stop_preset: '',
+  openrgb_host: '',
+  openrgb_play_profile: '',
+  openrgb_stop_profile: '',
 }
+const PROVIDERS = ['off', 'hyperion', 'homeassistant', 'wled', 'openrgb']
 function toHex(value: unknown): string {
   const raw = String(value || '').trim()
   if (/^#[0-9a-f]{6}$/i.test(raw)) return raw
@@ -61,7 +75,7 @@ function toHex(value: unknown): string {
   return EMPTY.ambient_accent_color
 }
 function draftFrom(config: LightingConfig): LightingDraft {
-  if (!config || !['off', 'hyperion', 'homeassistant'].includes(config.provider)) {
+  if (!config || !PROVIDERS.includes(config.provider)) {
     throw new Error('Ambient-lighting settings returned an invalid response.')
   }
   return {
@@ -78,6 +92,12 @@ function draftFrom(config: LightingConfig): LightingDraft {
       : '',
     ha_play_scene: String(config.ha_play_scene || ''),
     ha_stop_scene: String(config.ha_stop_scene || ''),
+    wled_url: String(config.wled_url || ''),
+    wled_play_preset: config.wled_play_preset ? String(config.wled_play_preset) : '',
+    wled_stop_preset: config.wled_stop_preset ? String(config.wled_stop_preset) : '',
+    openrgb_host: String(config.openrgb_host || ''),
+    openrgb_play_profile: String(config.openrgb_play_profile || ''),
+    openrgb_stop_profile: String(config.openrgb_stop_profile || ''),
   }
 }
 function payloadFrom(draft: LightingDraft) {
@@ -112,9 +132,13 @@ export function AmbientLightingPanel() {
     !dirty &&
     (draft.provider === 'hyperion'
       ? draft.hyperion_url.trim()
-      : draft.provider === 'homeassistant' &&
-        draft.ha_url.trim() &&
-        (config.ha_token_configured || draft.ha_token.trim())),
+      : draft.provider === 'wled'
+        ? draft.wled_url.trim()
+        : draft.provider === 'openrgb'
+          ? draft.openrgb_host.trim() && draft.openrgb_play_profile.trim()
+          : draft.provider === 'homeassistant' &&
+            draft.ha_url.trim() &&
+            (config.ha_token_configured || draft.ha_token.trim())),
   )
 
   useEffect(() => {
@@ -197,8 +221,8 @@ export function AmbientLightingPanel() {
   return (
     <CollapsibleAdminCard title="Ambient lighting" headingId="ambient-lighting-title">
       <p className="od-admin-hint">
-        Optional Hyperion.ng or Home Assistant lighting while a game is playing. Saving settings
-        never contacts the connector. Child accounts do not trigger lighting.
+        Optional Hyperion.ng, Home Assistant, WLED or OpenRGB lighting while a game is playing.
+        Saving settings never contacts the connector. Child accounts do not trigger lighting.
       </p>
       <PageStatus
         loading={loading}
@@ -252,6 +276,8 @@ export function AmbientLightingPanel() {
                 <option value="off">Off</option>
                 <option value="hyperion">Hyperion.ng</option>
                 <option value="homeassistant">Home Assistant</option>
+                <option value="wled">WLED</option>
+                <option value="openrgb">OpenRGB</option>
               </select>
             </label>
             <label className="od-admin-field">
@@ -367,6 +393,9 @@ export function AmbientLightingPanel() {
                   />
                 </label>
               </>
+            ) : null}
+            {draft.provider === 'wled' || draft.provider === 'openrgb' ? (
+              <LightingDeviceFields draft={draft} setDraft={setDraft} />
             ) : null}
             <p className="od-admin-hint">
               Status: {status?.enabled ? 'enabled' : 'disabled'} ·{' '}

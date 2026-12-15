@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Ambient lighting can drive a WLED strip (accent color or presets) or OpenRGB (load a saved profile) while a game is playing, beside Hyperion.ng and Home Assistant.
 - The browser-play core picker on game details is now remembered per device for the whole system, so a phone and a PC can use different cores. Picking the household default clears it.
 - Pair the desktop companion with a code instead of pasting a token: choose Pair with a code, then scan its QR code with your phone or type the code on the new Pair a device page. The device gets its own token, which you can revoke on API tokens.
 - A Game servers page (More › Play) shows each household server, whether it is up, its address and how to join. Admins add and edit servers there, and with `GAME_SERVER_DOCKER_HOST` set they can start, stop and restart a server's container.
