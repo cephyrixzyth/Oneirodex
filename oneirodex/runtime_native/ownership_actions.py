@@ -269,7 +269,10 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
     preview = request.query_params.get('preview') in ('1', 'true', 'yes')
     try:
         if preview:
-            return JSONResponse(api_ok_payload(data.preview_csv(user_id, store, csv_text)))
+            from starlette.concurrency import run_in_threadpool
+
+            planned = await run_in_threadpool(data.preview_csv, user_id, store, csv_text)
+            return JSONResponse(api_ok_payload(planned))
         result = data.import_csv(user_id, store, csv_text)
     except PermissionError as exc:
         return _error(403, 'forbidden', str(exc))
