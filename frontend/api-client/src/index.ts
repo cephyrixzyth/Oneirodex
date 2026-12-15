@@ -87,7 +87,13 @@ export type {
   MyRetroAchievements,
 } from './achievements.js'
 export { createSavesApi } from './saves.js'
-export type { GameSave, GameSavesResponse, SavesApi } from './saves.js'
+export type {
+  GameSave,
+  GameSaveGeneration,
+  GameSaveHistoryResponse,
+  GameSavesResponse,
+  SavesApi,
+} from './saves.js'
 export { createTokensApi } from './tokens.js'
 export { createUpdatesApi } from './updates.js'
 export { createWishlistApi } from './wishlist.js'
