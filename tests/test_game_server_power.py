@@ -110,3 +110,26 @@ def test_power_off_reports_unavailable(setup, monkeypatch):
     res = client.request('POST', f'/api/game-servers/{server.uuid}/power', as_user='admin',
                          json={'action': 'start'})
     assert res.status_code == 503
+
+
+def test_discover_is_admin_only_and_checks_the_subnet(setup, monkeypatch):
+    from oneirodex.utils import a2s
+
+    client = setup[0] if isinstance(setup, tuple) else setup
+    seen = {}
+
+    def fake_discover(subnet):
+        seen['subnet'] = subnet
+        a2s.scan_targets(subnet)
+        return [{'host': '192.168.1.20', 'port': 27015, 'name': 'TF2'}]
+
+    monkeypatch.setattr(a2s, 'discover', fake_discover)
+    res = client.request('POST', '/api/game-servers/discover', as_user='admin',
+                         json={'subnet': '192.168.1.0/24'})
+    assert res.status_code == 200
+    assert res.json()['servers'][0]['name'] == 'TF2'
+    res = client.request('POST', '/api/game-servers/discover', as_user='admin',
+                         json={'subnet': '8.8.8.0/24'})
+    assert res.status_code == 400
+    res = client.request('POST', '/api/game-servers/discover', as_user='member', json={})
+    assert res.status_code == 403

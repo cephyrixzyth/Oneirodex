@@ -12,15 +12,17 @@ const FIELDS: Array<[keyof GameServerInput, string, string]> = [
 
 interface FormProps {
   initial?: GameServer | null
+  /** Values for a new server, e.g. one found on the network. */
+  prefill?: GameServerInput | null
   busy: boolean
   onSave: (input: GameServerInput) => void
   onCancel: () => void
 }
 
-export function GameServerForm({ initial, busy, onSave, onCancel }: FormProps) {
+export function GameServerForm({ initial, prefill, busy, onSave, onCancel }: FormProps) {
   const [draft, setDraft] = useState<GameServerInput>(() => ({
-    display_name: initial?.display_name || '',
-    connect_string: initial?.connect_string || '',
+    display_name: initial?.display_name || prefill?.display_name || '',
+    connect_string: initial?.connect_string || prefill?.connect_string || '',
     game_uuid: initial?.game_uuid || '',
     health_url: initial?.health_url || '',
     container_id: initial?.container_id || '',

@@ -17,6 +17,24 @@ export interface GameServerHealth {
   method?: string | null
   error?: string | null
   latency_ms?: number | null
+  /** Live details from a Source-style (A2S) query, for udp:// servers. */
+  name?: string | null
+  map?: string | null
+  game?: string | null
+  players?: number | null
+  max_players?: number | null
+}
+
+/** A server that answered an A2S query on the household network. */
+export interface DiscoveredServer {
+  host: string
+  port: number
+  name: string
+  map: string
+  game: string
+  players: number
+  max_players: number
+  password: boolean
 }
 
 export interface GameServerPower {
@@ -74,4 +92,11 @@ export async function updateGameServer(uuid: string, input: GameServerInput) {
 
 export async function deleteGameServer(uuid: string) {
   await deleteJson(one(uuid))
+}
+
+export async function discoverGameServers(subnet?: string) {
+  return (await postJson('/api/game-servers/discover', subnet ? { subnet } : {})) as {
+    subnet: string | null
+    servers: DiscoveredServer[]
+  }
 }

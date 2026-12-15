@@ -12,6 +12,7 @@ import {
 import { PageStatus } from '../components/PageStatus'
 import { GameServerCard } from '../components/gameServers/GameServerCard'
 import { GameServerForm } from '../components/gameServers/GameServerForm'
+import { ServerDiscovery } from '../components/gameServers/ServerDiscovery'
 import { showToast } from '../utils/toast'
 import './GameServersPage.css'
 
@@ -25,6 +26,7 @@ export function GameServersPage() {
     return { servers, canManage: acl.can_manage }
   })
   const [editing, setEditing] = useState<GameServer | 'new' | null>(null)
+  const [prefill, setPrefill] = useState<GameServerInput | null>(null)
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<unknown>(null)
 
@@ -36,6 +38,7 @@ export function GameServersPage() {
       if (editing === 'new') await createGameServer(body)
       else if (editing) await updateGameServer(editing.uuid, body)
       setEditing(null)
+      setPrefill(null)
       showToast('Server saved')
       reload()
     } catch (err) {
@@ -82,12 +85,24 @@ export function GameServersPage() {
         errorMessage="Unable to load game servers."
         onRetry={reload}
       />
+      {canManage && editing === null ? (
+        <ServerDiscovery
+          onAdd={(input) => {
+            setPrefill(input)
+            setEditing('new')
+          }}
+        />
+      ) : null}
       {editing !== null ? (
         <GameServerForm
           initial={editing === 'new' ? null : editing}
+          prefill={editing === 'new' ? prefill : null}
           busy={busy}
           onSave={(input) => void save(input)}
-          onCancel={() => setEditing(null)}
+          onCancel={() => {
+            setEditing(null)
+            setPrefill(null)
+          }}
         />
       ) : null}
       {data && servers.length === 0 ? (
