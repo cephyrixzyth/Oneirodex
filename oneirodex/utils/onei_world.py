@@ -27,7 +27,7 @@ NIGHTS_PER_CHAPTER = 25
 # Kept for older callers; every chapter has the same number of nights.
 CHAPTER_ONE_NIGHTS = NIGHTS_PER_CHAPTER
 # Chapters written in the member app (frontend/member-app/src/onei/chapters.ts).
-CHAPTERS_WRITTEN = 3
+CHAPTERS_WRITTEN = 4
 SETTINGS_KEY = 'onei_world'
 
 # (id, label, kind, threshold). Labels are shown to members, so they describe
