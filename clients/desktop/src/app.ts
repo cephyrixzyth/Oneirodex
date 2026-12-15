@@ -75,6 +75,13 @@ import {
 } from './offline-shelf.js'
 import { checkServerUrl } from './transport-policy.js'
 import {
+  describeRedistReport,
+  forgetRedists,
+  pendingRedists,
+  runPendingRedists,
+  scanRedists,
+} from './redist.js'
+import {
   describeSyncOutcome,
   expandSaveFolders,
   saveTemplates,
@@ -321,6 +328,11 @@ function renderLibrary(): void {
           ? `<button type="button" class="action-btn secondary action-btn--sideload" data-action="sideload" data-uuid="${escapeHtml(uuid)}" title="Already installed this game yourself? Pick its folder." ${isBusy ? 'disabled' : ''}>Add installed folder…</button>`
           : ''
       const portHtml = portControls(uuid, isBusy)
+      const redistCount = canLaunchGame(state) ? pendingRedists(uuid).length : 0
+      const redistButton =
+        redistCount > 0 && currentPortOs() === 'windows'
+          ? `<button type="button" class="action-btn secondary" data-action="redist_install" data-uuid="${escapeHtml(uuid)}" title="This game ships runtimes it needs (Visual C++, DirectX and similar). Each asks Windows for permission." ${isBusy ? 'disabled' : ''}>Install runtimes (${redistCount})</button>`
+          : ''
       const saveConflict = saveConflicts.get(uuid)
       const saveSyncButton =
         connectionMode === 'online' && canLaunchGame(state)
@@ -335,7 +347,7 @@ function renderLibrary(): void {
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
           ${activityHtml}${portHtml}
-          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
+          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${redistButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
     })
@@ -884,6 +896,50 @@ async function runPlayAction(uuid: string, port?: PortInstall): Promise<void> {
   }
 }
 
+/** INSP-14: look for runtime installers a freshly installed Windows game ships. */
+async function offerRedists(uuid: string): Promise<void> {
+  if (currentPortOs() !== 'windows') return
+  try {
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath
+    if (!installPath) return
+    const pending = await scanRedists(uuid, installPath)
+    if (pending.length) {
+      setGameActivity(
+        uuid,
+        `This game ships ${pending.length} runtime installer${pending.length === 1 ? '' : 's'}. Use Install runtimes if it does not start.`,
+      )
+    }
+  } catch {
+    forgetRedists(uuid)
+  }
+}
+
+async function runRedistInstall(uuid: string): Promise<void> {
+  if (busyGames.has(uuid)) return
+  busyGames.add(uuid)
+  try {
+    const installPath = (await loadInstallsFromDisk())[uuid]?.extractPath
+    if (!installPath) throw new Error('No local install folder for this game.')
+    const report = await runPendingRedists(uuid, installPath, (label, index, total) => {
+      setGameActivity(
+        uuid,
+        `Installing ${label} (${index} of ${total})… Approve the Windows prompt.`,
+      )
+      renderLibrary()
+    })
+    const message = describeRedistReport(report)
+    setGameActivity(uuid, message)
+    setStatus(message, report.failed.length ? 'error' : 'success')
+  } catch (error) {
+    const message = formatDesktopApiError(error)
+    setGameActivity(uuid, `Error: ${message}`)
+    setStatus(message, 'error')
+  } finally {
+    busyGames.delete(uuid)
+    renderLibrary()
+  }
+}
+
 /** Cross-device PC save sync for one installed game (INSP-1). */
 async function runSaveSync(uuid: string, resolve?: 'keep_local' | 'use_server'): Promise<void> {
   if (busyGames.has(uuid)) return
@@ -1178,6 +1234,7 @@ async function runGameAction(
         },
       })
       setStatus(`Installed ${uuid}.`, 'success')
+      await offerRedists(uuid)
     } else if (action === 'update') {
       setGameActivity(uuid, 'Updating…')
       await kickoffUpdate(api, operationAuth, registry, uuid, {
@@ -1330,6 +1387,10 @@ function handleLibraryClick(event: Event): void {
       renderLibrary()
       setStatus(message, 'error')
     })
+    return
+  }
+  if (action === 'redist_install') {
+    void runRedistInstall(uuid)
     return
   }
   if (action === 'save_sync' || action === 'save_keep_local' || action === 'save_use_server') {
