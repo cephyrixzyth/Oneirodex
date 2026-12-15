@@ -182,6 +182,52 @@ def age_ratings_tool(ctx: JsonContext):
     return {'status': age_rating_status()}
 
 
+# -- INSP-16 game-server power (admin) --------------------------------------
+
+_POWER_CODES = {400: 'bad_request', 404: 'not_found', 503: 'unavailable'}
+
+
+def _game_server(ctx: JsonContext):
+    from sqlalchemy import select
+
+    from oneirodex.models import GameServer
+    from oneirodex.runtime_native.db_session import native_db as db
+
+    server = db.session.execute(
+        select(GameServer).filter_by(uuid=str(ctx.path_params.get('server_uuid') or ''))
+    ).scalars().first()
+    if server is None:
+        raise ApiFailure('Server not found', 'not_found')
+    return server
+
+
+def game_server_power(ctx: JsonContext):
+    from oneirodex.utils import game_server_power as power
+
+    server = _game_server(ctx)
+    container = (server.container_id or '').strip()
+    base = {'uuid': server.uuid, 'available': power.power_available(), 'container': container or None}
+    if not base['available'] or not container:
+        if ctx.method == 'POST':
+            raise ApiFailure(
+                'Server power is not set up for this server' if base['available']
+                else 'Server power is off: set GAME_SERVER_DOCKER_HOST',
+                'unavailable',
+            )
+        return {**base, 'state': None}
+    try:
+        if ctx.method == 'POST':
+            action = str(body_dict(ctx).get('action') or '')
+            state = power.power_container(container, action)
+        else:
+            state = power.container_state(container)
+    except power.PowerError as exc:
+        if ctx.method == 'GET':
+            return {**base, 'state': None, 'error': str(exc)}
+        raise ApiFailure(str(exc), _POWER_CODES.get(exc.status, 'bad_gateway')) from None
+    return {**base, **state}
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -198,6 +244,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/feeds/{feed_id}', ['DELETE'], my_feed, role='user')
     routes.add('/api/feeds/{token}.rss', ['GET'], public_feed_rss, anonymous=True)
     routes.add('/api/feeds/{token}.json', ['GET'], public_feed_json, anonymous=True)
+    routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
+               role='admin')
     return routes
 
 

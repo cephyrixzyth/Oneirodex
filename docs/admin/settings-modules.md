@@ -292,6 +292,7 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ITAD_COUNTRY` | Price region for ITAD deals (default `US`) |
 | `LAUNCHBOX_METADATA_PATH` | LaunchBox Games DB dump (`Metadata.zip` or `Metadata.xml`) used as an offline metadata source, matched by exact title and platform |
 | `LAUNCHBOX_METADATA_DOWNLOAD` | `true` fetches that dump monthly instead (default off) |
+| `GAME_SERVER_DOCKER_HOST` | Docker endpoint (`tcp://socket-proxy:2375` or `unix:///var/run/docker.sock`) for Start, Stop and Restart on the Game servers page; unset shows status only |
 | `LAUNCHBOX_CACHE_DIR` | Where the dump and its search index live (default `static/library/launchbox/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |
 | `ENABLE_EMAIL_DIGEST` | Batched digest scheduler (default on; members still opt in) |

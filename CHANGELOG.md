@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A Game servers page (More › Play) shows each household server, whether it is up, its address and how to join. Admins add and edit servers there, and with `GAME_SERVER_DOCKER_HOST` set they can start, stop and restart a server's container.
 - Two more metadata sources: an offline LaunchBox Games DB dump (exact title and platform, with box art) and VNDB for visual novels. Each has a switch under Metadata providers.
 - Discover's deep-discount row can also draw on IsThereAnyDeal when `ITAD_API_KEY` is set, and marks deals at their lowest price yet.
 - Game details offer Open in GOG Galaxy, Amazon Games, Heroic or the Epic library when you own the game there, beside Launch in Steam.

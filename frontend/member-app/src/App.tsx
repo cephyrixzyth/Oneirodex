@@ -79,6 +79,9 @@ const OwnershipPage = lazy(() =>
 const WelcomePage = lazy(() =>
   import('./pages/WelcomePage').then((m) => ({ default: m.WelcomePage })),
 )
+const GameServersPage = lazy(() =>
+  import('./pages/GameServersPage').then((m) => ({ default: m.GameServersPage })),
+)
 const PlaytimePage = lazy(() =>
   import('./pages/PlaytimePage').then((m) => ({ default: m.PlaytimePage })),
 )
@@ -413,6 +416,14 @@ export function App() {
           element={
             <LazyPage>
               <AcquirePage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/servers"
+          element={
+            <LazyPage>
+              <GameServersPage />
             </LazyPage>
           }
         />
