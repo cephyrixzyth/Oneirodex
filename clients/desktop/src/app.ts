@@ -19,6 +19,7 @@ import { kickoffUninstall, kickoffUpdate } from './uninstall.js'
 import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { registerSideload } from './sideload.js'
 import { bindSteamShortcutsPanel, fetchServerImage } from './steam-shortcuts.js'
+import { bindPairingPanel } from './pairing.js'
 import {
   currentPortOs,
   fetchPortGameUuids,
@@ -1402,10 +1403,19 @@ export async function mountApp(root: HTMLElement): Promise<void> {
             <input id="token" name="token" type="password" placeholder="gt_… (paste from Account → API tokens)" autocomplete="off" />
           </label>
           <button id="connect-btn" type="submit" class="primary">Connect</button>
+          <button id="pair-btn" type="button" class="secondary">Pair with a code</button>
           <button id="forget-account-btn" type="button" class="secondary">Forget account and cached titles</button>
           <button id="open-library-btn" type="button" class="secondary">Open full library</button>
           <button id="friends-btn" type="button" class="secondary">Open friends window</button>
         </form>
+        <div id="pair-panel" class="pair-panel" hidden>
+          <p class="pair-code-label">Pairing code</p>
+          <p id="pair-code" class="pair-code"></p>
+          <div id="pair-qr" class="pair-qr" aria-label="QR code of the pairing link"></div>
+          <p id="pair-link" class="muted pair-link"></p>
+          <p id="pair-status" class="status" data-tone="info" role="status" aria-live="polite"></p>
+          <button id="pair-cancel" type="button" class="secondary">Cancel pairing</button>
+        </div>
         <p class="muted">To switch accounts, enter the new server and token, then Connect. Forget removes this device’s saved credentials and cached titles; game files and saves stay on disk. Library and Friends windows have separate site sign-ins.</p>
         <p id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
@@ -1507,6 +1517,18 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       })
   })
   bindTrustedShares(root)
+  bindPairingPanel(root, {
+    baseUrl: () => {
+      const base = normalizeBaseUrl(els.baseUrl.value)
+      return base && checkServerUrl(base).ok ? base : ''
+    },
+    deviceName: () => `Companion on ${navigator.platform || 'this computer'}`.slice(0, 100),
+    onPaired: (base, token) => {
+      els.baseUrl.value = base
+      els.token.value = token
+      void handleConnect()
+    },
+  })
   bindSteamShortcutsPanel(root, {
     installedGames: () =>
       Object.keys(localInstalls).flatMap((uuid) => {

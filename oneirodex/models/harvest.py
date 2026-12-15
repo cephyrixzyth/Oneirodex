@@ -8,7 +8,7 @@ from sqlalchemy import Date, Numeric
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing']
 
 
 def _now():
@@ -90,3 +90,27 @@ class ListFeed(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'last_read_at': self.last_read_at.isoformat() if self.last_read_at else None,
         }
+
+
+class DevicePairing(db.Model):
+    """A short-code pairing request from a companion or thin client (INSP-12).
+
+    The device starts it anonymously and shows the code (and a QR of the
+    approve link). A signed-in member approves it in the browser. The device
+    then claims an API token with its poll secret. No token exists until the
+    claim, and only the poll secret's SHA-256 is stored.
+    """
+
+    __tablename__ = 'device_pairings'
+
+    id = db.Column(db.Integer, primary_key=True)
+    pairing_id = db.Column(db.String(36), nullable=False, unique=True)
+    code = db.Column(db.String(16), nullable=False, index=True)
+    poll_secret_hash = db.Column(db.String(64), nullable=False)
+    device_name = db.Column(db.String(100), nullable=False)
+    preset = db.Column(db.String(16), nullable=False, default='companion')
+    status = db.Column(db.String(16), nullable=False, default='pending')
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=True, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
