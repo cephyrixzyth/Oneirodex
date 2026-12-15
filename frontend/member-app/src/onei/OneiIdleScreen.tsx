@@ -15,6 +15,27 @@ const QUIET_PREFIXES = ['/trailers', '/vr', '/chat', '/social-companion', '/big-
 
 const WAKE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
 
+/** How often a connected controller is checked for input (no DOM events fire for it). */
+const GAMEPAD_POLL_MS = 500
+
+/**
+ * A value that changes whenever any connected controller is used: each pad's
+ * `timestamp` moves on input. `null` when the browser has no Gamepad API.
+ */
+export function gamepadInputStamp(): string | null {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null
+  let pads: ReadonlyArray<Gamepad | null>
+  try {
+    pads = Array.from(navigator.getGamepads() || [])
+  } catch {
+    return null
+  }
+  return pads
+    .filter((pad): pad is Gamepad => Boolean(pad?.connected))
+    .map((pad) => `${pad.index}:${pad.timestamp}`)
+    .join('|')
+}
+
 function somethingIsPlaying(): boolean {
   return Array.from(document.querySelectorAll('video, audio')).some(
     (media) => !(media as HTMLMediaElement).paused,
@@ -79,6 +100,20 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
       event.preventDefault()
       event.stopPropagation()
     }
+    // Playing with a controller (the Library room's pinball, a browser game)
+    // sends no pointer or key events, so watch the pads directly: any input
+    // counts as activity and also wakes the page.
+    let padStamp = gamepadInputStamp()
+    const padPoll =
+      padStamp === null
+        ? 0
+        : window.setInterval(() => {
+            const stamp = gamepadInputStamp()
+            if (stamp === padStamp) return
+            padStamp = stamp
+            if (showingRef.current) setShowing(false)
+            arm()
+          }, GAMEPAD_POLL_MS)
     for (const name of WAKE_EVENTS) {
       window.addEventListener(name, onActivity, { capture: true, passive: false })
     }
@@ -86,6 +121,7 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
     arm()
     return () => {
       window.clearTimeout(timer)
+      window.clearInterval(padPoll)
       for (const name of WAKE_EVENTS) {
         window.removeEventListener(name, onActivity, { capture: true })
       }
