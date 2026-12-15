@@ -20,6 +20,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse, Response
 
+from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 
@@ -87,7 +88,9 @@ class JsonRoutes:
 
             body = b''
             if request.method in _WRITE_METHODS:
-                body = await request.body()
+                # Stop reading at this route's limit: several routes here are
+                # anonymous, and nothing has checked the caller yet.
+                body = await read_bounded_body(request, max_body)
             return await run_in_threadpool(routes._handle, request, body, handler,
                                            role, read_scope, write_scope, max_body, anonymous,
                                            csrf, raw_body)
@@ -148,7 +151,7 @@ class JsonRoutes:
                         response = error(f'Missing scope: {needed}', 'forbidden')
             parsed = None
             if response is None and is_write:
-                if len(body) > max_body:
+                if body is BODY_TOO_LARGE or len(body) > max_body:
                     response = error('Request body is too large.', 'payload_too_large')
                 elif raw_body:
                     parsed = body

@@ -132,8 +132,10 @@ def approve_pairing(user, code: str) -> dict:
 
 def claim_pairing(pairing_id: str, poll_secret: str) -> dict:
     """``{status}`` while waiting; ``{status: 'paired', token, ...}`` once, after approval."""
+    # Lock the row: two claims arriving together must not both mint a token.
     row = db.session.execute(
         select(DevicePairing).where(DevicePairing.pairing_id == str(pairing_id or ''))
+        .with_for_update()
     ).scalars().first()
     if row is None or not secrets.compare_digest(row.poll_secret_hash, _hash(str(poll_secret or ''))):
         raise PairingError('Unknown pairing', 'not_found')
