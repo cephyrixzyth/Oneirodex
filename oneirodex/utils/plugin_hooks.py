@@ -1,0 +1,352 @@
+"""Operator event hooks: run a local plugin command when something happens.
+
+The static registry in ``plugins.py`` describes what ships in the box. This
+module is the execution surface for what the operator adds: each folder under
+``PLUGIN_HOOKS_DIR`` (default ``config/hooks``) holding a ``plugin.json`` like
+
+    {"name": "Discord scan ping", "events": ["scan", "notify"],
+     "command": ["python3", "ping.py"], "timeout_s": 20}
+
+is a hook. When a matching event is published on the in-process event bus (or
+an admin notification goes out), the command runs with the event as JSON on
+stdin. Hooks are off unless ``ENABLE_PLUGIN_HOOKS`` is true, because a hook is
+code the server runs.
+
+Safety rules, kept deliberately small:
+
+* No shell. ``command`` must be a list; the first item is resolved against the
+  plugin folder first so a script beside ``plugin.json`` just works.
+* The working directory is the plugin folder, and the environment is a short
+  allowlist (PATH, HOME, LANG, TZ) plus ``ONEIRODEX_EVENT``. Server secrets in
+  the process environment never reach a hook.
+* Every run has a timeout (default 30 s, cap 300 s) and its output is cut to
+  4 KB. One run at a time, from one worker thread, so a slow hook cannot pile
+  up processes.
+* Recent runs live in memory only, for the admin Plugins page.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+#: Events a hook may subscribe to. ``*`` means all of them.
+KNOWN_EVENTS = ('scan', 'download', 'activity', 'notify', 'test')
+DEFAULT_TIMEOUT_S = 30
+MAX_TIMEOUT_S = 300
+OUTPUT_LIMIT = 4096
+_ENV_KEEP = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'SYSTEMROOT', 'TEMP', 'TMP')
+
+
+def hooks_enabled() -> bool:
+    return str(os.getenv('ENABLE_PLUGIN_HOOKS', '')).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def hooks_dir() -> Path:
+    raw = os.getenv('PLUGIN_HOOKS_DIR', '').strip()
+    return Path(raw) if raw else Path('config') / 'hooks'
+
+
+@dataclass
+class Hook:
+    slug: str
+    name: str
+    folder: Path
+    events: tuple[str, ...]
+    command: tuple[str, ...]
+    timeout_s: int = DEFAULT_TIMEOUT_S
+    error: str | None = None
+
+    def wants(self, event_type: str) -> bool:
+        return self.error is None and ('*' in self.events or event_type in self.events)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            'slug': self.slug,
+            'name': self.name,
+            'events': list(self.events),
+            'command': list(self.command),
+            'timeout_s': self.timeout_s,
+            'error': self.error,
+        }
+
+
+@dataclass
+class HookRun:
+    slug: str
+    event: str
+    started_at: float
+    duration_ms: int = 0
+    exit_code: int | None = None
+    status: str = 'running'
+    output: str = ''
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            'slug': self.slug,
+            'event': self.event,
+            'started_at': self.started_at,
+            'duration_ms': self.duration_ms,
+            'exit_code': self.exit_code,
+            'status': self.status,
+            'output': self.output,
+        }
+
+
+def _load_one(folder: Path) -> Hook:
+    slug = folder.name
+    try:
+        raw = json.loads((folder / 'plugin.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        return Hook(slug, slug, folder, (), (), error=f'plugin.json unreadable: {type(exc).__name__}')
+    if not isinstance(raw, dict):
+        return Hook(slug, slug, folder, (), (), error='plugin.json must be an object')
+    name = str(raw.get('name') or slug)[:120]
+    events_raw = raw.get('events')
+    command_raw = raw.get('command')
+    if not isinstance(events_raw, list) or not events_raw:
+        return Hook(slug, name, folder, (), (), error='events must be a non-empty list')
+    events = tuple(str(e).strip() for e in events_raw if str(e).strip())
+    unknown = [e for e in events if e != '*' and e not in KNOWN_EVENTS]
+    if unknown:
+        return Hook(slug, name, folder, events, (), error=f'unknown events: {", ".join(unknown)}')
+    if not isinstance(command_raw, list) or not command_raw or not all(isinstance(c, str) and c for c in command_raw):
+        return Hook(slug, name, folder, events, (), error='command must be a list of strings (no shell)')
+    try:
+        timeout_s = int(raw.get('timeout_s') or DEFAULT_TIMEOUT_S)
+    except (TypeError, ValueError):
+        timeout_s = DEFAULT_TIMEOUT_S
+    timeout_s = max(1, min(MAX_TIMEOUT_S, timeout_s))
+    return Hook(slug, name, folder, events, tuple(command_raw), timeout_s)
+
+
+def load_hooks(root: Path | None = None) -> list[Hook]:
+    """Read every ``<root>/<slug>/plugin.json``. Bad files come back with ``error``."""
+    base = root or hooks_dir()
+    if not base.is_dir():
+        return []
+    hooks = []
+    for folder in sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith('.')):
+        if (folder / 'plugin.json').is_file():
+            hooks.append(_load_one(folder))
+    return hooks
+
+
+def _resolve_program(hook: Hook) -> str:
+    program = hook.command[0]
+    local = (hook.folder / program).resolve()
+    folder = hook.folder.resolve()
+    if os.sep not in program and '/' not in program:
+        found = shutil.which(program)
+        if found:
+            return found
+    if local.is_file() and folder in local.parents:
+        return str(local)
+    return program
+
+
+def _hook_env(event_type: str) -> dict[str, str]:
+    env = {key: os.environ[key] for key in _ENV_KEEP if key in os.environ}
+    env['ONEIRODEX_EVENT'] = event_type
+    return env
+
+
+def run_hook(hook: Hook, event: dict[str, Any]) -> HookRun:
+    """Run one hook synchronously with ``event`` on stdin."""
+    event_type = str(event.get('type') or 'unknown')
+    run = HookRun(hook.slug, event_type, time.time())
+    if hook.error:
+        run.status = 'invalid'
+        run.output = hook.error
+        return run
+    argv = [_resolve_program(hook), *hook.command[1:]]
+    start = time.monotonic()
+    try:
+        proc = subprocess.run(  # noqa: S603 -- argv list, no shell, operator-installed hook
+            argv,
+            input=json.dumps(event, default=str).encode('utf-8'),
+            cwd=str(hook.folder),
+            env=_hook_env(event_type),
+            capture_output=True,
+            timeout=hook.timeout_s,
+            check=False,
+        )
+        run.exit_code = proc.returncode
+        run.status = 'ok' if proc.returncode == 0 else 'failed'
+        text = (proc.stdout or b'') + (b'\n' + proc.stderr if proc.stderr else b'')
+        run.output = text.decode('utf-8', 'replace').strip()[:OUTPUT_LIMIT]
+    except subprocess.TimeoutExpired:
+        run.status = 'timeout'
+        run.output = f'Stopped after {hook.timeout_s}s'
+    except OSError as exc:
+        run.status = 'failed'
+        run.output = f'Could not start: {exc.strerror or type(exc).__name__}'
+    run.duration_ms = int((time.monotonic() - start) * 1000)
+    return run
+
+
+class HookRunner:
+    """One worker thread: takes events off a queue and runs matching hooks."""
+
+    def __init__(self, root: Path | None = None, history: int = 50):
+        self._root = root
+        self._queue: queue.Queue = queue.Queue(maxsize=200)
+        self._runs: deque[HookRun] = deque(maxlen=history)
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._bus_queue = None
+        self._hooks: list[Hook] = []
+        self._loaded_at = 0.0
+
+    # -- hooks ----------------------------------------------------------
+    def hooks(self, refresh: bool = False) -> list[Hook]:
+        if refresh or time.time() - self._loaded_at > 30:
+            self._hooks = load_hooks(self._root)
+            self._loaded_at = time.time()
+        return self._hooks
+
+    def recent_runs(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [r.to_dict() for r in reversed(self._runs)]
+
+    def _record(self, run: HookRun) -> None:
+        with self._lock:
+            self._runs.append(run)
+        if run.status != 'ok':
+            logger.warning('[PLUGIN HOOKS] %s on %s: %s', run.slug, run.event, run.status)
+
+    # -- dispatch ---------------------------------------------------------
+    def dispatch(self, event: dict[str, Any]) -> int:
+        """Queue every matching hook. Returns how many were queued."""
+        event_type = str(event.get('type') or '')
+        queued = 0
+        for hook in self.hooks():
+            if hook.wants(event_type):
+                try:
+                    self._queue.put_nowait((hook, event))
+                    queued += 1
+                except queue.Full:
+                    logger.warning('[PLUGIN HOOKS] queue full, dropped %s', event_type)
+        return queued
+
+    def run_now(self, slug: str, event: dict[str, Any]) -> HookRun | None:
+        hook = next((h for h in self.hooks(refresh=True) if h.slug == slug), None)
+        if hook is None:
+            return None
+        run = run_hook(hook, event)
+        self._record(run)
+        return run
+
+    # -- lifecycle --------------------------------------------------------
+    def start(self) -> None:
+        from oneirodex.utils.event_bus import event_bus
+
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._bus_queue = event_bus.subscribe()
+        self._thread = threading.Thread(target=self._loop, name='plugin-hooks', daemon=True)
+        self._thread.start()
+
+    def request_stop(self) -> None:
+        self._stop.set()
+
+    def stop(self) -> None:
+        from oneirodex.utils.event_bus import event_bus
+
+        self._stop.set()
+        if self._bus_queue is not None:
+            event_bus.unsubscribe(self._bus_queue)
+            self._bus_queue = None
+        if self._thread:
+            self._thread.join(timeout=MAX_TIMEOUT_S + 5)
+            if self._thread.is_alive():
+                raise RuntimeError('plugin hook still running')
+            self._thread = None
+
+    def _drain_bus(self) -> None:
+        bus = self._bus_queue
+        if bus is None:
+            return
+        while True:
+            try:
+                app_event = bus.get_nowait()
+            except queue.Empty:
+                return
+            # Per-user events stay private; hooks see household-wide ones only.
+            if getattr(app_event, 'visibility_user_id', None) is not None:
+                continue
+            self.dispatch(app_event.to_dict())
+
+    def _loop(self) -> None:
+        # History replay on subscribe would re-fire old events at boot.
+        started = time.time()
+        while not self._stop.is_set():
+            self._drain_bus()
+            try:
+                hook, event = self._queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if float(event.get('ts') or started) < started:
+                continue
+            self._record(run_hook(hook, event))
+
+
+_runner: HookRunner | None = None
+_runner_lock = threading.Lock()
+
+
+def get_runner() -> HookRunner:
+    global _runner
+    with _runner_lock:
+        if _runner is None:
+            _runner = HookRunner()
+        return _runner
+
+
+def start_plugin_hooks(app=None) -> HookRunner | None:
+    """Background-worker entry point. No-op unless ENABLE_PLUGIN_HOOKS is on."""
+    if not hooks_enabled():
+        return None
+    runner = get_runner()
+    runner.start()
+    count = len(runner.hooks(refresh=True))
+    logger.info('[PLUGIN HOOKS] watching %d hook(s) in %s', count, hooks_dir())
+    return runner
+
+
+def notify(kind: str, title: str, body: str | None = None, link: str | None = None) -> None:
+    """Forward an admin/household notification to hooks that listen for ``notify``."""
+    if not hooks_enabled() or _runner is None:
+        return
+    _runner.dispatch({
+        'type': 'notify',
+        'payload': {'kind': kind, 'title': title, 'body': body, 'link': link},
+        'ts': time.time(),
+    })
+
+
+def status() -> dict[str, Any]:
+    enabled = hooks_enabled()
+    runner = get_runner()
+    return {
+        'enabled': enabled,
+        'dir': str(hooks_dir()),
+        'events': list(KNOWN_EVENTS),
+        'hooks': [h.to_dict() for h in runner.hooks(refresh=True)],
+        'runs': runner.recent_runs(),
+    }

@@ -853,3 +853,51 @@ test('a launcher export is imported through the launcher route with its own name
   const call = fetchMock.mock.calls.find((c) => c[0] === '/api/imports/launcher')
   expect((call?.[1].body as FormData).get('launcher')).toBe('heroic')
 })
+
+test('csv preview explains each row before anything is imported', async () => {
+  const user = userEvent.setup()
+  const fetchMock = stubFetch((url: string) => {
+    if (url === '/api/ownership/steam/csv?preview=1')
+      return jsonResponse({
+        ok: true,
+        store: 'steam',
+        counts: { link: 1, review: 1, keep: 0, relink: 0, skip: 1, over_limit: 0 },
+        rows: [
+          {
+            external_app_id: '620',
+            name: 'Portal 2',
+            action: 'link',
+            reason: 'Its Steam App ID matches a library game',
+            game_name: 'Portal 2',
+          },
+          {
+            external_app_id: '999',
+            action: 'review',
+            reason: 'No library game has this Steam App ID',
+          },
+          {
+            external_app_id: 'abc',
+            action: 'skip',
+            reason: 'Not a Steam App ID (numbers only)',
+          },
+        ],
+        truncated: false,
+        will_fail: false,
+      })
+    return jsonResponse(
+      connectionsBody([
+        connection('steam', { state: 'import_only', live: false, actions: ['import_csv'] }),
+      ]),
+    )
+  })
+  render(<StoreConnections />)
+  const steam = await screen.findByRole('listitem', { name: 'Steam' })
+  await user.click(within(steam).getByRole('button', { name: 'Import a list' }))
+  await user.type(within(steam).getByLabelText(/Paste a list/), '620{enter}999{enter}abc')
+  await user.click(within(steam).getByRole('button', { name: 'Preview' }))
+  expect(
+    await within(steam).findByText('1 will link · 1 to review · 1 skipped'),
+  ).toBeInTheDocument()
+  expect(within(steam).getByText('Not a Steam App ID (numbers only)')).toBeInTheDocument()
+  expect(fetchMock.mock.calls.some(([url]: any) => url === '/api/ownership/steam/csv')).toBe(false)
+})

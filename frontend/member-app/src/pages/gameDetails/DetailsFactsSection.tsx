@@ -1,6 +1,7 @@
 import type { DetailsGame, PathModalRequest, PathRow } from './detailsTypes'
 import { AnticheatFact } from './AnticheatFact'
 import { formatPlaytime, TaxonomyChip } from './detailsHelpers'
+import { LinuxCompatFact } from './LinuxCompatFact'
 import { SavePathsFact } from './SavePathsFact'
 import { Button } from '@oneirodex/ui'
 
@@ -110,6 +111,20 @@ export function DetailsFactsSection({
             </dd>
           </>
         ) : null}
+        {game.age_ratings?.length ? (
+          <>
+            <dt>Age rating</dt>
+            <dd>
+              {game.age_rating_years != null ? (
+                <span className="od-details-page__compat">{`${game.age_rating_years}+`}</span>
+              ) : null}
+              <span className="od-details-page__anticheat-note">
+                {game.age_ratings.join(' · ')}
+              </span>
+            </dd>
+          </>
+        ) : null}
+        <LinuxCompatFact gameUuid={game.uuid} steamAppId={game.steam_app_id} />
         {game.save_paths && game.save_paths.length ? (
           <>
             <dt>Save location</dt>

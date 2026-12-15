@@ -130,11 +130,12 @@ export function RemotePlayPage() {
               onChange={(e) => updateField('provider', e.target.value)}
             >
               <option value="sunshine">Sunshine (single session)</option>
+              <option value="apollo">Apollo (virtual display per client)</option>
               <option value="wolf">Wolf (multi-user)</option>
             </select>
           </label>
           <label className="od-admin-field">
-            Sunshine base URL
+            Sunshine or Apollo base URL
             <input
               className="od-admin-input"
               type="url"

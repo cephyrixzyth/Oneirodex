@@ -210,3 +210,77 @@ export async function kickoffApplyPatch(opts: {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+function dispositionFilename(header: string | null): string | null {
+  if (!header) return null
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1])
+    } catch {
+      return null
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+  return plain?.[1] ?? null
+}
+
+/**
+ * INSP-20: let the server apply the patch (xdelta, PPF, UPS, or when Flips is
+ * not set up) and save the patched ROM under app_data/patches/{gameUuid}/.
+ * The server checks the patch against its own copy of the ROM first.
+ */
+export async function fetchServerPatchedRom(opts: {
+  gameUuid: string
+  patchUuid: string
+  apiBase?: string
+  authHeader?: string
+  fetchImpl?: typeof fetch
+}): Promise<{ ok: true; outputPath: string } | { ok: false; error: string }> {
+  if (!isTauriRuntime()) {
+    return { ok: false, error: 'Companion runtime required to save a patched ROM' }
+  }
+  const base = (opts.apiBase || '').replace(/\/$/, '')
+  const fetchFn = opts.fetchImpl || fetch
+  const url = `${base}/api/downloadrom/${encodeURIComponent(opts.gameUuid)}?patch=${encodeURIComponent(opts.patchUuid)}`
+  let path = ''
+  try {
+    const response = await fetchFn(url, {
+      credentials: 'omit',
+      redirect: 'error',
+      headers: opts.authHeader ? { Authorization: opts.authHeader } : {},
+    })
+    if (response.url) {
+      const check = checkDownloadRedirectUrl(response.url)
+      if (!check.ok) return { ok: false, error: check.message }
+    }
+    if (!response.ok) {
+      let message = `server patch ${response.status}`
+      try {
+        const body = (await response.json()) as { error?: unknown }
+        if (typeof body.error === 'string' && body.error) message = body.error
+      } catch {
+        // Not JSON; keep the status.
+      }
+      return { ok: false, error: message }
+    }
+    const name = safePatchFilename(
+      dispositionFilename(response.headers.get('content-disposition')) ||
+        `${opts.gameUuid}-patched.rom`,
+    )
+    const outDir = resolvePatchStageDir(await getPatchesDir(), opts.gameUuid)
+    const target = `${outDir}/${name}`
+    await streamBoundedPatchResponse(response, async (chunk) => {
+      if (!path) {
+        path = target
+        await invoke('write_file_bytes', { path, bytes: chunk })
+      } else {
+        await invoke('append_file_bytes', { path, bytes: chunk })
+      }
+    })
+    return { ok: true, outputPath: target }
+  } catch (err) {
+    if (path) await invoke('remove_path', { path }).catch(() => undefined)
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}

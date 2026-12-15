@@ -108,6 +108,26 @@ test('Translations: a thin seat keeps the Guide link and loses the queue button'
   expect(screen.getByRole('link', { name: 'Guide' })).toBeInTheDocument()
 })
 
+test('Translations: browser play offers the patched ROM, also on a thin seat', () => {
+  seat('thin')
+  render(
+    <MemoryRouter>
+      <DetailsTranslationsSection
+        game={game}
+        busyVersionKey={null}
+        setBusyVersionKey={noop}
+        setVersionActionStatus={noop}
+        setRetryCount={noop}
+        playHref="/static/vendor/webretro/webretro.html?guid=g-1&core=snes9x"
+      />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('link', { name: 'Play patched' })).toHaveAttribute(
+    'href',
+    '/static/vendor/webretro/webretro.html?guid=g-1&core=snes9x&patch=p-1',
+  )
+})
+
 test('Translations: a non-HTTP(S) guide URL is not rendered as a link', () => {
   seat('thin')
   render(

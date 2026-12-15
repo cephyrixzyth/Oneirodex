@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-pc-saves"
+description = "Allows packing a game's save folders into a zip for sync, and restoring a synced zip after backing the folders up."
+commands.allow = ["pc_save_pack", "pc_save_restore"]

@@ -7,6 +7,7 @@ import { createCollection, deleteCollection, fetchCollections } from '../api/col
 import { PageStatus } from '../components/PageStatus'
 import { SmartCollections } from '../components/SmartCollections'
 import './Collections.css'
+import { ListFeedsPanel } from '../components/ListFeedsPanel'
 
 // Stable identity so the optimistic create / delete writes below target the
 // same cache entry `useResource` reads.
@@ -265,6 +266,13 @@ export function CollectionsPage() {
               )
             })}
           </ul>
+        ) : null}
+        {collections ? (
+          <ListFeedsPanel
+            shelves={(collections as Array<{ uuid: string; name: string; can_edit?: boolean }>)
+              .filter((row) => row.can_edit)
+              .map((row) => ({ uuid: row.uuid, name: row.name }))}
+          />
         ) : null}
       </div>
     </>

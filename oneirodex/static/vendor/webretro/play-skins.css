@@ -1832,3 +1832,34 @@ body.od-play-shell {
     opacity: 0 !important;
   }
 }
+
+/* Achievements panel (INSP-2): same slab as the saves panel. */
+.od-ach-panel {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.od-ach-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0.65;
+}
+
+.od-ach-row--earned {
+  opacity: 1;
+}
+
+.od-ach-badge {
+  flex: 0 0 auto;
+  border-radius: var(--od-play-radius, 4px);
+}
+
+.od-ach-text {
+  flex: 1 1 auto;
+}
+
+.od-ach-desc,
+.od-ach-state {
+  opacity: 0.75;
+}

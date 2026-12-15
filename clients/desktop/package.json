@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "@oneirodex/api-client": "*",
-    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/api": "^2.13.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

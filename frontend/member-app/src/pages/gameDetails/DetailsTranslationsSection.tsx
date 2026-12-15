@@ -9,6 +9,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import type { CatalogHit, DetailsGame, TranslationPatch, VersionActions } from './detailsTypes'
 
+/** Browser play link that asks the server to apply one patch extra first. */
+export function patchedPlayHref(playHref: string, patchUuid: string): string {
+  const url = new URL(playHref, window.location.origin)
+  url.searchParams.set('patch', patchUuid)
+  return `${url.pathname}${url.search}`
+}
+
 /** Translation patches on the row plus the patch-catalogue search and attach flow. */
 export function DetailsTranslationsSection({
   game,
@@ -17,8 +24,11 @@ export function DetailsTranslationsSection({
   setVersionActionStatus,
   setRetryCount,
   canDownload = true,
+  playHref = null,
 }: {
   game: DetailsGame
+  /** Browser play link; a patch adds `patch=<extra>` and the server applies it. */
+  playHref?: string | null
   setRetryCount: (update: (n: number) => number) => void
   canDownload?: boolean
 } & Pick<VersionActions, 'busyVersionKey' | 'setBusyVersionKey' | 'setVersionActionStatus'>) {
@@ -102,6 +112,15 @@ export function DetailsTranslationsSection({
                     >
                       {busyVersionKey === `patch:${patch.uuid}` ? 'Queuing…' : 'Download patch'}
                     </Button>
+                    {playHref ? (
+                      <a
+                        className="od-btn"
+                        href={patchedPlayHref(playHref, patch.uuid)}
+                        title="The server applies this patch to a copy of the ROM for this session. Your ROM file is not changed."
+                      >
+                        Play patched
+                      </a>
+                    ) : null}
                     {guideUrl ? (
                       <a className="od-btn" href={guideUrl} target="_blank" rel="noreferrer">
                         Guide
@@ -153,9 +172,9 @@ export function DetailsTranslationsSection({
         </ul>
       ) : (
         <p className="od-details-page__muted">
-          No patch files in extras yet. Ask a librarian to add a curated <code>.ips</code>/
-          <code>.bps</code>/<code>.ups</code> under the game extras folder, or follow the how-to for
-          applying a patch you already have.
+          No patch files in extras yet. Ask a librarian to add a curated <code>.ips</code>,{' '}
+          <code>.bps</code>, <code>.ups</code>, <code>.xdelta</code> or <code>.ppf</code> under the
+          game extras folder, or follow the how-to for applying a patch you already have.
         </p>
       )}
       {game.rom_ai_translate?.show_panel ? (

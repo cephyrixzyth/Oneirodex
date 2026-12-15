@@ -7,6 +7,8 @@ import { VrWayToPlayLine } from '../../components/VrWayToPlay'
 import { VrProfileEditor } from '../../components/VrProfileEditor'
 import { InstalledOnLine } from '../../components/InstalledOnLine'
 import { NativePortLine } from '../../components/NativePortLine'
+import { safeLauncherUrl } from '../../utils/safeUrl'
+import { setDeviceCore } from '../../utils/deviceCores'
 
 /** The three quick rows under the action bar: play/core, collections, freshness. */
 export function DetailsQuickRows({
@@ -28,6 +30,10 @@ export function DetailsQuickRows({
   freshnessBusy: boolean
   handleFreshnessCheck: () => Promise<void>
 }) {
+  const launcherLinks = (game.launcher_links || []).flatMap((link) => {
+    const url = safeLauncherUrl(link.url)
+    return url ? [{ ...link, url }] : []
+  })
   return (
     <div className="od-details-page__quick">
       <div className="od-details-page__quick-row od-details-page__quick-row--seg">
@@ -36,11 +42,23 @@ export function DetailsQuickRows({
             {supportsWebRetroSaves(playHref) &&
             Array.isArray(game.emulator_cores) &&
             game.emulator_cores.length > 1 ? (
-              <label className="od-details-page__core-picker">
-                Core{' '}
+              <label
+                className="od-details-page__core-picker"
+                title="Remembered on this device for every game on this system"
+              >
+                Core on this device{' '}
                 <select
                   value={selectedCore || game.emulator_core || game.emulator_cores[0]}
-                  onChange={(event) => setSelectedCore(event.target.value)}
+                  onChange={(event) => {
+                    const core = event.target.value
+                    setSelectedCore(core)
+                    // The household default needs no override; anything else is
+                    // this device's own choice for the whole system (INSP-13).
+                    setDeviceCore(
+                      game.library_platform,
+                      core === (game.emulator_core || game.emulator_cores?.[0]) ? null : core,
+                    )
+                  }}
                 >
                   {game.emulator_cores.map((core: any) => (
                     <option key={core} value={core}>
@@ -95,11 +113,18 @@ export function DetailsQuickRows({
             works if you own it on Steam and have the client installed.
             Grouped with the store links it reads as the last of the
             elsewhere actions, which is what it is. */}
-        {game.steam_app_id ? (
-          <a className="od-btn" href={`steam://run/${game.steam_app_id}`}>
-            Launch Steam
+        {/* INSP-30: one link per launcher this member can use (Steam from the
+            game's own id, the rest from their own store records). */}
+        {launcherLinks.map((link) => (
+          <a
+            key={link.url}
+            className="od-btn"
+            href={link.url}
+            title={`${link.label} (needs the launcher installed)`}
+          >
+            {link.label}
           </a>
-        ) : null}
+        ))}
       </div>
 
       <div className="od-details-page__quick-row od-details-page__quick-row--seg">

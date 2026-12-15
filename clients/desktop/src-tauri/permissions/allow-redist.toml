@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-redist"
+description = "Allows finding runtime installers (Visual C++, DirectX, .NET and similar) inside an installed game's folder and running one on request."
+commands.allow = ["redist_scan", "redist_run"]

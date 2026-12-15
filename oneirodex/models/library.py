@@ -304,6 +304,8 @@ class PlaySession(db.Model):
     duration_seconds = db.Column(db.Integer, default=0, nullable=False)
     client = db.Column(db.String(64), nullable=True)  # web | desktop | etc.
     status = db.Column(db.String(16), default='active', nullable=False)  # active | ended | orphaned
+    # INSP-19 -- the member's own note on this session ("beat the water temple").
+    note = db.Column(db.Text, nullable=True)
 
     user = db.relationship(
         'User',
@@ -328,6 +330,7 @@ class PlaySession(db.Model):
             'ended_at': self.ended_at.isoformat() if self.ended_at else None,
             'duration_seconds': self.duration_seconds,
             'client': self.client,
+            'note': self.note,
             'status': self.status,
         }
 

@@ -451,16 +451,25 @@ def corroborate_igdb_with_catalogs(
 
 def identify_agreement_min() -> int:
     """How many independent sources must name the same title before a scan
-    auto-imports it (H1d, pass-8 finding). ``IDENTIFY_AGREEMENT_MIN``: 1 is
-    today's behaviour (a high-confidence IGDB match imports on its own); 2
-    requires one catalogue (Steam / GOG / Moby / TGDB unique-exact) to agree,
-    else the title goes to review. Never below 1."""
+    auto-imports it, or adds it to a game already in the library (H1d,
+    pass-8 finding). 1 is the default (a high-confidence IGDB match imports
+    on its own); 2 requires one catalogue (Steam / GOG / Moby / TGDB
+    unique-exact, or a DAT/hash match) to agree, else the title goes to
+    review. Set under Scan & match settings; the ``IDENTIFY_AGREEMENT_MIN``
+    environment variable, when set, wins. Never below 1."""
     import os
 
-    raw = (os.environ.get('IDENTIFY_AGREEMENT_MIN') or '1').strip()
+    raw = (os.environ.get('IDENTIFY_AGREEMENT_MIN') or '').strip()
+    if raw:
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            return 1
     try:
-        return max(1, int(raw))
-    except ValueError:
+        from oneirodex.utils.scan_match_settings import resolve_scan_match_policy
+
+        return max(1, int(resolve_scan_match_policy().get('identify_agreement_min') or 1))
+    except Exception:  # noqa: BLE001 - no DB context: the default
         return 1
 
 

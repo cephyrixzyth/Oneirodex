@@ -1,4 +1,7 @@
-"""Deep store discounts for Discover (CheapShark, read-only).
+"""Deep store discounts for Discover (CheapShark + IsThereAnyDeal, read-only).
+
+CheapShark is keyless and always on. IsThereAnyDeal joins when the operator
+sets ``ITAD_API_KEY``; it adds historical-low flags and wider store coverage.
 
 Never checkout, never DRM download queues, never Game.store_specs prices.
 Articles only: HTTPS redirect to the store product page. Ownership register
@@ -7,6 +10,8 @@ filters titles the household already owns (INSP-8).
 
 from __future__ import annotations
 
+import logging
+import os
 import threading
 import time
 from typing import Any
@@ -27,6 +32,13 @@ CACHE_TTL_SEC = 900
 # Giant Bomb / secondary scrapers.
 USER_AGENT = 'Oneirodex/1.0 (self-hosted library)'
 # Their Savings sort treats desc=0 as steepest-first. desc=1 returns 0% off.
+
+ITAD_DEALS_URL = 'https://api.isthereanydeal.com/deals/v2'
+# IsThereAnyDeal shop ids: Steam, GOG, Humble Store, Epic Games Store.
+ITAD_SHOP_IDS = '61,35,37,16'
+_ITAD_STORE_BY_ID = {61: 'steam', 35: 'gog', 37: 'humble', 16: 'epic'}
+
+logger = logging.getLogger(__name__)
 
 _STORE_BY_ID = {
     '1': 'steam',
@@ -126,6 +138,152 @@ def fetch_cheapshark_deals(
     return out
 
 
+def itad_api_key() -> str:
+    return (os.getenv('ITAD_API_KEY') or '').strip()
+
+
+def itad_country() -> str:
+    value = (os.getenv('ITAD_COUNTRY') or 'US').strip().upper()
+    return value if len(value) == 2 and value.isalpha() else 'US'
+
+
+def _money(value: Any) -> Decimal | None:
+    if not isinstance(value, dict):
+        return None
+    try:
+        amount = Decimal(str(value.get('amount')))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return amount if amount.is_finite() else None
+
+
+def fetch_itad_deals(
+    *,
+    min_savings: float = MIN_SAVINGS_PERCENT,
+    limit: int = 60,
+) -> list[dict[str, Any]] | None:
+    """IsThereAnyDeal deals at or above ``min_savings`` percent off.
+
+    Returns ``[]`` without a network call when no API key is set. ``None``
+    is a transport or parse failure, same contract as CheapShark.
+    """
+    key = itad_api_key()
+    if not key:
+        return []
+    response = request_with_backoff(
+        ITAD_DEALS_URL,
+        host_key='isthereanydeal',
+        params={
+            'key': key,
+            'country': itad_country(),
+            'shops': ITAD_SHOP_IDS,
+            'sort': '-cut',
+            'limit': str(limit),
+            'mature': 'false',
+        },
+        timeout=8,
+        max_retries=2,
+        headers={'User-Agent': USER_AGENT},
+    )
+    if response is None:
+        return None
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    rows = payload.get('list') if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        logger.info('IsThereAnyDeal returned an unexpected deals payload')
+        return None
+
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get('type') not in (None, 'game'):
+            continue
+        deal = row.get('deal')
+        if not isinstance(deal, dict):
+            continue
+        try:
+            cut = float(deal.get('cut') or 0)
+        except (TypeError, ValueError):
+            continue
+        if cut < min_savings:
+            continue
+        price = _money(deal.get('price'))
+        if price is None or price <= 0:
+            continue
+        regular = _money(deal.get('regular'))
+        title = str(row.get('title') or '').strip()
+        game_id = str(row.get('id') or '').strip()
+        url = str(deal.get('url') or '').strip()
+        if not title or not game_id or not url.startswith('https://'):
+            continue
+        shop = deal.get('shop') if isinstance(deal.get('shop'), dict) else {}
+        try:
+            shop_id = int(shop.get('id'))
+        except (TypeError, ValueError):
+            shop_id = -1
+        history_low = _money(deal.get('historyLow'))
+        assets = row.get('assets') if isinstance(row.get('assets'), dict) else {}
+        image = None
+        for asset_key in ('boxart', 'banner600', 'banner400', 'banner300'):
+            candidate = str(assets.get(asset_key) or '').strip()
+            if candidate.startswith('https://'):
+                image = candidate
+                break
+        out.append({
+            'deal_id': f'itad-{game_id}-{shop_id}',
+            'title': title,
+            'store': _ITAD_STORE_BY_ID.get(shop_id, 'other'),
+            'savings': round(cut),
+            'sale_price': str(price),
+            'normal_price': str(regular) if regular is not None else '',
+            'steam_app_id': None,
+            'image_url': image,
+            'image_fallback_url': None,
+            'href': url,
+            'source': 'itad',
+            'historical_low': history_low is not None and price <= history_low,
+        })
+    return out
+
+
+def merge_deal_rows(*sources: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """One row per (title, store), steepest cut first.
+
+    Earlier sources win ties, so pass CheapShark first: it carries the Steam
+    app id the ownership filter keys on. A later row still lends its
+    historical-low flag to the kept row.
+    """
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    order: list[tuple[str, str]] = []
+    for rows in sources:
+        for row in rows or []:
+            key = (_normalize_title(row.get('title') or ''), row.get('store') or '')
+            if not key[0]:
+                continue
+            kept = merged.get(key)
+            if kept is None:
+                merged[key] = dict(row)
+                order.append(key)
+                continue
+            if row.get('historical_low'):
+                kept['historical_low'] = True
+    rows_out = [merged[key] for key in order]
+    rows_out.sort(key=lambda r: -int(r.get('savings') or 0))
+    return rows_out
+
+
+def _fetch_all_deals() -> list[dict[str, Any]] | None:
+    cheapshark = fetch_cheapshark_deals()
+    itad = fetch_itad_deals()
+    # A CheapShark failure with nothing from ITAD (no key, or no rows) is
+    # still a failure: keep the last good snapshot.
+    if cheapshark is None and not itad:
+        return None
+    return merge_deal_rows(cheapshark, itad)
+
+
 def cached_deep_discounts(*, force: bool = False) -> list[dict[str, Any]]:
     now = time.monotonic()
     with _cache_lock:
@@ -133,7 +291,7 @@ def cached_deep_discounts(*, force: bool = False) -> list[dict[str, Any]]:
         age = now - float(_cache['at'])
         if not force and rows and age < CACHE_TTL_SEC:
             return rows
-    fetched = fetch_cheapshark_deals()
+    fetched = _fetch_all_deals()
     with _cache_lock:
         if fetched is None:
             # CheapShark 400/timeout must not wipe a good snapshot, or
@@ -186,11 +344,16 @@ def list_deep_discount_articles(user, *, limit: int = 20) -> list[dict[str, Any]
         if _normalize_title(deal['title']) in owned_titles:
             continue
         savings = int(deal['savings'])
+        summary = f"{savings}% off · was {deal['normal_price']} · now {deal['sale_price']}"
+        if not deal['normal_price']:
+            summary = f"{savings}% off · now {deal['sale_price']}"
+        if deal.get('historical_low'):
+            summary += ' · lowest price yet'
         articles.append({
             'kind': 'deal',
             'id': f"deal-{deal['deal_id']}",
             'title': deal['title'],
-            'summary': f"{savings}% off · was {deal['normal_price']} · now {deal['sale_price']}",
+            'summary': summary,
             'image_url': deal.get('image_url'),
             'href': deal['href'],
             'store': store,

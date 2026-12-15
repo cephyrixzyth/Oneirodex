@@ -88,6 +88,21 @@ def probe_server_health(
             }
 
     host, port = parse_connect_string(connect_string)
+    if host and port and (connect_string or '').strip().lower().startswith('udp://'):
+        # Source-style query (A2S_INFO): live name, map and player count.
+        from oneirodex.utils.a2s import A2SError, query_info
+
+        try:
+            info = query_info(host, port, timeout=timeout)
+        except (A2SError, OSError) as exc:
+            logger.info('game server a2s probe failed: %s', type(exc).__name__)
+            return {'reachable': False, 'method': 'a2s', 'status_code': None,
+                    'error': 'No reply to a server query'}
+        return {
+            'reachable': True, 'method': 'a2s', 'status_code': None, 'error': None,
+            'name': info['name'], 'map': info['map'], 'game': info['game'],
+            'players': info['players'], 'max_players': info['max_players'],
+        }
     if not host:
         return {
             'reachable': None,

@@ -2,6 +2,8 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { Button, PM_IGNORE } from '@oneirodex/ui'
 import { useFocusRecovery } from '../../hooks/useFocusRecovery'
 import type { StoreConnection, StoreConnectionAction } from '../../api/ownership'
+import { previewCsv, type ImportPreview as ImportPreviewData } from '../../api/ownership'
+import { ImportPreview } from './ImportPreview'
 import {
   CONNECT_FIELDS,
   CSV_HINT,
@@ -48,6 +50,9 @@ export function StoreConnectionCard({
   const [panel, setPanel] = useState<'connect' | 'import' | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [csv, setCsv] = useState('')
+  const [preview, setPreview] = useState<ImportPreviewData | null>(null)
+  const [previewError, setPreviewError] = useState('')
+  const [previewing, setPreviewing] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const cardRef = useRef<HTMLLIElement | null>(null)
   const headingRef = useRef<HTMLHeadingElement | null>(null)
@@ -143,6 +148,21 @@ export function StoreConnectionCard({
     }
   }
 
+  async function runPreview() {
+    const file = fileRef.current?.files?.[0] || null
+    if (previewing || (!csv.trim() && !file)) return
+    setPreviewing(true)
+    setPreviewError('')
+    try {
+      setPreview(await previewCsv(provider, { csv, file }))
+    } catch (cause) {
+      setPreview(null)
+      setPreviewError(cause instanceof Error ? cause.message : 'Could not preview this list.')
+    } finally {
+      setPreviewing(false)
+    }
+  }
+
   async function submitImport(event: FormEvent) {
     event.preventDefault()
     const file = fileRef.current?.files?.[0] || null
@@ -150,6 +170,7 @@ export function StoreConnectionCard({
       can('import_file') && file ? await onImportFile(file) : await onImportCsv({ csv, file })
     if (done) {
       setCsv('')
+      setPreview(null)
       if (fileRef.current) fileRef.current.value = ''
       closePanel('import')
     }
@@ -336,7 +357,10 @@ export function StoreConnectionCard({
                 rows={4}
                 value={csv}
                 placeholder={CSV_HINT[provider]}
-                onChange={(event) => setCsv(event.target.value)}
+                onChange={(event) => {
+                  setCsv(event.target.value)
+                  setPreview(null)
+                }}
               />
             </label>
           ) : null}
@@ -348,9 +372,23 @@ export function StoreConnectionCard({
               type="file"
               ref={fileRef}
               accept={can('import_file') ? '.json,.csv,application/json,text/csv' : '.csv,text/csv'}
+              onChange={() => setPreview(null)}
             />
           </label>
+          {preview ? <ImportPreview preview={preview} /> : null}
+          {previewError ? <p className="od-store-card__preview-warning">{previewError}</p> : null}
           <div className="od-store-card__actions">
+            {can('import_csv') && !can('import_file') ? (
+              <Button
+                data-od-nav
+                size="sm"
+                variant="secondary"
+                disabled={working || previewing}
+                onClick={() => void runPreview()}
+              >
+                {previewing ? 'Checking…' : 'Preview'}
+              </Button>
+            ) : null}
             <Button data-od-nav type="submit" size="sm" variant="primary" disabled={working}>
               {busy === 'import' ? 'Importing…' : 'Import'}
             </Button>

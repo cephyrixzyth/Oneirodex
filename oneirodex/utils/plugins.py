@@ -22,6 +22,9 @@ class PluginInfo:
 _BUILTIN: list[PluginInfo] = [
     PluginInfo('provider.igdb', 'IGDB', 'metadata', 'Primary game metadata provider'),
     PluginInfo('provider.steamgriddb', 'SteamGridDB', 'metadata', 'Cover / hero art'),
+    PluginInfo('provider.launchbox', 'LaunchBox Games DB', 'metadata', 'Offline LaunchBox metadata dump: exact title + platform enrichment and box art'),
+    PluginInfo('provider.vndb', 'VNDB', 'metadata', 'Keyless visual-novel enrichment for exact titles'),
+    PluginInfo('provider.wikidata', 'Wikidata', 'metadata', 'Keyless last-resort enrichment for exact titles: description, date, credits, genres (INSP-7b)'),
     PluginInfo('provider.hash_identify', 'Hash identify', 'metadata', 'Keyless community hash lookup for console ROMs after an IGDB + DAT miss (INSP-31)'),
     PluginInfo('arr.native', 'Native indexers', 'acquire', 'Torznab/Newznab registry + curated presets'),
     PluginInfo('arr.prowlarr', 'Prowlarr', 'acquire', 'Optional BYO indexer manager hub'),
@@ -39,6 +42,7 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('emu.emulatorjs', 'EmulatorJS', 'emulator', 'Bundled browser engine B — own shell + cores (BP-2)'),
     PluginInfo('emu.retroarch', 'RetroArch', 'emulator', 'Native companion profiles'),
     PluginInfo('compat.anticheat', 'Anti-cheat reports', 'metadata', 'Community anti-cheat compatibility list, read-only; one keyless fetch a day (INSP-35)'),
+    PluginInfo('compat.linux', 'Linux / Steam Deck', 'metadata', 'ProtonDB tier and Valve Deck rating for Steam titles, keyless, cached 3 days (INSP-11)'),
     PluginInfo('compat.save_paths', 'Save locations', 'metadata', 'Community save-location manifest, read-only; one keyless fetch a day (INSP-1)'),
     PluginInfo('achievements.retroachievements', 'RetroAchievements', 'emulator', 'Community achievement sets matched by ROM hash; member progress read-only (R1/R2)'),
     PluginInfo('store.xbox', 'Xbox ownership', 'ownership', 'Register-only, opt-in, unofficial (python-xbox); CSV always (INSP-42)'),

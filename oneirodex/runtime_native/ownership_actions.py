@@ -82,6 +82,11 @@ class OwnershipActionsData:
 
         return getattr(store_ownership, _IMPORTERS[store])(user_id, csv_text)
 
+    def preview_csv(self, user_id: int, store: str, csv_text: str):
+        from oneirodex.utils.store_ownership import preview_store_csv
+
+        return preview_store_csv(user_id, store, csv_text)
+
     def summary(self, user_id: int):
         from oneirodex.utils.store_ownership import get_ownership_summary
 
@@ -261,7 +266,15 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
         return error
     if not csv_text.strip():
         return _error(400, 'bad_request', 'csv content required')
+    from .query_compat import first_query_value
+
+    preview = first_query_value(request.query_params, 'preview') in ('1', 'true', 'yes')
     try:
+        if preview:
+            from starlette.concurrency import run_in_threadpool
+
+            planned = await run_in_threadpool(data.preview_csv, user_id, store, csv_text)
+            return JSONResponse(api_ok_payload(planned))
         result = data.import_csv(user_id, store, csv_text)
     except PermissionError as exc:
         return _error(403, 'forbidden', str(exc))

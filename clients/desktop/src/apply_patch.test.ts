@@ -15,6 +15,7 @@ import {
   resolvePatchStageDir,
   safePatchFilename,
   stagePatchFile,
+  fetchServerPatchedRom,
 } from './apply_patch.js'
 
 describe('apply_patch helpers', () => {
@@ -148,5 +149,48 @@ describe('apply_patch helpers', () => {
     const sink = vi.fn()
     await expect(streamBoundedPatchResponse(response, sink, 4)).resolves.toBe(4)
     expect(sink).toHaveBeenCalledWith(new Uint8Array([66, 80, 83, 49]))
+  })
+
+  it('fetchServerPatchedRom saves the server-patched ROM under patches/<game>', async () => {
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === 'get_app_subdir' ? '/appdata/patches' : undefined,
+    )
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'content-disposition': 'attachment; filename="Game_patched.sfc"' },
+        }),
+    ) as unknown as typeof fetch
+    const result = await fetchServerPatchedRom({
+      gameUuid: 'g-1',
+      patchUuid: 'p-1',
+      apiBase: 'http://nas/',
+      authHeader: 'Bearer t',
+      fetchImpl,
+    })
+    expect(result).toEqual({ ok: true, outputPath: '/appdata/patches/g-1/Game_patched.sfc' })
+    expect(vi.mocked(fetchImpl).mock.calls[0]?.[0]).toBe('http://nas/api/downloadrom/g-1?patch=p-1')
+    expect(invoke).toHaveBeenCalledWith('write_file_bytes', {
+      path: '/appdata/patches/g-1/Game_patched.sfc',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+  })
+
+  it('fetchServerPatchedRom reports the server reason', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: 'This patch was made for a different version of the ROM' }),
+          {
+            status: 409,
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+    ) as unknown as typeof fetch
+    const result = await fetchServerPatchedRom({ gameUuid: 'g-1', patchUuid: 'p-1', fetchImpl })
+    expect(result).toEqual({
+      ok: false,
+      error: 'This patch was made for a different version of the ROM',
+    })
   })
 })

@@ -38,12 +38,17 @@ import { TaxonomyChip } from './gameDetails/detailsHelpers'
 import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
+import { MyCopiesPanel } from '../components/MyCopiesPanel'
+import { GameHistoryPanel } from '../components/GameHistoryPanel'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
+import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
+import { isPcLibraryPlatform } from '../utils/detailsTaxonomy'
+import { deviceCoreForGame } from '../utils/deviceCores'
 import { useShellConfig } from '@oneirodex/ui'
 import './GameDetailsPage.css'
 
@@ -91,10 +96,13 @@ export function GameDetailsPage() {
   const [pathModal, setPathModal] = useState<any>(null)
 
   useEffect(() => {
-    if (game?.emulator_core) {
+    const onDevice = game ? deviceCoreForGame(game) : null
+    if (onDevice) {
+      setSelectedCore(onDevice)
+    } else if (game?.emulator_core) {
       setSelectedCore(game.emulator_core)
     }
-  }, [game?.emulator_core, game?.uuid])
+  }, [game?.emulator_core, game?.uuid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const videoEmbeds = useMemo(() => trailerEmbedUrls(game), [game])
 
@@ -434,6 +442,7 @@ export function GameDetailsPage() {
                   setVersionActionStatus={setVersionActionStatus}
                   setRetryCount={setRetryCount}
                   canDownload={canDownload}
+                  playHref={playHref}
                 />
               ) : null,
             },
@@ -497,6 +506,26 @@ export function GameDetailsPage() {
               id: 'mods',
               label: 'Mods',
               content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+            },
+            {
+              // INSP-18: this member's own copies. Private to them.
+              id: 'copies',
+              label: 'My copies',
+              content: <MyCopiesPanel gameUuid={game.uuid} />,
+            },
+            {
+              // INSP-25: gamepad-to-keyboard layout for PC games.
+              id: 'controller',
+              label: 'Controller',
+              content: isPcLibraryPlatform(game.library_platform) ? (
+                <ControllerProfilePanel gameUuid={game.uuid} />
+              ) : null,
+            },
+            {
+              // The game's timeline plus this member's own activity with it.
+              id: 'history',
+              label: 'History',
+              content: <GameHistoryPanel gameUuid={game.uuid} />,
             },
             {
               id: 'specs',

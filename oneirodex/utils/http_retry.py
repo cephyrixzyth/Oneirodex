@@ -19,8 +19,15 @@ _MIN_INTERVAL_SEC = {
     'mobygames': 1.0,
     # TheGamesDB free tier is monthly-quota limited — keep polite spacing.
     'thegamesdb': 1.0,
+    # ProtonDB summaries are a static CDN file per app, but be polite.
+    'protondb': 1.0,
+    # Wikidata Query Service is shared public infrastructure — be gentle.
+    'wikidata': 2.0,
+    # VNDB Kana API asks for at most a few requests per second.
+    'vndb': 1.0,
     # CheapShark public deals API — keep polite spacing.
     'cheapshark': 1.0,
+    'isthereanydeal': 1.0,
     # Meta Quest store product pages (public HTML, one page per lookup).
     'meta_store': 1.5,
     # Brave Search API (Meta store search fallback): free plans allow 1 req/sec.

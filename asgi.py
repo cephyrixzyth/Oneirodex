@@ -200,6 +200,14 @@ def _rom_location(rom_path, cache_dir, real_game, game_is_dir):
     return real_game, os.path.dirname(real_game), True
 
 
+def _query_value(scope, name: str) -> str:
+    """First value of one query parameter from an ASGI scope, or ''."""
+    from urllib.parse import parse_qs
+
+    values = parse_qs(scope.get('query_string', b'').decode('latin-1')).get(name) or ['']
+    return values[0].strip()
+
+
 # Proper ASGI application with lifespan protocol support
 #: A visitor cancelling a download, not a server fault.
 _CLIENT_GONE = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
@@ -655,6 +663,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.game_delete_mutations import mount_game_delete_mutation_routes
             from oneirodex.runtime_native.filter_reads import mount_filter_reads_routes
             from oneirodex.runtime_native.playtime import mount_playtime_routes
+            from oneirodex.runtime_native.harvest_member import mount_harvest_member_routes
             from oneirodex.runtime_native.related_media import mount_related_media_routes
             from oneirodex.runtime_native.saved_filters import mount_saved_filter_routes
             from oneirodex.runtime_native.batch_favorite import mount_batch_favorite_routes
@@ -998,6 +1007,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_playtime_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_harvest_member_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,
@@ -4099,6 +4117,16 @@ class LazyASGIApp:
                     )
                     return
 
+                patch_uuid = _query_value(scope, 'patch')
+                if patch_uuid:
+                    patched = await self._apply_rom_patch(
+                        send, game, patch_uuid, target, root, root_is_resolved,
+                        filename, cache_dir, allowed_bases,
+                    )
+                    if patched is None:
+                        return
+                    target, root, root_is_resolved, filename = patched
+
                 # Keep temporary output alive until streaming closes the file.
                 try:
                     handle = open_plain_file_within(root, target, base_is_resolved=root_is_resolved)
@@ -4137,6 +4165,63 @@ class LazyASGIApp:
                 finally:
                     if needs_expansion:
                         _ROM_EXTRACTION_LIMITER.release()
+
+    async def _apply_rom_patch(
+        self, send, game, patch_uuid, target, root, root_is_resolved, filename,
+        cache_dir, allowed_bases,
+    ):
+        """INSP-20: apply one of the game's patch extras before browser play.
+
+        Returns the patched file's (target, root, root_is_resolved, filename),
+        or None after sending the error.
+        """
+        from starlette.concurrency import run_in_threadpool
+
+        from oneirodex.models import GameExtra
+        from oneirodex.runtime_native.db_session import native_db
+        from oneirodex.utils import rom_patching
+
+        try:
+            uuid.UUID(patch_uuid)
+        except ValueError:
+            await self._send_error(send, 400, 'Invalid patch identifier', code='bad_request')
+            return None
+        extra = native_db.session.execute(
+            select(GameExtra).filter_by(uuid=patch_uuid, game_uuid=game.uuid)
+        ).scalars().first()
+        if extra is None or not extra.file_path or Path(extra.file_path).suffix.lower() not in (
+            rom_patching.PATCH_EXTENSIONS
+        ):
+            await self._send_error(send, 404, 'Patch not found for this game', code='not_found')
+            return None
+        try:
+            real_patch = os.path.realpath(extra.file_path)
+        except (OSError, ValueError):
+            real_patch = extra.file_path
+        is_safe, _error = is_safe_path(real_patch, allowed_bases)
+        if not is_safe or not os.path.isfile(real_patch):
+            await self._send_error(send, 404, 'Patch file not found on disk', code='not_found')
+            return None
+        if Path(filename).suffix.lower() in {'.zip', '.7z', '.rar'}:
+            await self._send_error(
+                send, 400, 'Patches apply to a single ROM file, not to a multi-file archive.',
+                code='bad_request',
+            )
+            return None
+        out_name = f'{Path(filename).stem} (patched){Path(filename).suffix}'
+        out_path = os.path.join(cache_dir, f'patched-{uuid.uuid4().hex}{Path(filename).suffix}')
+        def apply():
+            return rom_patching.apply_patch_file(str(target), real_patch, out_path)
+
+        try:
+            await run_in_threadpool(apply)
+        except rom_patching.PatchMismatch as exc:
+            await self._send_error(send, 409, str(exc), code='conflict')
+            return None
+        except rom_patching.PatchError as exc:
+            await self._send_error(send, 422, str(exc), code='bad_request')
+            return None
+        return out_path, cache_dir, False, out_name
 
     async def _get_user_id(self, scope):
         """Resolve user id from Bearer token (API clients) or Flask session cookie (web)."""
