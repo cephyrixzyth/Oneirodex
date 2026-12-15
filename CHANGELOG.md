@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The desktop companion can publish its installed games to Apollo or Sunshine as Moonlight apps, so Moonlight lists the library and starts games through the companion. Remote play settings now offer Apollo, which gives each client its own virtual display.
 - Ambient lighting can drive a WLED strip (accent color or presets) or OpenRGB (load a saved profile) while a game is playing, beside Hyperion.ng and Home Assistant.
 - The browser-play core picker on game details is now remembered per device for the whole system, so a phone and a PC can use different cores. Picking the household default clears it.
 - Pair the desktop companion with a code instead of pasting a token: choose Pair with a code, then scan its QR code with your phone or type the code on the new Pair a device page. The device gets its own token, which you can revoke on API tokens.
