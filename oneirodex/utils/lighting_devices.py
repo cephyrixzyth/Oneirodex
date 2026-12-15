@@ -142,6 +142,8 @@ class OpenRgbClient:
                 if header[:4] != _OPENRGB_MAGIC:
                     raise RuntimeError('Not an OpenRGB SDK server')
                 _device, _pkt, size = struct.unpack('<III', header[4:])
+                if size > 64:
+                    raise RuntimeError('Not an OpenRGB SDK server')
                 server_version = struct.unpack('<I', _read_exact(sock, size)[:4])[0] if size >= 4 else 0
                 if server_version < 2:
                     raise RuntimeError('OpenRGB is too old for profiles (needs 0.6 or later)')
