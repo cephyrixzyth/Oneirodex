@@ -261,11 +261,15 @@ def native_ports_for(game, *, with_packages: bool = True) -> list[dict[str, Any]
 
 
 def port_title_filters() -> dict[str, set[str]]:
-    """``{platform: {lowercased seed titles}}`` for the ``play_mode=port`` filter."""
+    """``{platform: {normalized titles}}`` for the ``play_mode=port`` filter.
+
+    Titles are folded with :func:`normalize_title`, the same rule the details
+    page uses, so a game shows in the filter exactly when its page lists a port.
+    """
     filters: dict[str, set[str]] = {}
     for port in all_ports():
-        names = {str(t).strip().lower() for t in port.get('titles') or [] if t}
-        filters.setdefault(port['platform'], set()).update(names)
+        names = {normalize_title(t) for t in port.get('titles') or [] if t}
+        filters.setdefault(port['platform'], set()).update(name for name in names if name)
     return filters
 
 

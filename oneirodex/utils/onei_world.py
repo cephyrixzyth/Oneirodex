@@ -11,9 +11,11 @@ begins on the day the household first sees it, so a household that waited at
 the end of the story for a new chapter starts it at its first night instead
 of skipping ahead. Only one chapter opens per read.
 
-The stored values are the day the city was first seen and the current
-chapter with the day it began and how many milestones were already reached,
-kept in the GlobalSettings JSON so no schema change is needed.
+The stored values are the day the city was first seen, the current chapter
+with the day it began and how many milestones were already reached, and the
+furthest night shown in that chapter, kept in the GlobalSettings JSON so no
+schema change is needed. The furthest night is what keeps lamps lit when a
+count drops (games removed, a member deleted) or the server clock moves back.
 """
 from __future__ import annotations
 
@@ -66,12 +68,34 @@ def _started_on(today: date) -> date:
         started = None
     if started is not None and started <= today:
         return started
-    kept = dict(world) if isinstance(world, dict) else {}
-    kept['started_on'] = today.isoformat()
-    settings[SETTINGS_KEY] = kept
+    settings[SETTINGS_KEY] = {
+        **(world if isinstance(world, dict) else {}),
+        'started_on': today.isoformat(),
+    }
     row.settings = settings
     _commit()
     return today
+
+
+def _remember_night(night: int) -> int:
+    """The furthest night reached in this chapter, ``night`` included, recorded when it grows."""
+    from oneirodex.utils.global_settings import global_settings_row
+
+    row = global_settings_row()
+    if row is None:
+        return night
+    settings = dict(row.settings or {})
+    world = settings.get(SETTINGS_KEY)
+    world = dict(world) if isinstance(world, dict) else {}
+    best = world.get('best_night')
+    best = best if isinstance(best, int) and 0 <= best < NIGHTS_PER_CHAPTER else -1
+    if night <= best:
+        return best
+    world['best_night'] = night
+    settings[SETTINGS_KEY] = world
+    row.settings = settings
+    _commit()
+    return night
 
 
 def _commit() -> None:
@@ -101,7 +125,7 @@ def _save_chapter_record(chapter: int, began: date, base: int) -> None:
     settings = dict(row.settings or {})
     world = dict(settings.get(SETTINGS_KEY) or {})
     world.update({'chapter': chapter, 'chapter_started_on': began.isoformat(),
-                  'chapter_milestones': base})
+                  'chapter_milestones': base, 'best_night': 0})
     settings[SETTINGS_KEY] = world
     row.settings = settings
     _commit()
@@ -156,6 +180,8 @@ def world_state(*, today: date | None = None, counts: dict[str, int] | None = No
     )
     if opened:
         _save_chapter_record(chapter, today, reached)
+    else:
+        night = _remember_night(night)
     return {
         'chapter': chapter,
         'night': night,
