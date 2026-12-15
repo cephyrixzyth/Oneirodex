@@ -1,4 +1,8 @@
-"""BYO Sunshine / Wolf remote play host (Moonlight clients — GOW-1/GOW-2)."""
+"""BYO Sunshine / Apollo / Wolf remote play host (Moonlight clients — GOW-1/GOW-2).
+
+Apollo (INSP-10) is a Sunshine fork that gives each Moonlight client its own
+virtual display; it speaks the same protocol and uses the Sunshine URL field.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +16,7 @@ from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import GlobalSettings
 from oneirodex.utils.security import validate_connector_http_url
 
-_VALID_PROVIDERS = frozenset({'sunshine', 'wolf'})
+_VALID_PROVIDERS = frozenset({'sunshine', 'apollo', 'wolf'})
 _DEFAULT_MOONLIGHT_PORT = 47989
 
 
@@ -68,7 +72,7 @@ def _primary_base_url(cfg: dict[str, Any]) -> str:
     provider = (cfg.get('provider') or 'sunshine').strip().lower()
     if provider == 'wolf' and wolf:
         return wolf
-    if provider == 'sunshine' and sunshine:
+    if provider in ('sunshine', 'apollo') and sunshine:
         return sunshine
     return sunshine or wolf
 

@@ -20,6 +20,7 @@ import { promptForUninstall, type UninstallChoice } from './uninstall-dialog.js'
 import { registerSideload } from './sideload.js'
 import { bindSteamShortcutsPanel, fetchServerImage } from './steam-shortcuts.js'
 import { bindPairingPanel } from './pairing.js'
+import { bindStreamAppsPanel } from './stream-apps.js'
 import {
   currentPortOs,
   fetchPortGameUuids,
@@ -1440,6 +1441,17 @@ export async function mountApp(root: HTMLElement): Promise<void> {
         <p id="steam-sync-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <section class="panel">
+        <h2>Stream to Moonlight</h2>
+        <p class="muted">If this computer streams with Apollo or Sunshine, publish the games installed here as Moonlight apps. Apollo gives each client its own virtual display at the client's resolution. Starting a game from Moonlight opens it through this app. Restart Apollo or Sunshine afterward.</p>
+        <p id="stream-hosts" class="muted"></p>
+        <label class="checkbox-row">
+          <input id="stream-sync-prune" type="checkbox" checked />
+          Remove Oneirodex apps for games no longer installed
+        </label>
+        <button id="stream-sync-btn" type="button" class="secondary">Publish installed games to Moonlight</button>
+        <p id="stream-sync-status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+      <section class="panel">
         <h2>Installed games · Library preview</h2>
         <div id="library"></div>
       </section>
@@ -1529,13 +1541,15 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       void handleConnect()
     },
   })
+  const installedForHosts = () =>
+    Object.keys(localInstalls).flatMap((uuid) => {
+      if (!lifecycle || !canLaunchGame(lifecycle.get(uuid))) return []
+      const name = libraryGames.find((game) => game.uuid === uuid)?.name
+      return name ? [{ uuid, name }] : []
+    })
+  bindStreamAppsPanel(root, { installedGames: installedForHosts })
   bindSteamShortcutsPanel(root, {
-    installedGames: () =>
-      Object.keys(localInstalls).flatMap((uuid) => {
-        if (!lifecycle || !canLaunchGame(lifecycle.get(uuid))) return []
-        const name = libraryGames.find((game) => game.uuid === uuid)?.name
-        return name ? [{ uuid, name }] : []
-      }),
+    installedGames: installedForHosts,
     loadArtwork: async (uuid) => {
       if (!sessionActive) return null
       const details = await createDesktopApi(auth).game.details(uuid)

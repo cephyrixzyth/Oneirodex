@@ -22,6 +22,7 @@ mod launch_links;
 mod launch_supervisor;
 mod launch_tracking;
 mod mod_profile;
+mod moonlight_apps;
 mod patch_inputs;
 mod sideload;
 mod steam_shortcuts;
@@ -2653,6 +2654,8 @@ pub fn run() {
             launch_links::take_pending_deep_link,
             sideload::pick_sideload_folder,
             sideload::forget_sideload,
+            moonlight_apps::stream_hosts,
+            moonlight_apps::stream_sync_apps,
             steam_shortcuts::steam_users,
             steam_shortcuts::steam_sync_shortcuts,
             steam_shortcuts::steam_write_artwork,
