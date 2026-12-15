@@ -1,0 +1,184 @@
+"""Private RSS and JSON feeds of a member's lists (INSP-26).
+
+Auth story: a feed is a capability URL. The member creates it, sees the URL
+once, and can revoke it. Only the token's SHA-256 is stored, so a database
+read does not reveal working URLs. A feed lists game names and release years
+only -- no covers, paths, ratings, notes or copies -- and only games its owner
+can currently see, so a child's feed never shows a hidden library.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+from datetime import datetime, timezone
+from email.utils import format_datetime
+from xml.sax.saxutils import escape
+
+from sqlalchemy import func, select
+
+from oneirodex.runtime_native.db_session import native_db as db
+from oneirodex.models import (
+    Game,
+    GameCollection,
+    GameCollectionItem,
+    GameRequest,
+    ListFeed,
+    User,
+    user_favorites,
+)
+
+KINDS = ('collection', 'favorites', 'wishlist')
+MAX_FEEDS_PER_MEMBER = 20
+MAX_ITEMS = 200
+
+
+class FeedError(ValueError):
+    pass
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def _collection_for(user, collection_uuid):
+    row = db.session.execute(select(GameCollection).filter_by(uuid=collection_uuid)).scalars().first()
+    if row is None:
+        return None
+    if row.owner_user_id != user.id and not row.is_public:
+        return None
+    return row
+
+
+def create_feed(user, kind: str, collection_uuid: str | None = None) -> tuple[dict, str]:
+    if kind not in KINDS:
+        raise FeedError(f'Kind must be one of: {", ".join(KINDS)}')
+    count = db.session.execute(select(func.count(ListFeed.id)).where(ListFeed.user_id == user.id)).scalar()
+    if count >= MAX_FEEDS_PER_MEMBER:
+        raise FeedError('Revoke a feed before making another')
+    if kind == 'collection':
+        if not collection_uuid or _collection_for(user, collection_uuid) is None:
+            raise FeedError('Choose one of your collections')
+    else:
+        collection_uuid = None
+    token = secrets.token_urlsafe(32)
+    row = ListFeed(user_id=user.id, kind=kind, collection_uuid=collection_uuid,
+                   token_hash=_hash(token), token_hint=token[:6])
+    db.session.add(row)
+    db.session.commit()
+    return row.to_dict(), token
+
+
+def list_feeds(user) -> list[dict]:
+    rows = db.session.execute(
+        select(ListFeed).where(ListFeed.user_id == user.id).order_by(ListFeed.id)
+    ).scalars().all()
+    return [row.to_dict() for row in rows]
+
+
+def revoke_feed(user, feed_id: int) -> None:
+    row = db.session.get(ListFeed, feed_id)
+    if row is None or row.user_id != user.id:
+        raise LookupError('Feed not found')
+    db.session.delete(row)
+    db.session.commit()
+
+
+def _visible(owner, games):
+    from oneirodex.utils.library_acl import user_can_access_game
+
+    return [game for game in games if user_can_access_game(owner, game)]
+
+
+def feed_items(feed: ListFeed, owner) -> tuple[str, list[dict]]:
+    """(title, items) for a feed, newest first, as its owner sees them."""
+    if feed.kind == 'collection':
+        collection = _collection_for(owner, feed.collection_uuid)
+        if collection is None:
+            return 'Collection', []
+        rows = db.session.execute(
+            select(Game, GameCollectionItem.position).join(
+                GameCollectionItem, GameCollectionItem.game_uuid == Game.uuid)
+            .where(GameCollectionItem.collection_id == collection.id)
+            .order_by(GameCollectionItem.position).limit(MAX_ITEMS)
+        ).all()
+        games = _visible(owner, [game for game, _position in rows])
+        return collection.name, [_game_item(game, None) for game in games]
+    if feed.kind == 'favorites':
+        rows = db.session.execute(
+            select(Game, user_favorites.c.created_at).join(
+                user_favorites, user_favorites.c.game_uuid == Game.uuid)
+            .where(user_favorites.c.user_id == owner.id)
+            .order_by(user_favorites.c.created_at.desc()).limit(MAX_ITEMS)
+        ).all()
+        visible = {game.uuid for game in _visible(owner, [game for game, _when in rows])}
+        return f"{owner.name}'s favorites", [
+            _game_item(game, added) for game, added in rows if game.uuid in visible]
+    requests = db.session.execute(
+        select(GameRequest).where(GameRequest.user_id == owner.id, GameRequest.status == 'pending')
+        .order_by(GameRequest.created_at.desc()).limit(MAX_ITEMS)
+    ).scalars().all()
+    return f"{owner.name}'s wishlist", [
+        {'id': f'request-{row.id}', 'title': row.title, 'year': None,
+         'added_at': _iso(row.created_at)} for row in requests]
+
+
+def _iso(value):
+    if value is None:
+        return None
+    stamp = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return stamp.isoformat()
+
+
+def _game_item(game, added_at):
+    year = game.first_release_date.year if getattr(game, 'first_release_date', None) else None
+    return {'id': game.uuid, 'title': game.name, 'year': year, 'added_at': _iso(added_at)}
+
+
+def resolve_token(token: str):
+    """(feed, owner) for a live token, else (None, None)."""
+    if not token or len(token) > 128:
+        return None, None
+    feed = db.session.execute(select(ListFeed).filter_by(token_hash=_hash(token))).scalars().first()
+    if feed is None:
+        return None, None
+    owner = db.session.get(User, feed.user_id)
+    if owner is None or not getattr(owner, 'state', True):
+        return None, None
+    feed.last_read_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return feed, owner
+
+
+def render_json(title: str, items: list[dict], *, base_url: str) -> str:
+    return json.dumps({
+        'version': 'https://jsonfeed.org/version/1.1',
+        'title': title,
+        'home_page_url': base_url,
+        'items': [
+            {'id': item['id'], 'title': item['title'] + (f" ({item['year']})" if item['year'] else ''),
+             'content_text': item['title'], 'date_published': item['added_at']}
+            for item in items
+        ],
+    }, ensure_ascii=False)
+
+
+def render_rss(title: str, items: list[dict], *, base_url: str) -> str:
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0"><channel>',
+        f'<title>{escape(title)}</title>',
+        f'<link>{escape(base_url)}</link>',
+        f'<description>{escape(title)} from Oneirodex</description>',
+    ]
+    for item in items:
+        label = item['title'] + (f" ({item['year']})" if item['year'] else '')
+        parts.append('<item>')
+        parts.append(f'<title>{escape(label)}</title>')
+        parts.append(f'<guid isPermaLink="false">{escape(item["id"])}</guid>')
+        if item['added_at']:
+            when = datetime.fromisoformat(item['added_at'])
+            parts.append(f'<pubDate>{format_datetime(when)}</pubDate>')
+        parts.append('</item>')
+    parts.append('</channel></rss>')
+    return ''.join(parts)

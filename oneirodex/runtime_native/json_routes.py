@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
@@ -159,7 +159,7 @@ class JsonRoutes:
                     status = 200
                     if isinstance(result, tuple):
                         result, status = result
-                    if isinstance(result, JSONResponse):
+                    if isinstance(result, Response):
                         response = result
                     else:
                         response = JSONResponse(api_ok_payload(result or {}), status_code=status)
