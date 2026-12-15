@@ -357,3 +357,29 @@
 .od-onei__prop.is-asleep .od-onei__window {
   fill: var(--od-surface);
 }
+
+/* Moss Market and the harbor's grown lamp: lamps grown on stalks. */
+.od-onei__stall rect {
+  fill: var(--od-surface-2);
+}
+
+.od-onei__fern,
+.od-onei__leaf {
+  fill: color-mix(in srgb, var(--od-success) 55%, var(--od-surface) 45%);
+}
+
+.od-onei__lamp.is-grown .od-onei__post,
+.od-onei__stalk {
+  fill: none;
+  stroke: color-mix(in srgb, var(--od-success) 60%, var(--od-text-muted) 40%);
+  stroke-width: 1.6;
+}
+
+.od-onei__lamp.is-grown.is-lit .od-onei__bulb,
+.od-onei__grown-bulb {
+  fill: color-mix(in srgb, var(--od-warning) 60%, var(--od-success) 40%);
+}
+
+.od-onei__grown .od-onei__glow {
+  fill: var(--od-success);
+}

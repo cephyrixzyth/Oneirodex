@@ -114,6 +114,7 @@ chapter that was released while they waited.
 | 1 | The Missing Lamp | Harbor, Launch Gate, Archive Steps | Top step lamp until night 19 | The relit lamp |
 | 2 | Colors on Arcade Row | Launch Gate, Arcade Row, Archive Steps | Two shuttered Row lamps, until nights 10 and 17 | The Row's lamps burn steady in colors; Wick's colored glass in a gate lamp from night 21 |
 | 3 | The Last Tram | Launch Gate, Tram Yard, Arcade Row | Two yard lamps on the fallen wire, until night 15 | The mended wire in the yard and the tram running; a new wire over the gate from night 21 |
+| 4 | Lamps That Grow | Tram Yard, Moss Market, Black-water Harbor | The market's bare bed, until night 14 | A lamp grown from the market's seed beside the harbor stone (seedling from night 9, lit from night 21) |
 
 ## Scene system
 
