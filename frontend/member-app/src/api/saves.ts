@@ -1,8 +1,8 @@
-import { createSavesApi, type GameSave } from '@oneirodex/api-client'
+import { createSavesApi, type GameSave, type GameSaveGeneration } from '@oneirodex/api-client'
 
 import { memberResource, withMemberError } from './client'
 
-export type { GameSave }
+export type { GameSave, GameSaveGeneration }
 
 const saves = memberResource(createSavesApi)
 
@@ -31,7 +31,34 @@ export async function fetchSavedStates(
     canWrite: Boolean(body.can_write_own_save),
     canDelete: Boolean(body.can_delete_own_save),
     states: (body.saves || []).filter((row) => row.is_state),
+    batterySaves: (body.saves || []).filter((row) => !row.is_state),
   }
+}
+
+/** Earlier versions kept for one slot, newest first (25 per page). */
+export async function fetchSaveHistory(
+  gameUuid: string,
+  slotName: string,
+  { before, signal }: { before?: number | null; signal?: AbortSignal } = {},
+) {
+  const body = await withMemberError(
+    saves.history(gameUuid, slotName, { before, signal }),
+    'save history',
+  )
+  return { versions: body.generations || [], nextBefore: body.next_before ?? null }
+}
+
+/** Make an earlier version current; the replaced one stays in history. */
+export async function restoreSaveVersion(
+  gameUuid: string,
+  slotName: string,
+  versionId: number,
+  expectedRevision: number,
+) {
+  return withMemberError(
+    saves.restore(gameUuid, slotName, versionId, expectedRevision),
+    'restore save',
+  )
 }
 
 export async function deleteSavedState(gameUuid: string, slotName: string) {

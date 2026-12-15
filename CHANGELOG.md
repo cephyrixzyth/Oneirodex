@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Browse earlier versions of a save state or battery save on the game details page, preview the change and restore one.
+
 ## [1.7.3] - 2026-12-14
 
 ### Added
