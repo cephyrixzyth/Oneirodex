@@ -44,7 +44,7 @@ because it appears here.
   empty states); lighting and weather passes and cover backdrops remain.
 - Theme icon and button artwork: remove stray decoration from boundaries across
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
-  around their glyphs (UID-239); full visual review across themes remains.
+  around their glyphs (UID-239); the visual review is done and the Filled, Duotone and Mono key, refresh and Mono Discover glyphs were redrawn.
 
 ## Reported issues (2026-12-08)
 

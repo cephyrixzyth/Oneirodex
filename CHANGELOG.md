@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Redraw the Filled, Duotone and Mono icon packs' key and refresh glyphs, which showed detached pieces, and give Mono a compass for Discover instead of a second star.
+
 ### Changed
 
 - Fold more admin cards: AI assist, Arr, the artwork editor, quality profile scoring, emulator firmware and release watch, browser player, RetroAchievements and ambient lighting.
