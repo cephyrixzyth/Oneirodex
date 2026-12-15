@@ -55,7 +55,10 @@ _LEGACY_RATING = {
     34: 'ACB G', 35: 'ACB PG', 36: 'ACB M', 37: 'ACB MA15', 38: 'ACB R18', 39: 'ACB RC',
 }
 # IGDB's current rating_category names spell numbers as words.
-_WORDS = {'THREE': '3', 'SEVEN': '7', 'TWELVE': '12', 'FIFTEEN': '15', 'SIXTEEN': '16', 'EIGHTEEN': '18'}
+_WORDS = {
+    'ZERO': '0', 'THREE': '3', 'SIX': '6', 'SEVEN': '7', 'TEN': '10', 'TWELVE': '12',
+    'FOURTEEN': '14', 'FIFTEEN': '15', 'SIXTEEN': '16', 'EIGHTEEN': '18',
+}
 _BOARD_ALIASES = {'CLASSIND': 'CLASS_IND', 'CLASS IND': 'CLASS_IND'}
 
 

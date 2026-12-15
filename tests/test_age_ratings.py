@@ -29,7 +29,7 @@ def test_labels_from_current_and_legacy_igdb_rows():
         'junk',
     ]
     labels = ar.labels_from_igdb(rows)
-    assert labels[:3] == ['PEGI 12', 'ESRB T', 'CLASS_IND FOURTEEN']
+    assert labels[:3] == ['PEGI 12', 'ESRB T', 'CLASS_IND 14']
     assert 'USK 16' in labels and 'ESRB RP' in labels
     assert ar.strictest_age(labels) == 16  # USK 16 beats PEGI 12 and ESRB T
 
