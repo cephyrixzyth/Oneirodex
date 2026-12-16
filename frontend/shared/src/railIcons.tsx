@@ -164,6 +164,14 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
+  // A pile of game cases waiting to be played.
+  backlog: (
+    <>
+      <rect x="4" y="15" width="16" height="5" rx="1" />
+      <rect x="6" y="9.5" width="13" height="5" rx="1" />
+      <rect x="5" y="4" width="12" height="5" rx="1" />
+    </>
+  ),
   // --- Admin sub-section glyphs: same 24-grid, currentColor, 2px stroke. ---
   scan: (
     <>

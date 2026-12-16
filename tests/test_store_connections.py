@@ -659,6 +659,7 @@ def test_xbox_keeps_the_operator_client_pair_out_of_member_rows(app, monkeypatch
     monkeypatch.setenv('XBOX_CLIENT_ID', 'operator-app')
     monkeypatch.setenv('XBOX_CLIENT_SECRET', SECRET)
     monkeypatch.setattr(store_ownership_xbox, 'client_available', lambda: True)
+    monkeypatch.setattr(store_ownership_xbox, 'python_xbox_available', lambda: True)
     with app.app_context():
         _link(MEMBER, 'xbox', credential=None)
         account = db.session.execute(select(StoreAccount).where(StoreAccount.store == 'xbox')).scalar_one()

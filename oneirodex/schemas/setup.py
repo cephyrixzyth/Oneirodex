@@ -10,6 +10,7 @@ class SetupTransitionBody(BaseModel):
 
     step: int = Field(ge=1, le=6)
     skip: bool = False
+    setup_code: str = Field(default='', max_length=64)
     username: str = Field(default='', max_length=64)
     email: str = Field(default='', max_length=120)
     password: str = Field(default='', max_length=256)

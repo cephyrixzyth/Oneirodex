@@ -85,6 +85,9 @@ const GameServersPage = lazy(() =>
 const PairDevicePage = lazy(() =>
   import('./pages/PairDevicePage').then((m) => ({ default: m.PairDevicePage })),
 )
+const BacklogPage = lazy(() =>
+  import('./pages/BacklogPage').then((m) => ({ default: m.BacklogPage })),
+)
 const PlaytimePage = lazy(() =>
   import('./pages/PlaytimePage').then((m) => ({ default: m.PlaytimePage })),
 )
@@ -435,6 +438,14 @@ export function App() {
           element={
             <LazyPage>
               <GameServersPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/backlog"
+          element={
+            <LazyPage>
+              <BacklogPage />
             </LazyPage>
           }
         />

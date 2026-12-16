@@ -39,6 +39,10 @@ export interface DetailsGame {
   publisher?: string | null
   category?: string | null
   status_label?: string | null
+  /** 'auto' when Oneirodex set the status from play activity. */
+  status_source?: string | null
+  /** Playtime and achievements a store reports for this game (Steam today). */
+  store_activity?: StoreActivity[] | null
   lifecycle_state?: string | null
   first_release_date?: string | null
   rating?: number | null
@@ -200,4 +204,13 @@ export interface LauncherLink {
   label: string
   url: string
   kind: 'launch' | 'open'
+}
+
+export interface StoreActivity {
+  store: string
+  playtime_minutes?: number | null
+  playtime_recent_minutes?: number | null
+  last_played_at?: string | null
+  achievements_unlocked?: number | null
+  achievements_total?: number | null
 }

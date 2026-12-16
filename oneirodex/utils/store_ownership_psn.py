@@ -95,21 +95,70 @@ def credential_source(account: StoreAccount) -> str:
     return 'household' if origin == 'household' else 'member'
 
 
-def _psn_titles(npsso: str) -> tuple[list[tuple[str, str | None]], str | None]:
-    """Title ids + names from the account's title stats, via the unofficial
-    client; also the online id when the client reports it. Tests patch this."""
+def _norm_name(value) -> str:
+    return ''.join(ch for ch in str(value or '').lower() if ch.isalnum())
+
+
+def _trophy_counts(me) -> dict[str, tuple[int, int]]:
+    """``{normalized title name: (earned, defined)}`` from the trophy list.
+
+    Trophy lists are keyed by a different id than title stats, so they are
+    joined by name. Any failure leaves trophies out; titles still sync.
+    """
+    counts: dict[str, tuple[int, int]] = {}
+    try:
+        titles = me.trophy_titles(limit=None)
+    except TypeError:
+        titles = me.trophy_titles()
+    except Exception:  # noqa: BLE001 - trophies are a bonus
+        return counts
+    try:
+        for entry in titles:
+            earned = getattr(entry, 'earned_trophies', None)
+            defined = getattr(entry, 'defined_trophies', None)
+            total = sum(int(getattr(defined, k, 0) or 0) for k in ('bronze', 'silver', 'gold', 'platinum'))
+            got = sum(int(getattr(earned, k, 0) or 0) for k in ('bronze', 'silver', 'gold', 'platinum'))
+            name = _norm_name(getattr(entry, 'title_name', None))
+            if name and total:
+                counts[name] = (got, total)
+    except Exception:  # noqa: BLE001
+        return counts
+    return counts
+
+
+def _psn_titles(npsso: str) -> tuple[list[tuple], str | None]:
+    """Title ids, names and activity from the account's title stats, via the
+    unofficial client; also the online id when the client reports it.
+
+    Each row is ``(title_id, name, activity)`` where activity carries
+    ``minutes``, ``last_played`` (epoch) and trophy ``unlocked`` / ``total``
+    when the client reports them. Tests patch this (two-item rows still work).
+    """
     from psnawp_api import PSNAWP
 
     client = PSNAWP(npsso)
     me = client.me()
     online_id = getattr(me, 'online_id', None)
-    rows: list[tuple[str, str | None]] = []
+    trophies = _trophy_counts(me)
+    rows: list[tuple] = []
     seen: set[str] = set()
     for stat in me.title_stats(limit=1000):
         tid = str(getattr(stat, 'title_id', '') or '').strip()
-        if tid and tid not in seen:
-            seen.add(tid)
-            rows.append((tid, getattr(stat, 'name', None)))
+        if not tid or tid in seen:
+            continue
+        seen.add(tid)
+        name = getattr(stat, 'name', None)
+        activity: dict[str, Any] = {}
+        duration = getattr(stat, 'play_duration', None)
+        if duration is not None and hasattr(duration, 'total_seconds'):
+            activity['minutes'] = int(duration.total_seconds() // 60)
+        last = getattr(stat, 'last_played_date_time', None)
+        if last is not None and hasattr(last, 'timestamp'):
+            activity['last_played'] = int(last.timestamp())
+        counted = trophies.get(_norm_name(name))
+        if counted:
+            activity['unlocked'], activity['total'] = counted
+        rows.append((tid, name, activity))
     return rows, (str(online_id) if online_id else None)
 
 
@@ -142,10 +191,27 @@ def sync_psn_owned_games(user_id: int) -> dict[str, Any]:
     # Never label a member's link with the household account's online ID.
     if online_id and not account.external_account_id and origin != 'household':
         account.external_account_id = online_id[:64]
+    from oneirodex.utils.store_activity import record_achievements, record_playtime
+
     matched = 0
-    for title_id, name in rows:
+    completed = []
+    for entry in rows:
+        title_id, name = entry[0], entry[1]
+        activity = entry[2] if len(entry) > 2 and isinstance(entry[2], dict) else {}
         row = upsert_owned_title(user_id, STORE, title_id, name)
+        is_new = row.id is None
+        if 'minutes' in activity:
+            record_playtime(row, total_minutes=activity['minutes'],
+                            last_played_epoch=activity.get('last_played'), is_new=is_new)
+        if activity.get('total'):
+            result = record_achievements(row, unlocked=activity.get('unlocked'), total=activity['total'])
+            if result['completed_now']:
+                completed.append({'store': STORE, 'name': row.name, 'game_uuid': row.matched_game_uuid})
         if row.matched_game_uuid:
             matched += 1
     db.session.commit()
+    if completed:
+        from oneirodex.utils.milestones import notify_completed
+
+        notify_completed(user_id, completed)
     return {'synced': len(rows), 'matched': matched, 'store': STORE}
