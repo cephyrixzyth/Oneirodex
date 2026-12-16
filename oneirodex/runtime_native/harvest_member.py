@@ -483,6 +483,12 @@ def my_export(ctx: JsonContext):
     })
 
 
+def dashboard_widget(ctx: JsonContext):
+    from oneirodex.utils.dashboard_widget import build
+
+    return build(ctx.user)
+
+
 def my_backlog(ctx: JsonContext):
     from oneirodex.utils.backlog import build
 
@@ -538,6 +544,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/tier-list', ['GET'], my_tier_list)
     routes.add('/api/me/year-review', ['GET'], my_year_review)
     routes.add('/api/me/export.{fmt}', ['GET'], my_export)
+    routes.add('/api/widget', ['GET'], dashboard_widget)
     routes.add('/api/me/year-review/{year}.svg', ['GET'], my_year_review_svg)
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
