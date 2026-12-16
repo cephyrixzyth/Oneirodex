@@ -5,8 +5,7 @@
 Oneirodex dispatches HTTP requests through the FastAPI ASGI runtime, with three React SPA workspaces producing five server entry surfaces (member, member-auth, admin, admin-pilot and ops-glance) plus a typed HTTP client. Native installers and Docker use the same Node 26 staged build and SHA-256 manifest contract; the runtime validates the manifest without loading Node or Flask. The Flask route layer has been removed and the runtime image does not install Flask or Jinja. This page is the map, not a rewrite of [ADR 0005](../adr/0005-api-client-is-the-requester.md).
 
 The migration notes below are dated implementation checkpoints; their interim
-runtime descriptions may be superseded by the current status above and in the
-[Jinja/runtime inventory](admin-jinja-inventory.md).
+runtime descriptions may be superseded by the current status above.
 
 **Current runtime acceptance (2026-10-14):** P17 removed Flask construction,
 WSGI dispatch, and Flask/Jinja packages from the runtime image. Normal startup

@@ -1,15 +1,6 @@
 clients/desktop/src-tauri/icons/icon.icns 863304
 docs/assets/readme/screenshot-art-studio.png 694301
 docs/assets/readme/screenshot-systems.png 555479
-docs/dev/admin-jinja-inventory.md 542791
-docs/media/aurora-realism-2026-11-23/moonfall-detail-canvas.png 619181
-docs/media/aurora-realism-2026-11-23/moonfall-in-world-help-canvas.png 617543
-docs/media/aurora-realism-2026-11-23/moonfall-low-canvas.png 604227
-docs/media/aurora-realism-2026-11-23/observatory-library.png 858787
-docs/media/aurora-realism-2026-11-23/observatory-overview-canvas.png 555908
-docs/media/aurora-realism-2026-11-23/observatory-reading.png 669996
-docs/media/library-room-benchmark-2026-11-22/moonfall-paused.png 709670
-docs/media/library-room-benchmark-2026-11-22/observatory-library.png 738200
 docs/media/screenshots/admin-art-studio.png 694301
 docs/media/screenshots/systems-platforms.png 555479
 docs/media/video/howto/howto-admin-art.mp4 2223627
@@ -48,4 +39,3 @@ oneirodex/static/newstyle/rooms/aurora/materials/velvet-normal.jpg 695985
 oneirodex/static/newstyle/rooms/aurora/materials/velvet-roughness.jpg 943960
 oneirodex/static/newstyle/rooms/aurora/materials/walnut-color.jpg 579182
 oneirodex/static/newstyle/rooms/aurora/materials/walnut-roughness.jpg 691712
-oneirodex/static/vendor/webretro/assets/controller_layout.xcf 892184

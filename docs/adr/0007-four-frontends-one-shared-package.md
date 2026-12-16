@@ -61,4 +61,4 @@ Rules that fell out of the debt log and are now load-bearing:
 
 - ADR 0005 — the one requester the SPAs adopt
 - ADR 0008 — how the workspaces install
-- `docs/strategy/admin-hybrid.md` (local) · `docs/dev/ui-debt-log.md`
+- `docs/strategy/admin-hybrid.md` (local)

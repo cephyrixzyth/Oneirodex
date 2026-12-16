@@ -9,12 +9,6 @@ Open the library room from the VR Library. **Visit room → Aurora Observatory**
 
 **Room overview** shows the room's featured furniture. **Library wall** takes you to the cover display, with the same titles available in the HTML catalog below. In Aurora, **Moonfall Pinball** switches to the playfield, with game controls at the table and below the room.
 
-![Actual room overviews for Aurora, Afterglow, Graphite, Mosslight, Signal, Tape Deck, Deep Space and Tideglass](../media/aurora-realism-2026-11-23/themed-room-overviews.webp)
-
-[View the capture and qualification evidence](../media/aurora-realism-2026-11-23/README.md).
-
-The [previous benchmark captures](../media/library-room-benchmark-2026-11-22/README.md) retain the result reached through normal launches on the earlier source.
-
 ## Moonfall Pinball
 
 Choose **New run**, or explicitly **Resume saved run**. Nothing starts automatically. Launch the ball, use the flippers and hit the named targets in the displayed order. The three authored routes have 18, 36 and 45 target steps. Each also needs the displayed ramp, return-lane and skill-shot achievements before its closing shot. You start with three balls and two stuck-ball recoveries. One extra ball can be awarded during a run.
