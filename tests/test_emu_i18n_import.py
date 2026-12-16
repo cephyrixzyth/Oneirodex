@@ -46,7 +46,8 @@ def _login(client, app, user):
 def test_normalize_locale():
     assert normalize_locale('es') == 'es'
     assert normalize_locale('es-MX') == 'es'
-    assert normalize_locale('fr') == 'en'
+    assert normalize_locale('fr') == 'fr'
+    assert normalize_locale('ja') == 'en'
 
 
 def test_resolve_zip_rom(tmp_path):
