@@ -88,6 +88,9 @@ const PairDevicePage = lazy(() =>
 const BacklogPage = lazy(() =>
   import('./pages/BacklogPage').then((m) => ({ default: m.BacklogPage })),
 )
+const TierListPage = lazy(() =>
+  import('./pages/TierListPage').then((m) => ({ default: m.TierListPage })),
+)
 const PlaytimePage = lazy(() =>
   import('./pages/PlaytimePage').then((m) => ({ default: m.PlaytimePage })),
 )
@@ -451,6 +454,14 @@ export function App() {
           element={
             <LazyPage>
               <BacklogPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/tier-list"
+          element={
+            <LazyPage>
+              <TierListPage />
             </LazyPage>
           }
         />

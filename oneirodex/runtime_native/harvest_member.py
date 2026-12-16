@@ -407,6 +407,30 @@ def pc_save_archive(ctx: JsonContext):
                         filename=f'{game.uuid}-saves-r{revision}.zip')
 
 
+def game_rating(ctx: JsonContext):
+    from oneirodex.utils import game_ratings
+
+    game = require_game(ctx)
+    if ctx.method == 'GET':
+        rating = game_ratings.get_rating(ctx.user.id, game.uuid)
+        return {'rating': rating, 'tier': game_ratings.tier_for(rating)}
+    if ctx.method == 'DELETE':
+        return game_ratings.set_rating(ctx.user.id, game.uuid)
+    body = body_dict(ctx)
+    try:
+        return game_ratings.set_rating(
+            ctx.user.id, game.uuid, rating=body.get('rating'), tier=body.get('tier'),
+        )
+    except game_ratings.RatingError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+
+
+def my_tier_list(ctx: JsonContext):
+    from oneirodex.utils.game_ratings import tier_list
+
+    return tier_list(ctx.user)
+
+
 def my_backlog(ctx: JsonContext):
     from oneirodex.utils.backlog import build
 
@@ -459,6 +483,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/library_tools/age_ratings', ['GET', 'POST'], age_ratings_tool, role='librarian')
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/me/backlog', ['GET'], my_backlog)
+    routes.add('/api/me/tier-list', ['GET'], my_tier_list)
+    routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
+               max_body=1024)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
     routes.add('/api/me/feeds', ['GET', 'POST'], my_feeds, role='user')

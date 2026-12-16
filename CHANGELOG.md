@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admins see "Oneirodex X is out" on the dashboard when a newer release exists, with a link to the release notes and the update command. Oneirodex asks GitHub once a day for the latest release (nothing about your server is sent); `ONEIRODEX_UPDATE_CHECK=false` turns it off.
 - Backlog page (More → Play → Backlog): every game you own and never started, shortest first by HowLongToBeat, with the hours it would take to clear them, length filters, a "Pick one for me" button, games left behind (under two hours and untouched for 90 days), and store titles you own outside the library and never played. Nothing to type: it fills in from play status and linked stores.
 - Database backups from the admin app (System → Server → Backups): **Back up now**, download or delete a copy, and a nightly backup that keeps the newest 7 in `/config/backups`. Oneirodex keeps running while it backs up. `ONEIRODEX_BACKUP_DIR`, `ONEIRODEX_BACKUP_KEEP` and `ONEIRODEX_AUTO_BACKUP=false` change where, how many, and whether nightly. Restore stays a `pg_restore` command, shown on the card, since it replaces the whole database.
+- Your own ratings and a tier list: rate any game in half stars on its page, and More → Play → Tier list sorts your rated games into S, A, B, C and D. Drag a game to another row (or pick a tier from its menu) to change the rating. Games you beat or completed and haven't rated wait at the bottom, one tap each. Ratings are private to you.
 
 ### Changed
 

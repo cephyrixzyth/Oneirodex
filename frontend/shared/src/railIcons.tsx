@@ -172,6 +172,15 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <rect x="5" y="4" width="12" height="5" rx="1" />
     </>
   ),
+  // Ranked rows: a short label cell beside a bar, three tiers.
+  'tier-list': (
+    <>
+      <rect x="3" y="4" width="4" height="4" rx="1" />
+      <rect x="3" y="10" width="4" height="4" rx="1" />
+      <rect x="3" y="16" width="4" height="4" rx="1" />
+      <path d="M10 6h11M10 12h8M10 18h5" />
+    </>
+  ),
   // --- Admin sub-section glyphs: same 24-grid, currentColor, 2px stroke. ---
   scan: (
     <>

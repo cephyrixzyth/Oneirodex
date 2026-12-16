@@ -405,6 +405,7 @@ def build_game_details_payload(game, user) -> dict:
     user_status = None
     status_source = None
     store_activity: list[dict] = []
+    my_rating = None
     status_icon = 'fa-circle'
     status_label = 'No Status'
     if user_id:
@@ -434,6 +435,10 @@ def build_game_details_payload(game, user) -> dict:
         from oneirodex.utils.store_activity import summary_for_game
 
         store_activity = summary_for_game(user_id, game.uuid, session=db.session)
+        from oneirodex.utils.game_ratings import get_rating
+
+        rating = get_rating(user_id, game.uuid, session=db.session)
+        my_rating = rating if isinstance(rating, int) else None
         status_info = get_status_info(user_status)
         status_icon = status_info['icon']
         status_label = status_info['label']
@@ -619,6 +624,7 @@ def build_game_details_payload(game, user) -> dict:
         # 'auto' when Oneirodex set the status from play activity.
         'status_source': status_source,
         'store_activity': store_activity,
+        'my_rating': my_rating,
         'status_icon': status_icon,
         'status_label': status_label,
         'playtime': playtime,

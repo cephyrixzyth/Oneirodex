@@ -36,6 +36,7 @@ STATIC_MEMBER_TITLES = {
     '/acquire': 'Acquire',
     '/playtime': 'Playtime',
     '/backlog': 'Backlog',
+    '/tier-list': 'Tier list',
     '/servers': 'Game servers',
     '/pair': 'Pair a device',
     '/activity': 'Activity',

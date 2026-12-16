@@ -44,6 +44,7 @@ import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { storeActivityText, storeActivityTitle } from '../utils/storeActivity'
 import type { StoreActivity } from './gameDetails/detailsTypes'
+import { RatingStars } from '../components/RatingStars'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
@@ -340,6 +341,7 @@ export function GameDetailsPage() {
               ) : null}
               {game.is_favorite ? <span className="chip od-chip">Favorite</span> : null}
             </div>
+            <RatingStars gameUuid={game.uuid} value={game.my_rating} />
             <GameActionBar
               gameUuid={game.uuid}
               gameName={game.name}

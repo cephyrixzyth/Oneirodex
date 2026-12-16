@@ -58,6 +58,7 @@ EXPECTED_USER_FKS = {
     'user_favorites.user_id': None,
     'user_game_progress.user_id': 'CASCADE',
     'controller_profiles.user_id': 'CASCADE',
+    'user_game_ratings.user_id': 'CASCADE',
     'pc_save_snapshots.user_id': 'CASCADE',
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',

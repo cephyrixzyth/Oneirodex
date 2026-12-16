@@ -4,11 +4,11 @@ Every row here belongs to one member and goes with their account.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import Date, Numeric
+from sqlalchemy import Date, Numeric, SmallInteger
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating']
 
 
 def _now():
@@ -177,3 +177,22 @@ class ControllerProfile(db.Model):
             'mapping': dict(self.mapping or {}),
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class UserGameRating(db.Model):
+    """A member's own score for a game: 1-10, shown as half stars out of five.
+
+    The tier list is worked out from it (S, A, B, C, D), so there is one thing
+    to set, not two. Private to the member.
+    """
+
+    __tablename__ = 'user_game_ratings'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'game_uuid', name='uq_user_game_rating_user_game'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    rating = db.Column(SmallInteger, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now, onupdate=_now)

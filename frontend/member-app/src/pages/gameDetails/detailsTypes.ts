@@ -43,6 +43,8 @@ export interface DetailsGame {
   status_source?: string | null
   /** Playtime and achievements a store reports for this game (Steam today). */
   store_activity?: StoreActivity[] | null
+  /** The member's own rating, 1-10 (half stars out of five). */
+  my_rating?: number | null
   lifecycle_state?: string | null
   first_release_date?: string | null
   rating?: number | null
