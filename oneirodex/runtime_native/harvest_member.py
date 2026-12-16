@@ -413,6 +413,12 @@ def my_backlog(ctx: JsonContext):
     return build(ctx.user)
 
 
+def app_update(ctx: JsonContext):
+    from oneirodex.utils.app_update_check import status
+
+    return status()
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -445,6 +451,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/game-servers/discover', ['POST'], game_server_discover, role='admin',
                max_body=1024)
     routes.add('/api/handheld/manifest', ['GET'], handheld_manifest)
+    routes.add('/api/admin/app-update', ['GET'], app_update, role='admin')
     routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,

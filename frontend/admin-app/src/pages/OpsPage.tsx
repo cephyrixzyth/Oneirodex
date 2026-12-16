@@ -7,6 +7,7 @@ import { errorText } from '../utils/errorText'
 import { useAdminDocumentTitle } from '../components/Page'
 import { DashboardBoard } from '../components/DashboardBoard'
 import { OpsLogModal } from '../components/OpsLogModal'
+import { AppUpdateNotice } from '../components/AppUpdateNotice'
 import {
   defaultOpsLayout,
   OPS_LAYOUT_TEMPLATES,
@@ -273,6 +274,8 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
         loading={showBootIndicators && bootLoading && !snapshot}
         loadingMessage="Loading ops summary…"
       />
+
+      <AppUpdateNotice />
 
       <DashboardBoard
         widgets={widgets}
