@@ -195,7 +195,7 @@
 }
 .od-scan-unmatched__table th:nth-child(2),
 .od-scan-unmatched__table td:nth-child(2) {
-  width: 43.5%;
+  width: 39.5%;
 }
 .od-scan-unmatched__table th:nth-child(3),
 .od-scan-unmatched__table td:nth-child(3) {
@@ -215,7 +215,17 @@
 }
 .od-scan-unmatched__table th:nth-child(7),
 .od-scan-unmatched__table td:nth-child(7) {
-  width: 9.5%;
+  width: 13.5%;
+}
+
+/* The row's one-step fix sits beside its menu so it is one click away. */
+.od-scan-unmatched__row-actions {
+  white-space: nowrap;
+}
+
+.od-scan-unmatched__quick {
+  margin-inline-end: 0.35rem;
+  padding-inline: 0.65rem;
 }
 
 .od-scan-unmatched__table th,

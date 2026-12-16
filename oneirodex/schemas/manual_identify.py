@@ -78,3 +78,17 @@ class ManualIdentifyBody(BaseModel):
         if value and value not in Category.__members__:
             raise ValueError('Select a valid category')
         return value
+
+
+class QuickIdentifyBody(BaseModel):
+    """One catalog pick from an issue list: identify a folder or change a match.
+
+    For a folder, send its path and library. For an existing game the route
+    names the game and both stay as they are.
+    """
+
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+    igdb_id: int = Field(ge=1, lt=2_000_000_420)
+    full_disk_path: str = Field(default='', max_length=4096)
+    library_uuid: str = Field(default='', max_length=36)

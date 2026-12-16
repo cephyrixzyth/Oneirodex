@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Steam playtime and last-played dates now come in with each Steam sync instead of being dropped. The game page shows hours and achievements from Steam, and each later sync adds the new playtime to the Playtime calendar on the day it was played (the first sync only records the total, so years of hours don't land on today).
+- Steam achievements: played games get an unlocked / total count from each sync, shown on the game page.
+- PlayStation sync (npsso) now also brings playtime and trophy counts, and Xbox can sync with an OpenXBL key from xbl.io instead of the python-xbox token file: titles, achievements and playtime. Both still need `ENABLE_UNOFFICIAL_STORE_SYNC`. Household fallback for Xbox: `OPENXBL_API_KEY`.
+- Play status sets itself: a store saying you own a game you never played marks it Unplayed, the first play marks it Playing, and every achievement unlocked (Steam, or a mastered RetroAchievements set) marks it Completed. A status you pick by hand is never changed, and the game page marks an automatic one with "auto".
+- Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
+- Backlog page (More → Play → Backlog): every game you own and never started, shortest first by HowLongToBeat, with the hours it would take to clear them, length filters, a "Pick one for me" button, games left behind (under two hours and untouched for 90 days), and store titles you own outside the library and never played. Nothing to type: it fills in from play status and linked stores.
+
 ### Changed
 
 - Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
+
+### Security
+
+- A fresh install asks for a one-time setup code before it creates the first admin, so whoever finds the open port first can no longer claim the server. The code is printed in the container log (`docker logs oneirodex | grep -i "setup code"`) and forgotten once the admin exists. `ONEIRODEX_SETUP_CODE` sets your own; `ONEIRODEX_SETUP_CODE_REQUIRED=false` turns the check off.
 
 ## [1.7.6] - 2026-12-16
 

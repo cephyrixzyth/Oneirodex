@@ -78,6 +78,7 @@ export function ImagesSingleTitlePanel({
       <ArtworkPicker
         gameUuid={gameUuid}
         gameName={gameName}
+        autoSearch
         onApplied={() => {
           loadQueue()
           loadMissing()

@@ -403,6 +403,8 @@ def build_game_details_payload(game, user) -> dict:
 
     is_favorite = False
     user_status = None
+    status_source = None
+    store_activity: list[dict] = []
     status_icon = 'fa-circle'
     status_label = 'No Status'
     if user_id:
@@ -419,7 +421,7 @@ def build_game_details_payload(game, user) -> dict:
             ).scalar()
         )
         status_row = db.session.execute(
-            select(user_game_status.c.status).where(
+            select(user_game_status.c.status, user_game_status.c.source).where(
                 and_(
                     user_game_status.c.user_id == user_id,
                     user_game_status.c.game_uuid == game.uuid,
@@ -428,6 +430,10 @@ def build_game_details_payload(game, user) -> dict:
         ).first()
         if status_row:
             user_status = status_row[0]
+            status_source = status_row[1]
+        from oneirodex.utils.store_activity import summary_for_game
+
+        store_activity = summary_for_game(user_id, game.uuid, session=db.session)
         status_info = get_status_info(user_status)
         status_icon = status_info['icon']
         status_label = status_info['label']
@@ -610,6 +616,9 @@ def build_game_details_payload(game, user) -> dict:
         'screenshot_count': len(screenshots),
         'is_favorite': is_favorite,
         'user_status': user_status,
+        # 'auto' when Oneirodex set the status from play activity.
+        'status_source': status_source,
+        'store_activity': store_activity,
         'status_icon': status_icon,
         'status_label': status_label,
         'playtime': playtime,

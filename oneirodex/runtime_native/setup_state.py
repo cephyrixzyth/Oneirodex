@@ -60,10 +60,17 @@ def create_setup_state_router(
             else:
                 from oneirodex.utils.setup_projections import state_settings
 
+                setup_code_required = False
+                if step == 1:
+                    from oneirodex.utils.setup_code import ensure_code
+
+                    # Creates the code (and prints it to the log) on first need.
+                    setup_code_required = ensure_code() is not None
                 body = api_ok_payload({
                     'complete': False,
                     'required': required,
                     'step': step,
+                    'setup_code_required': setup_code_required,
                     'platforms': [
                         {'key': item.name, 'label': item.value}
                         for item in LibraryPlatform

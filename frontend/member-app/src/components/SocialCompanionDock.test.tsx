@@ -184,3 +184,29 @@ test('failed friends load uses PageStatus with Retry', async () => {
   expect(await screen.findByText('Alex')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
+
+test('Now playing shows an empty line when nobody is playing', async () => {
+  render(
+    <MemoryRouter>
+      <SocialCompanionDock mode="dock" defaultOpen />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText('Alex')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Now playing' })).toBeInTheDocument()
+  expect(await screen.findByText('Nobody’s playing right now.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Activity' })).toBeInTheDocument()
+})
+
+test('Activity feed off hides Now playing and the Activity link', async () => {
+  render(
+    <MemoryRouter>
+      <SocialCompanionDock mode="dock" defaultOpen enableActivity={false} />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByText('Alex')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Now playing' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Nobody’s playing right now.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Activity' })).not.toBeInTheDocument()
+})

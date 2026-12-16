@@ -249,7 +249,7 @@ docker compose up -d --build
 # CLAMAV_HOST=clamav CLAMAV_PORT=3310 docker compose --profile clamav up -d
 ```
 
-Open **http://localhost:5006** — Postgres is the `db` service; games mount at `/storage`.
+Open **http://localhost:5006** — Postgres is the `db` service; games mount at `/storage`. The first setup page asks for a one-time **setup code** so nobody else on the network can claim the admin account: `docker compose logs app | grep -i "setup code"` (set your own with `ONEIRODEX_SETUP_CODE`, or turn it off on a trusted network with `ONEIRODEX_SETUP_CODE_REQUIRED=false`).
 
 **One container, no separate database:** leave `DATABASE_URL` unset and the image starts its own PostgreSQL 17 (127.0.0.1 only) inside `/config`. Use `docker-compose.single.yml`, or the Unraid Community Apps template in `unraid/oneirodex.xml` — see [unraid-community-apps.md](docs/runbooks/unraid-community-apps.md).
 

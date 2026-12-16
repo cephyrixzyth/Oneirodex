@@ -313,10 +313,16 @@ body {
 
 .auth-pilot__lede,
 .auth-pilot__status,
-.auth-pilot__message {
+.auth-pilot__message,
+.auth-pilot__hint {
   margin: 0;
   color: var(--od-text-muted);
   line-height: var(--od-line-base);
+}
+
+.auth-pilot__hint {
+  margin-top: calc(var(--od-space-2) * -1);
+  font-size: var(--od-font-sm);
 }
 
 .auth-pilot__form {

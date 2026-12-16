@@ -46,10 +46,7 @@ test('lists suspected mismatches and keeps or re-checks one', async () => {
     '/game_details/game-1',
   )
   expect(screen.getByText('Name fits 41%')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Change match' })).toHaveAttribute(
-    'href',
-    '/game_edit/game-1',
-  )
+  expect(screen.getByRole('button', { name: 'Change match' })).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Re-check' }))
   await waitFor(() =>
@@ -109,4 +106,48 @@ test('explains a match for another system', () => {
     'Catalog lists it on Wii, not this library’s system',
     'Name fits 41%',
   ])
+})
+
+test('changes a match in two clicks: Change match, then a title', async () => {
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return [{ uuid: 'lib-1', name: 'PC' }]
+    if (String(url).startsWith('/api/search_igdb_by_name'))
+      return {
+        results: [
+          {
+            id: 3456,
+            name: 'Star Trek: Deep Space Nine - Dominion Wars',
+            release_dates: [{ date: 999302400 }],
+            platforms: [{ name: 'PC (Microsoft Windows)' }],
+          },
+        ],
+      }
+    return { items: [row], total: 1 }
+  })
+  vi.mocked(postJson).mockResolvedValue({
+    game_uuid: 'game-1',
+    name: 'Star Trek: Deep Space Nine - Dominion Wars',
+  })
+  render(
+    <MemoryRouter>
+      <SuspectedMismatchesPage />
+    </MemoryRouter>,
+  )
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Change match' }))
+  expect(getJson).toHaveBeenCalledWith(
+    '/api/search_igdb_by_name?name=Star+Trek+Deep+Space+Nine+Dominion+Wars',
+  )
+  const pick = await screen.findByRole('button', {
+    name: /Star Trek: Deep Space Nine - Dominion Wars.*2001.*IGDB 3456/,
+  })
+  fireEvent.click(pick)
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/admin/manual-identify/game-1/quick', {
+      igdb_id: 3456,
+    }),
+  )
+  expect(
+    await screen.findByText(/Changed the match to Star Trek: Deep Space Nine - Dominion Wars/),
+  ).toBeInTheDocument()
 })

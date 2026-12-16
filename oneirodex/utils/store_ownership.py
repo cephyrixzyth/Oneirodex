@@ -165,16 +165,98 @@ def sync_steam_owned_games(user_id: int) -> dict:
         # object. That is not "owns nothing", so say so instead of implying it.
         mark_warning('library_not_visible')
 
+    from oneirodex.utils.store_activity import record_playtime
+
     matched = 0
+    credited = 0
+    rows = []
     for game in games:
         app_id = game.get('appid')
         if app_id is None:
             continue
         row = upsert_owned_title(user_id, 'steam', str(app_id), game.get('name'))
+        is_new = row.id is None
+        # The same answer carries playtime; keep it rather than drop it.
+        activity = record_playtime(
+            row,
+            total_minutes=game.get('playtime_forever'),
+            recent_minutes=game.get('playtime_2weeks'),
+            last_played_epoch=game.get('rtime_last_played'),
+            is_new=is_new,
+        )
+        credited += activity['credited']
+        rows.append(row)
         if row.matched_game_uuid:
             matched += 1
     db.session.commit()
-    return {'synced': len(games), 'matched': matched, 'store': 'steam'}
+    achievements = sync_steam_achievements(user_id, rows, api_key, account.external_account_id)
+    return {'synced': len(games), 'matched': matched, 'store': 'steam',
+            'credited_minutes': credited, **achievements}
+
+
+# One request per game, so a sync looks at a bounded number of titles: ones
+# played since the last count, then ones never counted, most played first.
+STEAM_ACHIEVEMENT_CALLS_PER_SYNC = 150
+
+
+def _achievement_candidates(rows: list) -> list:
+    picked = []
+    for row in rows:
+        if not row.playtime_minutes:
+            continue
+        stale = row.achievements_synced_at is None
+        recent = bool(row.playtime_recent_minutes)
+        if stale or recent:
+            picked.append((0 if recent else 1, -(row.playtime_minutes or 0), row))
+    picked.sort(key=lambda item: (item[0], item[1]))
+    return [item[2] for item in picked[:STEAM_ACHIEVEMENT_CALLS_PER_SYNC]]
+
+
+def sync_steam_achievements(user_id: int, rows: list, api_key: str, steam_id: str) -> dict:
+    """Unlocked / total achievements for played Steam titles.
+
+    Uses ``ISteamUserStats/GetPlayerAchievements``. A game without
+    achievements answers 400, which is expected and skipped. Any other failure
+    stops the pass quietly: playtime has already been saved, and achievement
+    counts are a bonus, never a reason to fail the sync.
+    """
+    from oneirodex.utils.store_activity import record_achievements
+
+    url = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/'
+    counted = 0
+    completed: list[dict] = []
+    for row in _achievement_candidates(rows):
+        try:
+            resp = _outbound('GET', url, params={
+                'key': api_key, 'steamid': steam_id, 'appid': row.external_app_id,
+            })
+        except Exception:  # noqa: BLE001 - see docstring; never echo the keyed URL
+            break
+        if resp.status_code in (400, 404):
+            continue
+        if resp.status_code != 200:
+            break
+        try:
+            stats = (resp.json() or {}).get('playerstats') or {}
+        except ValueError:
+            continue
+        unlocked_list = stats.get('achievements')
+        if not isinstance(unlocked_list, list) or not unlocked_list:
+            continue
+        unlocked = sum(1 for entry in unlocked_list
+                       if isinstance(entry, dict) and entry.get('achieved') == 1)
+        result = record_achievements(row, unlocked=unlocked, total=len(unlocked_list))
+        counted += 1
+        if result['completed_now']:
+            completed.append({'store': 'steam', 'name': row.name,
+                              'game_uuid': row.matched_game_uuid})
+    if counted:
+        db.session.commit()
+    if completed:
+        from oneirodex.utils.milestones import notify_completed
+
+        notify_completed(user_id, completed)
+    return {'achievements_counted': counted, 'completed': len(completed)}
 
 
 def _parse_store_csv_row(row: list[str], store: str) -> tuple[str, str | None] | None:

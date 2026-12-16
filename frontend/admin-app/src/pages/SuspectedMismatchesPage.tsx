@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, PageStatus } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import { Page } from '../components/Page'
+import { QuickMatchDialog } from '../components/QuickMatchDialog'
 
 export type SuspectedMismatch = {
   game_uuid: string
@@ -37,7 +38,8 @@ export function mismatchReasons(row: SuspectedMismatch): string[] {
  * not fit the title, or the catalog entry is for another system. PC scans
  * already re-check name mismatches on their own and only change a match that
  * clearly fits better; this page lets a person look at the rest: keep a
- * correct match, queue a re-check, or change it in Manual identify.
+ * correct match, queue a re-check, or change it: Change match opens catalog titles for the
+ * folder already searched, and clicking one applies it.
  */
 export function SuspectedMismatchesPage() {
   const [libraries, setLibraries] = useState<LibraryOption[]>([])
@@ -50,6 +52,7 @@ export function SuspectedMismatchesPage() {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [changing, setChanging] = useState<SuspectedMismatch | null>(null)
 
   useEffect(() => {
     getJson('/api/get_libraries')
@@ -196,7 +199,18 @@ export function SuspectedMismatchesPage() {
                   >
                     Re-check
                   </Button>
-                  <a href={`/game_edit/${encodeURIComponent(row.game_uuid)}`}>Change match</a>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="od-suspected-mismatches__change"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      setStatus('')
+                      setChanging(row)
+                    }}
+                  >
+                    Change match
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -227,6 +241,22 @@ export function SuspectedMismatchesPage() {
             Next
           </Button>
         </div>
+      ) : null}
+      {changing ? (
+        <QuickMatchDialog
+          heading={`Change match · ${changing.name}`}
+          subject={changing.folder_name}
+          initialQuery={changing.folder_title || changing.folder_name || changing.name}
+          target={{ kind: 'game', gameUuid: changing.game_uuid }}
+          currentId={changing.igdb_id}
+          manualHref={`/game_edit/${encodeURIComponent(changing.game_uuid)}`}
+          onClose={() => setChanging(null)}
+          onApplied={(message) => {
+            setChanging(null)
+            setStatus(message)
+            setReloadKey((value) => value + 1)
+          }}
+        />
       ) : null}
     </Page>
   )

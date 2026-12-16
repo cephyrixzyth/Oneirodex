@@ -17,6 +17,10 @@ class MutationFake:
         self.calls.append(('create', body.name, actor.id, from_unmatched))
         return {'game_uuid': 'game-created', 'redirect_url': '/admin/unmatched' if from_unmatched else '/library'}
 
+    def quick(self, app, game_uuid, body, actor):
+        self.calls.append(('quick', game_uuid, body.igdb_id, body.full_disk_path, actor.id))
+        return {'game_uuid': game_uuid or 'game-quick', 'redirect_url': '/library', 'name': 'Picked'}
+
     def update(self, app, game_uuid, body, actor):
         self.calls.append(('update', game_uuid, body.name, actor.id))
         return {
@@ -233,3 +237,121 @@ def test_manual_identify_writes_are_refused_for_members_and_anonymous_callers(mo
         assert created.status_code in (302, 401, 403)
         assert updated.status_code in (302, 401, 403)
         assert data.calls == []
+
+
+def test_quick_identify_routes_take_one_catalog_id_and_leave_no_flash(monkeypatch):
+    app, data = _build(monkeypatch)
+    folder = _request(app, 'POST', '/api/admin/manual-identify/quick', json={
+        'igdb_id': 1020, 'full_disk_path': '/games/GTA5', 'library_uuid': 'library-1',
+    })
+    game = _request(app, 'POST', '/api/admin/manual-identify/game-42/quick', json={'igdb_id': 1020})
+
+    assert folder.status_code == 201
+    assert folder.json()['name'] == 'Picked'
+    assert game.status_code == 200
+    assert game.json()['game_uuid'] == 'game-42'
+    assert '_flashes' not in data.auth.session_data
+    assert data.calls == [
+        ('quick', None, 1020, '/games/GTA5', 17),
+        ('quick', 'game-42', 1020, '', 17),
+    ]
+
+
+def test_quick_identify_refuses_custom_ids_extra_fields_and_members(monkeypatch):
+    app, data = _build(monkeypatch)
+    custom = _request(app, 'POST', '/api/admin/manual-identify/quick', json={'igdb_id': 2_000_000_420})
+    extra = _request(app, 'POST', '/api/admin/manual-identify/game-1/quick', json={'igdb_id': 5, 'name': 'x'})
+    assert custom.status_code == 422
+    assert extra.status_code == 422
+    assert data.calls == []
+
+    member = SimpleNamespace(
+        user=SimpleNamespace(id=18, name='Member', role='user', is_authenticated=True),
+        token=None, session_data={}, should_set_session_cookie=False,
+        has_scope=lambda _scope: True,
+    )
+    app, data = _build(monkeypatch, auth=member)
+    refused = _request(app, 'POST', '/api/admin/manual-identify/game-1/quick', json={'igdb_id': 5})
+    assert refused.status_code in (302, 401, 403)
+    assert data.calls == []
+
+
+def _igdb_row():
+    return {
+        'id': 1020, 'name': 'Grand Theft Auto V', 'summary': 'Heists.', 'storyline': '',
+        'url': 'https://www.igdb.com/games/grand-theft-auto-v',
+        'first_release_date': 1379376000, 'aggregated_rating': 96.4,
+        'videos': [{'video_id': 'abc'}, {}], 'involved_companies': [7, 8],
+        'status': 1, 'category': 0,
+    }
+
+
+def test_quick_identify_body_fills_the_form_from_igdb_and_keeps_the_copys_own_fields():
+    from datetime import date
+
+    links = [
+        SimpleNamespace(url_type='steam', url='https://store.steampowered.com/app/271590'),
+        SimpleNamespace(url_type='youtube', url='https://youtube.com/x'),
+    ]
+    game = SimpleNamespace(item_kind='game', urls=links)
+    body = manual_identify_mutations.quick_identify_body(
+        _igdb_row(), full_disk_path='/games/GTA5', library_uuid='library-1', game=game,
+    )
+    assert body.igdb_id == 1020
+    assert body.name == 'Grand Theft Auto V'
+    assert body.first_release_date == date(2013, 9, 17)
+    assert body.aggregated_rating == 96.4
+    assert body.video_urls == 'https://www.youtube.com/watch?v=abc'
+    assert body.full_disk_path == '/games/GTA5'
+    assert body.genre_ids == []
+    # Store links describe the copy on disk; only form-owned keys go back.
+    assert body.provider_urls == {'steam': 'https://store.steampowered.com/app/271590'}
+    assert body.status == 'RELEASED'
+    assert body.category == 'MAIN_GAME'
+    assert body.item_kind == 'game'
+
+    fresh = manual_identify_mutations.quick_identify_body(
+        {'id': 9, 'name': 'Bare', 'url': 'javascript:alert(1)', 'aggregated_rating': 140},
+        full_disk_path='/games/Bare', library_uuid='library-1',
+    )
+    assert fresh.url == ''
+    assert fresh.aggregated_rating == 100.0
+    assert fresh.provider_urls == {}
+
+
+def test_quick_identify_creates_from_the_folder_and_adds_companies(monkeypatch):
+    data = manual_identify_mutations.ManualIdentifyMutationData()
+    created = []
+    companies = []
+    monkeypatch.setattr(manual_identify_mutations, '_fetch_igdb_row', lambda _id: _igdb_row())
+    monkeypatch.setattr(
+        manual_identify_mutations, '_attach_companies',
+        lambda uuid, row: companies.append((uuid, row['involved_companies'])),
+    )
+
+    def fake_create(app, body, actor, *, from_unmatched):
+        created.append((body.igdb_id, body.full_disk_path, body.library_uuid, from_unmatched))
+        return {'game_uuid': 'game-new', 'redirect_url': '/admin/unmatched'}
+
+    monkeypatch.setattr(data, 'create', fake_create)
+    quick = SimpleNamespace(igdb_id=1020, full_disk_path='/games/GTA5', library_uuid='library-1')
+
+    result = data.quick(object(), None, quick, SimpleNamespace(id=1, name='Admin'))
+
+    assert result['game_uuid'] == 'game-new'
+    assert result['name'] == 'Grand Theft Auto V'
+    assert created == [(1020, '/games/GTA5', 'library-1', True)]
+    assert companies == [('game-new', [7, 8])]
+
+
+def test_quick_identify_reports_missing_folder_or_unknown_id(monkeypatch):
+    data = manual_identify_mutations.ManualIdentifyMutationData()
+    monkeypatch.setattr(manual_identify_mutations, '_fetch_igdb_row', lambda _id: None)
+    actor = SimpleNamespace(id=1, name='Admin')
+
+    no_folder = data.quick(object(), None, SimpleNamespace(igdb_id=5, full_disk_path='', library_uuid=''), actor)
+    unknown = data.quick(
+        object(), None, SimpleNamespace(igdb_id=5, full_disk_path='/g', library_uuid='l'), actor,
+    )
+    assert no_folder['code'] == 'bad_request'
+    assert unknown == {'error': 'IGDB has no game with ID 5.', 'code': 'not_found'}

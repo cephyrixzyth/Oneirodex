@@ -85,6 +85,8 @@ class XboxConnectBody(BaseModel):
     xuid: str | None = Field(default=None, max_length=64)
     note: str | None = Field(default=None, max_length=120)
     credential: str | dict | None = None
+    # A personal key from xbl.io: the simpler alternative to the token JSON.
+    openxbl_key: str | None = Field(default=None, max_length=128)
 
 
 class PsnConnectBody(BaseModel):

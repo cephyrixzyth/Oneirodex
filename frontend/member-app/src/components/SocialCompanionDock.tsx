@@ -100,6 +100,9 @@ export function SocialCompanionDock({
   hideLauncher = false,
   open: openProp,
   onOpenChange,
+  // Mirrors the admin "Activity feed" switch (ENABLE_ACTIVITY_FEED). Off hides
+  // Now playing and the Activity link, same as the rail and command palette.
+  enableActivity = true,
 }: LooseProps) {
   const standalone = mode === 'standalone' || mode === 'popout'
   const bigPicture = mode === 'big-picture'
@@ -365,18 +368,24 @@ export function SocialCompanionDock({
         )}
       </section>
 
-      {social.nowPlaying.length > 0 ? (
+      {enableActivity ? (
         <section className="od-social-dock__section">
           <h3>Now playing</h3>
-          <ul className="od-social-dock__now">
-            {social.nowPlaying.slice(0, 6).map((row: any) => (
-              <li key={`np-${row.session_id || row.user_id}-${row.game_uuid}`}>
-                <strong>{row.user}</strong>
-                {' — '}
-                <Link to={shareGamePath(row.game_uuid)}>{row.game_name}</Link>
-              </li>
-            ))}
-          </ul>
+          {social.nowPlaying.length === 0 ? (
+            <p className="od-social-dock__empty">
+              {social.loading ? 'Checking…' : 'Nobody’s playing right now.'}
+            </p>
+          ) : (
+            <ul className="od-social-dock__now">
+              {social.nowPlaying.slice(0, 6).map((row: any) => (
+                <li key={`np-${row.session_id || row.user_id}-${row.game_uuid}`}>
+                  <strong>{row.user}</strong>
+                  {' — '}
+                  <Link to={shareGamePath(row.game_uuid)}>{row.game_name}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -407,9 +416,11 @@ export function SocialCompanionDock({
         >
           Chat
         </button>
-        <Link className="od-social-dock__footer-link" to="/activity">
-          Activity
-        </Link>
+        {enableActivity ? (
+          <Link className="od-social-dock__footer-link" to="/activity">
+            Activity
+          </Link>
+        ) : null}
         {gameUuid ? (
           <button
             type="button"

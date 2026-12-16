@@ -33,6 +33,7 @@ export function getMoreLinks({
     { id: 'updates', to: '/updates', label: 'Updates' },
     { id: 'acquire', to: '/acquire', label: 'Acquire' },
     { id: 'playtime', to: '/playtime', label: 'Playtime' },
+    { id: 'backlog', to: '/backlog', label: 'Backlog' },
     { id: 'friends', action: 'open-friends', label: 'Friends' },
     { id: 'chat', action: 'open-chat', label: 'Chat' },
     { id: 'notifications', to: '/notifications', label: 'Notifications' },
@@ -92,7 +93,7 @@ export function getMoreGroups(options: LooseProps = {}) {
     {
       id: 'play',
       label: 'Play',
-      ids: ['ways-to-play', 'big-picture', 'playtime', 'servers', 'vr', 'trailers'],
+      ids: ['ways-to-play', 'big-picture', 'playtime', 'backlog', 'servers', 'vr', 'trailers'],
     },
     { id: 'support', label: 'Support', ids: ['report', 'help'] },
   ]
@@ -151,6 +152,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/updates': { to: '/updates', label: 'Updates' },
   '/acquire': { to: '/acquire', label: 'Acquire' },
   '/playtime': { to: '/playtime', label: 'Playtime' },
+  '/backlog': { to: '/backlog', label: 'Backlog' },
   '/servers': { to: '/servers', label: 'Game servers' },
   '/activity': { to: '/activity', label: 'Activity' },
   '/social-companion': { to: '/social-companion', label: 'Friends' },

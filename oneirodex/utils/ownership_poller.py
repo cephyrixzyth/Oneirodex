@@ -243,6 +243,12 @@ def sync_all_linked_accounts() -> dict:
             # Reason code only: exception text can carry request URLs (the
             # Steam server key) or SQL parameters (tokens).
             print(f"[OWNERSHIP] sync {outcome['job'].status} for user {user_id} ({store}): {outcome['reason']}")
+            # Tell the member once, when it worked last time and failed now.
+            if outcome['job'].status == 'failed' and last_status in ('succeeded', 'partial'):
+                from oneirodex.utils.milestones import notify_store_sync_failed
+                from oneirodex.utils.store_sync_jobs import PROVIDER_NAMES
+
+                notify_store_sync_failed(user_id, PROVIDER_NAMES.get(store, store))
 
     return {'accounts': len(accounts), 'synced': synced, 'failed': failed, 'waiting': waiting}
 
