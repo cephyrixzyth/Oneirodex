@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import os
 import threading
 import time
@@ -139,6 +140,53 @@ def record_failure(key: str, *, now: float | None = None) -> int:
         while len(bucket) > max_attempts + 5:
             bucket.popleft()
         return len(bucket)
+
+
+def retry_after_seconds(key: str, *, now: float | None = None) -> int:
+    """Seconds until ``key`` may try again; 0 when it is not limited."""
+    if not rate_limit_enabled():
+        return 0
+    max_attempts, window = _defaults()
+    stamp = time.monotonic() if now is None else now
+    with _lock:
+        bucket = _hits.get(key)
+        if not bucket:
+            return 0
+        _prune(bucket, stamp, window)
+        if len(bucket) < max_attempts:
+            return 0
+        # Unlocks once enough of the oldest failures age out of the window
+        # to leave fewer than max_attempts behind.
+        unlock_at = bucket[len(bucket) - max_attempts] + window
+    return max(1, math.ceil(unlock_at - stamp))
+
+
+def attempts_left(key: str, *, now: float | None = None) -> int | None:
+    """Failed tries ``key`` has before it is paused; None when limiting is off."""
+    if not rate_limit_enabled():
+        return None
+    max_attempts, window = _defaults()
+    stamp = time.monotonic() if now is None else now
+    with _lock:
+        bucket = _hits.get(key)
+        if bucket is not None:
+            _prune(bucket, stamp, window)
+        used = len(bucket) if bucket else 0
+    return max(0, max_attempts - used)
+
+
+def lockout_seconds() -> int:
+    """How long a full pause lasts, for messages shown before it starts."""
+    return int(_defaults()[1])
+
+
+def describe_wait(seconds: float) -> str:
+    """Human wording for a wait: "45 seconds", "1 minute", "5 minutes"."""
+    seconds = max(1, int(math.ceil(seconds)))
+    if seconds < 60:
+        return f'{seconds} second{"s" if seconds != 1 else ""}'
+    minutes = math.ceil(seconds / 60)
+    return f'{minutes} minute{"s" if minutes != 1 else ""}'
 
 
 def clear_failures(key: str) -> None:

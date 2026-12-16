@@ -14,6 +14,15 @@ from .query_compat import first_query_value
 _AUTH_JSON_MAX_BYTES = 64 * 1024
 
 
+def _paused_message(wait_seconds: int) -> str:
+    from oneirodex.utils.login_rate_limit import describe_wait, lockout_seconds
+
+    return (
+        'Too many failed sign-in attempts. Sign-in is paused; '
+        f'try again in {describe_wait(wait_seconds or lockout_seconds())}.'
+    )
+
+
 class AuthLoginData:
     def authenticate(self, username, password, ip):
         from sqlalchemy import select
@@ -24,7 +33,8 @@ class AuthLoginData:
         from oneirodex.utils.password_checks import burn_password_check
         from oneirodex.utils.event_logging import log_system_event
         from oneirodex.utils.login_rate_limit import (
-            clear_failures, is_rate_limited, login_rate_key, record_failure,
+            attempts_left, clear_failures, describe_wait, is_rate_limited,
+            lockout_seconds, login_rate_key, record_failure, retry_after_seconds,
         )
 
         key = login_rate_key(ip, username)
@@ -34,7 +44,8 @@ class AuthLoginData:
                 f'Login rate-limited for IP {ip}', event_type='login',
                 event_level='warning', audit_user='system',
             )
-            return None, ('rate_limited', 'Too many login attempts. Please wait a few minutes and try again.')
+            wait = max(retry_after_seconds(key), retry_after_seconds(ip_key))
+            return None, ('rate_limited', _paused_message(wait))
 
         user = db.session.execute(select(User).filter_by(name=username)).scalar_one_or_none()
         if user is None:
@@ -54,10 +65,21 @@ class AuthLoginData:
                 )
             record_failure(key)
             record_failure(ip_key)
-            return None, (
-                'unauthorized',
-                'Invalid username or password. USERNAMES ARE CASE SENSITIVE!',
-            )
+            message = 'Invalid username or password. USERNAMES ARE CASE SENSITIVE!'
+            left = attempts_left(key)
+            ip_left = attempts_left(ip_key)
+            if left is not None and ip_left is not None:
+                left = min(left, ip_left)
+                if left == 0:
+                    wait = max(retry_after_seconds(key), retry_after_seconds(ip_key))
+                    message = f'{message} {_paused_message(wait)}'
+                elif left <= 3:
+                    tries = 'try' if left == 1 else 'tries'
+                    message = (
+                        f'{message} {left} more failed {tries} will pause sign-in '
+                        f'for {describe_wait(lockout_seconds())}.'
+                    )
+            return None, ('unauthorized', message)
         if not user.is_email_verified and not is_placeholder_email(user.email):
             log_system_event(
                 f'User {username} attempted to log in with an unverified account.',
