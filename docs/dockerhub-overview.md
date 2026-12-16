@@ -44,10 +44,13 @@ Admins can configure scan roots, review matches, manage artwork, invitations, in
 
 ## What you get
 
-- **A shared game catalog:** scan mounted folders, review metadata matches, and organize games by library and system.
-- **Household accounts:** invite people, share collections and favorites, and use chat and presence features.
-- **A modern browser UI:** browse, discover, follow news, view release information, and download files from your own server.
-- **Optional play paths:** browser emulation for supported systems, plus the Oneirodex desktop companion for local handoff and play.
+- **A shared game catalog:** scan mounted folders and identify games with IGDB, Steam, GOG, RAWG, the Meta Quest store, an offline LaunchBox dump, VNDB and Wikidata. Review uncertain matches, organize updates with a preview and undo, and see disk health at a glance.
+- **Household accounts:** invite people, set roles, quotas and per-child age limits, share collections and favorites, and use chat, spaces, friends and presence.
+- **A modern browser UI:** browse, discover, follow news and deals, and download from your own server. Game pages show a history timeline, age ratings, ProtonDB and Steam Deck ratings, and your own physical copies.
+- **Many ways to play:** browser emulation for supported systems with save history and a RetroAchievements panel, translation patches applied on the fly, Big Picture for the TV, and the desktop companion for PC games.
+- **A desktop companion that does more:** pair with a code, sync PC saves between computers, add games to Steam as shortcuts, stream through Apollo or Sunshine to Moonlight, run Windows builds on Linux through Proton or Wine, and launch native ports.
+- **Handheld sync:** muOS and KNULLI handhelds copy your favorites and keep battery saves in step with browser play.
+- **Household extras:** a Game servers page with LAN discovery, ambient lighting through WLED, OpenRGB, Hyperion.ng or Home Assistant, event hooks for your own scripts, themed 3D library rooms, and Onei's ten-chapter night city.
 - **Artwork you control:** use built-in art tools or connect a trusted workstation running a compatible Forge / AUTOMATIC1111 API.
 - **Optional integrations:** connect metadata and game-store services from the admin setup. Provider credentials remain yours to configure.
 - **One persistent application directory:** bundled PostgreSQL, generated secrets, logs, settings, themes, covers, and uploads live under `/config`.
