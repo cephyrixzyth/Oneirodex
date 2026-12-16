@@ -182,6 +182,67 @@ def classify_confidence(
     return "low"
 
 
+# A release year in the folder name: "Doom (2016)", "Prey [2006]", "Hitman 2016".
+_FOLDER_YEAR_RE = re.compile(r'(?:^|[\s(\[{._-])((?:19[7-9]|20[0-4])\d)(?=$|[\s)\]}._-])')
+# Same-title releases this many years apart are different games ("Doom" 1993 /
+# 2016), not one game listed twice.
+YEAR_SPLIT = 3
+
+
+def folder_release_year(label: str | None) -> int | None:
+    """The one release year a folder name states, or None (none, or several)."""
+    years = {int(m.group(1)) for m in _FOLDER_YEAR_RE.finditer(label or '')}
+    return years.pop() if len(years) == 1 else None
+
+
+def candidate_release_year(candidate: dict) -> int | None:
+    value = candidate.get('first_release_date')
+    if isinstance(value, (int, float)) and value > 0:
+        from datetime import datetime, timezone
+
+        return datetime.fromtimestamp(value, timezone.utc).year
+    text = str(candidate.get('release_date') or candidate.get('year') or '')
+    match = re.search(r'(19|20)\d\d', text)
+    return int(match.group(0)) if match else None
+
+
+def _same_title_different_games(group: list[dict]) -> bool:
+    years = sorted({y for y in (candidate_release_year(c) for c in group) if y})
+    return len(years) > 1 and years[-1] - years[0] >= YEAR_SPLIT
+
+
+def _apply_folder_year(scored: list[tuple[float, dict]], year: int | None):
+    """Order same-title candidates by the folder year, and say when they stay ambiguous.
+
+    Returns ``(scored, ambiguous)``. With a folder year, the same-title
+    candidate released within a year of it goes first. Without one, same-title
+    candidates released years apart are different games and stay ambiguous.
+    """
+    groups: dict[str, list[dict]] = {}
+    for _score, candidate in scored:
+        key = normalize_for_score(candidate.get('name') or '')
+        if key:
+            groups.setdefault(key, []).append(candidate)
+    split = {key for key, group in groups.items() if len(group) > 1 and _same_title_different_games(group)}
+    if not split:
+        return scored, False
+    if year is None:
+        top_key = normalize_for_score(scored[0][1].get('name') or '') if scored else ''
+        return scored, top_key in split
+
+    def fits(candidate):
+        found = candidate_release_year(candidate)
+        return found is not None and abs(found - year) <= 1
+
+    ordered = sorted(
+        scored,
+        key=lambda item: (-item[0], 0 if fits(item[1]) else 1),
+    )
+    top_key = normalize_for_score(ordered[0][1].get('name') or '') if ordered else ''
+    ambiguous = top_key in split and not any(fits(c) for c in groups.get(top_key, ()))
+    return ordered, ambiguous
+
+
 def _collapse_equivalent_scores(
     scored: list[tuple[float, dict]],
 ) -> list[tuple[float, dict]]:
@@ -211,9 +272,14 @@ def select_best_match(
     steam_title: str | None = None,
     high_threshold: float | None = None,
     ambiguous_gap: float | None = None,
+    year: int | None = None,
 ):
     """
     Rank IGDB candidate dicts (must include 'name') and return (best_or_None, confidence).
+
+    ``year`` is the release year the folder name states (``folder_release_year``).
+    Same-title candidates released years apart ("Doom" 1993 / 2016) are told
+    apart by it; without it they are ambiguous and go to review.
 
     On high confidence, best is the winning candidate dict.
     On low confidence, best is None (caller should queue for human review).
@@ -233,6 +299,9 @@ def select_best_match(
         scored.append((score_candidate(cleaned_name, name, steam_title=steam_title), candidate))
 
     scored.sort(key=lambda item: item[0], reverse=True)
+    scored, year_ambiguous = _apply_folder_year(scored, year)
+    if year_ambiguous:
+        return None, "low"
     for_gap = _collapse_equivalent_scores(scored)
     # An exact title wins over its own subtitled variants ("Jagged Alliance 2"
     # vs "Jagged Alliance 2: Wildfire"): the head boost lifts those to 1.0 too,

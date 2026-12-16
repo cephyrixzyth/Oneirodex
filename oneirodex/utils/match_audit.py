@@ -77,8 +77,9 @@ def folder_title_forms(label: str, *, peel_profile: str | None = None, platform=
     In a console library a ROM file name ("Legend of Zelda, The (USA).sfc") or
     a dump-tagged folder is read the way scans read it, with the console peel.
     """
-    from oneirodex.utils.game_name_parse import parse_game_label
+    from oneirodex.utils.game_name_parse import parse_game_label, strip_igdb_id_tag
 
+    label = strip_igdb_id_tag(label) or label
     parsed = _console_rom_parse(label, platform)
     if parsed is not None:
         return {'parsed': parsed, 'base': (parsed.get('cleaned_name') or '').strip(), 'vr_form': ''}
@@ -168,7 +169,7 @@ def resolve_folder_identity(game, library, forms: dict, *, match_policy: dict | 
         igdb_platform_id_for,
         is_pc_family_library,
     )
-    from oneirodex.utils.match_scoring import select_best_match
+    from oneirodex.utils.match_scoring import folder_release_year, select_best_match
     from oneirodex.utils.metadata_providers import stage_d_source_ids
     from oneirodex.utils.services.scan_identify import search_igdb_for_game
     from oneirodex.utils.software_identify import (
@@ -204,6 +205,7 @@ def resolve_folder_identity(game, library, forms: dict, *, match_policy: dict | 
             candidates,
             high_threshold=policy.get('match_high_threshold'),
             ambiguous_gap=policy.get('match_ambiguous_gap'),
+            year=folder_release_year(folder_label(game)),
         )
         return best if confidence == 'high' else None
 
@@ -558,12 +560,44 @@ def needs_igdb_upgrade(game) -> bool:
     return bool(getattr(game, 'full_disk_path', None) and getattr(game, 'name', None))
 
 
+def _igdb_payload_from_checksums(game, platform) -> dict | None:
+    """IGDB game for a ROM whose checksums the hash service maps to an IGDB id.
+
+    A checksum names the exact dump, so this needs no title agreement. None
+    when the game has no stored checksums, the service is off or has no IGDB
+    id for them, or IGDB does not return that id.
+    """
+    hashes = {
+        'md5': getattr(game, 'file_md5', None),
+        'sha1': getattr(game, 'file_sha1', None),
+        'crc': getattr(game, 'file_crc', None),
+    }
+    if not any(hashes.values()):
+        return None
+    try:
+        from oneirodex.utils.hash_identify import lookup_by_hashes
+        from oneirodex.utils.services.scan_identify import fetch_game_by_igdb_id
+
+        found = lookup_by_hashes(hashes, library_platform=getattr(platform, 'name', platform))
+        igdb_id = (found or {}).get('igdb_id')
+        if not igdb_id:
+            return None
+        payload = fetch_game_by_igdb_id(igdb_id)
+    except Exception:  # noqa: BLE001 -- fall back to the name search
+        logger.info('Checksum route to IGDB failed for %r', getattr(game, 'name', '?'), exc_info=True)
+        return None
+    if isinstance(payload, list) and payload and isinstance(payload[0], dict) and payload[0].get('id'):
+        return payload[0]
+    return None
+
+
 def find_igdb_upgrade(game, library, *, match_policy: dict | None = None) -> dict | None:
     """IGDB product for a game added without IGDB, or None / :data:`UNCHECKED`.
 
-    Searches the folder's own name forms, then the current title (the store's
-    canonical name), on the library's platform, with the scan's confidence
-    gate. The IGDB title must agree with the game it replaces: it fits the
+    A ROM whose checksums the hash service maps to an IGDB id takes that
+    product. Otherwise it searches the folder's own name forms, then the
+    current title (the store's canonical name), on the library's platform, with
+    the scan's confidence gate. The IGDB title must agree with the game it replaces: it fits the
     folder (``REPLACEMENT_MIN_SCORE``) or names the same product as the
     current title, so an upgrade never turns one game into another.
     """
@@ -574,13 +608,16 @@ def find_igdb_upgrade(game, library, *, match_policy: dict | None = None) -> dic
         igdb_platform_id_for,
         is_pc_family_library,
     )
-    from oneirodex.utils.match_scoring import select_best_match
+    from oneirodex.utils.match_scoring import folder_release_year, select_best_match
     from oneirodex.utils.services.scan_identify import search_igdb_for_game
     from oneirodex.utils.software_identify import titles_identify_agree
     from oneirodex.utils.vr_catalog import candidate_is_vr
 
     policy = match_policy or {}
     platform = getattr(library, 'platform', None)
+    by_hash = _igdb_payload_from_checksums(game, platform)
+    if by_hash is not None:
+        return {'kind': 'igdb', 'payload': by_hash}
     forms = folder_title_forms(
         folder_label(game), peel_profile=policy.get('peel_profile'), platform=platform,
     )
@@ -626,6 +663,7 @@ def find_igdb_upgrade(game, library, *, match_policy: dict | None = None) -> dic
                     candidates,
                     high_threshold=policy.get('match_high_threshold'),
                     ambiguous_gap=policy.get('match_ambiguous_gap'),
+                    year=folder_release_year(folder_label(game)),
                 )
                 if confidence == 'high' and best is not None and _agrees(best):
                     return {'kind': 'igdb', 'payload': best}

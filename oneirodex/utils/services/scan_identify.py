@@ -39,7 +39,13 @@ from oneirodex.utils.match_proposal import (
     build_match_proposal,
     write_match_proposal,
 )
-from oneirodex.utils.game_name_parse import parse_game_label, detect_update_packaging, looks_like_patch_package
+from oneirodex.utils.game_name_parse import (
+    detect_update_packaging,
+    igdb_id_from_label,
+    looks_like_patch_package,
+    parse_game_label,
+    strip_igdb_id_tag,
+)
 from oneirodex.utils.image_kinds import IGDB_DOWNLOAD_KINDS
 from oneirodex.utils.rom_name_peel import (
     parse_console_rom_label,
@@ -297,6 +303,30 @@ def _strip_unique_igdb_identity(game_data: dict) -> dict:
     payload.pop('id', None)
     payload.pop('slug', None)
     return payload
+
+
+def try_launchbox_identify(*, names, library, full_disk_path, size=0):
+    """Custom-range Game from a single exact LaunchBox title on the library's system."""
+    from oneirodex.utils.providers.launchbox import launchbox_identify_hit
+    from oneirodex.utils.set_completion import apply_catalog_details
+    from oneirodex.utils.software_identify import create_custom_kinded_game
+
+    platform_key = getattr(getattr(library, 'platform', None), 'name', None)
+    hit = launchbox_identify_hit(names, platform_key)
+    if not hit:
+        return None
+    game = create_custom_kinded_game(
+        name=(hit.get('title') or hit.get('name') or '').strip(),
+        full_disk_path=full_disk_path,
+        library_uuid=library.uuid,
+        item_kind='game',
+        summary=hit.get('summary'),
+        cover=hit.get('cover_url'),
+        size=size,
+    )
+    apply_catalog_details(game, hit, url_type="launchbox")
+    db.session.flush()
+    return game
 
 
 IGDB_NOT_CONFIGURED_ERROR = 'IGDB settings not configured in database'
@@ -654,144 +684,156 @@ def retrieve_and_save_game(
         settings.get('propose_only_scan') or match_policy.get('propose_only_scan')
     )
 
-    # PRIORITY 1: Check for local metadata file (NEW!)
+    # PRIORITY 1: an IGDB id the person pinned: a local metadata file, or an
+    # ``[igdb-1234]`` tag in the folder name. Either one names the product.
+    local_metadata = None
     if settings and settings.get('use_local_metadata'):
         logger.info(f"🔍 [LOCAL METADATA] Checking for existing metadata file in: {full_disk_path}")
         local_metadata = read_local_metadata(full_disk_path,
                                              settings.get('local_metadata_filename', 'oneirodex.json'),
                                              allowed_bases=allowed_bases)
-        if local_metadata and 'igdb_id' in local_metadata:
-            igdb_id = local_metadata['igdb_id']
-            logger.info(f"✅ LOCAL METADATA: Found IGDB ID {igdb_id} in {full_disk_path}")
-
-            # Fetch game data directly by IGDB ID
-            response_json = fetch_game_by_igdb_id(igdb_id)
-
-            if response_json and 'error' not in response_json and len(response_json) > 0:
-                logger.info(f"✅ Successfully fetched game from local metadata: {response_json[0].get('name')}")
-
-                # Check for duplicate (eager-load library for collision scope)
-                existing_game_with_same_igdb_id = db.session.execute(
-                    select(Game)
-                    .options(joinedload(Game.library))
-                    .filter(Game.igdb_id == igdb_id, Game.full_disk_path != full_disk_path)
-                ).scalar_one_or_none()
-
-                game_payload = response_json[0]
-                if existing_game_with_same_igdb_id:
-                    collision = handle_existing_igdb_collision(
-                        existing_game=existing_game_with_same_igdb_id,
-                        igdb_id=igdb_id,
-                        full_disk_path=full_disk_path,
-                        game_name=game_name,
-                        scan_job_id=scan_job_id,
-                        library_uuid=library_uuid,
-                        candidates=response_json,
-                        match_policy=match_policy,
-                        peel=None,
-                        library=library,
-                    )
-                    if collision is not IMPORT_CROSS_SYSTEM_EDITION:
-                        return collision
-                    game_payload = _strip_unique_igdb_identity(game_payload)
-
-                # Create game from IGDB data (continue with existing logic at line 472)
-                nfo_content = read_first_nfo_content(full_disk_path)
-                # Scan path: defer full tree walk — large NAS/Unraid folders block identify for minutes.
-                if defer_enrichment:
-                    folder_size_bytes = 0
-                    logger.info(f"Deferring folder size walk for scan identify: {full_disk_path}")
-                else:
-                    folder_size_bytes = get_folder_size_in_bytes_updates(full_disk_path)
-                    logger.info(f"Folder size for {full_disk_path}: {format_size(folder_size_bytes)}")
-                new_game = create_game_instance(
-                    game_data=game_payload,
-                    full_disk_path=full_disk_path,
-                    folder_size_bytes=folder_size_bytes,
-                    library_uuid=library.uuid
-                )
-
-                if new_game is None:
-                    logger.warning(f"Failed to create game instance from local metadata for {game_name}. Skipping further processing.")
-                    return None
-
-                attach_igdb_taxonomy_to_game(new_game, response_json[0])
-
-                if 'involved_companies' in response_json[0]:
-                    involved_company_ids = response_json[0]['involved_companies']
-                    if involved_company_ids and new_game.igdb_id is not None:
-                        enumerate_companies(new_game, new_game.igdb_id, involved_company_ids)
-                    else:
-                        logger.info("No involved companies found for game from local metadata.")
-
-                if not defer_enrichment:
-                    enrich_game_all_sources(new_game, lookup_name=new_game.name)
-
-                if 'videos' in response_json[0]:
-                    video_urls = [f"https://www.youtube.com/embed/{video['video_id']}" for video in response_json[0]['videos']]
-                    videos_comma_separated = ','.join(video_urls)
-                    new_game.video_urls = videos_comma_separated
-
-                db.session.commit()
-                logger.info(f"Processing images for game: {new_game.name}")
-                # Use smart image processing — pass expanded cover/screenshot
-                # objects when present so store can reuse URLs without a second
-                # IGDB round-trip (bare ids still work).
-                cover_data = response_json[0].get('cover')
-                screenshots_data = response_json[0].get('screenshots') or []
-                if defer_enrichment:
-                    queue_post_identify_enrichment(
-                        new_game.uuid,
-                        fetch_hltb=fetch_hltb,
-                        cover_data=cover_data,
-                        screenshots_data=screenshots_data,
-                        **worker_scope_kwargs,
-                    )
-                else:
-                    smart_process_images_for_game(
-                        new_game.uuid, cover_data, screenshots_data,
-                        **worker_scope_kwargs,
-                    )
-
-                    if fetch_hltb:
-                        # Fetch HLTB data if requested
-                        from oneirodex.utils.hltb import update_game_hltb_sync
-                        update_game_hltb_sync(new_game.uuid, new_game.name)
-
-                # Now write the metadata file if setting is enabled
-                if settings and settings.get('write_local_metadata'):
-                    logger.info(f"💾 [LOCAL METADATA] Writing metadata file for '{new_game.name}' (from existing local metadata)")
-                    from oneirodex.utils.local_metadata import write_local_metadata
-                    write_success = write_local_metadata(
-                        full_disk_path=full_disk_path,
-                        igdb_id=igdb_id,
-                        game_title=new_game.name,
-                        manually_verified=True,
-                        filename=settings.get('local_metadata_filename', 'oneirodex.json'),
-                        allowed_bases=allowed_bases,
-                    )
-                    if not write_success:
-                        logger.warning("⚠️ [LOCAL METADATA] Failed to write metadata file (already exists or permission issue)")
-
-                return new_game
-            else:
-                # Failed to fetch from IGDB - check if it's a connectivity issue
-                error_msg = f"⚠️ Local metadata has IGDB ID {igdb_id} but failed to fetch from API."
-                logger.error(error_msg)
-                log_system_event(
-                    f"Failed to fetch game data for IGDB ID {igdb_id} from local metadata at {full_disk_path}. Check internet connection or IGDB API status.",
-                    event_type='metadata',
-                    event_level='warning'
-                )
-                # Fall through to normal search below
-        else:
+        if not (local_metadata and 'igdb_id' in local_metadata):
             logger.info("📝 [LOCAL METADATA] No existing metadata file found, will attempt IGDB search")
+    folder_tag_igdb_id = igdb_id_from_label(os.path.basename(full_disk_path.rstrip('\\/')))
+    if folder_tag_igdb_id and not (local_metadata and 'igdb_id' in local_metadata):
+        logger.info(f"🏷️ Folder name pins IGDB ID {folder_tag_igdb_id}: {full_disk_path}")
+        local_metadata = {'igdb_id': folder_tag_igdb_id}
+    if local_metadata and 'igdb_id' in local_metadata:
+        igdb_id = local_metadata['igdb_id']
+        logger.info(f"✅ LOCAL METADATA: Found IGDB ID {igdb_id} in {full_disk_path}")
+
+        # Fetch game data directly by IGDB ID
+        response_json = fetch_game_by_igdb_id(igdb_id)
+
+        if response_json and 'error' not in response_json and len(response_json) > 0:
+            logger.info(f"✅ Successfully fetched game from local metadata: {response_json[0].get('name')}")
+
+            # Check for duplicate (eager-load library for collision scope)
+            existing_game_with_same_igdb_id = db.session.execute(
+                select(Game)
+                .options(joinedload(Game.library))
+                .filter(Game.igdb_id == igdb_id, Game.full_disk_path != full_disk_path)
+            ).scalar_one_or_none()
+
+            game_payload = response_json[0]
+            if existing_game_with_same_igdb_id:
+                collision = handle_existing_igdb_collision(
+                    existing_game=existing_game_with_same_igdb_id,
+                    igdb_id=igdb_id,
+                    full_disk_path=full_disk_path,
+                    game_name=game_name,
+                    scan_job_id=scan_job_id,
+                    library_uuid=library_uuid,
+                    candidates=response_json,
+                    match_policy=match_policy,
+                    peel=None,
+                    library=library,
+                )
+                if collision is not IMPORT_CROSS_SYSTEM_EDITION:
+                    return collision
+                game_payload = _strip_unique_igdb_identity(game_payload)
+
+            # Create game from IGDB data (continue with existing logic at line 472)
+            nfo_content = read_first_nfo_content(full_disk_path)
+            # Scan path: defer full tree walk — large NAS/Unraid folders block identify for minutes.
+            if defer_enrichment:
+                folder_size_bytes = 0
+                logger.info(f"Deferring folder size walk for scan identify: {full_disk_path}")
+            else:
+                folder_size_bytes = get_folder_size_in_bytes_updates(full_disk_path)
+                logger.info(f"Folder size for {full_disk_path}: {format_size(folder_size_bytes)}")
+            new_game = create_game_instance(
+                game_data=game_payload,
+                full_disk_path=full_disk_path,
+                folder_size_bytes=folder_size_bytes,
+                library_uuid=library.uuid
+            )
+
+            if new_game is None:
+                logger.warning(f"Failed to create game instance from local metadata for {game_name}. Skipping further processing.")
+                return None
+
+            if folder_tag_igdb_id == igdb_id:
+                # The person named this product in the folder name; later
+                # match checks must leave it alone.
+                new_game.match_locked = True
+
+            attach_igdb_taxonomy_to_game(new_game, response_json[0])
+
+            if 'involved_companies' in response_json[0]:
+                involved_company_ids = response_json[0]['involved_companies']
+                if involved_company_ids and new_game.igdb_id is not None:
+                    enumerate_companies(new_game, new_game.igdb_id, involved_company_ids)
+                else:
+                    logger.info("No involved companies found for game from local metadata.")
+
+            if not defer_enrichment:
+                enrich_game_all_sources(new_game, lookup_name=new_game.name)
+
+            if 'videos' in response_json[0]:
+                video_urls = [f"https://www.youtube.com/embed/{video['video_id']}" for video in response_json[0]['videos']]
+                videos_comma_separated = ','.join(video_urls)
+                new_game.video_urls = videos_comma_separated
+
+            db.session.commit()
+            logger.info(f"Processing images for game: {new_game.name}")
+            # Use smart image processing — pass expanded cover/screenshot
+            # objects when present so store can reuse URLs without a second
+            # IGDB round-trip (bare ids still work).
+            cover_data = response_json[0].get('cover')
+            screenshots_data = response_json[0].get('screenshots') or []
+            if defer_enrichment:
+                queue_post_identify_enrichment(
+                    new_game.uuid,
+                    fetch_hltb=fetch_hltb,
+                    cover_data=cover_data,
+                    screenshots_data=screenshots_data,
+                    **worker_scope_kwargs,
+                )
+            else:
+                smart_process_images_for_game(
+                    new_game.uuid, cover_data, screenshots_data,
+                    **worker_scope_kwargs,
+                )
+
+                if fetch_hltb:
+                    # Fetch HLTB data if requested
+                    from oneirodex.utils.hltb import update_game_hltb_sync
+                    update_game_hltb_sync(new_game.uuid, new_game.name)
+
+            # Now write the metadata file if setting is enabled
+            if settings and settings.get('write_local_metadata'):
+                logger.info(f"💾 [LOCAL METADATA] Writing metadata file for '{new_game.name}' (from existing local metadata)")
+                from oneirodex.utils.local_metadata import write_local_metadata
+                write_success = write_local_metadata(
+                    full_disk_path=full_disk_path,
+                    igdb_id=igdb_id,
+                    game_title=new_game.name,
+                    manually_verified=True,
+                    filename=settings.get('local_metadata_filename', 'oneirodex.json'),
+                    allowed_bases=allowed_bases,
+                )
+                if not write_success:
+                    logger.warning("⚠️ [LOCAL METADATA] Failed to write metadata file (already exists or permission issue)")
+
+            return new_game
+        else:
+            # Failed to fetch from IGDB - check if it's a connectivity issue
+            error_msg = f"⚠️ Local metadata has IGDB ID {igdb_id} but failed to fetch from API."
+            logger.error(error_msg)
+            log_system_event(
+                f"Failed to fetch game data for IGDB ID {igdb_id} from local metadata at {full_disk_path}. Check internet connection or IGDB API status.",
+                event_type='metadata',
+                event_level='warning'
+            )
+            # Fall through to normal search below
 
     platform_id = igdb_platform_id_for(library.platform)
 
     # PRIORITY 2: Search IGDB API by folder/file name (existing code)
     # Prefer Steam App ID title hint when folder name contains (digits)
-    raw_folder_label = os.path.basename(full_disk_path.rstrip('\\/'))
+    raw_folder_label = strip_igdb_id_tag(os.path.basename(full_disk_path.rstrip('\\/')))
+    game_name = strip_igdb_id_tag(game_name) or game_name
     use_console_rom_peel = should_use_console_rom_peel(library, full_disk_path, settings)
     if use_console_rom_peel:
         parsed_label = parse_console_rom_label(
@@ -989,6 +1031,9 @@ def retrieve_and_save_game(
     last_low_confidence_candidates = None
     last_low_confidence_search = None
 
+    from oneirodex.utils.match_scoring import folder_release_year
+
+    folder_year = folder_release_year(raw_folder_label)
     high_thr = match_policy.get('match_high_threshold')
     amb_gap = match_policy.get('match_ambiguous_gap')
 
@@ -1033,6 +1078,7 @@ def retrieve_and_save_game(
             steam_title=steam_title,
             high_threshold=high_thr,
             ambiguous_gap=amb_gap,
+            year=folder_year,
         )
         ranked = rank_candidates(search_name, candidates, steam_title=steam_title)
         logger.info(
@@ -1104,6 +1150,7 @@ def retrieve_and_save_game(
                     steam_title=retry_title,
                     high_threshold=high_thr,
                     ambiguous_gap=amb_gap,
+                    year=folder_year,
                 )
                 ranked = rank_candidates(retry_title, candidates, steam_title=retry_title)
                 logger.info(
@@ -1539,6 +1586,29 @@ def retrieve_and_save_game(
                     return dat_game
             except Exception as dat_err:
                 logger.warning(f"⚠️ [DAT] Hash identify failed for {full_disk_path}: {dat_err}")
+                try:
+                    db.session.rollback()
+                except Exception:
+                    pass
+
+            # LaunchBox's offline database (when the operator set it up): one
+            # game under the exact folder title on the library's own system.
+            try:
+                lb_game = try_launchbox_identify(
+                    names=[variant_base, *search_variants[:2]],
+                    library=library,
+                    full_disk_path=full_disk_path,
+                )
+                if lb_game is not None:
+                    db.session.commit()
+                    logger.info(f"✅ [LaunchBox] Exact title on {library.platform.name}: '{lb_game.name}'")
+                    try:
+                        notify_admins_new_game(lb_game.uuid, lb_game.name)
+                    except Exception:
+                        pass
+                    return lb_game
+            except Exception as lb_err:
+                logger.warning(f"⚠️ [LaunchBox] Identify failed for {full_disk_path}: {lb_err}")
                 try:
                     db.session.rollback()
                 except Exception:

@@ -15,10 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play status sets itself: a store saying you own a game you never played marks it Unplayed, the first play marks it Playing, and every achievement unlocked (Steam, or a mastered RetroAchievements set) marks it Completed. A status you pick by hand is never changed, and the game page marks an automatic one with "auto".
 - Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
 - Backlog page (More → Play → Backlog): every game you own and never started, shortest first by HowLongToBeat, with the hours it would take to clear them, length filters, a "Pick one for me" button, games left behind (under two hours and untouched for 90 days), and store titles you own outside the library and never played. Nothing to type: it fills in from play status and linked stores.
+- Console ROMs can be identified by ScreenScraper: with ScreenScraper app credentials set (`SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD`, optional member account), a ROM that IGDB, reference DATs and the hash service don't know is looked up by checksum and comes in with box art, synopsis, developer, publisher and genres. Only a dump with that exact checksum counts.
+- With the LaunchBox dump set up, scans also add a game from LaunchBox when its exact folder title names one game on the library's system (consoles, DOS, Windows and the other systems it maps).
+- A folder name can name its IGDB game: `Hitman [igdb-1234]` imports that id directly and locks the match.
 
 ### Changed
 
 - Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
+- Same-title games released years apart ("Doom" 1993 and 2016) are told apart by the year in the folder name, and go to review when the folder gives none, instead of taking whichever IGDB listed first.
+- ROMs identified by checksum move onto the IGDB game the hash service gives for that checksum, without a title search.
 
 ### Security
 

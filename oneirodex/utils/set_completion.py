@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import re
 import xml.etree.ElementTree as ET
 from defusedxml import ElementTree as safe_xml
@@ -16,6 +18,8 @@ from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Game, Library, ReferenceSet, ReferenceSetEntry
 from oneirodex.platform import LibraryPlatform, NATIVE_PC_PLATFORMS
 from oneirodex.utils.library_acl import apply_game_access_filters
+
+logger = logging.getLogger(__name__)
 
 # Pref order is the member/admin dropdown. FRA/DEU/ESP/GBR are DAT SKUs
 # (a France-specific DAT), not IGDB release_date regions — PAL filenames
@@ -856,6 +860,26 @@ def try_dat_hash_identify(
                 identify_via = 'hash_service'
                 break
 
+    if not hit:
+        # ScreenScraper (credentials required): the same checksums, answered
+        # only when one of the dumps it lists carries ours.
+        from oneirodex.utils.providers.screenscraper import lookup_by_hashes as screenscraper_lookup
+
+        rom_name = os.path.basename((full_disk_path or '').rstrip('\\/')) or None
+        for index, candidate in enumerate(([digest] if digest else []) + list(inner_digests)):
+            outer = index == 0 and digest is not None
+            ss_hit = screenscraper_lookup(
+                candidate,
+                platform=platform_key,
+                rom_name=rom_name if outer else None,
+                size=_file_size(full_disk_path) if outer else None,
+            )
+            if ss_hit:
+                hit = {**ss_hit, 'match_method': 'checksum', 'set_name': 'ScreenScraper'}
+                digest = candidate
+                identify_via = 'screenscraper'
+                break
+
     if not hit or not digest:
         return None
 
@@ -863,7 +887,11 @@ def try_dat_hash_identify(
     method = hit.get('match_method') or 'hash'
     source = hit.get('source') or 'dat'
     via_note = 'inner archive dump, ' if identify_via == 'inner_archive' else ''
-    if identify_via == 'hash_service':
+    if identify_via == 'screenscraper':
+        summary = (hit.get('summary') or '').strip() or (
+            f'Identified via ScreenScraper (unique {method}).'
+        )
+    elif identify_via == 'hash_service':
         igdb_note = f' IGDB #{hit["igdb_id"]}.' if hit.get('igdb_id') else ''
         summary = (
             f'Identified via the community hash service ({hit.get("set_name") or "unknown"}, '
@@ -907,8 +935,50 @@ def try_dat_hash_identify(
         library_uuid=library_uuid,
         item_kind='game',
         summary=summary,
+        cover=hit.get('cover_url') if identify_via == 'screenscraper' else None,
         size=size,
     )
     _stamp_hashes(game)
+    if identify_via == 'screenscraper':
+        apply_catalog_details(game, hit, url_type='screenscraper')
     db.session.flush()
     return game
+
+
+def _file_size(path: str | None) -> int | None:
+    try:
+        return os.path.getsize(path) if path and os.path.isfile(path) else None
+    except OSError:
+        return None
+
+
+def apply_catalog_details(game: Game, hit: dict, *, url_type: str) -> None:
+    """Release date, developer, publisher, genres and a page link from an identify hit.
+
+    Same fill-don't-clobber mapper the enrichment cascade uses.
+    """
+    from oneirodex.utils.metadata_cascade import IDENTITY_FIELDS, hit_to_metadata
+
+    metadata = {
+        key: value for key, value in hit_to_metadata(hit).items()
+        if key not in IDENTITY_FIELDS and key != 'cover_url'
+    }
+    if metadata:
+        try:
+            from oneirodex.utils.steam_metadata import (
+                apply_steam_metadata_to_game,
+                parse_steam_release_date,
+            )
+
+            if metadata.get('release_date'):
+                parsed = parse_steam_release_date(str(metadata['release_date']))
+                if parsed is not None:
+                    metadata['first_release_date'] = parsed
+            apply_steam_metadata_to_game(game, metadata)
+        except Exception:  # noqa: BLE001 -- details are optional; identity stands
+            logger.info('Catalog details for %r not applied', game.name, exc_info=True)
+    url = (hit.get('url') or '').strip()
+    if url and game.uuid:
+        from oneirodex.models import GameURL
+
+        db.session.add(GameURL(game_uuid=game.uuid, url_type=url_type, url=url))

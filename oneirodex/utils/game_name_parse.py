@@ -856,3 +856,19 @@ def parse_game_label(raw: str, *, peel_profile: str | None = None) -> dict:
         'is_bare_update_package': bool(update_meta.get('is_bare_update_package')),
         'update_match_reason': update_meta.get('match_reason'),
     }
+
+
+# An IGDB id the person wrote into the folder or file name: "Hitman [igdb-1234]",
+# "Doom (igdb 7351)", "{igdb:1234}". It names the product outright.
+IGDB_ID_TAG_RE = re.compile(r'\s*[\[({]\s*igdb[\s:_#-]*(\d{1,9})\s*[\])}]', re.IGNORECASE)
+
+
+def igdb_id_from_label(label: str | None) -> int | None:
+    """The one IGDB id a ``[igdb-1234]`` tag in ``label`` names, or None."""
+    ids = {int(m.group(1)) for m in IGDB_ID_TAG_RE.finditer(label or '')}
+    ids.discard(0)
+    return ids.pop() if len(ids) == 1 else None
+
+
+def strip_igdb_id_tag(label: str | None) -> str:
+    return IGDB_ID_TAG_RE.sub('', label or '').strip()
