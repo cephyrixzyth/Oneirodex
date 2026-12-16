@@ -32,6 +32,8 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 NEWSTYLE = ROOT / "oneirodex" / "static" / "newstyle"
 MARK_SVG = NEWSTYLE / "oneirodex_mark.svg"
+# Tab-size redraw of the mark: favicons only (see the file's <desc>).
+FAVICON_SVG = NEWSTYLE / "oneirodex_favicon.svg"
 README_ASSETS = ROOT / "docs" / "assets" / "readme"
 ICONS = ROOT / "oneirodex" / "static" / "icons"
 TAURI_ICONS = ROOT / "clients" / "desktop" / "src-tauri" / "icons"
@@ -56,7 +58,7 @@ const [svgPath, size, out, hidePlate] = process.argv.slice(2);
 """
 
 
-def _render_svg(hide_plate: bool) -> Image.Image:
+def _render_svg(hide_plate: bool, svg: Path = MARK_SVG, size: int = MASTER) -> Image.Image:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "mark.png"
         script = Path(tmp) / "render.cjs"
@@ -66,7 +68,7 @@ def _render_svg(hide_plate: bool) -> Image.Image:
         env["NODE_PATH"] = os.pathsep.join(
             p for p in (str(ROOT / "node_modules"), env.get("NODE_PATH", "")) if p)
         subprocess.run(
-            ["node", str(script), str(MARK_SVG), str(MASTER),
+            ["node", str(script), str(svg), str(size),
              str(out), "1" if hide_plate else "0"],
             check=True, env=env, cwd=ROOT)
         return Image.open(out).convert("RGBA").copy()
@@ -124,9 +126,12 @@ def main() -> int:
 
     # Web: tab / touch / PWA icons — keep filenames stable for browser entry points.
     emit(README_ASSETS / "app-icon.png", 512)
-    emit(ICONS / "favicon.png", 64)
-    emit(ICONS / "favicon-32.png", 32)
-    emit(ICONS / "favicon-48.png", 48)
+    # Favicons come from the tab-size redraw, each rendered at its own pixel
+    # size (not downscaled from the master) so edges land on whole pixels.
+    fav = {n: _render_svg(False, FAVICON_SVG, n) for n in (16, 32, 48, 64, 256)}
+    for name, n in (("favicon.png", 64), ("favicon-32.png", 32), ("favicon-48.png", 48)):
+        fav[n].save(ICONS / name)
+        written.append((ICONS / name, n))
     emit(ICONS / "apple-touch-icon.png", 180, "full")
     emit(ICONS / "icon-192.png", 192)
     emit(ICONS / "oneirodex-256.png", 256)
@@ -140,8 +145,8 @@ def main() -> int:
     written.append((ICONS / "oneirodex-mark.svg", 0))
     (README_ASSETS / "oneirodex_mark.svg").write_text(MARK_SVG.read_text(encoding="utf-8"), encoding="utf-8")
     written.append((README_ASSETS / "oneirodex_mark.svg", 0))
-    _fit(plate, 256).save(ICONS / "favicon.ico",
-                          sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
+    fav[256].save(ICONS / "favicon.ico", sizes=[(n, n) for n in sorted(fav)],
+                  append_images=[fav[n] for n in sorted(fav) if n != 256])
     written.append((ICONS / "favicon.ico", 0))
 
     # Desktop / mobile shells: overwrite every PNG Tauri already ships, at the
