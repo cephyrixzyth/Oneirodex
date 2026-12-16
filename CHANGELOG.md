@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Steam achievements: played games get an unlocked / total count from each sync, shown on the game page.
 - Play status sets itself: a store saying you own a game you never played marks it Unplayed, the first play marks it Playing, and every achievement unlocked (Steam, or a mastered RetroAchievements set) marks it Completed. A status you pick by hand is never changed, and the game page marks an automatic one with "auto".
 - Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
+- Backlog page (More → Play → Backlog): every game you own and never started, shortest first by HowLongToBeat, with the hours it would take to clear them, length filters, a "Pick one for me" button, games left behind (under two hours and untouched for 90 days), and store titles you own outside the library and never played. Nothing to type: it fills in from play status and linked stores.
 
 ### Security
 

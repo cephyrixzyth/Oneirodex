@@ -407,6 +407,12 @@ def pc_save_archive(ctx: JsonContext):
                         filename=f'{game.uuid}-saves-r{revision}.zip')
 
 
+def my_backlog(ctx: JsonContext):
+    from oneirodex.utils.backlog import build
+
+    return build(ctx.user)
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -419,6 +425,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/games/{game_uuid}/play_routes', ['GET'], game_play_routes)
     routes.add('/api/library_tools/age_ratings', ['GET', 'POST'], age_ratings_tool, role='librarian')
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
+    routes.add('/api/me/backlog', ['GET'], my_backlog)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
     routes.add('/api/me/feeds', ['GET', 'POST'], my_feeds, role='user')
