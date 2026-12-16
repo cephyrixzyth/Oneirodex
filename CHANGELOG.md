@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup's API step says what each service adds and links to where its key comes from (Steam, SteamGridDB, Giant Bomb, MobyGames, TheGamesDB). Typing or pasting a key ticks that service's box for you; a password manager filling the field still doesn't.
 - Dashboard widget endpoint: `GET /api/widget` with a read-only API token (new **Dashboard widget** token preset) returns games, libraries, systems, who's playing, hours this week, open requests and scan state for Homepage, Dashy, Glance or Home Assistant. Setup and a Homepage example are in docs/admin/dashboard-widgets.md.
 - The member app now also speaks French, German, Italian and Portuguese (Library and its filters, as Spanish already did). Account → Profile has a Language picker, and a member who never picked one gets their browser's language.
+- Import from RomM (Libraries → Import from RomM): give the RomM address and an API token or username and password, and Oneirodex lists each RomM platform with the folder it found on this server. Import makes one library per platform and scans it, then **Apply matches** uses RomM's IGDB IDs for any folder the scan left unmatched. ROMs must sit on a path Oneirodex can read; a RomM server on your LAN needs `ALLOW_PRIVATE_LAN_URLS=true`.
 
 ### Security
 

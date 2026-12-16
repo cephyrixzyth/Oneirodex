@@ -501,6 +501,43 @@ def app_update(ctx: JsonContext):
     return status()
 
 
+def _romm_login(body: dict) -> dict:
+    url = str(body.get('url') or '').strip()
+    if not url:
+        raise ApiFailure("Enter RomM's address.", 'bad_request')
+    return {
+        'url': url,
+        'root': str(body.get('root') or '').strip(),
+        'token': str(body.get('token') or '').strip() or None,
+        'username': str(body.get('username') or '').strip() or None,
+        'password': str(body.get('password') or '') or None,
+    }
+
+
+def admin_romm(ctx: JsonContext):
+    from oneirodex.utils import romm_import
+
+    action = ctx.path_params.get('action')
+    if action == 'matches':
+        if ctx.method == 'GET':
+            return {'waiting': len(romm_import.unmatched_with_hints())}
+        return romm_import.apply_hints(ctx.flask_app, ctx.user)
+    body = body_dict(ctx)
+    login = _romm_login(body)
+    try:
+        if action == 'preview':
+            return romm_import.preview(app=ctx.flask_app, **login)
+        if action == 'import':
+            slugs = body.get('platforms') or []
+            if not isinstance(slugs, list) or not slugs:
+                raise ApiFailure('Pick at least one platform.', 'bad_request')
+            return romm_import.run_import(app=ctx.flask_app, slugs=[str(s) for s in slugs][:200],
+                                          **login)
+    except romm_import.RommError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    raise ApiFailure('Not found', 'not_found')
+
+
 def admin_backups(ctx: JsonContext):
     from oneirodex.utils import db_backup
 
@@ -545,6 +582,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/year-review', ['GET'], my_year_review)
     routes.add('/api/me/export.{fmt}', ['GET'], my_export)
     routes.add('/api/widget', ['GET'], dashboard_widget)
+    routes.add('/api/admin/romm/{action}', ['GET', 'POST'], admin_romm, role='admin',
+               max_body=16 * 1024)
     routes.add('/api/me/year-review/{year}.svg', ['GET'], my_year_review_svg)
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
