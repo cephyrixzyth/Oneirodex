@@ -114,7 +114,7 @@ RUN EMULATORJS_DATA_DIR=/app/oneirodex/static/vendor/emulatorjs/data \
     bash /app/scripts/fetch-emulatorjs.sh --version "$EMULATORJS_VERSION" --sha256 "$EMULATORJS_SHA256"
 RUN sed -i 's/\r$//' /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/startweb-docker.sh
-RUN sed -i 's/\r$//' /app/docker/embedded-db.sh
+RUN sed -i 's/\r$//' /app/docker/embedded-db.sh /app/docker/tls.sh
 RUN chmod a+x /app/entrypoint.sh /app/docker/embedded-db.sh
 RUN chmod a+x /app/startweb-docker.sh
 

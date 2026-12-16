@@ -101,4 +101,16 @@ export ONEIRODEX_INITIALIZATION_COMPLETE=true
 # single-process. Override UVICORN_WORKERS=2+ only when you accept per-worker state
 # (or after a shared cache lands).
 WORKERS="${UVICORN_WORKERS:-1}"
-exec uvicorn asgi:asgi_app --host 0.0.0.0 --port "$PORT" --workers "$WORKERS" --no-proxy-headers --timeout-graceful-shutdown "${UVICORN_GRACEFUL_TIMEOUT:-5}"
+# Built-in HTTPS: entrypoint.sh (docker/tls.sh) resolves the certificate and key
+# before dropping privileges; without them this stays plain HTTP.
+TLS_ARGS=()
+case "${ONEIRODEX_HTTPS,,}" in
+    1|true|yes|on)
+        if [[ -z "${ONEIRODEX_TLS_CERT_FILE:-}" || -z "${ONEIRODEX_TLS_KEY_FILE:-}" ]]; then
+            echo "❌ ONEIRODEX_HTTPS is on but no certificate was prepared; start through entrypoint.sh."
+            exit 1
+        fi
+        TLS_ARGS=(--ssl-certfile "$ONEIRODEX_TLS_CERT_FILE" --ssl-keyfile "$ONEIRODEX_TLS_KEY_FILE")
+        ;;
+esac
+exec uvicorn asgi:asgi_app --host 0.0.0.0 --port "$PORT" --workers "$WORKERS" --no-proxy-headers --timeout-graceful-shutdown "${UVICORN_GRACEFUL_TIMEOUT:-5}" "${TLS_ARGS[@]}"

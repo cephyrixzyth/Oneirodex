@@ -29,6 +29,8 @@ fi
 EMBEDDED=false
 # shellcheck source=docker/embedded-db.sh
 source /app/docker/embedded-db.sh
+# shellcheck source=docker/tls.sh
+source /app/docker/tls.sh
 if embedded_db_wanted; then
     EMBEDDED=true
     echo "📦 Single-container mode: using the embedded PostgreSQL (data in ${CONFIG_DIR})."
@@ -218,6 +220,8 @@ if [[ ! -f "${OWNER_MARKER}" ]]; then
     mkdir -p "${CONFIG_DIR}"
     touch "${OWNER_MARKER}"
 fi
+
+prepare_tls "${APP_UID}" "${APP_GID}" || exit 1
 
 APP_START_COMMAND=(/app/startweb-docker.sh "$@")
 if [[ "${EMBEDDED}" == "false" ]]; then

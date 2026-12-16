@@ -91,7 +91,9 @@ Both Compose layouts set session and remember-me cookies to `Secure` by
 default when those variables are unset. Existing `.env` files from older
 templates may still explicitly set them to `false`; for HTTPS deployments,
 change those existing values to `true` because explicit `.env` values override
-the Compose defaults. Use HTTPS at a reverse proxy for normal browser access.
+the Compose defaults. Use HTTPS at a reverse proxy, or the container's built-in
+HTTPS (`ONEIRODEX_HTTPS=true`, see [unraid-deploy.md § Built-in HTTPS](unraid-deploy.md#built-in-https-no-proxy);
+in Compose, uncomment the `/config/tls` mount to keep the certificate), for normal browser access.
 Direct HTTP access by LAN address will not retain authenticated cookies; setting both
 `SESSION_COOKIE_SECURE=false` and `REMEMBER_COOKIE_SECURE=false` opts into
 sending authentication cookies over HTTP. The loopback-only review Compose
