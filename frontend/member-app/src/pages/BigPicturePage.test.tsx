@@ -19,6 +19,19 @@ vi.mock('../api/clientCommands', () => ({
   queueClientCommand: vi.fn(),
 }))
 
+vi.mock('../api/playtime', () => ({
+  fetchRecentSessions: vi.fn(async () => []),
+}))
+
+vi.mock('../api/discover', () => ({
+  fetchDiscoverSections: vi.fn(async () => ({ sections: [], zones: [] })),
+  fetchSurprise: vi.fn(),
+}))
+
+vi.mock('../api/systems', () => ({
+  fetchLibraryPlatforms: vi.fn(async () => []),
+}))
+
 function renderPage(ui: any) {
   return render(<MemoryRouter>{ui}</MemoryRouter>)
 }
@@ -73,7 +86,8 @@ test('shows loading then renders tiles and hero for the first game', async () =>
 
   expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Alpha Game')
   expect(screen.getByText('An alpha adventure.')).toBeInTheDocument()
-  expect(screen.getByText('OWNED · 4.2 GB')).toBeInTheDocument()
+  expect(screen.getAllByText('OWNED').length).toBeGreaterThan(0)
+  expect(screen.getByText('4.2 GB')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/game_details/a1')
   expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
 })
@@ -93,11 +107,9 @@ test('child Big Picture preserves download/install controls in a disabled state'
   )
 
   expect(await screen.findByRole('heading', { level: 2 })).toHaveTextContent('Alpha Game')
-  expect(
-    screen.getByText(
-      /Kid mode · ← → browse · A \/ Enter open · B attract · Y friends · Esc blur · Home first/i,
-    ),
-  ).toBeInTheDocument()
+  expect(screen.getByText('Kid mode')).toBeInTheDocument()
+  // The legend never offers a download the seat cannot make.
+  expect(screen.queryByText('Download', { selector: '.od-bp__hint' })).toBeNull()
   expect(screen.getByText(/downloads and companion install actions are unavailable/i)).toHaveClass(
     'visually-hidden',
   )
@@ -296,7 +308,7 @@ describe('TC-3 honesty on the ten-foot screen', () => {
   })
 })
 
-test('advances past page one and focuses the first new title', async () => {
+test('moving past the last Recently added title loads the next page and focuses it', async () => {
   vi.mocked(browseApi.fetchBrowseGames)
     .mockResolvedValueOnce({ games: GAMES, pages: 2 })
     .mockResolvedValueOnce({ games: [{ uuid: 'c3', name: 'Third game' }], pages: 2 })
@@ -306,9 +318,79 @@ test('advances past page one and focuses the first new title', async () => {
       <BigPicturePage />
     </ShellHarness>,
   )
-  await user.click(await screen.findByRole('button', { name: 'More games' }))
+  const alpha = await screen.findByRole('option', { name: 'Alpha Game' })
+  await waitFor(() => expect(alpha).toHaveFocus())
+  await user.keyboard('{ArrowRight}{ArrowRight}')
   const tile = await screen.findByRole('option', { name: 'Third game' })
-  expect(tile).toHaveFocus()
+  await waitFor(() => expect(tile).toHaveFocus())
   expect(tile).toHaveAttribute('aria-selected', 'true')
-  expect(screen.queryByRole('button', { name: 'More games' })).toBeNull()
+  expect(browseApi.fetchBrowseGames).toHaveBeenLastCalledWith(
+    { page: 2, per_page: 48, sort_by: 'date_identified', sort_order: 'desc' },
+    expect.objectContaining({ signal: expect.anything() }),
+  )
+})
+
+test('Q and E switch tabs and the Guide opens on G', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES })
+  const user = userEvent.setup()
+  renderPage(
+    <ShellHarness shell={{}}>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  const alpha = await screen.findByRole('option', { name: 'Alpha Game' })
+  await waitFor(() => expect(alpha).toHaveFocus())
+
+  await user.keyboard('e')
+  expect(screen.getByRole('tab', { name: 'Systems' })).toHaveAttribute('aria-selected', 'true')
+  await user.keyboard('q')
+  expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+
+  await user.keyboard('g')
+  const guide = screen.getByRole('dialog', { name: 'Guide' })
+  expect(guide).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: /Exit Big Picture/ })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Guide' })).toBeNull()
+})
+
+test('Search types from the on-screen keyboard and the physical keyboard', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES })
+  const user = userEvent.setup()
+  renderPage(
+    <ShellHarness shell={{}}>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  const alpha = await screen.findByRole('option', { name: 'Alpha Game' })
+  await waitFor(() => expect(alpha).toHaveFocus())
+  await user.keyboard('q')
+  expect(screen.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'a' })).toHaveFocus())
+
+  await user.keyboard('{Enter}')
+  await user.keyboard('lp')
+  expect(screen.getByRole('status', { name: 'Search text' })).toHaveTextContent('alp')
+  await waitFor(() =>
+    expect(browseApi.fetchBrowseGames).toHaveBeenLastCalledWith(
+      { q: 'alp', per_page: 48 },
+      expect.objectContaining({ signal: expect.anything() }),
+    ),
+  )
+})
+
+test('the controller map opens from ? and closes on Escape', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES })
+  const user = userEvent.setup()
+  renderPage(
+    <ShellHarness shell={{}}>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  const alpha = await screen.findByRole('option', { name: 'Alpha Game' })
+  await waitFor(() => expect(alpha).toHaveFocus())
+  await user.keyboard('?')
+  expect(screen.getByRole('dialog', { name: 'Controller map' })).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Controller map' })).toBeNull()
 })

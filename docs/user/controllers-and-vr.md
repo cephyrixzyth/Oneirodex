@@ -4,17 +4,22 @@
 
 ## Controllers (Big Picture)
 
-Open **More → Big Picture** for a gamepad-first library rail.
+Open **More → Big Picture** for a ten-foot, gamepad-first view. It has four tabs: **Home** (Continue playing from your own sessions, Recently added, and your top Discover shelves), **Systems** (pick a console, then browse its games A to Z), **Discover** (every Discover game shelf) and **Search** (an on-screen keyboard, so no text field or real keyboard is needed). The focused game fills the top of the screen, and a button legend at the bottom always shows what each button does right now.
 
 | Action | Xbox-style | DualSense / PlayStation-style | Keyboard |
 |---|---|---|---|
 | Move | D-pad / left stick | D-pad / left stick | Arrow keys |
 | Open game | **A** | **×** | Enter |
+| Back | **B** | **○** | `Esc` |
 | Download | **X** | **□** | `D` |
-| Attract / trailers | **B** | **○** | `B` |
-| Friends companion | **Y** | **△** | (Friends button / `Y` on pad) |
-| Exit / blur | — | — | `Esc` |
-| First / last | — | — | `Home` / `End` |
+| Friends companion | **Y** | **△** | `F` |
+| Switch tabs | **LB / RB** | **L1 / R1** | `Q` / `E` |
+| Jump a letter (A–Z shelves) | **LT / RT** | **L2 / R2** | `Page Up` / `Page Down` |
+| Guide | **Menu** | **Options** | `G` |
+| Controller map | **View** | **Create** | `?` |
+| First / last on a shelf | — | — | `Home` / `End` |
+
+The **Guide** holds Play here (when the focused game plays in the browser), Surprise me (a pick from your own taste), Downloads, Friends, Attract mode, the controller map and Exit Big Picture. On the Search tab, letters you type on a real keyboard go straight into the search.
 
 Kid mode uses the same browse and open controls; parental ACL filters the list. Download and install controls remain visible but disabled for child accounts.
 

@@ -56,7 +56,9 @@ test('Big Picture help lists the supported controls and child download restricti
   await user.click(screen.getByRole('button', { name: /Controllers & VR/i }))
 
   expect(
-    screen.getByText(/Enter \/ A opens; D \/ X downloads; B opens Attract; Y toggles Friends/i),
+    screen.getByText(
+      /A \/ Enter opens; B \/ Esc goes back; X \/ D downloads; Y \/ F toggles Friends/i,
+    ),
   ).toBeInTheDocument()
   expect(screen.getByText(/Child downloads are unavailable/i)).toBeInTheDocument()
 })
