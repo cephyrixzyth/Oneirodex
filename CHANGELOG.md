@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows, macOS and Linux support from Steam: the game page shows which systems a Steam game has a build for, and the Library has a **Linux** filter chip (also in saved filters as `runs_on_linux`). New Steam matches get it right away; games matched earlier are filled in by an hourly background check that asks Steam for 40 games at a time (`ONEIRODEX_STEAM_OS_BACKFILL=false` turns it off).
 - Friends see what you're playing on Steam: when you linked Steam and share your activity, the Friends list and your profile show your current Steam game ("In game · Portal 2 on Steam"), with Join when it's in the library. One Steam request covers the whole list and answers are kept for a minute. Needs the server Steam key and Steam game details set to public; turn off sharing in your settings, or server-wide with `ONEIRODEX_STEAM_PRESENCE=false`.
 - Download my data: Account → Profile has **Download JSON** (every record: play status, ratings, favorites, playtime and session notes, collections, store titles with playtime and achievements, requests, shelf copies) and **Download CSV** (one row per game for a spreadsheet). Sign-ins, tokens and passwords are never included.
+- Setup's API step says what each service adds and links to where its key comes from (Steam, SteamGridDB, Giant Bomb, MobyGames, TheGamesDB). Typing or pasting a key ticks that service's box for you; a password manager filling the field still doesn't.
 
 ### Security
 

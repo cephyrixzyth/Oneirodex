@@ -144,7 +144,7 @@ test('integrations setup matches provider groups and preserves explicit configur
   expect(steps[4]).toHaveAttribute('aria-current', 'step')
   expect(
     screen.getByText(
-      'Secrets are saved in the local settings database and never filled back into this form. Leave a credential blank to keep an existing value.',
+      'Secrets are saved in the local settings database and never filled back into this form. Typing or pasting a key ticks its box for you. Leave a credential blank to keep an existing value.',
     ),
   ).toBeInTheDocument()
   expect(screen.getByText('Other optional services')).toBeInTheDocument()
@@ -189,6 +189,30 @@ test('integrations setup matches provider groups and preserves explicit configur
     ),
   )
   expect(navigate).toHaveBeenCalledWith('/setup/library')
+})
+
+test('pasting a provider key ticks its box, and each provider links to where keys come from', async () => {
+  api.loadSetupState.mockResolvedValue({
+    complete: false,
+    required: true,
+    step: 5,
+    platforms: [],
+    settings: {
+      provider_keys: {},
+      oidc: { issuer_url: '', client_id: '', secret_configured: false },
+      enable_hltb_integration: false,
+    },
+  })
+  render(<SetupWizard navigate={vi.fn()} />)
+  const steam = await screen.findByLabelText('Configure Steam ownership lookup')
+  const group = steam.closest('fieldset') as HTMLFieldSetElement
+  expect(steam).not.toBeChecked()
+  fireEvent.paste(within(group).getByLabelText('API key'))
+  expect(steam).toBeChecked()
+  expect(within(group).getByRole('link', { name: 'Get a key' })).toHaveAttribute(
+    'href',
+    'https://steamcommunity.com/dev/apikey',
+  )
 })
 
 test('integrations setup skip action advances without saving the entered credentials', async () => {
