@@ -443,6 +443,21 @@
     "any-generic": 2,
     "any-alias": 1
   },
+  "frontend/member-app/src/pages/bigPicture/BpHero.tsx": {
+    "any-alias": 1
+  },
+  "frontend/member-app/src/pages/bigPicture/BpShelf.tsx": {
+    "any-alias": 2
+  },
+  "frontend/member-app/src/pages/bigPicture/bpData.ts": {
+    "any-alias": 7
+  },
+  "frontend/member-app/src/pages/bigPicture/bpTypes.ts": {
+    "any-alias": 1
+  },
+  "frontend/member-app/src/pages/bigPicture/useBpRows.ts": {
+    "any-alias": 1
+  },
   "frontend/member-app/src/pages/CalendarPage.tsx": {
     "any-annotation": 22,
     "any-alias": 5,

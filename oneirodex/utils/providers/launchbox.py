@@ -358,6 +358,7 @@ def _hit(name: str, row: tuple, images: list[tuple[str, str, str]]) -> dict[str,
         'id': game_id,
         'launchbox_id': game_id,
         'name': name,
+        'title': _name,
         'platform': platform,
         'url': LAUNCHBOX_GAME_URL.format(id=game_id),
     }
@@ -417,3 +418,38 @@ def search_launchbox_games(game_name, limit=10, platform: str | None = None) -> 
         logger.warning('LaunchBox lookup failed for %r: %s', name, exc)
         return []
     return hits
+
+
+def launchbox_identify_hit(names, platform: str | None) -> dict | None:
+    """One LaunchBox game every given name points at, on the library's system.
+
+    Identify rule (stricter than enrichment): the platform must be one this
+    module maps, each name is matched exactly (normalized, alternate names
+    included) on that platform, and all of the hits must be the same LaunchBox
+    game. Several games under one name, or names that disagree, are a miss.
+    """
+    if not PLATFORM_NAMES.get((platform or '').strip().upper()):
+        return None
+    if not is_configured():
+        return None
+    try:
+        from oneirodex.utils.metadata_providers import resolve_metadata_providers
+
+        if resolve_metadata_providers().get('launchbox') is False:
+            return None
+    except Exception:  # noqa: BLE001 -- a settings hiccup keeps the default (on)
+        pass
+    found: dict | None = None
+    for name in names or ():
+        if not (name or '').strip():
+            continue
+        hits = search_launchbox_games(name, limit=5, platform=platform)
+        ids = {hit.get('launchbox_id') for hit in hits}
+        if len(ids) > 1:
+            return None
+        if not hits:
+            continue
+        if found is not None and found.get('launchbox_id') != hits[0].get('launchbox_id'):
+            return None
+        found = found or hits[0]
+    return found

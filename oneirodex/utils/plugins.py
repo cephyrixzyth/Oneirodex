@@ -25,6 +25,7 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('provider.launchbox', 'LaunchBox Games DB', 'metadata', 'Offline LaunchBox metadata dump: exact title + platform enrichment and box art'),
     PluginInfo('provider.vndb', 'VNDB', 'metadata', 'Keyless visual-novel enrichment for exact titles'),
     PluginInfo('provider.wikidata', 'Wikidata', 'metadata', 'Keyless last-resort enrichment for exact titles: description, date, credits, genres (INSP-7b)'),
+    PluginInfo('provider.screenscraper', 'ScreenScraper', 'metadata', 'Console ROM identify by checksum, with box art and details (needs ScreenScraper app credentials)'),
     PluginInfo('provider.hash_identify', 'Hash identify', 'metadata', 'Keyless community hash lookup for console ROMs after an IGDB + DAT miss (INSP-31)'),
     PluginInfo('arr.native', 'Native indexers', 'acquire', 'Torznab/Newznab registry + curated presets'),
     PluginInfo('arr.prowlarr', 'Prowlarr', 'acquire', 'Optional BYO indexer manager hub'),
@@ -117,6 +118,12 @@ def _runtime_status_map() -> dict[str, str]:
         status['provider.hash_identify'] = 'configured' if _hash_identify_enabled() else 'disabled'
     except Exception:
         status['provider.hash_identify'] = 'available'
+    try:
+        from oneirodex.utils.providers.screenscraper import is_configured as _ss_configured
+
+        status['provider.screenscraper'] = 'configured' if _ss_configured() else 'available'
+    except Exception:
+        status['provider.screenscraper'] = 'available'
     try:
         from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
         cfg = livekit_config()

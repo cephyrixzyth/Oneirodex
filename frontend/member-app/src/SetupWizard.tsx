@@ -253,7 +253,7 @@ export function SetupWizard({
                 {input('setup_code', 'Setup code', 'text', true, '', 64)}
                 <p className="auth-pilot__hint">
                   It proves this server is yours. Find it in the server log, for example{' '}
-                  <code>docker logs oneirodex | grep -i "setup code"</code>.
+                  <code>{'docker logs oneirodex | grep -i "setup code"'}</code>.
                 </p>
               </>
             ) : null}

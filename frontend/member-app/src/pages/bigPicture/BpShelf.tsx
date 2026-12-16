@@ -67,8 +67,8 @@ export function BpShelf({
             <button
               type="button"
               key={system.key}
-              ref={(element) => register(`${row.id}:${col}`, element)}
               className={`od-bp__system${col === focusCol ? ' is-focused' : ''}`}
+              ref={(element) => register(`${row.id}:${col}`, element)}
               role="option"
               aria-selected={col === focusCol}
               tabIndex={col === focusCol ? 0 : -1}

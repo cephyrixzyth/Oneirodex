@@ -389,7 +389,10 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
                 response = JSONResponse(payload, status_code=status)
             else:
                 if action == 'quick':
-                    result = data.quick(app, game_uuid, body, auth.user)
+                    # A quick pick fetches the IGDB record: keep it off the event loop.
+                    from starlette.concurrency import run_in_threadpool
+
+                    result = await run_in_threadpool(data.quick, app, game_uuid, body, auth.user)
                 elif action == 'create':
                     result = data.create(
                         app, body, auth.user,

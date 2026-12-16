@@ -8,6 +8,29 @@
   --od-bp-tall-w: clamp(7.5rem, 8.6vw, 11rem);
   --od-bp-large-w: clamp(12rem, 15vw, 19rem);
   --od-bp-focus: var(--od-accent);
+  /* Ten-foot type scales with this element's own font size, so sizes are em, not the rem --od-font-* scale. */
+  --od-bp-font-root: clamp(1rem, 1.05vw, 1.35rem);
+  --od-bp-font-0_7: 0.7em;
+  --od-bp-font-0_75: 0.75em;
+  --od-bp-font-0_85: 0.85em;
+  --od-bp-font-0_9: 0.9em;
+  --od-bp-font-1: 1em;
+  --od-bp-font-1_05: 1.05em;
+  --od-bp-font-1_1: 1.1em;
+  --od-bp-font-1_15: 1.15em;
+  --od-bp-font-1_2: 1.2em;
+  --od-bp-font-1_25: 1.25em;
+  --od-bp-font-1_4: 1.4em;
+  --od-bp-font-1_8: 1.8em;
+  --od-bp-font-title: clamp(2rem, 4.2vw, 4.75rem);
+  --od-bp-glyph-radius: 0.45em;
+  /* Text over cover art: always white, whatever the theme. */
+  --od-bp-on-art: #fff;
+  /* Controller face-button colours, as printed on the pads. */
+  --od-bp-glyph-a: #2fd67b;
+  --od-bp-glyph-b: #ff6b6b;
+  --od-bp-glyph-x: #4dabf7;
+  --od-bp-glyph-y: #ffd43b;
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -16,7 +39,7 @@
   overflow: hidden;
   color: var(--od-text);
   background: var(--od-bg);
-  font-size: clamp(1rem, 1.05vw, 1.35rem);
+  font-size: var(--od-bp-font-root);
 }
 
 .od-bp:focus {
@@ -78,11 +101,11 @@
 .od-bp__tab {
   padding: 0.55em 1.2em;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   background: transparent;
   color: var(--od-text-muted);
   font: inherit;
-  font-size: 1.15em;
+  font-size: var(--od-bp-font-1_15);
   cursor: pointer;
 }
 
@@ -130,7 +153,7 @@
 
 .od-bp__kid-tag {
   padding: 0.3em 0.8em;
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   background: color-mix(in srgb, var(--od-accent) 22%, transparent);
   font-weight: 700;
 }
@@ -148,7 +171,7 @@
 
 .od-bp__hero-title {
   margin: 0 0 0.3em;
-  font-size: clamp(2rem, 4.2vw, 4.75rem);
+  font-size: var(--od-bp-font-title);
   line-height: 1.05;
   letter-spacing: -0.01em;
   display: -webkit-box;
@@ -164,7 +187,7 @@
   gap: 0.45em;
   margin: 0 0 0.8em;
   color: var(--od-text-muted);
-  font-size: 1.1em;
+  font-size: var(--od-bp-font-1_1);
 }
 
 .od-bp__pill {
@@ -172,14 +195,14 @@
   border-radius: var(--od-radius-sm);
   background: color-mix(in srgb, var(--od-text) 12%, transparent);
   color: var(--od-text);
-  font-size: 0.85em;
+  font-size: var(--od-bp-font-0_85);
   font-weight: 600;
   letter-spacing: 0.03em;
 }
 
 .od-bp__hero-summary {
   margin: 0 0 1.1em;
-  font-size: 1.1em;
+  font-size: var(--od-bp-font-1_1);
   line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -204,7 +227,7 @@
   color: var(--od-text);
   font: inherit;
   font-weight: 700;
-  font-size: 1.05em;
+  font-size: var(--od-bp-font-1_05);
   text-decoration: none;
   cursor: pointer;
 }
@@ -240,12 +263,12 @@
 
 .od-bp__shelf-title {
   margin: 0 0 0.2rem;
-  font-size: 1.25em;
+  font-size: var(--od-bp-font-1_25);
 }
 
 .od-bp__shelf-title small {
   margin-left: 0.8em;
-  font-size: 0.75em;
+  font-size: var(--od-bp-font-0_75);
   font-weight: 500;
   color: var(--od-text-muted);
 }
@@ -317,7 +340,7 @@
   flex-direction: column;
   justify-content: flex-end;
   background: none;
-  font-size: 1em;
+  font-size: var(--od-bp-font-1);
 }
 
 .od-bp__shelf--large .od-bp__tile-badges {
@@ -339,9 +362,9 @@
   bottom: 0;
   padding: 2.2em 0.7em 0.6em;
   background: linear-gradient(transparent, rgb(0 0 0 / 80%));
-  color: #fff;
+  color: var(--od-bp-on-art);
   font-weight: 700;
-  font-size: 0.9em;
+  font-size: var(--od-bp-font-0_9);
   line-height: 1.2;
 }
 
@@ -365,8 +388,8 @@
   padding: 0.1em 0.45em;
   border-radius: var(--od-radius-sm);
   background: rgb(0 0 0 / 70%);
-  color: #fff;
-  font-size: 0.7em;
+  color: var(--od-bp-on-art);
+  font-size: var(--od-bp-font-0_7);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -435,19 +458,19 @@
 
 .od-bp__system-name {
   font-weight: 800;
-  font-size: 1.1em;
+  font-size: var(--od-bp-font-1_1);
 }
 
 .od-bp__system-count {
   color: var(--od-text-muted);
-  font-size: 0.85em;
+  font-size: var(--od-bp-font-0_85);
 }
 
 .od-bp__empty,
 .od-bp__empty-note {
   margin: 0;
   padding: 1.5rem 0;
-  font-size: 1.2em;
+  font-size: var(--od-bp-font-1_2);
   color: var(--od-text-muted);
 }
 
@@ -469,7 +492,7 @@
   padding: 0.4em 0.8em;
   border-radius: var(--od-radius-lg);
   background: var(--od-surface);
-  font-size: 1.4em;
+  font-size: var(--od-bp-font-1_4);
 }
 
 .od-bp__query-hint {
@@ -496,13 +519,13 @@
   background: color-mix(in srgb, var(--od-text) 9%, transparent);
   color: var(--od-text);
   font: inherit;
-  font-size: 1.1em;
+  font-size: var(--od-bp-font-1_1);
   cursor: pointer;
 }
 
 .od-bp__key--space {
   grid-column: span 1;
-  font-size: 0.85em;
+  font-size: var(--od-bp-font-0_85);
 }
 
 .od-bp__key.is-focused {
@@ -552,31 +575,31 @@
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.35em;
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   background: var(--od-text-muted);
   color: var(--od-bg);
-  font-size: 0.85em;
+  font-size: var(--od-bp-font-0_85);
   font-weight: 800;
 }
 
 .od-bp__glyph--A {
-  background: #2fd67b;
+  background: var(--od-bp-glyph-a);
 }
 
 .od-bp__glyph--B {
-  background: #ff6b6b;
+  background: var(--od-bp-glyph-b);
 }
 
 .od-bp__glyph--X {
-  background: #4dabf7;
+  background: var(--od-bp-glyph-x);
 }
 
 .od-bp__glyph--Y {
-  background: #ffd43b;
+  background: var(--od-bp-glyph-y);
 }
 
 .od-bp__glyph--wide {
-  border-radius: 0.45em;
+  border-radius: var(--od-bp-glyph-radius);
 }
 
 /* Guide sheet and controller map. */
@@ -601,7 +624,7 @@
 
 .od-bp__guide-title {
   margin: 0;
-  font-size: 1.8em;
+  font-size: var(--od-bp-font-1_8);
 }
 
 .od-bp__guide-sub {
@@ -620,7 +643,7 @@
   background: transparent;
   color: var(--od-text);
   font: inherit;
-  font-size: 1.2em;
+  font-size: var(--od-bp-font-1_2);
   text-align: left;
   cursor: pointer;
 }

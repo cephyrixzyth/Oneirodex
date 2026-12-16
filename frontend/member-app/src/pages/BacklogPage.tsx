@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useResource, useShellConfig } from '@oneirodex/ui'
+import { Button, useResource, useShellConfig } from '@oneirodex/ui'
 import { fetchBacklog, type BacklogGame } from '../api/backlog'
 import { ContextBar } from '../chrome/ContextBar'
 import { PageStatus } from '../components/PageStatus'
@@ -154,9 +154,9 @@ export function BacklogPage() {
 
             {never.length ? (
               <section className="od-backlog__spin" aria-live="polite">
-                <button type="button" className="od-btn od-btn--primary" onClick={spin}>
+                <Button variant="primary" onClick={spin}>
                   Pick one for me
-                </button>
+                </Button>
                 <span className="od-backlog__hint">
                   {length === 'all'
                     ? 'Picks from the whole list.'

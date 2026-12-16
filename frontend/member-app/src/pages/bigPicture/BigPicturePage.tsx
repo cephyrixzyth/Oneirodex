@@ -416,12 +416,12 @@ export function BigPicturePage() {
               key={entry.id}
               type="button"
               role="tab"
-              ref={(element) => register(`tab:${i}`, element)}
-              aria-selected={tab === entry.id}
-              tabIndex={focus.zone === 'tabs' && focus.tab === i ? 0 : -1}
               className={`od-bp__tab${tab === entry.id ? ' is-active' : ''}${
                 focus.zone === 'tabs' && focus.tab === i ? ' is-focused' : ''
               }`}
+              ref={(element) => register(`tab:${i}`, element)}
+              aria-selected={tab === entry.id}
+              tabIndex={focus.zone === 'tabs' && focus.tab === i ? 0 : -1}
               onClick={() => {
                 interacted.current = true
                 switchTab(i)

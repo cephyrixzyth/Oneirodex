@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@oneirodex/ui'
 import { getJson } from '../api/adminApi'
 
 interface AppUpdate {
@@ -61,9 +62,9 @@ export function AppUpdateNotice() {
             What&apos;s new
           </a>
         ) : null}
-        <button type="button" className="od-btn od-btn--ghost" onClick={dismiss}>
+        <Button variant="ghost" onClick={dismiss}>
           Dismiss
-        </button>
+        </Button>
       </div>
     </section>
   )
