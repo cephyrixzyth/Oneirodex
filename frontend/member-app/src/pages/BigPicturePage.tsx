@@ -583,6 +583,7 @@ export function BigPicturePage() {
         gameUuid={selected?.uuid || ''}
         open={socialOpen}
         onOpenChange={setSocialOpen}
+        enableActivity={shellConfig.enableActivity !== false}
       />
     </main>
   )
