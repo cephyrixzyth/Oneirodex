@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
 - Backlog page (More → Play → Backlog): every game you own and never started, shortest first by HowLongToBeat, with the hours it would take to clear them, length filters, a "Pick one for me" button, games left behind (under two hours and untouched for 90 days), and store titles you own outside the library and never played. Nothing to type: it fills in from play status and linked stores.
 
+### Changed
+
+- Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
+
 ### Security
 
 - A fresh install asks for a one-time setup code before it creates the first admin, so whoever finds the open port first can no longer claim the server. The code is printed in the container log (`docker logs oneirodex | grep -i "setup code"`) and forgotten once the admin exists. `ONEIRODEX_SETUP_CODE` sets your own; `ONEIRODEX_SETUP_CODE_REQUIRED=false` turns the check off.

@@ -107,7 +107,7 @@
   padding: 0.2rem 0.7rem;
   border-radius: var(--od-radius-pill);
   background: var(--od-accent);
-  color: var(--od-on-accent, #fff);
+  color: var(--od-accent-contrast);
   font-size: var(--od-font-sm, 0.85rem);
   font-weight: 600;
 }

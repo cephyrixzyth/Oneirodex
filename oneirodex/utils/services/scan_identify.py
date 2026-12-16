@@ -299,6 +299,22 @@ def _strip_unique_igdb_identity(game_data: dict) -> dict:
     return payload
 
 
+IGDB_NOT_CONFIGURED_ERROR = 'IGDB settings not configured in database'
+
+
+def igdb_unavailable_scan_note(error: str | None) -> str:
+    """Scan-job note for a run where IGDB could not be asked."""
+    if (error or '').strip() == IGDB_NOT_CONFIGURED_ERROR:
+        return (
+            'IGDB is not set up: games were matched from Steam, GOG, Epic and ROM hashes. '
+            'They move to IGDB data on a later scan once IGDB is set up.'
+        )
+    return (
+        f'IGDB unavailable: {error}. Games were matched from Steam, GOG, Epic and ROM hashes '
+        'where possible; the rest are retried on the next scan.'
+    )
+
+
 def is_propose_only_scan(settings):
     """
     Determine whether the propose-only scan setting is enabled.
@@ -1382,20 +1398,20 @@ def retrieve_and_save_game(
         return new_game
     else:
         if igdb_unavailable:
-            # IGDB could not be asked. Do not import from a store title on its
-            # own (that is how sequels collapsed onto base games); record the
-            # folder with the reason so the next scan retries it.
+            # IGDB could not be asked (not set up, or down). IGDB is one source
+            # among several: the keyless store cascade and ROM hashes below
+            # still identify the folder, with the same exact-title gates as
+            # after an IGDB miss. Games added this way keep a custom id and are
+            # moved onto IGDB by a later scan once IGDB answers
+            # (match_audit.upgrade_catalog_games_to_igdb).
             from oneirodex.utils.scanning import note_scan_job_problem
 
-            note_scan_job_problem(scan_job_id, f'IGDB unavailable: {igdb_unavailable}')
-            if scan_job_id:
-                log_unmatched_folder(
-                    scan_job_id, full_disk_path, 'Unmatched',
-                    library_uuid=library.uuid, match_reason='igdb_unavailable',
-                )
-            return None
-
-        logger.info(f"No match found: {game_name} in library {library.name} on platform {library.platform.name}.")
+            note_scan_job_problem(scan_job_id, igdb_unavailable_scan_note(igdb_unavailable))
+            logger.info(
+                f"IGDB unavailable for '{game_name}': trying store titles and ROM hashes instead."
+            )
+        else:
+            logger.info(f"No match found: {game_name} in library {library.name} on platform {library.platform.name}.")
 
         # Stage D (W20-5a): IGDB miss → Steam App ID / exact storesearch or GOG
         # exact title → custom-range Game. Skipped for C11 bare franchise and
@@ -1527,6 +1543,16 @@ def retrieve_and_save_game(
                     db.session.rollback()
                 except Exception:
                     pass
+
+        if igdb_unavailable:
+            # Nothing else knew the folder either. Record it with the IGDB
+            # reason so the next scan retries it once IGDB answers.
+            if scan_job_id:
+                log_unmatched_folder(
+                    scan_job_id, full_disk_path, 'Unmatched',
+                    library_uuid=library.uuid, match_reason='igdb_unavailable',
+                )
+            return None
 
         # Enrich Unmatched proposal with Steam software/emulator candidates so
         # gaming-adjacent titles (e.g. 3DSenVR) get an honest propose list
