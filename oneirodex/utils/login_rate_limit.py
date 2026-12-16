@@ -89,10 +89,12 @@ def _prune(bucket: Deque[float], now: float, window: float) -> None:
         bucket.popleft()
 
 
-def is_rate_limited(key: str, *, now: float | None = None) -> bool:
+def is_rate_limited(key: str, *, now: float | None = None, scale: int = 1) -> bool:
+    """``scale`` multiplies the attempt limit (address-wide guards use a larger one)."""
     if not rate_limit_enabled():
         return False
     max_attempts, window = _defaults()
+    max_attempts *= max(1, scale)
     stamp = time.monotonic() if now is None else now
     with _lock:
         bucket = _hits.get(key)
@@ -118,11 +120,12 @@ def _make_room_for_key(now: float, window: float) -> None:
         _hits.pop(next(iter(_hits)))
 
 
-def record_failure(key: str, *, now: float | None = None) -> int:
+def record_failure(key: str, *, now: float | None = None, scale: int = 1) -> int:
     """Record a failed attempt; returns current count in window."""
     if not rate_limit_enabled():
         return 0
     max_attempts, window = _defaults()
+    max_attempts *= max(1, scale)
     stamp = time.monotonic() if now is None else now
     with _lock:
         bucket = _hits.get(key)
@@ -142,11 +145,12 @@ def record_failure(key: str, *, now: float | None = None) -> int:
         return len(bucket)
 
 
-def retry_after_seconds(key: str, *, now: float | None = None) -> int:
+def retry_after_seconds(key: str, *, now: float | None = None, scale: int = 1) -> int:
     """Seconds until ``key`` may try again; 0 when it is not limited."""
     if not rate_limit_enabled():
         return 0
     max_attempts, window = _defaults()
+    max_attempts *= max(1, scale)
     stamp = time.monotonic() if now is None else now
     with _lock:
         bucket = _hits.get(key)
@@ -199,6 +203,18 @@ def reset_for_tests() -> None:
     with _lock:
         _hits.clear()
         _last_capacity_sweep = float('-inf')
+
+
+# An address may fail this many times the per-account limit before every
+# sign-in from it pauses: a guard against guessing across many accounts that
+# a household behind one proxy address does not normally reach.
+ADDRESS_GUARD_SCALE = 5
+
+
+def account_rate_key(username: str | None) -> str:
+    """Failed sign-ins for one account, from any address."""
+    user_part = (username or '').strip().casefold()[:64] or '-'
+    return f'login-account:{user_part}'
 
 
 def login_rate_key(ip: str, username: str | None = None) -> str:

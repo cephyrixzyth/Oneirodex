@@ -164,5 +164,11 @@ def test_failed_logins_warn_before_and_name_the_pause(client, db_session, monkey
             'username': user.name, 'password': 'correct horse battery',
         })
         assert right.get_json()['error_code'] == 'rate_limited'
+        # The pause is per account: another member signs in normally.
+        other = make_user(db_session)
+        ok = client.post('/api/auth/login', json={
+            'username': other.name, 'password': 'correct horse battery',
+        })
+        assert ok.status_code == 200
     finally:
         login_rate_limit.reset_for_tests()

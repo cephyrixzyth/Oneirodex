@@ -33,18 +33,23 @@ class AuthLoginData:
         from oneirodex.utils.password_checks import burn_password_check
         from oneirodex.utils.event_logging import log_system_event
         from oneirodex.utils.login_rate_limit import (
-            attempts_left, clear_failures, describe_wait, is_rate_limited,
-            lockout_seconds, login_rate_key, record_failure, retry_after_seconds,
+            ADDRESS_GUARD_SCALE, account_rate_key, attempts_left, clear_failures,
+            describe_wait, is_rate_limited, lockout_seconds, login_rate_key,
+            record_failure, retry_after_seconds,
         )
 
-        key = login_rate_key(ip, username)
+        # Lockouts are per account: one member's failed tries never pause
+        # anyone else. The address-wide guard only trips at several times the
+        # per-account limit (spraying many accounts from one place).
+        key = account_rate_key(username)
         ip_key = login_rate_key(ip, None)
-        if is_rate_limited(key) or is_rate_limited(ip_key):
+        guard = ADDRESS_GUARD_SCALE
+        if is_rate_limited(key) or is_rate_limited(ip_key, scale=guard):
             log_system_event(
                 f'Login rate-limited for IP {ip}', event_type='login',
                 event_level='warning', audit_user='system',
             )
-            wait = max(retry_after_seconds(key), retry_after_seconds(ip_key))
+            wait = max(retry_after_seconds(key), retry_after_seconds(ip_key, scale=guard))
             return None, ('rate_limited', _paused_message(wait))
 
         user = db.session.execute(select(User).filter_by(name=username)).scalar_one_or_none()
@@ -64,14 +69,12 @@ class AuthLoginData:
                     audit_user='system',
                 )
             record_failure(key)
-            record_failure(ip_key)
+            record_failure(ip_key, scale=guard)
             message = 'Invalid username or password. USERNAMES ARE CASE SENSITIVE!'
             left = attempts_left(key)
-            ip_left = attempts_left(ip_key)
-            if left is not None and ip_left is not None:
-                left = min(left, ip_left)
+            if left is not None:
                 if left == 0:
-                    wait = max(retry_after_seconds(key), retry_after_seconds(ip_key))
+                    wait = retry_after_seconds(key)
                     message = f'{message} {_paused_message(wait)}'
                 elif left <= 3:
                     tries = 'try' if left == 1 else 'tries'
@@ -98,7 +101,6 @@ class AuthLoginData:
             return None, ('forbidden', 'Your account has been banned.')
 
         clear_failures(key)
-        clear_failures(ip_key)
         log_system_event(
             f'User {username} logged in successfully.',
             event_type='login', event_level='information',

@@ -9,7 +9,7 @@ Oneirodex already rate-limits `/login` and password-reset in-process when `ENABL
 | Setting | Notes |
 |---|---|
 | `ENABLE_LOGIN_RATE_LIMIT` | Default `true` — see `.env.example` |
-| Keys | Per IP + username and per IP alone |
+| Keys | Sign-in: per account (any address), plus an address-wide guard at 5× the limit. Password reset: per IP and per recipient |
 | Client IP | Direct callers use their connection address. To use `X-Forwarded-For`, configure both `TRUSTED_PROXIES` (the number of proxy hops) and `TRUSTED_PROXY_CIDRS` (the immediate proxy peer address or CIDR as seen by the app container). Forwarded identity from other peers is ignored for rate-limit keys, session fingerprints, and trusted public-origin links. Without the CIDR allowlist, proxy visitors share the proxy address and one bucket. |
 | Scope | In-memory per process — not shared across replicas |
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Failed sign-ins now say what is happening: the last three tries before a pause warn how many are left, and a paused sign-in says how long until it can try again (for example "try again in 4 minutes") instead of "wait a few minutes".
+- Sign-in pauses are per account: one member's failed tries no longer lock out everyone else from the same address (a household behind one proxy). An address is only paused as a whole after five times the per-account limit.
 
 ### Added
 
