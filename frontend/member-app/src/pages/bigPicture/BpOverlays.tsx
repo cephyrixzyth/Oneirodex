@@ -31,9 +31,9 @@ export function BpGuide({
               key={item.id}
               type="button"
               role="menuitem"
+              className={`od-bp__guide-item${i === index ? ' is-focused' : ''}`}
               ref={(element) => register(`guide:${i}`, element)}
               tabIndex={i === index ? 0 : -1}
-              className={`od-bp__guide-item${i === index ? ' is-focused' : ''}`}
               onClick={() => onPick(item.id)}
             >
               <span>{item.label}</span>
@@ -132,11 +132,11 @@ export function BpKeyboard({
           <button
             key={key}
             type="button"
-            ref={(element) => register(`key:${i}`, element)}
-            tabIndex={focused && i === index ? 0 : -1}
             className={`od-bp__key od-bp__key--${key.length > 1 ? key : 'char'}${
               focused && i === index ? ' is-focused' : ''
             }`}
+            ref={(element) => register(`key:${i}`, element)}
+            tabIndex={focused && i === index ? 0 : -1}
             aria-label={
               key === 'del' ? 'Delete' : key === 'clear' ? 'Clear' : key === 'space' ? 'Space' : key
             }
