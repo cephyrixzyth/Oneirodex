@@ -125,3 +125,20 @@ def test_describe_wait_wording():
     assert lrl.describe_wait(61) == '2 minutes'
     assert lrl.describe_wait(300) == '5 minutes'
     assert lrl.lockout_seconds() == 60
+
+
+def test_account_keys_are_per_user_and_guard_scale_raises_the_limit():
+    alice, bob = lrl.account_rate_key('Alice'), lrl.account_rate_key('bob')
+    assert alice == lrl.account_rate_key(' alice ')
+    for _ in range(3):
+        lrl.record_failure(alice)
+    assert lrl.is_rate_limited(alice) is True
+    assert lrl.is_rate_limited(bob) is False
+
+    address = lrl.login_rate_key('7.7.7.7', None)
+    for _ in range(3 * lrl.ADDRESS_GUARD_SCALE - 1):
+        lrl.record_failure(address, scale=lrl.ADDRESS_GUARD_SCALE)
+    assert lrl.is_rate_limited(address) is True  # unscaled view would pause
+    assert lrl.is_rate_limited(address, scale=lrl.ADDRESS_GUARD_SCALE) is False
+    lrl.record_failure(address, scale=lrl.ADDRESS_GUARD_SCALE)
+    assert lrl.is_rate_limited(address, scale=lrl.ADDRESS_GUARD_SCALE) is True
