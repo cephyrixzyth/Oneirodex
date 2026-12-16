@@ -45,7 +45,7 @@ export function AppUpdateNotice() {
   }
 
   return (
-    <section className="od-app-update" role="status" aria-label="New version">
+    <section className="od-app-update" aria-label="New version">
       <p>
         <strong>Oneirodex {update.latest.replace(/^v/, '')} is out.</strong> You run{' '}
         {update.current}. Update with <code>{update.update_command}</code>, or the Unraid Docker
