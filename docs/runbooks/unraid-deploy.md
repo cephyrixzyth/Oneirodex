@@ -158,9 +158,22 @@ App libraries in Admin should point at paths under `/storage/...` (inside the co
 
 ## HTTPS, SMTP, passkeys
 
-The app container publishes **HTTP `:5006` only**. There is no Swag / NPM / Caddy sidecar on this host. Unraid’s own TLS bundle (`/boot/config/ssl/certs/<server>_unraid_bundle.pem`) is for the **management GUI**, not Oneirodex.
+The app container publishes plain **HTTP `:5006`** unless built-in HTTPS is on. There is no Swag / NPM / Caddy sidecar on this host. Unraid’s own TLS bundle (`/boot/config/ssl/certs/<server>_unraid_bundle.pem`) is for the **management GUI**, not Oneirodex.
 
-To put the app on HTTPS:
+### Built-in HTTPS (no proxy)
+
+1. In the template, set **Built-in HTTPS** (`ONEIRODEX_HTTPS`) to `true`.
+2. Either list every LAN IP and name members type in **HTTPS host names** (`ONEIRODEX_TLS_HOSTNAMES`, e.g. `192.168.1.10,tower.local`), or put your own PEM chain and key in Appdata (e.g. `/mnt/user/appdata/oneirodex/tls-own/`) and set **HTTPS certificate file** / **HTTPS key file** to their container paths (`/config/tls-own/fullchain.pem`, `/config/tls-own/privkey.pem`).
+3. Apply. The log shows `🔒 HTTPS on …`. Open `https://<server-ip>:5006` (the template's WebUI button still says `http://`; change the scheme in the address bar). Plain `http://…:5006` stops answering on that port.
+4. Set Admin **Site URL** to the `https://…:5006` base so emailed links and the companion use it.
+
+With no certificate of your own, a self-signed one is created in `Appdata/tls/` (`cert.pem`, `key.pem`), valid 397 days and renewed automatically 30 days before it expires or when the host-name list changes. It is never written over a certificate Oneirodex did not create. Browsers warn about it until each device trusts `Appdata/tls/cert.pem` (Windows: double-click → Install certificate → Local Machine → Trusted Root Certification Authorities; macOS/iOS: Keychain/Profile and full trust; Android: Settings → Security → Install certificate). Until a device trusts it, the browser's PWA install and offline service worker stay unavailable there, and the desktop companion refuses the connection. HSTS is not sent with the self-signed certificate, so a warning can still be clicked through; with your own certificate it is.
+
+Built-in HTTPS forces both authentication cookies to `Secure`, whatever **Secure cookies** says.
+
+### Behind a reverse proxy
+
+To put the app on HTTPS through a proxy instead (leave built-in HTTPS off):
 
 1. Pick a hostname (LAN DNS or public) and terminate TLS on a reverse proxy (npm / Swag / Caddy / Unraid extra nginx).
 2. Proxy to `http://127.0.0.1:5006` with `X-Forwarded-Proto: https` — [oidc-sso.md § reverse proxy](oidc-sso.md#6-reverse-proxy-and-https).

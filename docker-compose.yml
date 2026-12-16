@@ -122,6 +122,12 @@ services:
       - REMEMBER_COOKIE_SECURE=${REMEMBER_COOKIE_SECURE:-true}
       - CHAT_ATTACHMENT_STORAGE_MAX_BYTES=${CHAT_ATTACHMENT_STORAGE_MAX_BYTES:-1073741824}
       - CHAT_ATTACHMENT_STORAGE_MAX_FILES=${CHAT_ATTACHMENT_STORAGE_MAX_FILES:-10000}
+      # Built-in HTTPS on port 5006 (docker/tls.sh). Without your own cert and
+      # key, a self-signed one is made in /config/tls (mount it, below, to keep it).
+      - ONEIRODEX_HTTPS=${ONEIRODEX_HTTPS:-false}
+      - ONEIRODEX_TLS_HOSTNAMES=${ONEIRODEX_TLS_HOSTNAMES:-}
+      - ONEIRODEX_TLS_CERT_FILE=${ONEIRODEX_TLS_CERT_FILE:-}
+      - ONEIRODEX_TLS_KEY_FILE=${ONEIRODEX_TLS_KEY_FILE:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-0}
       - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
       - ENABLE_LIVEKIT=${ENABLE_LIVEKIT:-true}
@@ -187,12 +193,16 @@ services:
       # Optional, separate key ring for encrypted emulator saves. Back it up
       # independently; do not place it inside the database/library backup.
       # - "${ONEIRODEX_SAVE_KEYRING_HOST_PATH}:/run/secrets/oneirodex-save-keyring.json:ro"
+      # Optional: keep the built-in HTTPS self-signed certificate across
+      # re-creates (ONEIRODEX_HTTPS=true), or mount your own cert + key read-only
+      # and point ONEIRODEX_TLS_CERT_FILE / ONEIRODEX_TLS_KEY_FILE at them.
+      # - "${TLS_HOST_PATH:-./data/tls}:/config/tls"
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
       # /awake requires DB + startup init — do not probe login/setup "/"
-      test: ["CMD-SHELL", "curl -f http://localhost:5006/awake || exit 1"]
+      test: ["CMD-SHELL", "curl -fsk https://localhost:5006/awake || curl -fs http://localhost:5006/awake || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
