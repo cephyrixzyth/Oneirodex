@@ -248,6 +248,7 @@ export function EditGameImagesPage() {
                 gameName={title}
                 onApplied={() => void load()}
                 compact
+                autoSearch
               />
             )}
           </section>

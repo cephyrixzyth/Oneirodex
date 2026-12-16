@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageStatus, Button } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -55,12 +55,18 @@ export function ArtworkPicker({
   onApplied,
   onReference,
   compact = false,
+  autoSearch = false,
 }: {
   gameUuid?: string
   gameName?: string
   onApplied?: (data: any) => void
   onReference?: (url: string) => void
   compact?: boolean
+  /**
+   * Search covers as soon as a game is selected, so fixing art is two clicks:
+   * open the picker, click a cover.
+   */
+  autoSearch?: boolean
 }) {
   const [provider, setProvider] = useState('steamgriddb')
   const [imageType, setImageType] = useState('cover')
@@ -228,6 +234,15 @@ export function ArtworkPicker({
     identifySource,
   ])
 
+  const autoSearched = useRef('')
+  useEffect(() => {
+    if (!autoSearch || !gameUuid || autoSearched.current === gameUuid) return
+    // Wait for the query to pick up the new game's name before searching.
+    if (query !== (gameName || '')) return
+    autoSearched.current = gameUuid
+    void runSearch()
+  }, [autoSearch, gameUuid, gameName, query, runSearch])
+
   const applyResult = useCallback(
     async (item: ArtworkResult) => {
       if (!gameUuid) {
@@ -280,17 +295,19 @@ export function ArtworkPicker({
   return (
     <div className={`od-artwork-picker${compact ? ' od-artwork-picker--compact' : ''}`}>
       {!compact ? <h2 className="od-admin-panel-title">Artwork search</h2> : null}
-      <p className="od-admin-lede">
-        Search SteamGridDB / IGDB / Giant Bomb and apply cover, logo, or hero. Identify chips (Meta
-        Quest / Epic / itch / Giant Bomb / MobyGames / TheGamesDB) use metadata sources — apply only
-        when a cover URL is present. Artwork only — never downloads games.
-      </p>
+      {!compact ? (
+        <p className="od-admin-lede">
+          Search SteamGridDB / IGDB / Giant Bomb and apply cover, logo, or hero. Identify chips
+          (Meta Quest / Epic / itch / Giant Bomb / MobyGames / TheGamesDB) use metadata sources —
+          apply only when a cover URL is present. Artwork only — never downloads games.
+        </p>
+      ) : null}
 
       {!gameUuid && !onReference ? (
         <PageStatus announcement="status" className="od-admin-lede">
           Select a library title (search above, or Open picker from a queue group) to enable Apply.
         </PageStatus>
-      ) : (
+      ) : compact && gameName ? null : (
         <p className="od-admin-lede">
           Target: <strong>{gameName || gameUuid}</strong>{' '}
           <code className="od-mono">{gameUuid}</code>

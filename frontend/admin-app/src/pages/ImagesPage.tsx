@@ -419,6 +419,10 @@ export function ImagesPage({ embedded = false }: { embedded?: boolean }) {
         missingCovers={missingCovers}
         missingError={missingError}
         syncGameParam={syncGameParam}
+        onFixed={() => {
+          void loadMissing()
+          void loadQueue()
+        }}
       />
     </ImagesShell>
   )

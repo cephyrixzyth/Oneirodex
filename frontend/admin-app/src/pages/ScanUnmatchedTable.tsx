@@ -1,5 +1,6 @@
 import { PlaceUpdateDialog } from './PlaceUpdateDialog'
-import { UnmatchedRowMenu, identifyHref } from './UnmatchedRowMenu'
+import { QuickMatchDialog } from '../components/QuickMatchDialog'
+import { UnmatchedRowMenu, canQuickMatch, identifyHref, quickMatchQuery } from './UnmatchedRowMenu'
 import { parseLookupId } from './lookupId'
 import { useState } from 'react'
 import { Button, Modal, PageStatus } from '@oneirodex/ui'
@@ -67,6 +68,7 @@ export function ScanUnmatchedTable({
 }: Props) {
   const [updateRow, setUpdateRow] = useState<UnmatchedRow | null>(null)
   const [fixRow, setFixRow] = useState<UnmatchedRow | null>(null)
+  const [matchRow, setMatchRow] = useState<UnmatchedRow | null>(null)
   const [draft, setDraft] = useState('')
   const draftId = parseLookupId(draft)
   return (
@@ -324,7 +326,30 @@ export function ScanUnmatchedTable({
               <td>{row.library_name || '—'}</td>
               <td>{row.platform_name || '—'}</td>
               <td>{row.rom_region || '—'}</td>
-              <td>
+              <td className="od-scan-unmatched__row-actions">
+                {canQuickMatch(row) ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="od-scan-unmatched__quick"
+                    disabled={busyId !== null}
+                    title="Pick the right catalog title; it is applied on click"
+                    onClick={() => setMatchRow(row)}
+                  >
+                    Fix match
+                  </Button>
+                ) : row.status === 'Duplicate' ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="od-scan-unmatched__quick"
+                    disabled={busyId !== null}
+                    title="Compare both copies and pick the one to keep"
+                    onClick={() => onResolveDuplicate(row)}
+                  >
+                    Resolve
+                  </Button>
+                ) : null}
                 <UnmatchedRowMenu
                   row={row}
                   busy={busyId === row.id}
@@ -339,6 +364,7 @@ export function ScanUnmatchedTable({
                     )
                     setFixRow(row)
                   }}
+                  onFixMatch={canQuickMatch(row) ? () => setMatchRow(row) : undefined}
                   onReview={() => setReloadKey((n) => n + 1)}
                   onOpenPath={() => setPathModal(String(row.folder_path || ''))}
                   onMarkKind={(value, label) => void markKind(row, value, label)}
@@ -377,6 +403,28 @@ export function ScanUnmatchedTable({
           busy={busyId !== null}
           onClose={() => setUpdateRow(null)}
           onPlace={(name, uuid) => placeUpdate(updateRow, name, uuid)}
+        />
+      )}
+      {matchRow && (
+        <QuickMatchDialog
+          heading="Fix match"
+          subject={matchRow.folder_path || matchRow.folder_name || ''}
+          initialQuery={quickMatchQuery(matchRow)}
+          target={{
+            kind: 'folder',
+            fullDiskPath: String(matchRow.folder_path || ''),
+            libraryUuid: String(matchRow.library_uuid || ''),
+          }}
+          suggestions={(matchRow.match_candidates || [])
+            .filter((hit) => hit.igdb_id && hit.igdb_id > 0)
+            .map((hit) => ({ id: Number(hit.igdb_id), name: hit.name, score: hit.score }))}
+          manualHref={identifyHref(matchRow)}
+          onClose={() => setMatchRow(null)}
+          onApplied={(message) => {
+            setMatchRow(null)
+            setActionStatus(message)
+            setReloadKey((value) => value + 1)
+          }}
         />
       )}
       {fixRow && (
