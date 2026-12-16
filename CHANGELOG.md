@@ -1496,7 +1496,6 @@ contract had drifted across `0.1.0` and `0.2.0` and now all read `1.0.0-beta`.
 - **Library grid virtualization** — `@tanstack/react-virtual` in member-app `GameGrid`
 - **Command palette** — member SPA Ctrl/Cmd+K (`cmdk`) for nav + Preferences
 - **Desktop secure token store** — Windows Credential Manager / OS keyring via Tauri (`keychain`); scrub plaintext token from `config.json`
-- **External-facing scrub** — Class A docs/UI placeholders neutralized; GitHub PR/Issue templates (SCRUB-6); competitive catalog private vault
 - **Icon packs** (Outline, Filled, Duotone, Pixel, Soft, Mono) — orthogonal to color themes; Preferences chips + `data-icon-pack` CSS; see [preferences-themes.md](docs/user/preferences-themes.md)
 - Lite social (friends, Activity poll) + community chat URL; WebRetro save/cheat bridge; NZBGet in Acquire
 - Security suite P0/P1 hardening + `tests/test_security_suite.py`
@@ -1526,7 +1525,7 @@ contract had drifted across `0.1.0` and `0.2.0` and now all read `1.0.0-beta`.
 
 ### Changed
 
-- **BE-DET-9 Fandom alias registry** — Soft alias · series · remaster · regional EN↔JP · soft-title adjacency expand search variants + proposal ranking · propose-first soft paths · hard auto-identify ≥**0.92** · **QA PASS 65/65** · fixture pack 50 soft · capability language only (no Class A lists in public docs) — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
+- **BE-DET-9 Fandom alias registry** — Soft alias · series · remaster · regional EN↔JP · soft-title adjacency expand search variants + proposal ranking · propose-first soft paths · hard auto-identify ≥**0.92** · **QA PASS 65/65** · fixture pack 50 soft — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
 - **BE-DET-8 Arcade / Neo Geo AES** — Set-folder peel (dump or MAME/FBNeo set basename) · propose-first on large ARCADE / compact set names · AES≠CD TGDB hard guard · threshold **0.92** · **QA PASS 141/141** (peel+Stage E) · be_det8 **14/14** — [libraries-and-scans.md](docs/admin/libraries-and-scans.md) · [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
 - **UID-004 Search name** — Admin Dupe glance + Unmatched operator label **Amend naming** → **Search name** (labels · tooltips · toasts); Kind Soft title/Utility intact — [libraries-and-scans.md](docs/admin/libraries-and-scans.md#unmatched-folders)
 - **UID-016 Dupe side-by-side Compare** — Admin Dupe glance + Unmatched show This folder | Library game columns (path · size · date); soft-read UI + Backend null-safe `size_bytes`/mtime on list/`matched_game` (library from Game; folder size null until denorm) — [libraries-and-scans.md](docs/admin/libraries-and-scans.md#unmatched-folders)

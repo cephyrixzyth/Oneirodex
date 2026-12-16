@@ -37,7 +37,7 @@ def build_metadata_search_sources() -> dict:
                 'ownership_only': False,
                 'config_hint': mobygames_config_hint(),
                 'note': (
-                    'Optional Class D catalog search (MOBYGAMES_API_KEY). '
+                    'Optional catalog search (MOBYGAMES_API_KEY). '
                     'Empty results when unset — no 500. Manual identify only; '
                     'not Stage D auto-cascade. Metadata / cover URLs only.'
                 ),
@@ -51,7 +51,7 @@ def build_metadata_search_sources() -> dict:
                 'ownership_only': False,
                 'config_hint': thegamesdb_config_hint(),
                 'note': (
-                    'Optional Class D catalog search (THEGAMESDB_API_KEY) — '
+                    'Optional catalog search (THEGAMESDB_API_KEY) — '
                     'console leaf identify / covers. Empty results when unset — no 500. '
                     'Manual identify only; not Stage D auto-cascade. Metadata / cover URLs only.'
                 ),

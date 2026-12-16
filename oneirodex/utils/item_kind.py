@@ -40,7 +40,6 @@ ITEM_KIND_ALIASES = {
 STEAM_SOFTWARE_TYPES = frozenset({'software', 'application', 'tool'})
 
 # Generic name tokens that must never auto-match as an IGDB/Steam *game*.
-# Capability language only — no Class A / scene brand tokens.
 _DENY_AUTO_GAME_RE = re.compile(
     r'(?i)\b(?:'
     r'converter|ripper|patcher|unpacker|extractor|checksum|'

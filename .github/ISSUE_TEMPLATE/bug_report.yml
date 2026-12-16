@@ -1,15 +1,13 @@
 ---
 name: Bug report
-description: Report a Oneirodex bug (product language only)
+description: Report a Oneirodex bug
 title: "[bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **External-facing scrub:** Do **not** paste competitor catalogs, peer teardown matrices, or warez / scene brand lists.
-        Describe the problem in Oneirodex capability language. Class D integrations (Playnite, Pegasus/ES-DE, Prowlarr) are fine when relevant.
-        Keep public text free of peer catalogs and Class A / warez-adjacent brand names.
+        Describe the problem you ran into in Oneirodex.
   - type: textarea
     id: what-happened
     attributes:
@@ -29,10 +27,3 @@ body:
       placeholder: Unraid / Docker Compose / desktop
     validations:
       required: false
-  - type: checkboxes
-    id: scrub
-    attributes:
-      label: Scrub checklist
-      options:
-        - label: I did not include competitor catalogs or warez / scene brand lists
-          required: true

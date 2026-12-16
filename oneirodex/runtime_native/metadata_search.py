@@ -84,7 +84,7 @@ class MetadataSearchData:
         if source == 'mobygames':
             payload.update(needs_key=True, key_configured=mobygames_key_present)
             payload['note'] = (
-                'MobyGames Class D metadata search. Select a hit → custom/enrich path. '
+                'MobyGames metadata search. Select a hit → custom/enrich path. '
                 'Not in Stage D scan cascade yet (manual identify only).'
                 if mobygames_key_present else
                 'MOBYGAMES_API_KEY not configured — empty results. '
@@ -94,7 +94,7 @@ class MetadataSearchData:
         if source == 'thegamesdb':
             payload.update(needs_key=True, key_configured=thegamesdb_key_present)
             payload['note'] = (
-                'TheGamesDB Class D metadata search (console-friendly). Select a hit → '
+                'TheGamesDB metadata search (console-friendly). Select a hit → '
                 'custom/enrich path. Not in Stage D scan cascade yet (manual identify only).'
                 if thegamesdb_key_present else
                 'THEGAMESDB_API_KEY not configured — empty results. Set env or '

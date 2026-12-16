@@ -88,5 +88,4 @@ npm test --workspace=oneirodex-desktop && cd clients/desktop && npm run tauri:de
 ## Related
 
 - [webretro-cores.md](webretro-cores.md) — cores must stay; optional host mount
-- [scrub-shipped-bundles.md](scrub-shipped-bundles.md) — rebuild `static/dist` before publish
 - [unraid-deploy.md](unraid-deploy.md) · [docker-compose-deploy.md](docker-compose-deploy.md)

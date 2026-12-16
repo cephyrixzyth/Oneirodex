@@ -99,8 +99,8 @@ write scope. The workflow publish job selects that environment and pushes to Hub
 settings exist. Do not paste the token into the repository or chat. The template points at
 `cephyrixzyth/oneirodex`; change `<Repository>` if you publish elsewhere.
 
-Before the first public tag, work through [release-checklist.md](release-checklist.md) and
-[scrub-shipped-bundles.md](scrub-shipped-bundles.md). Image layers must contain no BIOS,
+Before the first public tag, work through [release-checklist.md](release-checklist.md).
+Image layers must contain no BIOS,
 firmware, keys or `.env`.
 
 ## Docker Hub listing
