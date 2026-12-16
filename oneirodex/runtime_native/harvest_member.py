@@ -431,6 +431,35 @@ def my_tier_list(ctx: JsonContext):
     return tier_list(ctx.user)
 
 
+def _review_year(ctx: JsonContext) -> int | None:
+    raw = ctx.path_params.get('year') or ctx.query.get('year')
+    if not raw:
+        return None
+    try:
+        year = int(raw)
+    except ValueError:
+        raise ApiFailure('Pick a year like 2026.', 'bad_request') from None
+    if not 1970 <= year <= 9999:
+        raise ApiFailure('Pick a year like 2026.', 'bad_request')
+    return year
+
+
+def my_year_review(ctx: JsonContext):
+    from oneirodex.utils.year_review import build
+
+    return build(ctx.user, _review_year(ctx), offset_minutes=ctx.query.get('offset'))
+
+
+def my_year_review_svg(ctx: JsonContext):
+    from starlette.responses import Response
+
+    from oneirodex.utils.year_review import build, share_svg
+
+    review = build(ctx.user, _review_year(ctx), offset_minutes=ctx.query.get('offset'))
+    return Response(share_svg(review, ctx.user.name), media_type='image/svg+xml',
+                    headers={'Cache-Control': 'private, max-age=300'})
+
+
 def my_backlog(ctx: JsonContext):
     from oneirodex.utils.backlog import build
 
@@ -484,6 +513,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/playtime/heatmap', ['GET'], play_heatmap)
     routes.add('/api/me/backlog', ['GET'], my_backlog)
     routes.add('/api/me/tier-list', ['GET'], my_tier_list)
+    routes.add('/api/me/year-review', ['GET'], my_year_review)
+    routes.add('/api/me/year-review/{year}.svg', ['GET'], my_year_review_svg)
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)

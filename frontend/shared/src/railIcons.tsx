@@ -181,6 +181,14 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M10 6h11M10 12h8M10 18h5" />
     </>
   ),
+  // A calendar page with a rising bar chart on it.
+  'year-review': (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+      <path d="M8 17v-3M12 17v-5M16 17v-2" />
+    </>
+  ),
   // --- Admin sub-section glyphs: same 24-grid, currentColor, 2px stroke. ---
   scan: (
     <>
