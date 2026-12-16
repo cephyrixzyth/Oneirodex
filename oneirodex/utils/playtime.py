@@ -47,6 +47,11 @@ def start_session(
         duration_seconds=0,
     )
     db.session.add(session)
+    # First play moves an untouched (or automatically "Unplayed") game to
+    # "Playing"; a status the member picked stays as it is.
+    from oneirodex.utils import auto_play_status
+
+    auto_play_status.apply(user_id, game_uuid, auto_play_status.PLAYING)
     db.session.commit()
     try:
         event_bus.publish(

@@ -81,6 +81,14 @@ class UserOwnedTitle(db.Model):
     last_synced_at = db.Column(db.DateTime, nullable=True)
     match_revision = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     match_reviewed = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Activity the store reports (Steam today). NULL means "the store never
+    # said", which is different from zero minutes played.
+    playtime_minutes = db.Column(db.Integer, nullable=True)
+    playtime_recent_minutes = db.Column(db.Integer, nullable=True)
+    last_played_at = db.Column(db.DateTime, nullable=True)
+    achievements_unlocked = db.Column(db.Integer, nullable=True)
+    achievements_total = db.Column(db.Integer, nullable=True)
+    achievements_synced_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship(
         'User',
@@ -99,6 +107,11 @@ class UserOwnedTitle(db.Model):
             'last_synced_at': (
                 self.last_synced_at.isoformat() if self.last_synced_at else None
             ),
+            'playtime_minutes': self.playtime_minutes,
+            'playtime_recent_minutes': self.playtime_recent_minutes,
+            'last_played_at': self.last_played_at.isoformat() if self.last_played_at else None,
+            'achievements_unlocked': self.achievements_unlocked,
+            'achievements_total': self.achievements_total,
         }
 
 

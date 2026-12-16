@@ -314,7 +314,7 @@ SSO is **Authentik** already installed via Dockerman (`authentik` / `authentik-w
 2. Start the app; watch logs until embedded PostgreSQL is ready
 3. Confirm healthy: `curl -f http://<unraid-ip>:5006/awake` (Compose healthcheck uses this; `/pulse` is liveness-only)
 4. Open `http://<unraid-ip>:5006`
-5. Complete setup wizard (admin → SMTP optional → IGDB)
+5. Complete setup wizard (admin → SMTP optional → IGDB). The first page asks for the setup code from the container log (Docker tab → Oneirodex icon → Logs, look for `Oneirodex setup code`)
 6. Admin → Themes → **Reset Default Themes** (installs presets; regenerates at `GENERATOR_VERSION` 9)
 7. Add a library pointing at `/storage/...`
 8. Run a small scan before a full library scan

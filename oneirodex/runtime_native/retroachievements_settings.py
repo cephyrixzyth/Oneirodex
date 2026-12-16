@@ -334,6 +334,7 @@ def _game_achievements(request, flask_app, data, find_user, find_token,
                 progress = None
                 if fields['supports_achievements'] and username:
                     progress = data.progress(username, fields['ra_game_id'])
+                    _mastery_status(auth.user, game, progress)
                 payload, status = api_ok_payload({
                     **fields, 'configured': data.configured(),
                     'ra_username': username or None, 'unlocks_here': False,
@@ -384,3 +385,30 @@ async def _read_match_json(request):
 def mount_retroachievements_settings_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_retroachievements_settings_router(flask_app, **kwargs))
     return app
+
+
+def _mastery_status(user, game, progress) -> None:
+    """A mastered set marks the game Completed, unless the member chose a status."""
+    if not isinstance(progress, dict):
+        return
+    total = int(progress.get('total') or 0)
+    earned = int(progress.get('earned') or 0)
+    if total <= 0 or earned < total:
+        return
+    try:
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.utils import auto_play_status
+        from oneirodex.utils.milestones import notify_completed
+
+        written = auto_play_status.apply(user.id, game.uuid, auto_play_status.COMPLETED)
+        db.session.commit()
+        if written:
+            notify_completed(user.id, [{'store': 'retroachievements', 'name': game.name,
+                                        'game_uuid': game.uuid}])
+    except Exception:  # noqa: BLE001 - reading achievements must not fail on this
+        try:
+            from oneirodex.runtime_native.db_session import native_db as db
+
+            db.session.rollback()
+        except Exception:  # noqa: BLE001
+            pass

@@ -47,12 +47,28 @@ PACKAGE = 'python-xbox'
 INSTALL_HINT = f'Xbox live sync needs the optional {PACKAGE} package (pip install {PACKAGE}). CSV import works without it.'
 
 
-def client_available() -> bool:
+OPENXBL_BASE = 'https://xbl.io/api/v2'
+# Playtime is one OpenXBL request per title; refresh at most this many a sync,
+# most recently played first.
+OPENXBL_STATS_PER_SYNC = 40
+
+
+def python_xbox_available() -> bool:
     try:
         import pythonxbox  # noqa: F401
     except Exception:  # noqa: BLE001
         return False
     return True
+
+
+def client_available() -> bool:
+    """Live sync can run: an OpenXBL key needs no package, python-xbox does."""
+    return True
+
+
+def get_openxbl_key() -> str | None:
+    """Household OpenXBL key from env -- fallback when a member saved none."""
+    return (os.getenv('OPENXBL_API_KEY') or '').strip() or None
 
 
 def get_xbox_api_token() -> str | None:
@@ -62,9 +78,11 @@ def get_xbox_api_token() -> str | None:
 
 def xbox_live_ready() -> bool:
     """Only when opted in, the client is installed, and some credential exists."""
-    if STORE not in unofficial_store_opt_in() or not client_available():
+    if STORE not in unofficial_store_opt_in():
         return False
-    return bool(get_xbox_api_token()) or _any_account_credential(STORE)
+    if get_openxbl_key() or _any_account_credential(STORE):
+        return True
+    return python_xbox_available() and bool(get_xbox_api_token())
 
 
 def connect_xbox_account(
@@ -72,9 +90,16 @@ def connect_xbox_account(
     xuid: str | None = None,
     note: str | None = None,
     credential: str | dict | None = None,
+    openxbl_key: str | None = None,
 ) -> StoreAccount:
     external_id = (xuid or note or '').strip() or None
     payload: dict = {}
+    if (openxbl_key or '').strip():
+        # The simpler path: a personal key from xbl.io, no token file.
+        return connect_store_account(
+            user_id, STORE, external_id,
+            credential=json.dumps({'openxbl_key': openxbl_key.strip()}),
+        )
     if isinstance(credential, dict) and credential:
         payload = strip_internal_keys(dict(credential))
     elif isinstance(credential, str) and credential.strip():
@@ -190,14 +215,19 @@ def sync_xbox_owned_games(user_id: int) -> dict[str, Any]:
             'Xbox live sync is opt-in: set ENABLE_UNOFFICIAL_STORE_SYNC=xbox on the server. CSV import works without it.',
             'opt_in_required',
         )
-    if not client_available():
-        raise StoreSyncError(INSTALL_HINT, 'client_package_missing')
     account = db.session.execute(
         select(StoreAccount).filter_by(user_id=user_id, store=STORE)
     ).scalars().first()
     if not account:
         raise StoreSyncError('Xbox account not connected', 'not_connected')
     tokens = _tokens_for(account)
+    openxbl_key = str(tokens.get('openxbl_key') or '').strip() or (
+        None if tokens else get_openxbl_key()
+    )
+    if openxbl_key:
+        return _sync_openxbl(user_id, openxbl_key, household=not tokens)
+    if not python_xbox_available():
+        raise StoreSyncError(INSTALL_HINT, 'client_package_missing')
     if not tokens:
         raise StoreSyncError(
             'Xbox live sync needs the python-xbox token JSON (from xbox-authenticate). CSV import works without it.',
@@ -225,3 +255,121 @@ def sync_xbox_owned_games(user_id: int) -> dict[str, Any]:
             matched += 1
     db.session.commit()
     return {'synced': len(rows), 'matched': matched, 'store': STORE}
+
+
+def _openxbl_get(key: str, path: str):
+    from oneirodex.utils.store_ownership_common import _outbound
+
+    return _outbound('GET', f'{OPENXBL_BASE}{path}', headers={
+        'X-Authorization': key, 'Accept': 'application/json', 'Accept-Language': 'en-US',
+    })
+
+
+def _epoch(value) -> int | None:
+    from datetime import datetime
+
+    if not value:
+        return None
+    try:
+        return int(datetime.fromisoformat(str(value).replace('Z', '+00:00')).timestamp())
+    except ValueError:
+        return None
+
+
+def _openxbl_minutes(key: str, title_id: str) -> int | None:
+    """Minutes played for one title (``MinutesPlayed`` stat), or None."""
+    try:
+        resp = _openxbl_get(key, f'/achievements/stats/{title_id}')
+    except Exception:  # noqa: BLE001 - playtime is a bonus; never fail the sync on it
+        return None
+    if resp.status_code != 200:
+        return None
+    try:
+        data = resp.json()
+    except ValueError:
+        return None
+    for group in (data or {}).get('statlistscollection') or []:
+        for stat in (group or {}).get('stats') or []:
+            if (stat or {}).get('name') == 'MinutesPlayed':
+                try:
+                    return int(float(stat.get('value') or 0))
+                except (TypeError, ValueError):
+                    return None
+    return None
+
+
+def _sync_openxbl(user_id: int, key: str, *, household: bool = False) -> dict[str, Any]:
+    """Title history, Gamerscore, achievements and playtime through OpenXBL.
+
+    OpenXBL (xbl.io) is a third-party API over Xbox Live that a member signs
+    into with their Microsoft account; the key is theirs. Register and
+    progress only: nothing is downloaded.
+    """
+    from oneirodex.utils.store_activity import record_achievements, record_playtime
+
+    try:
+        resp = _openxbl_get(key, '/player/titleHistory')
+    except StoreSyncError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise StoreSyncError(f'Xbox sync failed: {type(exc).__name__}', 'upstream_unavailable') from exc
+    if resp.status_code in (401, 403):
+        raise StoreSyncError('OpenXBL refused the saved key. Copy it again from xbl.io; CSV import still works.',
+                             rejected_reason('household' if household else 'member'))
+    if resp.status_code != 200:
+        raise StoreSyncError(f'Xbox sync failed: OpenXBL answered {resp.status_code}', 'upstream_unavailable')
+    try:
+        data = resp.json() or {}
+    except ValueError as exc:
+        raise StoreSyncError('OpenXBL sent an answer Oneirodex could not read', 'invalid_response') from exc
+    content = data.get('content') if isinstance(data.get('content'), dict) else data
+    titles = content.get('titles') if isinstance(content, dict) else None
+    titles = titles if isinstance(titles, list) else []
+
+    matched = 0
+    completed = []
+    stats_budget = OPENXBL_STATS_PER_SYNC
+    ordered = sorted(
+        (t for t in titles if isinstance(t, dict) and t.get('titleId')),
+        key=lambda t: str(((t.get('titleHistory') or {}).get('lastTimePlayed')) or ''),
+        reverse=True,
+    )
+    for title in ordered:
+        title_id = str(title.get('titleId'))
+        achievement = title.get('achievement') or {}
+        history = title.get('titleHistory') or {}
+        # The Game Bar records PC games from other stores; only count a title
+        # the account has Xbox progress on.
+        if not (achievement.get('totalAchievements') or achievement.get('currentGamerscore')):
+            if not any(str(d).lower().startswith('xbox') for d in title.get('devices') or []):
+                continue
+        row = upsert_owned_title(user_id, STORE, title_id, title.get('name'))
+        is_new = row.id is None
+        last_played = _epoch(history.get('lastTimePlayed'))
+        known_last = int(row.last_played_at.timestamp()) if row.last_played_at else None
+        minutes = row.playtime_minutes
+        if stats_budget > 0 and (row.playtime_minutes is None or last_played != known_last):
+            stats_budget -= 1
+            fetched = _openxbl_minutes(key, title_id)
+            if fetched is not None:
+                minutes = fetched
+        if minutes is not None:
+            record_playtime(row, total_minutes=minutes, last_played_epoch=last_played, is_new=is_new)
+        elif last_played:
+            from datetime import datetime, timezone
+
+            row.last_played_at = datetime.fromtimestamp(last_played, tz=timezone.utc).replace(tzinfo=None)
+        result = record_achievements(
+            row, unlocked=achievement.get('currentAchievements'),
+            total=achievement.get('totalAchievements'),
+        )
+        if result['completed_now']:
+            completed.append({'store': STORE, 'name': row.name, 'game_uuid': row.matched_game_uuid})
+        if row.matched_game_uuid:
+            matched += 1
+    db.session.commit()
+    if completed:
+        from oneirodex.utils.milestones import notify_completed
+
+        notify_completed(user_id, completed)
+    return {'synced': len(ordered), 'matched': matched, 'store': STORE, 'via': 'openxbl'}

@@ -233,6 +233,15 @@ export function SetupWizard({
               Local username and password is enough for home installs. Authentik / OIDC SSO is
               optional and can be enabled later under Admin → Integrations.
             </p>
+            {state.setup_code_required ? (
+              <>
+                {input('setup_code', 'Setup code', 'text', true, '', 64)}
+                <p className="auth-pilot__hint">
+                  It proves this server is yours. Find it in the server log, for example{' '}
+                  <code>docker logs oneirodex | grep -i "setup code"</code>.
+                </p>
+              </>
+            ) : null}
             {input('username', 'Admin Username', 'text', true)}
             {input('email', 'Admin Email', 'email', true)}
             {input('password', 'Password', 'password', true)}

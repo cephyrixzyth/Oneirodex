@@ -126,6 +126,10 @@ class WishlistData:
                 )
             except Exception:
                 pass
+            if requester is not None:
+                from oneirodex.utils.milestones import notify_wishlist_arrived
+
+                notify_wishlist_arrived(requester.id, row.title, row.linked_game_uuid)
         return row.to_dict(), None
 
 

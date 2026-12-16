@@ -75,8 +75,8 @@ def _household_token(store: str) -> bool:
         from oneirodex.utils.store_ownership_amazon import household_available
         return household_available()
     if store == 'xbox':
-        from oneirodex.utils.store_ownership_xbox import get_xbox_api_token
-        return bool(get_xbox_api_token())
+        from oneirodex.utils.store_ownership_xbox import get_openxbl_key, get_xbox_api_token
+        return bool(get_xbox_api_token() or get_openxbl_key())
     if store == 'psn':
         from oneirodex.utils.store_ownership_psn import get_psn_api_token
         return bool(get_psn_api_token())
