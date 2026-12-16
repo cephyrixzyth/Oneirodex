@@ -151,6 +151,7 @@ function LazyPage({ children }: LooseProps) {
 function Layout({ tileSize, onTileSizeChange }: LooseProps) {
   const location = useLocation()
   const viewer = useViewer()
+  const { enableActivity } = useShellConfig()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const { railState, drawerOpen, isMobile, toggle: toggleRail, closeDrawer } = useRailState()
   const hideDock = location.pathname.startsWith('/social-companion')
@@ -250,7 +251,11 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
               Without it the dock's game-scoped half — "Invite to play", "Share
               this game" — is inert on the one page it exists for, because both
               bail out on an empty uuid. */}
-          <SocialCompanionDock hideLauncher gameUuid={dockGameUuid} />
+          <SocialCompanionDock
+            hideLauncher
+            gameUuid={dockGameUuid}
+            enableActivity={enableActivity !== false}
+          />
         </>
       ) : null}
     </div>

@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { useShellConfig } from '@oneirodex/ui'
 import { OverlayLinksPanel } from '../components/OverlayLinksPanel'
 import { SocialCompanionDock } from '../components/SocialCompanionDock'
 
@@ -9,11 +10,17 @@ import { SocialCompanionDock } from '../components/SocialCompanionDock'
  */
 export function SocialCompanionPage() {
   const [params] = useSearchParams()
+  const { enableActivity } = useShellConfig()
   const gameUuid = (params.get('game') || '').trim()
   return (
     <>
       {gameUuid ? <OverlayLinksPanel gameUuid={gameUuid} /> : null}
-      <SocialCompanionDock mode="standalone" forceOpen gameUuid={gameUuid} />
+      <SocialCompanionDock
+        mode="standalone"
+        forceOpen
+        gameUuid={gameUuid}
+        enableActivity={enableActivity !== false}
+      />
     </>
   )
 }
