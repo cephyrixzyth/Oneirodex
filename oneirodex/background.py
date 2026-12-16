@@ -154,6 +154,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[PLUGIN HOOKS] Could not start: {exc}")
             try:
+                # Nightly pg_dump to ONEIRODEX_BACKUP_DIR (default /config/backups).
+                from oneirodex.utils.db_backup import start_auto_backup_scheduler
+                _record_handle(start_auto_backup_scheduler(app))
+            except Exception as exc:
+                logger.warning(f"[BACKUP] Could not start: {exc}")
+            try:
                 from oneirodex.utils.user_deletion import start_file_cleanup_worker
                 _record_handle(start_file_cleanup_worker(app))
             except Exception as exc:

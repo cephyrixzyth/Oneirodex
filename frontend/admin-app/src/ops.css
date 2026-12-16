@@ -1353,3 +1353,29 @@ body.od-shell-host .od-admin-main:has(.od-dash),
     transition-delay: 0s;
   }
 }
+
+/* New-version notice on the dashboard (admins only). */
+.od-app-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-3) var(--od-space-5);
+  margin: 0 0 var(--od-space-4);
+  padding: var(--od-space-4) var(--od-space-5);
+  border: 1px solid color-mix(in srgb, var(--od-accent) 45%, transparent);
+  border-left: 3px solid var(--od-accent);
+  border-radius: var(--od-radius-md);
+  background: color-mix(in srgb, var(--od-accent) 8%, var(--od-surface));
+}
+
+.od-app-update p {
+  margin: 0;
+  color: var(--od-text);
+  font-size: var(--od-font-md);
+}
+
+.od-app-update__actions {
+  display: flex;
+  gap: var(--od-space-2);
+}

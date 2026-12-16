@@ -413,6 +413,39 @@ def my_backlog(ctx: JsonContext):
     return build(ctx.user)
 
 
+def app_update(ctx: JsonContext):
+    from oneirodex.utils.app_update_check import status
+
+    return status()
+
+
+def admin_backups(ctx: JsonContext):
+    from oneirodex.utils import db_backup
+
+    if ctx.method == 'POST':
+        try:
+            return {'backup': db_backup.create_backup(), **db_backup.summary()}, 201
+        except db_backup.BackupError as exc:
+            raise ApiFailure(str(exc), 'unavailable') from None
+    return db_backup.summary()
+
+
+def admin_backup(ctx: JsonContext):
+    from starlette.responses import FileResponse
+
+    from oneirodex.utils import db_backup
+
+    name = str(ctx.path_params.get('name') or '')
+    try:
+        if ctx.method == 'DELETE':
+            db_backup.delete_backup(name)
+            return {'deleted': name, **db_backup.summary()}
+        path = db_backup.resolve(name)
+    except LookupError:
+        raise ApiFailure('Backup not found', 'not_found') from None
+    return FileResponse(path, media_type='application/octet-stream', filename=path.name)
+
+
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes = JsonRoutes(flask_app, **kwargs)
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
@@ -445,6 +478,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/game-servers/discover', ['POST'], game_server_discover, role='admin',
                max_body=1024)
     routes.add('/api/handheld/manifest', ['GET'], handheld_manifest)
+    routes.add('/api/admin/app-update', ['GET'], app_update, role='admin')
+    routes.add('/api/admin/backups', ['GET', 'POST'], admin_backups, role='admin', max_body=1024)
+    routes.add('/api/admin/backups/{name}', ['GET', 'DELETE'], admin_backup, role='admin')
     routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
