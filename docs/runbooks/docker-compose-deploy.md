@@ -350,6 +350,14 @@ A fresh install (no `db_data` volume yet) just takes the value from `.env`.
 2. Admin → Themes → **Reset Default Themes** (ensures `#2fd67b` tokens / `GENERATOR_VERSION` 9)
 3. Add library under `/storage/...`, run a small scan
 
+## Database backups
+
+Admin → System → Server → **Backups** takes a `pg_dump` of the database while Oneirodex keeps running, lists the copies with a Download link, and deletes old ones. One is made every night and the newest 7 are kept in `/config/backups` (inside the appdata volume).
+
+- `ONEIRODEX_BACKUP_DIR` puts them somewhere else; `ONEIRODEX_BACKUP_KEEP` changes how many are kept; `ONEIRODEX_AUTO_BACKUP=false` stops the nightly one.
+- Game files, covers and uploads are not in the dump. Back up the key ring files on their own: store sign-ins and encrypted saves in a dump can only be read with them.
+- Restore is a command, not a button, because it replaces the whole database. The Backups card shows the exact `pg_restore` line for the newest file; stop the app container first and leave the database running.
+
 ## Rebuild after frontend/theme changes
 
 ```bash

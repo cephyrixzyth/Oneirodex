@@ -1,3 +1,4 @@
+import { BackupsPanel } from '../components/BackupsPanel'
 import { Page } from '../components/Page'
 import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 
@@ -10,8 +11,12 @@ export { SERVER_SETTING_GROUPS } from '../components/ServerSettingsPanel'
  */
 export function ServerSettingsPage() {
   return (
-    <Page title="Server" lede="The server address, diagnostics, and disk deletion.">
+    <Page
+      title="Server"
+      lede="The server address, diagnostics, disk deletion, and database backups."
+    >
       <ServerSettingsPanel groups={['server']} title="Server settings" />
+      <BackupsPanel />
     </Page>
   )
 }
