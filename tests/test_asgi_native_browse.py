@@ -1907,7 +1907,7 @@ def test_native_locale_read_preserves_supported_values_and_envelope_headers(monk
     response = _run(runtime, '/api/locale', cookie=_signed_session())
 
     assert response.status_code == 200
-    assert response.json() == {'locale': 'es', 'supported': ['en', 'es']}
+    assert response.json() == {'locale': 'es', 'supported': ['en', 'es', 'fr', 'de', 'it', 'pt']}
     assert response.headers['x-content-type-options'] == 'nosniff'
 
 
@@ -1940,7 +1940,7 @@ def test_native_locale_write_preserves_csrf_session_and_preference_cookie(monkey
     response = asyncio.run(save())
 
     assert response.status_code == 200
-    assert response.json() == {'locale': 'es', 'supported': ['en', 'es']}
+    assert response.json() == {'locale': 'es', 'supported': ['en', 'es', 'fr', 'de', 'it', 'pt']}
     assert response.cookies.get('gt_locale') == 'es'
     assert response.cookies.get('session')
     assert runtime._fake_locale.calls == [(7, 'es')]

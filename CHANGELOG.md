@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Download my data: Account → Profile has **Download JSON** (every record: play status, ratings, favorites, playtime and session notes, collections, store titles with playtime and achievements, requests, shelf copies) and **Download CSV** (one row per game for a spreadsheet). Sign-ins, tokens and passwords are never included.
 - Setup's API step says what each service adds and links to where its key comes from (Steam, SteamGridDB, Giant Bomb, MobyGames, TheGamesDB). Typing or pasting a key ticks that service's box for you; a password manager filling the field still doesn't.
 - Dashboard widget endpoint: `GET /api/widget` with a read-only API token (new **Dashboard widget** token preset) returns games, libraries, systems, who's playing, hours this week, open requests and scan state for Homepage, Dashy, Glance or Home Assistant. Setup and a Homepage example are in docs/admin/dashboard-widgets.md.
+- The member app now also speaks French, German, Italian and Portuguese (Library and its filters, as Spanish already did). Account → Profile has a Language picker, and a member who never picked one gets their browser's language.
 
 ### Security
 

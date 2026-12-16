@@ -174,6 +174,16 @@ def _asset_markup(theme: str, icon_pack: str, static_url_path: str, package_root
     return ''.join(parts)
 
 
+def _shell_locale(prefs, accept_language) -> str:
+    """The member's saved language, else the browser's, else English."""
+    from oneirodex.utils.locale_core import best_from_accept_language, normalize_locale
+
+    saved = getattr(prefs, 'locale', None) if prefs else None
+    if saved:
+        return normalize_locale(saved)
+    return best_from_accept_language(accept_language) or 'en'
+
+
 def _member_root(user, settings: dict, app_config, extra: dict, static_url_path: str, package_root: str) -> str:
     from oneirodex.utils.avatar import avatar_url
     from oneirodex.utils.preset_themes import canonical_theme_slug
@@ -213,7 +223,7 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
         'app-version': _app_version(package_root),
         'username': getattr(user, 'name', None) or '',
         'avatar': avatar,
-        'locale': (getattr(prefs, 'locale', None) if prefs else None) or 'en',
+        'locale': _shell_locale(prefs, extra.get('accept_language')),
         'per-page': configured_or_preference('user_per_page', 'items_per_page', 50),
         'default-sort': configured_or_preference('user_default_sort', 'default_sort', 'name'),
         'default-sort-order': configured_or_preference('user_default_sort_order', 'default_sort_order', 'asc'),
@@ -500,6 +510,7 @@ def create_member_shell_router(flask_app, *, database_scope):
                 extra.update(title='Collection', collection_uuid=collection.group(1))
             else:
                 extra['title'] = STATIC_MEMBER_TITLES.get(path, 'Discover')
+            extra['accept_language'] = request.headers.get('accept-language')
             html = render_member_shell(
                 auth.user, flask_app, settings, auth.session_data, csrf_token,
                 path=path, extra=extra,
