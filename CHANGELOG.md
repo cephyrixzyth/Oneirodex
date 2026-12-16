@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
+
 ## [1.7.6] - 2026-12-16
 
 ### Added

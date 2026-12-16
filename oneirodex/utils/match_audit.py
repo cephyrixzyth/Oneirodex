@@ -520,10 +520,234 @@ def audit_library_matches(
     return changes
 
 
+# Games added without IGDB (store title or ROM hash, custom catalogue id) that
+# one scan tries to move onto IGDB. Higher than the wrong-match cap: a library
+# first scanned without IGDB can hold hundreds of them.
+MAX_UPGRADE_PER_SCAN = 100
+# Name forms searched per game: folder name forms first, then the title.
+MAX_UPGRADE_NAMES = 4
+
+
+def igdb_is_configured() -> bool:
+    """True when IGDB credentials are saved (it may still be down)."""
+    try:
+        from oneirodex.utils.global_settings import global_settings_row
+        from oneirodex.utils.secret_store import read_global_secret
+
+        settings = global_settings_row()
+        if settings is None or not (settings.igdb_client_id or '').strip():
+            return False
+        return bool((read_global_secret(settings, 'igdb_client_secret') or '').strip())
+    except Exception:  # noqa: BLE001 — unreadable settings mean "not set up"
+        return False
+
+
+def needs_igdb_upgrade(game) -> bool:
+    """A game identified without IGDB that a scan may move onto IGDB."""
+    from oneirodex.utils.item_kind import DEFAULT_ITEM_KIND
+    from oneirodex.utils.software_identify import CUSTOM_IGDB_BASE
+
+    igdb_id = getattr(game, 'igdb_id', None)
+    if igdb_id is not None and igdb_id < CUSTOM_IGDB_BASE:
+        return False
+    if (getattr(game, 'item_kind', None) or DEFAULT_ITEM_KIND) != DEFAULT_ITEM_KIND:
+        # Software, emulators and experiences are not IGDB products.
+        return False
+    if getattr(game, 'match_locked', False):
+        return False
+    return bool(getattr(game, 'full_disk_path', None) and getattr(game, 'name', None))
+
+
+def find_igdb_upgrade(game, library, *, match_policy: dict | None = None) -> dict | None:
+    """IGDB product for a game added without IGDB, or None / :data:`UNCHECKED`.
+
+    Searches the folder's own name forms, then the current title (the store's
+    canonical name), on the library's platform, with the scan's confidence
+    gate. The IGDB title must agree with the game it replaces: it fits the
+    folder (``REPLACEMENT_MIN_SCORE``) or names the same product as the
+    current title, so an upgrade never turns one game into another.
+    """
+    from oneirodex.utils.clients.igdb import IgdbUnavailable
+    from oneirodex.utils.gamenames import generate_goty_variants
+    from oneirodex.utils.helpers.platforms import (
+        candidate_on_pc_family,
+        igdb_platform_id_for,
+        is_pc_family_library,
+    )
+    from oneirodex.utils.match_scoring import select_best_match
+    from oneirodex.utils.services.scan_identify import search_igdb_for_game
+    from oneirodex.utils.software_identify import titles_identify_agree
+    from oneirodex.utils.vr_catalog import candidate_is_vr
+
+    policy = match_policy or {}
+    platform = getattr(library, 'platform', None)
+    forms = folder_title_forms(
+        folder_label(game), peel_profile=policy.get('peel_profile'), platform=platform,
+    )
+    parsed = forms['parsed']
+    if parsed.get('bare_franchise') or parsed.get('propose_only') or parsed.get('is_bare_update_package'):
+        return None
+    vr_form = forms['vr_form']
+    names: list[str] = []
+    for seed in (vr_form, forms['base'], game.name):
+        for name in generate_goty_variants(seed, policy=policy) if seed else ():
+            if name and name not in names:
+                names.append(name)
+    names = names[:MAX_UPGRADE_NAMES]
+    if game.name not in names:
+        names.append(game.name)
+    if not names:
+        return None
+
+    platform_id = igdb_platform_id_for(platform)
+    passes = [(platform_id, None)]
+    if platform_id is not None and is_pc_family_library(platform):
+        passes.append((None, candidate_on_pc_family))
+
+    def _agrees(candidate) -> bool:
+        title = (candidate.get('name') or '').strip()
+        return bool(title) and (
+            folder_fit(forms, title) >= REPLACEMENT_MIN_SCORE
+            or titles_identify_agree(title, game.name)
+        )
+
+    try:
+        for pass_platform, keep in passes:
+            for name in names:
+                candidates = search_igdb_for_game(name, pass_platform, limit=10, raise_on_error=True)
+                if candidates and keep is not None:
+                    candidates = [c for c in candidates if keep(c)]
+                if candidates and vr_form:
+                    candidates = [c for c in candidates if candidate_is_vr(c)]
+                if not candidates:
+                    continue
+                best, confidence = select_best_match(
+                    name,
+                    candidates,
+                    high_threshold=policy.get('match_high_threshold'),
+                    ambiguous_gap=policy.get('match_ambiguous_gap'),
+                )
+                if confidence == 'high' and best is not None and _agrees(best):
+                    return {'kind': 'igdb', 'payload': best}
+    except IgdbUnavailable as exc:
+        logger.info('IGDB upgrade skipped for %r: IGDB unavailable (%s)', game.name, exc)
+        return UNCHECKED
+    return None
+
+
+def upgrade_game_to_igdb(game, library, *, match_policy=None, allowed_bases=None, now=None) -> dict | None:
+    """Move one game added without IGDB onto its IGDB product, in place.
+
+    Favourites, play state and downloads stay attached (same Game row); a
+    Steam App ID it already had is kept, since it is the same product.
+    Returns a change dict like :func:`recheck_game_match`, None, or
+    :data:`UNCHECKED` when IGDB could not be asked.
+    """
+    if not needs_igdb_upgrade(game):
+        return None
+    checked = _naive(getattr(game, 'match_checked_at', None))
+    if checked is not None and _naive(now or _now()) - checked < RECHECK_AFTER:
+        return None
+    if is_person_chosen(game, allowed_bases=allowed_bases):
+        return None
+    result = find_igdb_upgrade(game, library, match_policy=match_policy)
+    if result is UNCHECKED:
+        return UNCHECKED
+    stamp = now or _now()
+    if result is None:
+        game.match_checked_at = _naive(stamp)
+        db.session.commit()
+        return None
+
+    old_name = game.name
+    steam_app_id = getattr(game, 'steam_app_id', None)
+    steam_url = getattr(game, 'steam_url', None)
+    try:
+        if not apply_igdb_identity(game, result['payload']):
+            game.match_checked_at = _naive(stamp)
+            db.session.commit()
+            return None
+        if steam_app_id:
+            game.steam_app_id = steam_app_id
+            game.steam_url = steam_url or ''
+        game.date_identified = _naive(stamp)
+        game.match_checked_at = _naive(stamp)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception('IGDB upgrade failed for %r', old_name)
+        return None
+
+    from oneirodex.utils.event_logging import log_system_event
+
+    log_system_event(
+        f"Scan moved '{folder_label(game)}' onto IGDB: '{old_name}' → '{game.name}'",
+        event_type='game',
+        event_level='information',
+    )
+    return {'old': old_name, 'new': game.name, 'game_uuid': game.uuid, 'released': [], 'result': result}
+
+
+def upgrade_catalog_games_to_igdb(
+    games,
+    library,
+    *,
+    match_policy: dict | None = None,
+    allowed_bases=None,
+    on_upgraded=None,
+    limit: int = MAX_UPGRADE_PER_SCAN,
+) -> list[dict]:
+    """Scan tail: move up to ``limit`` games added without IGDB onto IGDB.
+
+    Games a scan identified from a store title or ROM hash while IGDB was not
+    set up (or down) keep a custom catalogue id. Once IGDB answers, this gives
+    them IGDB's title, artwork and details. Does nothing when IGDB has no
+    credentials, and stops at the first sign IGDB is down.
+    """
+    if library is None or not igdb_is_configured():
+        return []
+    changes: list[dict] = []
+    tried = 0
+    now = _now()
+    for game in games:
+        if tried >= limit:
+            break
+        if not needs_igdb_upgrade(game):
+            continue
+        tried += 1
+        try:
+            change = upgrade_game_to_igdb(
+                game, library, match_policy=match_policy, allowed_bases=allowed_bases, now=now,
+            )
+        except Exception:  # noqa: BLE001 — one bad folder must not stop the pass
+            db.session.rollback()
+            logger.exception('IGDB upgrade failed for %r', getattr(game, 'name', '?'))
+            continue
+        if change is UNCHECKED:
+            # IGDB is down: every other game would wait out the same retries.
+            break
+        if change is None:
+            continue
+        changes.append(change)
+        if on_upgraded is not None:
+            try:
+                on_upgraded(change)
+            except Exception:  # noqa: BLE001
+                logger.exception('Follow-up after the IGDB upgrade of %r failed', change.get('new'))
+    if changes:
+        logger.info('Moved %d game(s) in %s onto IGDB', len(changes), library.name)
+    return changes
+
+
 __all__ = [
     'SUSPECT_SCORE',
     'apply_igdb_identity',
     'audit_library_matches',
+    'find_igdb_upgrade',
+    'igdb_is_configured',
+    'needs_igdb_upgrade',
+    'upgrade_catalog_games_to_igdb',
+    'upgrade_game_to_igdb',
     'match_disagreement',
     'recheck_game_match',
     'resolve_folder_identity',

@@ -1079,10 +1079,28 @@ def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, s
     except Exception as exc:  # noqa: BLE001 — a re-check must never fail a scan
         db.session.rollback()
         logger.error(f"Match check failed: {exc}")
-        return []
+        changes = []
     for change in changes:
         logger.info(f"Match check re-matched '{change['old']}' → '{change['new']}'")
-    return changes
+
+    # Games this or an earlier scan added without IGDB (store title, ROM hash)
+    # move onto IGDB once it answers. Skipped when IGDB is not set up.
+    from oneirodex.utils.match_audit import upgrade_catalog_games_to_igdb
+
+    try:
+        upgrades = upgrade_catalog_games_to_igdb(
+            in_scope, library,
+            match_policy=match_policy,
+            allowed_bases=allowed_bases,
+            on_upgraded=_after,
+        )
+    except Exception as exc:  # noqa: BLE001 — an upgrade must never fail a scan
+        db.session.rollback()
+        logger.error(f"IGDB upgrade pass failed: {exc}")
+        upgrades = []
+    for change in upgrades:
+        logger.info(f"Moved '{change['old']}' onto IGDB as '{change['new']}'")
+    return changes + upgrades
 
 
 def handle_auto_scan(auto_form):
