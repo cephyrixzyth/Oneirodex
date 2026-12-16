@@ -10,7 +10,7 @@
   <Support>https://github.com/cephyrixzyth/oneirodex/issues</Support>
   <Project>https://github.com/cephyrixzyth/oneirodex</Project>
   <ReadMe>https://github.com/cephyrixzyth/oneirodex/blob/main/docs/runbooks/unraid-community-apps.md</ReadMe>
-  <Overview>Oneirodex is a self-hosted game library for your household. Browse a shared catalog, enrich it with metadata and artwork, organize collections, chat, and play supported systems from the browser or TV-friendly Big Picture view.&#xD;
+  <Overview>Oneirodex is a self-hosted game library for your household. Browse a shared catalog, enrich it with metadata and artwork, organize collections, chat, and play supported systems from the browser or TV-friendly Big Picture view. The desktop companion installs and launches PC games, syncs saves between computers and adds games to Steam or Moonlight, and muOS and KNULLI handhelds can sync favorites and saves.&#xD;
 &#xD;
 One container includes the web app and PostgreSQL. Point Games at your existing game share (mounted read-only), keep Appdata on cache/SSD, and open the WebUI to start setup. Your database, settings, generated secrets, and artwork stay in Appdata.&#xD;
 &#xD;

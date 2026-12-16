@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>The self-hosted game library for a household.</strong><br/>
-  Scan folders · identify with IGDB / Steam / GOG · invite the family · download · play · chat.
+  Scan folders · identify with IGDB / Steam / GOG and more · invite the family · download · play · sync saves · chat.
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 <a id="-what-is-oneirodex"></a>
 <img src="docs/assets/readme/h-what.svg" alt="01 · Overview — What is Oneirodex?" width="100%" />
 
-Oneirodex is a **FastAPI + React** server you run at home or on a NAS. Point it at folders of DRM-free games and ROMs, let it identify them against IGDB / Steam / GOG / RAWG, then give the household a modern browser app to **browse, download, play in the browser where a system supports it, and hang out** — with a desktop companion for PC titles and a ten-foot mode for the TV.
+Oneirodex is a **FastAPI + React** server you run at home or on a NAS. Point it at folders of DRM-free games and ROMs, let it identify them against IGDB / Steam / GOG / RAWG, then give the household a modern browser app to **browse, download, play in the browser where a system supports it, and hang out** — with a desktop companion for PC titles (install, launch, save sync, Steam shortcuts, Moonlight streaming), handheld sync for muOS and KNULLI, and a ten-foot mode for the TV. Onei, the sleeping dream-kaiju, keeps a ten-chapter night-city story going in the background as the household's library grows.
 
 Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The video walkthroughs were recorded on 2026-10-14 with five legal free ROMs; their visual details predate the 1.3.3 artwork.
 
@@ -73,23 +73,32 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 <summary><b>The long list</b> — every feature, with the guide that covers it</summary>
 
 **Library & discovery**
-- Multi-threaded folder scanning and identification (IGDB · Steam · GOG · RAWG); unmatched folders queue for a manual fix — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
+- Multi-threaded folder scanning and identification (IGDB · Steam · GOG · RAWG · Meta Quest store, with offline LaunchBox, VNDB for visual novels and a keyless Wikidata fallback); unmatched folders queue for a manual fix, suspected mismatches get a review page, and scans can require several sources to agree before importing — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
+- **Organize updates** after a scan with a preview and undo, **Disk health** reports (games stored twice, loose files, missing files) and crash-safe *Delete from server*
 - Covers, screenshots, filters, freshness badges (`NEW` · `UPDATE` · `MISSING`), and **Systems** by console family — [library-and-systems.md](docs/user/library-and-systems.md)
 - **Storefront Discover** — *Curated for you* and *Upcoming* shelves, hero and carousel layouts, **shelves as timed events** with start and end dates — [discover-sections.md](docs/admin/discover-sections.md)
 - ROM **set completeness** against your own No-Intro / Redump DATs, multi-region heatmap chips, language chips, preferred `en-US`, optional translation / patch catalog hooks — [reference-sets.md](docs/runbooks/reference-sets.md) · [translation-patches.md](docs/user/translation-patches.md)
 - **Related media** on a game — adaptations, tie-ins, soundtracks as context; never a tracker, never a download
 - **Keyless hash identify** for console ROMs after an IGDB and local-DAT miss, plus **TOSEC and MAME** reference sets and a **DAT repair preview** dry run — identity and reports only, never a download — [reference-sets.md](docs/runbooks/reference-sets.md)
-- Collections, wishlist, favourites, downloads, an updates inbox, the IGDB release calendar, news feeds
+- Collections, wishlist, favourites, downloads, an updates inbox, the IGDB release calendar, news feeds; private **RSS / JSON feed links** for a shelf, favourites or wishlist
+- Game pages with a **History** timeline, **My copies** (edition, region, condition, price, who borrowed it), **age ratings** (PEGI · ESRB · USK · CERO), Steam **ProtonDB / Steam Deck** ratings, and deals from IsThereAnyDeal on Discover
 
 **Household access**
-- Invite-based membership with quotas and a whitelist; parental / library ACL; roles admin · librarian · member · child
+- Invite-based membership with quotas and a whitelist; parental / library ACL; roles admin · librarian · member · child; per-child **age limits**; sign-in pauses per account with a clear countdown
+- **Onei's night city** — a household story in ten chapters, with rain, fog and winter snow, that moves on with library milestones and shows on idle screens and empty pages
+- **Eight themed 3D library rooms** with physical cases and furniture, plus the Moonfall Pinball room game
+- **Playtime calendar** with streaks and per-session notes
 - **Store ownership registers** — Steam / GOG / Epic / Amazon, plus unofficial opt-in Xbox and PlayStation; CSV import works without provider APIs. Per-account register limit: 100,000 titles. A register of what you own, never a store download
 - Colour themes **and** independent icon packs (Outline · Filled · Duotone · Pixel · Soft · Mono); **decade rooms** as scenery; **era fonts** that ship with Oneirodex and install themselves on boot — [preferences-themes.md](docs/user/preferences-themes.md) · [theme-fonts-and-images.md](docs/admin/theme-fonts-and-images.md)
 - Mobile density: hamburger nav, stacked filters, Chat touch targets ≤ 900 px
 
 **Play & companion**
 - Browser play via **WebRetro** (cloud save bridge · cheats) for supported systems; Play buttons appear only where the core and BIOS are actually ready — [browser-play.md](docs/user/browser-play.md) · [webretro-cores.md](docs/runbooks/webretro-cores.md) · [emulator-bios.md](docs/runbooks/emulator-bios.md)
-- **Desktop companion** (Tauri) for install / launch / updates, unsigned by default — [desktop-companion.md](docs/user/desktop-companion.md)
+- **Desktop companion** (Tauri) for install / launch / updates, unsigned by default; pair with a code or QR, keep several servers, queue commands for offline devices — [desktop-companion.md](docs/user/desktop-companion.md)
+- **PC save sync** between computers (last 20 revisions per game), save history with preview and restore for browser play, and **handheld sync** for muOS and KNULLI — [handheld-sync.md](docs/user/handheld-sync.md)
+- Add installed games to **Steam as non-Steam shortcuts**, publish them to **Apollo / Sunshine** for Moonlight, run Windows builds on Linux through **umu / Proton / Wine**, install shipped **runtimes** on Windows, and per-game **controller layouts** via AntiMicroX
+- **Native ports** (such as recompiled N64 games) installed and launched by the companion from a `Ports/` folder beside the ROMs
+- Browser **Achievements panel** for RetroAchievements sets, and **Play patched** for translation patches (IPS · BPS · UPS · xdelta · PPF)
 - **Big Picture** for the TV, VR / Quest PWA, play rooms grouped by setting, PC cheat *notes* that never touch a binary
 - **An arcade path, opt-in** — choosing an arcade core is what lifts the catalogue-only lock, because promising Play with no core chosen would be a lie
 - **A Mods panel** per title: tracked mods with the loader each needs, profiles and a shareable code, and a read-only catalogue browse (Thunderstore · Modrinth · GameBanana · Nexus *browse only*). The companion stages; nothing here installs a loader
@@ -102,7 +111,11 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - In-app **Report issue** → admin **Support inbox** → optional GitHub Issues sync after member opt-in — [support-inbox.md](docs/admin/support-inbox.md)
 
 **Admin & ops**
+- Seven-section admin rail (Dashboard · Libraries · Members · Experience · Play · Connections · System), Find tools, a folder picker on every path field, and built-in Help
 - Libraries & scans, scan jobs, unmatched, filters, release filters, extensions, image queue
+- **Game servers** page: household servers with status and join info, LAN discovery via Steam server query, and optional start / stop through Docker
+- **Event hooks** (`ENABLE_PLUGIN_HOOKS`): your own scripts run on scans, downloads, play sessions and notifications
+- **Ambient lighting** while a game plays: Hyperion.ng, Home Assistant, WLED or OpenRGB
 - Dashboard and **Ops** boards: services, queues, companions, watch folders, the log; `/pulse` and `/awake` probes — [ops-summary.md](docs/admin/ops-summary.md)
 - A **GPU tile** (NVIDIA NVML, or a BYO LibreHardwareMonitor / HWiNFO-class reader) and a **device list** of every companion, thin seat and shell that has sent a heartbeat — *n/a* when nothing answers, never a guess
 - **Art studio** — covers rendered locally from a title (motifs, bezels, initials), SteamGridDB / IGDB picker, backup and stock, system marks
@@ -113,6 +126,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - 🥽 **VR — any SteamVR / PSVR2-on-PC / Quest seat**: a furnished WebXR library room with a reading desk, favorites and desktop navigation, plus *Plays in VR / community profile / plays flat* rows and a per-title headset record ([controllers-and-vr.md](docs/user/controllers-and-vr.md)); the runtime, adapter and streamer stay yours — [vr-byo-runtime.md](docs/runbooks/vr-byo-runtime.md) says which does what
 - 🔔 **BYO notification bus** — fan in-app alerts out to an Apprise API server or an ntfy topic; nothing bundled, a dead endpoint never breaks the in-app notice
 - 🖌️ Generated cover art against **your own** A1111-compatible endpoint (AUTOMATIC1111 · SD.Next · Forge) — nothing leaves your network; GPU-less NAS? [artwork-gpu-workstation.md](docs/runbooks/artwork-gpu-workstation.md)
+- 🔒 Built-in HTTPS (`ONEIRODEX_HTTPS=true`, your own certificate or a self-signed one in appdata) when you have no reverse proxy
 - 🛡️ Login rate limit (app + [proxy runbook](docs/runbooks/login-rate-limit-proxy.md)) · malware scan — heuristics on by default, optional [ClamAV profile](docs/runbooks/docker-compose-deploy.md#clamav-malware-scan)
 
 </details>
