@@ -94,3 +94,34 @@ def test_password_reset_email_key_is_normalized_and_non_reversible():
     assert first == same_address
     assert 'member@example.com' not in first
     assert first != lrl.password_reset_email_key('member@example.com', 'other-secret')
+
+
+def test_attempts_left_counts_down_and_retry_after_reports_the_wait():
+    key = lrl.login_rate_key('5.5.5.5', 'dana')
+    assert lrl.attempts_left(key, now=100.0) == 3
+    assert lrl.retry_after_seconds(key, now=100.0) == 0
+    lrl.record_failure(key, now=100.0)
+    lrl.record_failure(key, now=110.0)
+    assert lrl.attempts_left(key, now=111.0) == 1
+    lrl.record_failure(key, now=120.0)
+    assert lrl.attempts_left(key, now=121.0) == 0
+    # Oldest failure (t=100) leaves the 60 s window at t=160.
+    assert lrl.retry_after_seconds(key, now=121.0) == 39
+    assert lrl.retry_after_seconds(key, now=161.0) == 0
+    assert lrl.attempts_left(key, now=161.0) == 1
+
+
+def test_helpers_are_quiet_when_limiting_is_off(monkeypatch):
+    monkeypatch.setenv('ENABLE_LOGIN_RATE_LIMIT', 'false')
+    key = lrl.login_rate_key('6.6.6.6', 'erin')
+    assert lrl.attempts_left(key) is None
+    assert lrl.retry_after_seconds(key) == 0
+
+
+def test_describe_wait_wording():
+    assert lrl.describe_wait(1) == '1 second'
+    assert lrl.describe_wait(39.2) == '40 seconds'
+    assert lrl.describe_wait(60) == '1 minute'
+    assert lrl.describe_wait(61) == '2 minutes'
+    assert lrl.describe_wait(300) == '5 minutes'
+    assert lrl.lockout_seconds() == 60

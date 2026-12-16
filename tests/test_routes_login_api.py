@@ -131,3 +131,38 @@ def test_classic_login_still_uses_shared_policy_and_session(client, db_session):
     assert response.status_code == 302
     assert response.headers['Location'].endswith('/library')
     assert client.get('/api/account/summary').status_code == 200
+
+
+def test_failed_logins_warn_before_and_name_the_pause(client, db_session, monkeypatch):
+    from oneirodex.utils import login_rate_limit
+
+    monkeypatch.setattr(login_rate_limit, 'rate_limit_enabled', lambda: True)
+    monkeypatch.setattr(login_rate_limit, '_defaults', lambda: (4, 300.0))
+    login_rate_limit.reset_for_tests()
+    user = make_user(db_session)
+    try:
+        def attempt():
+            return client.post('/api/auth/login', json={
+                'username': user.name, 'password': 'wrong password',
+            })
+
+        first = attempt().get_json()['error']
+        assert first.endswith('3 more failed tries will pause sign-in for 5 minutes.')
+        attempt()
+        third = attempt().get_json()['error']
+        assert third.endswith('1 more failed try will pause sign-in for 5 minutes.')
+        fourth = attempt().get_json()['error']
+        assert 'Sign-in is paused; try again in 5 minutes.' in fourth
+
+        paused = attempt()
+        assert paused.get_json()['error_code'] == 'rate_limited'
+        assert paused.get_json()['error'] == (
+            'Too many failed sign-in attempts. Sign-in is paused; try again in 5 minutes.'
+        )
+        # Even the right password waits out the pause.
+        right = client.post('/api/auth/login', json={
+            'username': user.name, 'password': 'correct horse battery',
+        })
+        assert right.get_json()['error_code'] == 'rate_limited'
+    finally:
+        login_rate_limit.reset_for_tests()

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Failed sign-ins now say what is happening: the last three tries before a pause warn how many are left, and a paused sign-in says how long until it can try again (for example "try again in 4 minutes") instead of "wait a few minutes".
+
 ### Added
 
 - Built-in HTTPS for the container: set `ONEIRODEX_HTTPS=true` and Oneirodex serves HTTPS on its usual port, no reverse proxy needed. Mount your own certificate (`ONEIRODEX_TLS_CERT_FILE`, `ONEIRODEX_TLS_KEY_FILE`), or list the LAN IPs and names members use in `ONEIRODEX_TLS_HOSTNAMES` and a self-signed certificate is created in appdata `tls/` and renewed before it expires. Secure cookies turn on with it. The Unraid template has the new fields.
