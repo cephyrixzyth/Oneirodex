@@ -238,3 +238,89 @@ def test_game_details_payload_reports_store_activity(db_session, user, steam_gam
         'store': 'steam', 'playtime_minutes': 120, 'playtime_recent_minutes': None,
         'last_played_at': None, 'achievements_unlocked': 3, 'achievements_total': 10,
     }]
+
+
+def test_psn_rows_with_activity_record_playtime_and_trophies(db_session, user, monkeypatch):
+    from oneirodex.utils import store_ownership_psn
+
+    _settings(db_session)
+    monkeypatch.setenv('ENABLE_UNOFFICIAL_STORE_SYNC', 'psn')
+    monkeypatch.setattr(store_ownership_psn, 'client_available', lambda: True)
+    monkeypatch.setattr(store_ownership_psn, '_psn_titles', lambda npsso: ([
+        ('PPSA01', 'Astro Bot', {'minutes': 600, 'last_played': 1_700_000_000, 'unlocked': 40, 'total': 50}),
+        ('CUSA02', 'Old Game'),
+    ], None))
+    store_ownership_psn.connect_psn_account(user.id, npsso='npsso-secret')
+
+    result = store_ownership_psn.sync_psn_owned_games(user.id)
+
+    assert result['synced'] == 2
+    row = db_session.execute(select(UserOwnedTitle).filter_by(user_id=user.id, external_app_id='PPSA01')).scalars().one()
+    assert (row.playtime_minutes, row.achievements_unlocked, row.achievements_total) == (600, 40, 50)
+
+
+def test_psn_trophy_counts_join_by_name():
+    from types import SimpleNamespace
+
+    from oneirodex.utils.store_ownership_psn import _trophy_counts
+
+    trophies = SimpleNamespace(bronze=10, silver=3, gold=1, platinum=1)
+    earned = SimpleNamespace(bronze=10, silver=3, gold=1, platinum=1)
+    me = SimpleNamespace(trophy_titles=lambda limit=None: [
+        SimpleNamespace(title_name='Astro Bot™', earned_trophies=earned, defined_trophies=trophies),
+    ])
+    assert _trophy_counts(me) == {'astrobot': (15, 15)}
+
+
+def _openxbl(title_history, minutes=None):
+    def fake(method, url, **kwargs):
+        assert kwargs['headers']['X-Authorization'] == 'xbl-key'
+        resp = MagicMock()
+        resp.status_code = 200
+        if url.endswith('/player/titleHistory'):
+            resp.json.return_value = {'titles': title_history}
+        else:
+            resp.json.return_value = {'statlistscollection': [{'stats': [
+                {'name': 'MinutesPlayed', 'value': str(minutes)},
+            ]}]} if minutes is not None else {}
+        return resp
+    return fake
+
+
+def test_openxbl_key_syncs_titles_achievements_and_playtime(db_session, user, monkeypatch):
+    from oneirodex.utils import store_ownership_xbox
+
+    _settings(db_session)
+    monkeypatch.setenv('ENABLE_UNOFFICIAL_STORE_SYNC', 'xbox')
+    monkeypatch.setattr(store_ownership_xbox, 'python_xbox_available', lambda: False)
+    store_ownership_xbox.connect_xbox_account(user.id, openxbl_key='xbl-key')
+    titles = [
+        {'titleId': '219630713', 'name': 'Halo Infinite', 'devices': ['XboxSeries'],
+         'achievement': {'currentAchievements': 20, 'totalAchievements': 119, 'currentGamerscore': 400},
+         'titleHistory': {'lastTimePlayed': '2026-12-01T20:00:00.000Z'}},
+        # A PC game the Game Bar saw: no Xbox progress, not an Xbox device.
+        {'titleId': '1', 'name': 'Some Steam game', 'devices': ['PC'],
+         'achievement': {'currentAchievements': 0, 'totalAchievements': 0, 'currentGamerscore': 0}},
+    ]
+    with patch('oneirodex.utils.store_ownership_common._outbound', side_effect=_openxbl(titles, 300)):
+        result = store_ownership_xbox.sync_xbox_owned_games(user.id)
+
+    assert result['via'] == 'openxbl' and result['synced'] == 2
+    rows = db_session.execute(select(UserOwnedTitle).filter_by(user_id=user.id, store='xbox')).scalars().all()
+    assert [(r.external_app_id, r.playtime_minutes, r.achievements_unlocked) for r in rows] == [
+        ('219630713', 300, 20),
+    ]
+
+
+def test_openxbl_rejected_key_is_a_reconnect(db_session, user, monkeypatch):
+    from oneirodex.utils import store_ownership_xbox
+    from oneirodex.utils.store_sync_errors import StoreSyncError
+
+    _settings(db_session)
+    monkeypatch.setenv('ENABLE_UNOFFICIAL_STORE_SYNC', 'xbox')
+    store_ownership_xbox.connect_xbox_account(user.id, openxbl_key='bad')
+    refused = MagicMock(status_code=401)
+    with patch('oneirodex.utils.store_ownership_common._outbound', return_value=refused):
+        with pytest.raises(StoreSyncError) as caught:
+            store_ownership_xbox.sync_xbox_owned_games(user.id)
+    assert caught.value.reason == 'credential_rejected'

@@ -72,8 +72,14 @@ export const CONNECT_FIELDS: Record<string, ConnectField[]> = {
   xbox: [
     { name: 'xuid', label: 'Gamertag, XUID or label (optional)', kind: 'text' },
     {
+      name: 'openxbl_key',
+      label: 'OpenXBL key (easiest: sign in at xbl.io and copy your API key)',
+      kind: 'secret',
+      secret: true,
+    },
+    {
       name: 'credential',
-      label: 'python-xbox token JSON (written by xbox-authenticate)',
+      label: 'Or: python-xbox token JSON (written by xbox-authenticate)',
       kind: 'secret-multiline',
       secret: true,
     },
