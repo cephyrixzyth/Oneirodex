@@ -35,8 +35,6 @@ Dependency bumps arrive weekly via Dependabot ([`.github/dependabot.yml`](../../
 
 The CI marker set is the pull-request gate. Follow [local-postgres-pytest.md](local-postgres-pytest.md) for any additional local verification requested by the release plan. Confirm every required check is green on the exact merged commit before tagging.
 
-Before image publish: rebuild SPA `static/dist` and grep against the private banned list — [scrub-shipped-bundles.md](scrub-shipped-bundles.md) (SCRUB-7).
-
 For an unpublished container check on a disposable runner, manually dispatch
 **Docker publish** on the candidate branch with **preflight_only=true**. This
 mode builds `linux/amd64` and `linux/arm64` without a registry push, then checks

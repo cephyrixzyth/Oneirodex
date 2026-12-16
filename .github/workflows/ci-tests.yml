@@ -5,7 +5,6 @@
 # coverage of the entire tests/ tree.
 #
 # See: docs/runbooks/release-checklist.md · docs/runbooks/local-postgres-pytest.md
-# Scrub shipped SPA bundles before image publish: docs/runbooks/scrub-shipped-bundles.md
 
 name: CI tests
 

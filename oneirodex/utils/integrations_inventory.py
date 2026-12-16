@@ -230,7 +230,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#mobygames',
         configured=moby_key,
-        notes='Optional Class D identify search (MOBYGAMES_API_KEY)',
+        notes='Optional identify search (MOBYGAMES_API_KEY)',
     )
     add(
         id='thegamesdb',
@@ -238,7 +238,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#thegamesdb',
         configured=tgdb_key,
-        notes='Optional Class D identify / covers (THEGAMESDB_API_KEY)',
+        notes='Optional identify / covers (THEGAMESDB_API_KEY)',
     )
 
     # INSP-22 -- read-only mod registries. Keyless, so `configured` reads

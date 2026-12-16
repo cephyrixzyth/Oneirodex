@@ -2,7 +2,7 @@
 
 Capability tables live in code/tests only. Soft paths are propose-first:
 never invent IGDB IDs from an alias alone; hard auto still requires the
-existing Stage E / score ≥0.92 path. Public docs stay capability language.
+existing Stage E / score ≥0.92 path.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""MobyGames Class D metadata search (API key optional — empty when unset)."""
+"""MobyGames metadata search (API key optional — empty when unset)."""
 
 from __future__ import annotations
 

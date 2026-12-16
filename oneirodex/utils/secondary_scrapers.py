@@ -645,7 +645,7 @@ def search_thegamesdb_games(game_name, api_key=None, limit=10):
     """Return TheGamesDB search hits for manual identify UI (optional API key).
 
     Without ``THEGAMESDB_API_KEY`` / GlobalSettings key → empty list (honest miss).
-    Console-friendly Class D catalog — metadata / cover URLs only.
+    Console-friendly catalog — metadata / cover URLs only.
     Not wired into Stage D scan cascade (manual identify only).
     """
     try:

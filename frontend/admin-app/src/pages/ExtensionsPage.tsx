@@ -16,7 +16,7 @@ interface ExtensionItem {
   value: string
 }
 
-/** Capability-language hint groups for scan recognition (no Class A brands). */
+/** Hint groups for scan recognition. */
 export const EXT_GROUPS = [
   {
     id: 'archives',
