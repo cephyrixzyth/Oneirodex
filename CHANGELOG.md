@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
 - Year in review (More → Play → Year in review): hours played, games, days with play and your longest streak, most-played games, a month-by-month chart, your first game of the year, longest sitting, biggest day, top rated, time per system and everything you finished, for any year you played. Download it as a share card image. Built from play sessions and synced store playtime, nothing to enter.
+- Windows, macOS and Linux support from Steam: the game page shows which systems a Steam game has a build for, and the Library has a **Linux** filter chip (also in saved filters as `runs_on_linux`). New Steam matches get it right away; games matched earlier are filled in by an hourly background check that asks Steam for 40 games at a time (`ONEIRODEX_STEAM_OS_BACKFILL=false` turns it off).
 
 ### Security
 

@@ -12,6 +12,7 @@ export const BADGE_FILTER_CHIPS = [
     label: 'Lang',
     title: 'ROM language may not match your preferred game language',
   },
+  { param: 'runs_on_linux', label: 'Linux', title: 'Steam lists a native Linux build' },
 ]
 
 /**

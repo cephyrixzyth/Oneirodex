@@ -145,6 +145,7 @@ def apply_badge_filters(query, args, *, user=None, now: datetime | None = None):
       item_kind=…         — game|experience|emulator|tool (comma list / repeated)
       content_kind=…      — alias of item_kind
       path_missing=1      — MISSING badge chip (files gone from disk)
+      runs_on_linux=1     — Steam lists a native Linux build
       path_status=…       — ok|missing|empty (comma list; admin/librarian tools)
       name=… / q=…        — case-insensitive title substring (Library type-to-search)
       store=…            — current member's recorded ownership (comma/repeated IDs)
@@ -170,6 +171,7 @@ def apply_badge_filters(query, args, *, user=None, now: datetime | None = None):
         'recent_release',
         'needs_translation',
         'path_missing',
+        'runs_on_linux',
     ):
         if _flag(args, field):
             query = query.filter(TREE_FIELDS[field][2](True, ctx))
