@@ -59,6 +59,15 @@ class SetupTransitionData:
             ), None
 
         if step == 1:
+            from oneirodex.utils import setup_code
+
+            if not setup_code.check(body.get('setup_code')):
+                return None, (
+                    'forbidden',
+                    'That setup code is not right. Find it in the server log: '
+                    'docker logs oneirodex | grep -i "setup code".',
+                    403, {'setup_code': ['Enter the setup code from the server log.']},
+                ), None
             errors = _setup_account_errors(body)
             if errors:
                 return None, ('unprocessable', 'Check the administrator account details.', 422, errors), None
@@ -78,6 +87,7 @@ class SetupTransitionData:
                 user.set_password(body['password'])
                 db.session.add(user)
                 stage_setup_step(2)
+                setup_code.forget()
                 db.session.commit()
             except Exception as exc:  # noqa: BLE001 — keep setup storage details private
                 db.session.rollback()
@@ -585,6 +595,7 @@ def _setup_form_payload(path, form):
     truthy = lambda value: str(value or '').strip().lower() in {'1', 'true', 'yes', 'on'}
     if step == 1:
         body.update(
+            setup_code=first_form_value(form, 'setup_code', ''),
             username=first_form_value(form, 'username', ''), email=first_form_value(form, 'email', ''),
             password=first_form_value(form, 'password', ''),
             confirm_password=first_form_value(form, 'confirm_password', ''),

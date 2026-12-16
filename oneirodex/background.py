@@ -60,6 +60,15 @@ def start_background_workers(app):
     _STARTED = True
 
     with app.app_context():
+        # A fresh install prints its one-time setup code where the operator
+        # looks first: the container log.
+        try:
+            from oneirodex.utils.setup_code import ensure_code
+
+            ensure_code(announce=True)
+        except Exception as exc:  # noqa: BLE001 - never block startup on this
+            logger.warning('Setup code not announced: %s', type(exc).__name__)
+
         # Database initialization is handled by the InitializationManager before workers start
         # Worker processes skip initialization entirely since it's already done
         if ('pytest' not in sys.modules and 'PYTEST_CURRENT_TEST' not in os.environ and

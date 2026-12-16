@@ -45,6 +45,8 @@ export interface SetupState {
   complete: boolean
   required: boolean
   step: number | null
+  /** A fresh install asks for the code printed in the server log. */
+  setup_code_required?: boolean
   platforms: Array<{ key: string; label: string }>
   settings: Record<string, unknown>
 }

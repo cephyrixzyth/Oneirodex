@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play status sets itself: a store saying you own a game you never played marks it Unplayed, the first play marks it Playing, and every achievement unlocked (Steam, or a mastered RetroAchievements set) marks it Completed. A status you pick by hand is never changed, and the game page marks an automatic one with "auto".
 - Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
 
+### Security
+
+- A fresh install asks for a one-time setup code before it creates the first admin, so whoever finds the open port first can no longer claim the server. The code is printed in the container log (`docker logs oneirodex | grep -i "setup code"`) and forgotten once the admin exists. `ONEIRODEX_SETUP_CODE` sets your own; `ONEIRODEX_SETUP_CODE_REQUIRED=false` turns the check off.
+
 ## [1.7.6] - 2026-12-16
 
 ### Added

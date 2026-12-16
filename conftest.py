@@ -25,6 +25,9 @@ load_dotenv()
 # This prevents any accidental production database access
 test_db_url = _validate_test_database_url(os.getenv('TEST_DATABASE_URL'))
 os.environ['DATABASE_URL'] = test_db_url
+# Setup tests create the first admin many times; tests/test_setup_code.py
+# turns the one-time setup code back on where it is the subject.
+os.environ.setdefault('ONEIRODEX_SETUP_CODE_REQUIRED', 'false')
 
 from oneirodex import create_app, db
 

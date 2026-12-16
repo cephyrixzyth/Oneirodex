@@ -346,7 +346,7 @@ A fresh install (no `db_data` volume yet) just takes the value from `.env`.
 
 ## After first start
 
-1. Complete setup wizard
+1. Complete setup wizard. Its first page asks for the one-time setup code printed in the log: `docker compose logs app | grep -i "setup code"`. Set your own with `ONEIRODEX_SETUP_CODE`, or skip the check with `ONEIRODEX_SETUP_CODE_REQUIRED=false` on a network you trust.
 2. Admin → Themes → **Reset Default Themes** (ensures `#2fd67b` tokens / `GENERATOR_VERSION` 9)
 3. Add library under `/storage/...`, run a small scan
 
