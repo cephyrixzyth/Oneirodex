@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Big Picture is rebuilt as a ten-foot home: Home, Systems, Discover and Search tabs; the focused game large at the top over its blurred art; Continue playing from your own sessions; system-first browsing A to Z with letter jumps; a Guide menu (Play here, Surprise me, Downloads, Friends, Attract, Exit); search with an on-screen keyboard; a button legend that changes with focus; and a controller map on View or `?`. Pad buttons follow the standard layout, so Xbox and DualSense work the same, with key repeat on held directions.
 - Steam playtime and last-played dates now come in with each Steam sync instead of being dropped. The game page shows hours and achievements from Steam, and each later sync adds the new playtime to the Playtime calendar on the day it was played (the first sync only records the total, so years of hours don't land on today).
 - Steam achievements: played games get an unlocked / total count from each sync, shown on the game page.
 - PlayStation sync (npsso) now also brings playtime and trophy counts, and Xbox can sync with an OpenXBL key from xbl.io instead of the python-xbox token file: titles, achievements and playtime. Both still need `ENABLE_UNOFFICIAL_STORE_SYNC`. Household fallback for Xbox: `OPENXBL_API_KEY`.

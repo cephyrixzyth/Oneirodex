@@ -203,7 +203,7 @@ const FAQ_SECTIONS = [
     short: 'Controllers',
     summary: 'Big Picture and headset browse',
     items: [
-      'More → Big Picture: arrows browse; Enter / A opens; D / X downloads; B opens Attract; Y toggles Friends; Home selects the first game; Esc clears selection focus. Child downloads are unavailable.',
+      'More → Big Picture: Home, Systems, Discover and Search tabs (LB / RB or Q / E). Arrows or stick move; A / Enter opens; B / Esc goes back; X / D downloads; Y / F toggles Friends; LT / RT jump a letter on A–Z shelves; Menu / G opens the Guide (Play here, Surprise me, Attract, Exit); View / ? shows the controller map. Child downloads are unavailable.',
       'VR browse (/vr) is headset-friendly for any seat — not Quest-only.',
       'VR badge sits in the top-left stack; Sense controllers do not drive the website.',
     ],

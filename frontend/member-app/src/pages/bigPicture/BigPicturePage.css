@@ -1,0 +1,724 @@
+/*
+ * Big Picture: a ten-foot shell. Sizes scale with the viewport (vh/vw clamps)
+ * so a 1080p TV, a 4K TV and a Deck screen all read the same from the couch.
+ * Theme tokens only, so every theme dresses it.
+ */
+.od-bp {
+  --od-bp-pad: clamp(1.25rem, 3vw, 3.5rem);
+  --od-bp-tall-w: clamp(7.5rem, 8.6vw, 11rem);
+  --od-bp-large-w: clamp(12rem, 15vw, 19rem);
+  --od-bp-focus: var(--od-accent);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--od-text);
+  background: var(--od-bg);
+  font-size: clamp(1rem, 1.05vw, 1.35rem);
+}
+
+.od-bp:focus {
+  outline: none;
+}
+
+/* Focused game's art, blown up and blurred behind everything. */
+.od-bp__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.od-bp__backdrop img {
+  position: absolute;
+  right: -5%;
+  top: -10%;
+  width: 70%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.3);
+  opacity: 0.55;
+  transition: opacity 0.4s ease;
+}
+
+.od-bp__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--od-bg) 22%, transparent 75%),
+    linear-gradient(0deg, var(--od-bg) 35%, transparent 70%);
+}
+
+.od-bp__header,
+.od-bp__hero,
+.od-bp__shelves,
+.od-bp__alert {
+  position: relative;
+  z-index: 1;
+}
+
+/* Top bar: tabs, then friends / guide / clock / exit. */
+.od-bp__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: calc(var(--od-bp-pad) * 0.6) var(--od-bp-pad) 0;
+}
+
+.od-bp__tabs {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.od-bp__tab {
+  padding: 0.55em 1.2em;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--od-text-muted);
+  font: inherit;
+  font-size: 1.15em;
+  cursor: pointer;
+}
+
+.od-bp__tab.is-active {
+  background: var(--od-text);
+  color: var(--od-bg);
+  font-weight: 700;
+}
+
+.od-bp__tab.is-focused {
+  outline: 3px solid var(--od-bp-focus);
+  outline-offset: 3px;
+}
+
+.od-bp__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.od-bp__link,
+.od-bp__exit {
+  padding: 0.5em 1em;
+  border-radius: var(--od-radius-lg);
+  border: 1px solid var(--od-border);
+  background: color-mix(in srgb, var(--od-surface) 70%, transparent);
+  color: var(--od-text);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.od-bp__link[aria-pressed='true'] {
+  border-color: var(--od-accent);
+  background: color-mix(in srgb, var(--od-accent) 18%, transparent);
+}
+
+.od-bp__clock {
+  min-width: 5em;
+  text-align: right;
+  color: var(--od-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.od-bp__kid-tag {
+  padding: 0.3em 0.8em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--od-accent) 22%, transparent);
+  font-weight: 700;
+}
+
+/* Hero: the focused title, large. */
+.od-bp__hero {
+  flex: none;
+  padding: clamp(1rem, 3.5vh, 3rem) var(--od-bp-pad) 0;
+  min-height: clamp(12rem, 36vh, 26rem);
+}
+
+.od-bp__hero-body {
+  max-width: min(56rem, 55vw);
+}
+
+.od-bp__hero-title {
+  margin: 0 0 0.3em;
+  font-size: clamp(2rem, 4.2vw, 4.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.od-bp__hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45em;
+  margin: 0 0 0.8em;
+  color: var(--od-text-muted);
+  font-size: 1.1em;
+}
+
+.od-bp__pill {
+  padding: 0.15em 0.6em;
+  border-radius: var(--od-radius-sm);
+  background: color-mix(in srgb, var(--od-text) 12%, transparent);
+  color: var(--od-text);
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.od-bp__hero-summary {
+  margin: 0 0 1.1em;
+  font-size: 1.1em;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.od-bp__hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-bottom: 0.8rem;
+}
+
+.od-bp__btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.7em 1.4em;
+  border-radius: var(--od-radius-lg);
+  border: 1px solid var(--od-border);
+  background: color-mix(in srgb, var(--od-text) 10%, transparent);
+  color: var(--od-text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.od-bp__btn--primary {
+  border-color: var(--od-accent);
+  background: var(--od-accent);
+  color: var(--od-accent-contrast, var(--od-bg));
+}
+
+.od-bp__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Shelves scroll vertically under the hero; each row scrolls sideways. */
+.od-bp__shelves {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0 5.5rem var(--od-bp-pad);
+  scrollbar-width: none;
+}
+
+.od-bp__shelves::-webkit-scrollbar {
+  display: none;
+}
+
+.od-bp__shelf {
+  margin-bottom: 0.6rem;
+}
+
+.od-bp__shelf-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.25em;
+}
+
+.od-bp__shelf-title small {
+  margin-left: 0.8em;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--od-text-muted);
+}
+
+.od-bp__row {
+  display: flex;
+  gap: clamp(0.75rem, 1.1vw, 1.4rem);
+  padding: 1.1rem var(--od-bp-pad) 1.1rem 0.8rem;
+  margin-left: -0.8rem;
+  overflow-x: auto;
+  scroll-padding-inline: 30%;
+  scrollbar-width: none;
+}
+
+.od-bp__row::-webkit-scrollbar {
+  display: none;
+}
+
+.od-bp__tile {
+  position: relative;
+  flex: none;
+  display: block;
+  width: var(--od-bp-tall-w);
+  aspect-ratio: 3 / 4;
+  border-radius: var(--od-radius-lg);
+  overflow: hidden;
+  background: var(--od-surface);
+  color: var(--od-text);
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.od-bp__shelf--large .od-bp__tile {
+  width: var(--od-bp-large-w);
+  aspect-ratio: 16 / 9;
+}
+
+/* Wide card: the cover blurred as a backdrop, the cover itself on the left. */
+.od-bp__tile-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.2) brightness(0.7);
+  transform: scale(1.2);
+}
+
+.od-bp__shelf--large .od-bp__tile-art {
+  position: absolute;
+  left: 0.7rem;
+  top: 0.7rem;
+  bottom: 0.7rem;
+  width: auto;
+  height: calc(100% - 1.4rem);
+  aspect-ratio: 3 / 4;
+  border-radius: var(--od-radius-md, 8px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
+}
+
+.od-bp__shelf--large .od-bp__tile-label {
+  left: auto;
+  top: 0;
+  width: 52%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: none;
+  font-size: 1em;
+}
+
+.od-bp__shelf--large .od-bp__tile-badges {
+  left: auto;
+  right: 0.5rem;
+}
+
+.od-bp__tile-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.od-bp__tile-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2.2em 0.7em 0.6em;
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9em;
+  line-height: 1.2;
+}
+
+.od-bp__tile-label small {
+  display: block;
+  margin-top: 0.2em;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.od-bp__tile-badges {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.od-bp__badge {
+  padding: 0.1em 0.45em;
+  border-radius: var(--od-radius-sm);
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.od-bp__tile--loading {
+  display: grid;
+  place-items: center;
+  color: var(--od-text-muted);
+}
+
+.od-bp__tile.is-focused,
+.od-bp__tile:focus-visible,
+.od-bp__system.is-focused {
+  outline: 4px solid var(--od-bp-focus);
+  outline-offset: 4px;
+  transform: scale(1.07);
+  box-shadow:
+    0 0 0 9px color-mix(in srgb, var(--od-bp-focus) 22%, transparent),
+    0 16px 36px rgb(0 0 0 / 55%);
+  z-index: 2;
+}
+
+.od-bp__system {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2em;
+  width: clamp(10rem, 12vw, 15rem);
+  aspect-ratio: 16 / 9;
+  padding: 0.8em 1em;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--od-accent) 26%, var(--od-surface)),
+    var(--od-surface)
+  );
+  color: var(--od-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.od-bp__system {
+  position: relative;
+  overflow: hidden;
+}
+
+.od-bp__system-mark {
+  position: absolute;
+  top: 0.55em;
+  right: 0.7em;
+  height: 42%;
+  aspect-ratio: 1;
+  opacity: 0.6;
+}
+
+.od-bp__system-mark svg,
+.od-bp__system-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.od-bp__system-name {
+  font-weight: 800;
+  font-size: 1.1em;
+}
+
+.od-bp__system-count {
+  color: var(--od-text-muted);
+  font-size: 0.85em;
+}
+
+.od-bp__empty,
+.od-bp__empty-note {
+  margin: 0;
+  padding: 1.5rem 0;
+  font-size: 1.2em;
+  color: var(--od-text-muted);
+}
+
+.od-bp__alert {
+  margin: 2rem var(--od-bp-pad);
+}
+
+/* Search: on-screen keyboard. */
+.od-bp__keyboard {
+  max-width: 60rem;
+  margin: 0 0 1rem;
+}
+
+.od-bp__query {
+  display: flex;
+  align-items: center;
+  min-height: 2.4em;
+  margin-bottom: 0.7rem;
+  padding: 0.4em 0.8em;
+  border-radius: var(--od-radius-lg);
+  background: var(--od-surface);
+  font-size: 1.4em;
+}
+
+.od-bp__query-hint {
+  color: var(--od-text-muted);
+}
+
+.od-bp__caret {
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  background: var(--od-accent);
+}
+
+.od-bp__keys {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 0.4rem;
+}
+
+.od-bp__key {
+  padding: 0.6em 0;
+  border: 0;
+  border-radius: var(--od-radius-md, 8px);
+  background: color-mix(in srgb, var(--od-text) 9%, transparent);
+  color: var(--od-text);
+  font: inherit;
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.od-bp__key--space {
+  grid-column: span 1;
+  font-size: 0.85em;
+}
+
+.od-bp__key.is-focused {
+  background: var(--od-accent);
+  color: var(--od-accent-contrast, var(--od-bg));
+  font-weight: 800;
+}
+
+/* Bottom legend (PAD-HELP). */
+.od-bp__legend {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2vw, 2.2rem);
+  /* Room on the right for the friends launcher, which sits fixed there. */
+  padding: 1.4rem calc(var(--od-bp-pad) + 9rem) 1rem var(--od-bp-pad);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--od-bg) 92%, transparent) 45%);
+  color: var(--od-text-muted);
+}
+
+.od-bp__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+
+.od-bp__hint--btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.od-bp__legend-gap {
+  flex: 1;
+}
+
+.od-bp__glyph {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: var(--od-text-muted);
+  color: var(--od-bg);
+  font-size: 0.85em;
+  font-weight: 800;
+}
+
+.od-bp__glyph--A {
+  background: #2fd67b;
+}
+
+.od-bp__glyph--B {
+  background: #ff6b6b;
+}
+
+.od-bp__glyph--X {
+  background: #4dabf7;
+}
+
+.od-bp__glyph--Y {
+  background: #ffd43b;
+}
+
+.od-bp__glyph--wide {
+  border-radius: 0.45em;
+}
+
+/* Guide sheet and controller map. */
+.od-bp__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgb(0 0 0 / 55%);
+}
+
+.od-bp__guide {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(30rem, 90vw);
+  padding: 2.5rem 2rem;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--od-surface) 96%, transparent);
+  border-left: 1px solid var(--od-border);
+}
+
+.od-bp__guide-title {
+  margin: 0;
+  font-size: 1.8em;
+}
+
+.od-bp__guide-sub {
+  margin: 0.2em 0 1.5em;
+  color: var(--od-text-muted);
+}
+
+.od-bp__guide-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.8em 1em;
+  border: 0;
+  border-radius: var(--od-radius-lg);
+  background: transparent;
+  color: var(--od-text);
+  font: inherit;
+  font-size: 1.2em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.od-bp__guide-item > span {
+  flex: none;
+}
+
+.od-bp__guide-item small {
+  min-width: 0;
+  color: var(--od-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-bp__guide-item.is-focused {
+  background: var(--od-accent);
+  color: var(--od-accent-contrast, var(--od-bg));
+  font-weight: 700;
+}
+
+.od-bp__guide-item.is-focused small {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.od-bp__map {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(46rem, 92vw);
+  padding: 2rem;
+  border-radius: var(--od-radius-xl);
+  border: 1px solid var(--od-border);
+  background: var(--od-surface);
+}
+
+.od-bp__map h2 {
+  margin: 0 0 1rem;
+}
+
+.od-bp__map table {
+  width: 100%;
+  margin-bottom: 1.2rem;
+  border-collapse: collapse;
+}
+
+.od-bp__map th,
+.od-bp__map td {
+  padding: 0.45em 0.6em;
+  text-align: left;
+  border-bottom: 1px solid var(--od-border);
+}
+
+.od-bp__map th {
+  color: var(--od-text-muted);
+  font-weight: 600;
+}
+
+.od-bp__map kbd {
+  padding: 0.1em 0.45em;
+  border-radius: var(--od-radius-sm);
+  background: var(--od-bg);
+  color: var(--od-text);
+  font: inherit;
+}
+
+/* Kid seat: bigger targets, softer motion. */
+.od-bp--kid {
+  --od-bp-tall-w: clamp(9rem, 11vw, 13rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-bp__tile,
+  .od-bp__system,
+  .od-bp__backdrop img {
+    transition: none;
+  }
+
+  .od-bp__tile.is-focused,
+  .od-bp__tile:focus-visible,
+  .od-bp__system.is-focused {
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .od-bp__header {
+    flex-wrap: wrap;
+  }
+
+  .od-bp__hero-body {
+    max-width: none;
+  }
+
+  .od-bp__clock {
+    display: none;
+  }
+}
