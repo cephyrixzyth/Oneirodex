@@ -146,3 +146,46 @@ def test_links_the_editor_does_not_own_survive_a_save(client, db_session, game):
     assert _put(client, game, _body(game)).status_code == 200
 
     assert _links(db_session, game).get('youtube') == 'https://youtu.be/keep'
+
+
+def test_quick_change_match_rewrites_the_title_from_igdb_and_keeps_store_links(
+    client, db_session, game, monkeypatch,
+):
+    """Change match from Suspected mismatches: one catalog ID, nothing else."""
+    from oneirodex.runtime_native import manual_identify_mutations as mutations
+
+    new_id = 1_500_000 + int(uuid4().int % 400_000)
+    db_session.add(GameURL(game_uuid=game.uuid, url_type='steam',
+                           url='https://store.steampowered.com/app/10'))
+    db_session.commit()
+    monkeypatch.setattr(mutations, '_fetch_igdb_row', lambda igdb_id: {
+        'id': igdb_id, 'name': 'Right Title', 'summary': 'From IGDB.',
+        'first_release_date': 946684800, 'status': 1,
+    })
+    monkeypatch.setattr(mutations, '_queue_image_refresh', lambda *_a: None)
+    monkeypatch.setattr(
+        'oneirodex.utils.services.scan_identify.ensure_manual_identify_taxonomy',
+        lambda *_a: None,
+    )
+    monkeypatch.setattr('oneirodex.utils.game_core.ensure_manual_identify_taxonomy',
+                        lambda *_a: None, raising=False)
+    _login(client, _user(db_session, 'admin'))
+
+    response = client.post(f'/api/admin/manual-identify/{game.uuid}/quick', json={'igdb_id': new_id})
+
+    assert response.status_code == 200, response.get_json()
+    assert response.get_json()['name'] == 'Right Title'
+    db_session.expire_all()
+    saved = db_session.get(Game, game.id)
+    assert saved.igdb_id == new_id
+    assert saved.name == 'Right Title'
+    assert saved.summary == 'From IGDB.'
+    assert saved.full_disk_path == game.full_disk_path
+    assert saved.match_locked is True
+    assert _links(db_session, game) == {'steam': 'https://store.steampowered.com/app/10'}
+
+
+def test_quick_change_match_is_admin_only(client, db_session, game):
+    _login(client, _user(db_session, 'user'))
+    response = client.post(f'/api/admin/manual-identify/{game.uuid}/quick', json={'igdb_id': 5})
+    assert response.status_code == 403

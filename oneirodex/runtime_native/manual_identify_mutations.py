@@ -273,6 +273,46 @@ class ManualIdentifyMutationData:
         return {'game_uuid': game_uuid,
                 'redirect_url': '/admin/unmatched' if from_unmatched else '/library'}
 
+    def quick(self, app, game_uuid, quick, actor):
+        """Identify a folder, or change a game's match, from one IGDB pick.
+
+        The issue lists (Unmatched, Suspected mismatches) offer catalog
+        candidates; clicking one lands here so the fix is one click after the
+        list opens, instead of a trip through the full Manual identify form.
+        The full form's create/update paths do the writing, so path checks,
+        duplicate-ID guards, match locking and image refresh stay the same.
+        """
+        from sqlalchemy import select
+
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game
+
+        game = None
+        if game_uuid:
+            game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
+            if not game:
+                return _failure('Game could not be found.', 'not_found')
+            full_disk_path = game.full_disk_path or ''
+            library_uuid = game.library_uuid or ''
+        else:
+            full_disk_path = quick.full_disk_path or ''
+            library_uuid = quick.library_uuid or ''
+            if not full_disk_path or not library_uuid:
+                return _failure('Choose the folder and library to identify.', 'bad_request')
+        row = _fetch_igdb_row(quick.igdb_id)
+        if row is None:
+            return _failure(f'IGDB has no game with ID {quick.igdb_id}.', 'not_found')
+        body = quick_identify_body(row, full_disk_path=full_disk_path,
+                                   library_uuid=library_uuid, game=game)
+        if game is not None:
+            result = self.update(app, game_uuid, body, actor)
+        else:
+            result = self.create(app, body, actor, from_unmatched=True)
+        if 'error' not in result:
+            _attach_companies(result.get('game_uuid'), row)
+            result['name'] = body.name
+        return result
+
 
 def create_manual_identify_mutation_router(
     app, *, find_user: Callable[[int], Any | None], find_token: Callable[[str], Any | None],
@@ -286,6 +326,17 @@ def create_manual_identify_mutation_router(
     async def create(request: Request):
         return await _write(request, app, data, 'create', find_user, find_token,
                             commit_token_touch, load_user_id, login_manager, database_scope)
+
+    @router.post('/api/admin/manual-identify/quick', include_in_schema=False)
+    async def quick_create(request: Request):
+        return await _write(request, app, data, 'quick', find_user, find_token,
+                            commit_token_touch, load_user_id, login_manager, database_scope)
+
+    @router.post('/api/admin/manual-identify/{game_uuid}/quick', include_in_schema=False)
+    async def quick_update(game_uuid: str, request: Request):
+        return await _write(request, app, data, 'quick', find_user, find_token,
+                            commit_token_touch, load_user_id, login_manager, database_scope,
+                            game_uuid=game_uuid)
 
     @router.put('/api/admin/manual-identify/{game_uuid}', include_in_schema=False)
     async def update(game_uuid: str, request: Request):
@@ -322,21 +373,24 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
             payload, status = api_error_payload('Admin required', code='forbidden')
             response = JSONResponse(payload, status_code=status)
         if response is None:
-            from oneirodex.schemas.manual_identify import ManualIdentifyBody
+            from oneirodex.schemas.manual_identify import ManualIdentifyBody, QuickIdentifyBody
             from oneirodex.utils.validation import format_validation_errors
             try:
                 raw = await request.json()
             except Exception:
                 raw = {}
+            schema = QuickIdentifyBody if action == 'quick' else ManualIdentifyBody
             try:
-                body = ManualIdentifyBody.model_validate(raw if isinstance(raw, dict) else {})
+                body = schema.model_validate(raw if isinstance(raw, dict) else {})
             except ValidationError as exc:
                 payload, status = api_error_payload(
                     'Invalid request.', code='unprocessable', detail=format_validation_errors(exc),
                 )
                 response = JSONResponse(payload, status_code=status)
             else:
-                if action == 'create':
+                if action == 'quick':
+                    result = data.quick(app, game_uuid, body, auth.user)
+                elif action == 'create':
                     result = data.create(
                         app, body, auth.user,
                         from_unmatched=first_query_value(request.query_params, 'from_unmatched') == 'true',
@@ -349,7 +403,9 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
                     )
                     response = JSONResponse(payload, status_code=status)
                 else:
-                    if auth.token is None:
+                    # A quick pick reports in place on the issue list, so it
+                    # leaves no flash for the next page load.
+                    if auth.token is None and action != 'quick':
                         from .account_avatar_upload import _flash
 
                         if action == 'create':
@@ -359,7 +415,7 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
                             auth.session_data['image_refresh_game_uuid'] = result['game_uuid']
                         else:
                             _flash(auth.session_data, 'success', 'Game updated successfully.')
-                    response = JSONResponse(api_ok_payload(result), status_code=201 if action == 'create' else 200)
+                    response = JSONResponse(api_ok_payload(result), status_code=201 if action == 'create' or (action == 'quick' and not game_uuid) else 200)
         if auth.should_set_session_cookie or auth.session_data.get('_flashes'):
             from .oidc_status import _set_session_cookie
             _set_session_cookie(response, app, auth)
@@ -372,6 +428,95 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
 def mount_manual_identify_mutation_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_manual_identify_mutation_router(flask_app, **kwargs))
     return app
+
+
+def _fetch_igdb_row(igdb_id):
+    from oneirodex.utils.services.scan_identify import fetch_game_by_igdb_id
+
+    try:
+        rows = fetch_game_by_igdb_id(int(igdb_id))
+    except Exception:
+        return None
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return None
+    return rows[0]
+
+
+def _attach_companies(game_uuid, row):
+    """Developer and publisher, as a scan fills them. Best effort."""
+    ids = row.get('involved_companies') or []
+    if not game_uuid or not ids:
+        return
+    try:
+        from sqlalchemy import select
+
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game
+        from oneirodex.utils.services.scan_identify import enumerate_companies
+
+        game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
+        if game is not None:
+            enumerate_companies(game, row.get('id'), ids)
+    except Exception:  # noqa: BLE001 - the pick is saved; companies are extra
+        import logging
+
+        logging.getLogger(__name__).warning('Quick identify could not add companies', exc_info=True)
+
+
+def quick_identify_body(row, *, full_disk_path, library_uuid, game=None):
+    """A full manual-identify body built from one IGDB record.
+
+    Genres, platforms and the other lists are left empty: both write paths
+    re-fetch them by ID (ensure_manual_identify_taxonomy) and create names the
+    local catalog lacks. Release status and category come from IGDB, as a
+    scan sets them. On a match change the game keeps its kind and store
+    links, which describe the copy on disk.
+    """
+    from datetime import datetime, timezone
+
+    from oneirodex.schemas.manual_identify import ManualIdentifyBody
+    from oneirodex.utils.game_provider_urls import EDITABLE_KEYS
+    from oneirodex.utils.services.igdb_maps import category_mapping, status_mapping
+
+    released = None
+    stamp = row.get('first_release_date')
+    if isinstance(stamp, (int, float)) and stamp > 0:
+        released = datetime.fromtimestamp(stamp, tz=timezone.utc).date()
+    rating = row.get('aggregated_rating')
+    rating = min(100.0, max(0.0, float(rating))) if isinstance(rating, (int, float)) else None
+    videos = ', '.join(
+        f"https://www.youtube.com/watch?v={video['video_id']}"
+        for video in (row.get('videos') or [])
+        if isinstance(video, dict) and video.get('video_id')
+    )
+    url = str(row.get('url') or '')
+    if not url.startswith(('http://', 'https://')):
+        url = ''
+    fields = {
+        'igdb_id': int(row['id']),
+        'name': str(row.get('name') or f"IGDB {row['id']}")[:500],
+        'full_disk_path': full_disk_path,
+        'library_uuid': library_uuid,
+        'summary': str(row.get('summary') or ''),
+        'storyline': str(row.get('storyline') or ''),
+        'url': url,
+        'video_urls': videos,
+        'aggregated_rating': rating,
+        'first_release_date': released,
+        'status': getattr(status_mapping.get(row.get('status')), 'name', '') or '',
+        'category': getattr(category_mapping.get(row.get('category')), 'name', '') or '',
+    }
+    if game is not None:
+        links = {}
+        for link in getattr(game, 'urls', None) or []:
+            key = (getattr(link, 'url_type', None) or '').strip().lower()
+            if key in EDITABLE_KEYS and getattr(link, 'url', None):
+                links.setdefault(key, link.url)
+        fields.update(
+            item_kind=getattr(game, 'item_kind', None) or '',
+            provider_urls=links,
+        )
+    return ManualIdentifyBody.model_validate(fields)
 
 
 def _failure(message, code):

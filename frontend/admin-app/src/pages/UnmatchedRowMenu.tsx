@@ -14,6 +14,30 @@ import type { BadMatchReason, UnmatchedRow } from './scanUnmatchedTypes'
  * `storeTerm` (a Steam or GOG ID or link) opens the page with that term in the
  * name field and searches every source straight away.
  */
+/** A folder a single catalog pick can identify (not duplicates or bare updates). */
+export function canQuickMatch(row: UnmatchedRow): boolean {
+  return (
+    row.status !== 'Duplicate' &&
+    !row.is_bare_update_package &&
+    Boolean(row.folder_path) &&
+    Boolean(row.library_uuid)
+  )
+}
+
+/** The name the scan searched for, falling back to the folder's own name. */
+export function quickMatchQuery(row: UnmatchedRow): string {
+  return String(
+    row.search_name ||
+      row.suggested_search_name ||
+      row.folder_name ||
+      String(row.folder_path || '')
+        .split(/[\\/]/)
+        .filter(Boolean)
+        .pop() ||
+      '',
+  )
+}
+
 export function identifyHref(row: UnmatchedRow, igdbId?: number | null, storeTerm?: string) {
   const pick: Record<string, string> =
     igdbId && igdbId > 0 ? { igdb_id: String(igdbId), load_igdb: '1' } : {}
@@ -48,6 +72,7 @@ export function UnmatchedRowMenu({
   badMatchReasons,
   onReview,
   onFixSearch,
+  onFixMatch,
   onOpenPath,
   onMarkKind,
   onPlaceUpdate,
@@ -64,6 +89,8 @@ export function UnmatchedRowMenu({
   badMatchReasons: BadMatchReason[]
   onReview: () => void
   onFixSearch: () => void
+  /** Opens the two-click catalog pick; absent where a pick can't apply. */
+  onFixMatch?: () => void
   onOpenPath: () => void
   onMarkKind: (value: string, label: string) => void
   onPlaceUpdate: () => void
@@ -159,6 +186,17 @@ export function UnmatchedRowMenu({
 
   const sections: ActionMenuSection[] = [
     [
+      ...(onFixMatch
+        ? [
+            {
+              key: 'fix-match',
+              label: 'Fix match',
+              icon: 'check',
+              disabled: busy,
+              onSelect: onFixMatch,
+            },
+          ]
+        : []),
       { key: 'path', label: 'Open path', icon: 'folder', onSelect: onOpenPath },
       { key: 'fix', label: 'Fix search', icon: 'edit', onSelect: onFixSearch },
       {

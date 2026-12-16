@@ -625,3 +625,79 @@ test('shows what an unmatched folder searched for and what a duplicate matched',
   expect(duplicateLink).toHaveAttribute('href', '/game_details/game-9')
   expect(duplicateLink.closest('small')).toHaveTextContent('Duplicate of: Moss Lantern')
 })
+
+test('identifies an unmatched folder in two clicks: Fix match, then a title', async () => {
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    const value = String(url)
+    if (value === '/api/get_libraries') return [{ uuid: 'library-1', name: 'PC' }]
+    if (value.startsWith('/api/search_igdb_by_name'))
+      return { results: [{ id: 1020, name: 'Grand Theft Auto V', platforms: ['PC'] }] }
+    return {
+      items: [
+        {
+          id: 'folder-gta',
+          folder_path: '/storage/pc/GTA5',
+          folder_name: 'GTA5',
+          search_name: 'GTA 5',
+          status: 'Unmatched',
+          library_uuid: 'library-1',
+          library_name: 'PC',
+          match_candidates: [{ name: 'Grand Theft Auto IV', igdb_id: 731, score: 0.5 }],
+        },
+      ],
+      total: 1,
+      count: 1,
+    }
+  })
+  vi.mocked(postJson).mockResolvedValue({ game_uuid: 'game-gta', name: 'Grand Theft Auto V' })
+
+  render(
+    <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
+      <ScanUnmatchedPage />
+    </MemoryRouter>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Fix match' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Fix match' })
+  // The scan's own guess is listed first, then the fresh search.
+  expect(within(dialog).getByRole('button', { name: /Grand Theft Auto IV.*Scan’s pick/ }))
+  expect(getJson).toHaveBeenCalledWith('/api/search_igdb_by_name?name=GTA+5')
+  fireEvent.click(await within(dialog).findByRole('button', { name: /Grand Theft Auto V\b/ }))
+
+  await waitFor(() =>
+    expect(postJson).toHaveBeenCalledWith('/api/admin/manual-identify/quick', {
+      igdb_id: 1020,
+      full_disk_path: '/storage/pc/GTA5',
+      library_uuid: 'library-1',
+    }),
+  )
+  expect(await screen.findByText(/Identified as Grand Theft Auto V/)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Fix match' })).not.toBeInTheDocument()
+})
+
+test('a duplicate row offers Resolve beside its menu', async () => {
+  vi.mocked(getJson).mockImplementation(async (url) => {
+    if (String(url) === '/api/get_libraries') return []
+    return {
+      items: [
+        {
+          id: 'folder-dupe',
+          folder_path: '/storage/pc/Copy',
+          folder_name: 'Copy',
+          status: 'Duplicate',
+          library_uuid: 'library-1',
+          matched_game: { uuid: 'game-1', name: 'Original', path: '/storage/pc/Original' },
+        },
+      ],
+      total: 1,
+      count: 1,
+    }
+  })
+  render(
+    <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
+      <ScanUnmatchedPage />
+    </MemoryRouter>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }))
+  expect(await screen.findByRole('dialog', { name: 'Resolve duplicate' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Fix match' })).not.toBeInTheDocument()
+})
