@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.7] - 2026-12-16
+
 ### Added
 
 - Big Picture is rebuilt as a ten-foot home: Home, Systems, Discover and Search tabs; the focused game large at the top over its blurred art; Continue playing from your own sessions; system-first browsing A to Z with letter jumps; a Guide menu (Play here, Surprise me, Downloads, Friends, Attract, Exit); search with an on-screen keyboard; a button legend that changes with focus; and a controller map on View or `?`. Pad buttons follow the standard layout, so Xbox and DualSense work the same, with key repeat on held directions.

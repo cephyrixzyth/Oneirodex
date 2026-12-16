@@ -33,7 +33,12 @@ import {
   firmwareBlockMessage,
   isFirmwarePlayBlocked,
 } from '../utils/playHonesty'
-import { detailsRootCrumb, primaryGenreName, taxonomyHref } from '../utils/detailsTaxonomy'
+import {
+  detailsRootCrumb,
+  isPcLibraryPlatform,
+  primaryGenreName,
+  taxonomyHref,
+} from '../utils/detailsTaxonomy'
 import { TaxonomyChip } from './gameDetails/detailsHelpers'
 import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
@@ -42,8 +47,7 @@ import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { GameHistoryPanel } from '../components/GameHistoryPanel'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
-import { storeActivityText, storeActivityTitle } from '../utils/storeActivity'
-import type { StoreActivity } from './gameDetails/detailsTypes'
+import { DetailsStatusChips } from './gameDetails/DetailsStatusChips'
 import { RatingStars } from '../components/RatingStars'
 import { osSupportText } from '../utils/osSupport'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
@@ -51,7 +55,6 @@ import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSec
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
 import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
-import { isPcLibraryPlatform } from '../utils/detailsTaxonomy'
 import { deviceCoreForGame } from '../utils/deviceCores'
 import { useShellConfig } from '@oneirodex/ui'
 import './GameDetailsPage.css'
@@ -287,28 +290,7 @@ export function GameDetailsPage() {
                   {chip.text}
                 </span>
               ))}
-              {game.status_label ? (
-                <span
-                  className="chip od-chip"
-                  title={
-                    game.status_source === 'auto'
-                      ? 'Set automatically from your play activity. Pick a status to override it.'
-                      : undefined
-                  }
-                >
-                  {game.status_label}
-                  {game.status_source === 'auto' ? ' · auto' : null}
-                </span>
-              ) : null}
-              {((game.store_activity || []) as StoreActivity[]).map((entry: StoreActivity) => (
-                <span
-                  key={`store-${entry.store}`}
-                  className="chip od-chip"
-                  title={storeActivityTitle(entry)}
-                >
-                  {storeActivityText(entry)}
-                </span>
-              ))}
+              <DetailsStatusChips game={game} />
               {game.rom_region || game.rom_languages ? (
                 <span className="chip od-chip" title="ROM region / languages from filename">
                   {[game.rom_region, game.rom_languages].filter(Boolean).join(' · ') || 'ROM lang'}
