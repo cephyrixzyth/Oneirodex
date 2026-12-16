@@ -39,6 +39,7 @@
   "oneirodex/utils/scan_scheduler.py": 4,
   "oneirodex/utils/scanning.py": 62,
   "oneirodex/utils/secondary_scrapers.py": 10,
+  "oneirodex/utils/setup_code.py": 1,
   "oneirodex/utils/shutdown.py": 5,
   "oneirodex/utils/smtp.py": 36,
   "oneirodex/utils/smtp_test.py": 6,
