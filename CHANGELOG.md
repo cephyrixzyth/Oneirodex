@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The public demo (`ONEIRODEX_PUBLIC_DEMO=true`) is now read-only: visitors share one account, so changing its password, posting in chat, making tokens or saving anything is refused with a clear message. Signing in and out and browser play still work. `ONEIRODEX_DEMO_READ_ONLY=false` allows changes.
 - A fresh install asks for a one-time setup code before it creates the first admin, so whoever finds the open port first can no longer claim the server. The code is printed in the container log (`docker logs oneirodex | grep -i "setup code"`) and forgotten once the admin exists. `ONEIRODEX_SETUP_CODE` sets your own; `ONEIRODEX_SETUP_CODE_REQUIRED=false` turns the check off.
 
 ## [1.7.6] - 2026-12-16
