@@ -74,7 +74,9 @@ user_game_status = db.Table('user_game_status',
     db.Column('user_id', db.Integer, db.ForeignKey('users.id'), primary_key=True),
     db.Column('game_uuid', db.String(36), db.ForeignKey('games.uuid'), primary_key=True),
     db.Column('status', db.String(20), nullable=False),  # 'unplayed', 'unfinished', 'beaten', 'completed', 'null'
-    db.Column('updated_at', db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    db.Column('updated_at', db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)),
+    # 'auto' when Oneirodex set it from play activity; NULL when a member picked it.
+    db.Column('source', db.String(16), nullable=True),
 )
 
 

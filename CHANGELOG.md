@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Steam playtime and last-played dates now come in with each Steam sync instead of being dropped. The game page shows hours and achievements from Steam, and each later sync adds the new playtime to the Playtime calendar on the day it was played (the first sync only records the total, so years of hours don't land on today).
+- Steam achievements: played games get an unlocked / total count from each sync, shown on the game page.
+- Play status sets itself: a store saying you own a game you never played marks it Unplayed, the first play marks it Playing, and every achievement unlocked (Steam, or a mastered RetroAchievements set) marks it Completed. A status you pick by hand is never changed, and the game page marks an automatic one with "auto".
+- Milestone notices: a set reaching 100 %, a wishlisted game you asked for arriving, and a scheduled store sync that worked last time and failed now each send one in-app notice (and reach Apprise / ntfy when `NOTIFY_SOCIAL_TO_BUS=true`). The first sync of a store never notifies.
+
 ## [1.7.6] - 2026-12-16
 
 ### Added

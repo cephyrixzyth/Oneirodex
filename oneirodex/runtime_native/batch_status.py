@@ -65,12 +65,12 @@ class BatchStatusData:
         elif current is not None:
             db.session.execute(
                 user_game_status.update().where(condition).values(
-                    status=status, updated_at=now,
+                    status=status, updated_at=now, source=None,
                 )
             )
         else:
             db.session.execute(user_game_status.insert().values(
-                user_id=user_id, game_uuid=uuid, status=status, updated_at=now,
+                user_id=user_id, game_uuid=uuid, status=status, updated_at=now, source=None,
             ))
 
     def status_info(self, status):

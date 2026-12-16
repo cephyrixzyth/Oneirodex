@@ -38,7 +38,11 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 5
 # In-app kinds that count as "social" for the opt-in rule.
-SOCIAL_KINDS = frozenset({'friend_request', 'friend_accept', 'mention', 'dm', 'channel', 'free_game'})
+SOCIAL_KINDS = frozenset({
+    'friend_request', 'friend_accept', 'mention', 'dm', 'channel', 'free_game',
+    # Member milestones (100 %, a wishlisted game arriving, a store sync failing).
+    'milestone', 'wishlist', 'store_sync',
+})
 # ntfy priorities; anything else is default.
 _PRIORITY = {'error': 'high', 'warning': 'default', 'success': 'default', 'info': 'low'}
 
