@@ -137,6 +137,17 @@ Admin-only (`@admin_required` + session CSRF as other `/api/admin/*` POSTs). Par
 
 **Batch delete** — without `force`: require `confirm_names: {uuid: exactName}` (or list of `{uuid, name}`) and/or a shared `confirm_name` string applied to every uuid. With `force: true` (alias `force_delete`): skip typed names — still admin + CSRF. Response: `{ ok, started, failed, count, force, results[{uuid, job_id?, error?}], progress_hint }`. Progress unchanged: SSE `/delete_library_progress/<job_id>` · poll `/check_deletion_progress/<job_id>`. Errors: `400` `confirm_name_required` · per-row `confirm_name_mismatch` / `not_found` · cap **50**.
 
+## Import from RomM
+
+**Libraries → Import from RomM** reads a RomM server's platforms and turns them into Oneirodex libraries.
+
+1. Enter the RomM address (for example `http://192.168.1.20:8080`) and either an API token or a RomM username and password. A RomM server on your LAN needs `ALLOW_PRIVATE_LAN_URLS=true`.
+2. **Preview** lists each platform, its ROM count, and the folder Oneirodex found for it under the ROM root you gave (`<root>/roms/<slug>`, `<root>/<slug>/roms` or `<root>/<slug>`). The folder must be inside an allowed library path, so mount RomM's library into this container first.
+3. **Import** creates one library per ticked platform, named `<platform> (from RomM)`, and queues a scan for each. RomM's IGDB IDs are kept as match hints.
+4. After the scans, **Apply matches** identifies every folder the scan left unmatched that has a RomM hint, through the same path as Unmatched → quick identify.
+
+Nothing is written to RomM, and credentials are used for this request only, never saved.
+
 ## Delete a library
 
 Admin → **Libraries & scans** → **Libraries** → **Delete** (or multi-select → **Delete**) opens a React confirmation dialog on the mounted Libraries page. Single delete: type the library name to enable **Confirm delete**. Bulk: send exact names via `confirm_names` or check **Skip typing the confirmation phrase** (`force=true`). Progress includes the current game name while the background job removes games. Delete-all (if present) still uses `DELETE ALL LIBRARIES`. Confirm and Cancel remain available by keyboard and pointer.
@@ -309,7 +320,7 @@ Two register items from the capability harvest were sized in H1 and deliberately
 | Item | What it would add | Why not now | Trigger that would schedule it |
 |---|---|---|---|
 | **INSP-33 — offline hash index** | A signature file (No-Intro / Redump class, hashes → title + platform) fetched once or shipped, so a **first scan on a disconnected box** still identifies console dumps with no provider reachable. Same lookup interface as `try_dat_hash_identify`, so it would slot in beside the uploaded DATs and before the keyless hash service (INSP-31, shipped H1a). | The uploaded-DAT path already gives an offline identify for any set the operator owns; the hash service covers the rest when the box is online. A bundled index is tens of MB per platform family and a redistribution question for the signature groups; a fetched one is INSP-31 with a cache. | A user report of a first scan on an air-gapped box, **or** the hash service going away. Then: `HASH_INDEX_PATH` pointing at an operator-supplied DAT bundle folder, walked by the existing parser — no new format. |
-| **INSP-7 — community ROM metadata as a Class D source** | Region art, manuals and arcade-era metadata from a community database with an operator account, for titles where IGDB is thin (arcade, obscure home computers). | Class D (account, ToS-bound) sources are opt-in only and each one is a `SourceSpec` plus a key to place; the hash service already proxies an IGDB id for most dumps, and the Art Studio stock packs cover the art gap for the themed rooms. Nothing in the current inventory is blocked on it. | An operator with the account asking for it, with the ToS read (scrape-free API, key in hand). Then: one `SourceSpec` in `metadata_cascade.py`, `CONSOLE_ORDER` only, plugin + inventory rows, `None` on any failure — the H1a shape. |
+| **INSP-7 — community ROM metadata as a source** | Region art, manuals and arcade-era metadata from a community database with an operator account, for titles where IGDB is thin (arcade, obscure home computers). | (account, ToS-bound) sources are opt-in only and each one is a `SourceSpec` plus a key to place; the hash service already proxies an IGDB id for most dumps, and the Art Studio stock packs cover the art gap for the themed rooms. Nothing in the current inventory is blocked on it. | An operator with the account asking for it, with the ToS read (scrape-free API, key in hand). Then: one `SourceSpec` in `metadata_cascade.py`, `CONSOLE_ORDER` only, plugin + inventory rows, `None` on any failure — the H1a shape. |
 
 ## Published package digests
 

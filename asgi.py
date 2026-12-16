@@ -2455,6 +2455,14 @@ class LazyASGIApp:
                 await self._handle_get_head_method_not_allowed(scope, send)
                 return
 
+            from oneirodex.runtime_native.demo_read_only import blocks as demo_blocks
+
+            if demo_blocks(scope.get('method', ''), path):
+                from oneirodex.runtime_native.demo_read_only import send_refusal
+
+                await send_refusal(send)
+                return
+
             if (
                 path in ('/manifest.webmanifest', '/offline', '/sw.js', '/vr/sw.js')
                 and scope.get('method') == 'OPTIONS'

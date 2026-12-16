@@ -52,7 +52,7 @@ class CheatLimitError(ValueError):
         self.code = code
 
 
-# Capability-language dialects (form hint → code normalize into .cht). No Class A brands.
+# Cheat dialects (form hint → code normalize into .cht).
 CHEAT_DIALECTS = frozenset({
     'raw',
     'game_genie',

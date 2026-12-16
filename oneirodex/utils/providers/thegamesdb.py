@@ -1,4 +1,4 @@
-"""TheGamesDB Class D metadata search (API key optional — empty when unset)."""
+"""TheGamesDB metadata search (API key optional — empty when unset)."""
 
 from __future__ import annotations
 

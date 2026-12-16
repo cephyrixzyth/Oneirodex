@@ -174,9 +174,6 @@ Optional. When the admin enables remote play and registers a BYO Sunshine or Wol
 **Can I use Discord webhooks?**  
 No. Oneirodex does not integrate Discord (bots or webhooks). Use in-app notifications, chat, optional email for mentions/DMs, or optional LiveKit / BYO community link.
 
-**Does Oneirodex ship peer “we’re not Product X” catalogs?**  
-No — public docs use Oneirodex capability language only. Competitive intel stays in the private vault (`docs/_private/`, gitignored).
-
 ## Updates & calendar
 
 **Where are library updates?**  

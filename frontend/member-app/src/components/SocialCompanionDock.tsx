@@ -41,7 +41,9 @@ function FriendRow({ row, gameUuid, onMessage, onInvite, onShare, busyKey }: Loo
           )}
           <span className="od-social-dock__presence">
             {presenceLabel(status)}
-            {presence.game_name ? ` · ${presence.game_name}` : ''}
+            {presence.game_name
+              ? ` · ${presence.game_name}${presence.via === 'steam' ? ' on Steam' : ''}`
+              : ''}
           </span>
         </div>
       </div>

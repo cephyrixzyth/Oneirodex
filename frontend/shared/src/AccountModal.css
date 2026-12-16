@@ -384,3 +384,18 @@
     align-items: flex-start;
   }
 }
+
+.od-acct__data {
+  display: grid;
+  gap: var(--od-space-1);
+  margin-top: var(--od-space-5);
+  padding-top: var(--od-space-4);
+  border-top: 1px solid var(--od-border);
+}
+
+.od-acct__data-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+  margin-top: var(--od-space-2);
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode, type SyntheticEvent } from 'react'
 import {
   Button,
   loadSetupState,
@@ -55,6 +55,21 @@ function checkbox(name: string, label: string, checked = true): ReactNode {
       <span>{label}</span>
     </label>
   )
+}
+
+/**
+ * A provider key someone types or pastes ticks that provider's box. Autofill
+ * fires neither event, so a browser filling a saved password into a key field
+ * still never turns a service on by itself.
+ */
+export function tickWhenTyped(event: SyntheticEvent<HTMLFieldSetElement>, key: string): void {
+  const target = event.target as HTMLInputElement | null
+  if (!target || target.name !== key) return
+  if ('key' in event && typeof event.key === 'string' && event.key.length !== 1) return
+  const box = event.currentTarget.querySelector<HTMLInputElement>(
+    `input[type="checkbox"][name="configure_${key}"]`,
+  )
+  if (box) box.checked = true
 }
 
 function validationMessages(cause: unknown): string[] {
@@ -349,7 +364,8 @@ export function SetupWizard({
           <>
             <p className="auth-pilot__message">
               Secrets are saved in the local settings database and never filled back into this form.
-              Leave a credential blank to keep an existing value.
+              Typing or pasting a key ticks its box for you. Leave a credential blank to keep an
+              existing value.
             </p>
             <div className="auth-pilot__provider-grid">
               {[
@@ -357,30 +373,51 @@ export function SetupWizard({
                   key: 'steam_web_api_key',
                   title: 'Steam Web API',
                   configure: 'Configure Steam ownership lookup',
+                  help: 'https://steamcommunity.com/dev/apikey',
+                  hint: 'Brings in owned games, playtime and achievements for members who link Steam.',
                 },
                 {
                   key: 'steamgriddb_api_key',
                   title: 'SteamGridDB',
                   configure: 'Configure game artwork lookup',
+                  help: 'https://www.steamgriddb.com/profile/preferences/api',
+                  hint: 'Covers, heroes and logos for games other sources miss.',
                 },
                 {
                   key: 'giantbomb_api_key',
                   title: 'Giant Bomb',
                   configure: 'Configure metadata lookup',
+                  help: 'https://www.giantbomb.com/api/',
+                  hint: 'Extra descriptions and release details.',
                 },
                 {
                   key: 'mobygames_api_key',
                   title: 'MobyGames',
                   configure: 'Configure metadata lookup',
+                  help: 'https://www.mobygames.com/info/api/',
+                  hint: 'Deep catalogue for older and obscure games.',
                 },
                 {
                   key: 'thegamesdb_api_key',
                   title: 'TheGamesDB',
                   configure: 'Configure metadata and artwork lookup',
+                  help: 'https://api.thegamesdb.net/',
+                  hint: 'Metadata and box art, strong on retro systems.',
                 },
-              ].map(({ key, title, configure }) => (
-                <fieldset className="auth-pilot__provider" key={key}>
+              ].map(({ key, title, configure, help, hint }) => (
+                <fieldset
+                  className="auth-pilot__provider"
+                  key={key}
+                  onPaste={(event) => tickWhenTyped(event, key)}
+                  onKeyDown={(event) => tickWhenTyped(event, key)}
+                >
                   <legend>{title}</legend>
+                  <p className="auth-pilot__hint">
+                    {hint}{' '}
+                    <a href={help} target="_blank" rel="noopener noreferrer">
+                      Get a key
+                    </a>
+                  </p>
                   {checkbox(`configure_${key}`, configure, Boolean(providerKeys[key]))}
                   {input(
                     key,

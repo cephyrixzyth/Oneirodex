@@ -13,6 +13,21 @@ from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 
 
+
+def _profile_presence(target, viewer, friends) -> dict:
+    """Presence for a profile; Steam "now playing" only for friends and yourself."""
+    from oneirodex.utils.presence import presence_for_user
+
+    row = presence_for_user(target.id, viewer=viewer)
+    if target.id == viewer.id or target.id in friends:
+        try:
+            from oneirodex.utils.steam_presence import apply_to_presence
+
+            apply_to_presence([row], viewer=viewer)
+        except Exception:  # noqa: BLE001 - Steam never breaks a profile
+            pass
+    return row
+
 class SocialReadData:
     def profile(self, viewer, user_id: int, flask_app):
         from sqlalchemy import func, select
@@ -53,7 +68,7 @@ class SocialReadData:
                     if avatar else None
                 ),
             },
-            'presence': presence_for_user(target.id, viewer=viewer),
+            'presence': _profile_presence(target, viewer, friends),
             'is_self': target.id == viewer.id,
             'is_friend': target.id in friends,
             'total_seconds': total_seconds,
@@ -172,6 +187,21 @@ class SocialReadData:
                 'direction': direction,
                 'user': user_public(other, viewer=user),
             })
+        accepted = [item for item in output if item.get('status') == 'accepted']
+        if accepted:
+            try:
+                from oneirodex.utils.steam_presence import apply_to_presence
+
+                rows = [{'user_id': item['user']['id'], **item['user']['presence']} for item in accepted]
+                apply_to_presence(rows, viewer=user)
+                for item, row in zip(accepted, rows):
+                    if row.get('via') == 'steam':
+                        item['user']['presence'] = {
+                            'status': row['status'], 'game_uuid': row.get('game_uuid'),
+                            'game_name': row.get('game_name'), 'via': 'steam',
+                        }
+            except Exception:  # noqa: BLE001 - Steam never breaks the friends list
+                pass
         return {'friends': output}
 
 

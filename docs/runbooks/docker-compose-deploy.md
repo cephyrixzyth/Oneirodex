@@ -130,6 +130,11 @@ to cold-start; its database and persistent volume may reset after a restart or
 deploy. The free host subdomain is used directly; this is not a production
 storage target.
 
+The demo is read-only by default: every visitor shares the one member account,
+so any change (password, chat, requests, ratings, tokens, settings) is refused
+with a 403 that says why. Signing in and out and browser play sessions still
+work. Set `ONEIRODEX_DEMO_READ_ONLY=false` to allow changes.
+
 The demo seed runs from the app root via `PYTHONPATH=/app` so the script can
 import the `oneirodex` package when launched by the container entrypoint. The
 free ROM fetcher supports repeatable `--id` filters so the demo downloads only

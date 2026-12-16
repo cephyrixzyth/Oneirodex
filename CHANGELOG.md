@@ -21,15 +21,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console ROMs can be identified by ScreenScraper: with ScreenScraper app credentials set (`SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD`, optional member account), a ROM that IGDB, reference DATs and the hash service don't know is looked up by checksum and comes in with box art, synopsis, developer, publisher and genres. Only a dump with that exact checksum counts.
 - With the LaunchBox dump set up, scans also add a game from LaunchBox when its exact folder title names one game on the library's system (consoles, DOS, Windows and the other systems it maps).
 - A folder name can name its IGDB game: `Hitman [igdb-1234]` imports that id directly and locks the match.
+- Your own ratings and a tier list: rate any game in half stars on its page, and More → Play → Tier list sorts your rated games into S, A, B, C and D. Drag a game to another row (or pick a tier from its menu) to change the rating. Games you beat or completed and haven't rated wait at the bottom, one tap each. Ratings are private to you.
 
 ### Changed
 
 - Scans no longer depend on IGDB alone. A library scanned before IGDB is set up (or while IGDB is down) is still matched from Steam, GOG and Epic titles and ROM hashes, with the same safeguards as after an IGDB miss; before, every folder was left as *IGDB unavailable*. Once IGDB is set up, later scans move those games onto IGDB's title, artwork and details in place (up to 100 per scan), keeping favourites, play state and downloads. The scan job says whether IGDB was not set up or unavailable.
 - Same-title games released years apart ("Doom" 1993 and 2016) are told apart by the year in the folder name, and go to review when the folder gives none, instead of taking whichever IGDB listed first.
 - ROMs identified by checksum move onto the IGDB game the hash service gives for that checksum, without a title search.
+- Year in review (More → Play → Year in review): hours played, games, days with play and your longest streak, most-played games, a month-by-month chart, your first game of the year, longest sitting, biggest day, top rated, time per system and everything you finished, for any year you played. Download it as a share card image. Built from play sessions and synced store playtime, nothing to enter.
+- Windows, macOS and Linux support from Steam: the game page shows which systems a Steam game has a build for, and the Library has a **Linux** filter chip (also in saved filters as `runs_on_linux`). New Steam matches get it right away; games matched earlier are filled in by an hourly background check that asks Steam for 40 games at a time (`ONEIRODEX_STEAM_OS_BACKFILL=false` turns it off).
+- Friends see what you're playing on Steam: when you linked Steam and share your activity, the Friends list and your profile show your current Steam game ("In game · Portal 2 on Steam"), with Join when it's in the library. One Steam request covers the whole list and answers are kept for a minute. Needs the server Steam key and Steam game details set to public; turn off sharing in your settings, or server-wide with `ONEIRODEX_STEAM_PRESENCE=false`.
+- Download my data: Account → Profile has **Download JSON** (every record: play status, ratings, favorites, playtime and session notes, collections, store titles with playtime and achievements, requests, shelf copies) and **Download CSV** (one row per game for a spreadsheet). Sign-ins, tokens and passwords are never included.
+- Setup's API step says what each service adds and links to where its key comes from (Steam, SteamGridDB, Giant Bomb, MobyGames, TheGamesDB). Typing or pasting a key ticks that service's box for you; a password manager filling the field still doesn't.
+- Dashboard widget endpoint: `GET /api/widget` with a read-only API token (new **Dashboard widget** token preset) returns games, libraries, systems, who's playing, hours this week, open requests and scan state for Homepage, Dashy, Glance or Home Assistant. Setup and a Homepage example are in docs/admin/dashboard-widgets.md.
+- The member app now also speaks French, German, Italian and Portuguese (Library and its filters, as Spanish already did). Account → Profile has a Language picker, and a member who never picked one gets their browser's language.
+- Import from RomM (Libraries → Import from RomM): give the RomM address and an API token or username and password, and Oneirodex lists each RomM platform with the folder it found on this server. Import makes one library per platform and scans it, then **Apply matches** uses RomM's IGDB IDs for any folder the scan left unmatched. ROMs must sit on a path Oneirodex can read; a RomM server on your LAN needs `ALLOW_PRIVATE_LAN_URLS=true`.
 
 ### Security
 
+- The public demo (`ONEIRODEX_PUBLIC_DEMO=true`) is now read-only: visitors share one account, so changing its password, posting in chat, making tokens or saving anything is refused with a clear message. Signing in and out and browser play still work. `ONEIRODEX_DEMO_READ_ONLY=false` allows changes.
 - A fresh install asks for a one-time setup code before it creates the first admin, so whoever finds the open port first can no longer claim the server. The code is printed in the container log (`docker logs oneirodex | grep -i "setup code"`) and forgotten once the admin exists. `ONEIRODEX_SETUP_CODE` sets your own; `ONEIRODEX_SETUP_CODE_REQUIRED=false` turns the check off.
 
 ## [1.7.6] - 2026-12-16
@@ -1491,7 +1501,6 @@ contract had drifted across `0.1.0` and `0.2.0` and now all read `1.0.0-beta`.
 - **Library grid virtualization** — `@tanstack/react-virtual` in member-app `GameGrid`
 - **Command palette** — member SPA Ctrl/Cmd+K (`cmdk`) for nav + Preferences
 - **Desktop secure token store** — Windows Credential Manager / OS keyring via Tauri (`keychain`); scrub plaintext token from `config.json`
-- **External-facing scrub** — Class A docs/UI placeholders neutralized; GitHub PR/Issue templates (SCRUB-6); competitive catalog private vault
 - **Icon packs** (Outline, Filled, Duotone, Pixel, Soft, Mono) — orthogonal to color themes; Preferences chips + `data-icon-pack` CSS; see [preferences-themes.md](docs/user/preferences-themes.md)
 - Lite social (friends, Activity poll) + community chat URL; WebRetro save/cheat bridge; NZBGet in Acquire
 - Security suite P0/P1 hardening + `tests/test_security_suite.py`
@@ -1521,7 +1530,7 @@ contract had drifted across `0.1.0` and `0.2.0` and now all read `1.0.0-beta`.
 
 ### Changed
 
-- **BE-DET-9 Fandom alias registry** — Soft alias · series · remaster · regional EN↔JP · soft-title adjacency expand search variants + proposal ranking · propose-first soft paths · hard auto-identify ≥**0.92** · **QA PASS 65/65** · fixture pack 50 soft · capability language only (no Class A lists in public docs) — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
+- **BE-DET-9 Fandom alias registry** — Soft alias · series · remaster · regional EN↔JP · soft-title adjacency expand search variants + proposal ranking · propose-first soft paths · hard auto-identify ≥**0.92** · **QA PASS 65/65** · fixture pack 50 soft — [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
 - **BE-DET-8 Arcade / Neo Geo AES** — Set-folder peel (dump or MAME/FBNeo set basename) · propose-first on large ARCADE / compact set names · AES≠CD TGDB hard guard · threshold **0.92** · **QA PASS 141/141** (peel+Stage E) · be_det8 **14/14** — [libraries-and-scans.md](docs/admin/libraries-and-scans.md) · [libraries-and-scans.md](docs/admin/libraries-and-scans.md)
 - **UID-004 Search name** — Admin Dupe glance + Unmatched operator label **Amend naming** → **Search name** (labels · tooltips · toasts); Kind Soft title/Utility intact — [libraries-and-scans.md](docs/admin/libraries-and-scans.md#unmatched-folders)
 - **UID-016 Dupe side-by-side Compare** — Admin Dupe glance + Unmatched show This folder | Library game columns (path · size · date); soft-read UI + Backend null-safe `size_bytes`/mtime on list/`matched_game` (library from Game; folder size null until denorm) — [libraries-and-scans.md](docs/admin/libraries-and-scans.md#unmatched-folders)
