@@ -460,6 +460,29 @@ def my_year_review_svg(ctx: JsonContext):
                     headers={'Cache-Control': 'private, max-age=300'})
 
 
+def my_export(ctx: JsonContext):
+    import json
+    from datetime import date
+
+    from starlette.responses import Response
+
+    from oneirodex.utils import member_export
+
+    fmt = (ctx.path_params.get('fmt') or 'json').lower()
+    if fmt not in ('json', 'csv'):
+        raise ApiFailure('Pick json or csv.', 'not_found')
+    data = member_export.build(ctx.user)
+    stamp = date.today().isoformat()
+    if fmt == 'csv':
+        body, media = member_export.to_csv(data), 'text/csv; charset=utf-8'
+    else:
+        body, media = json.dumps(data, indent=2, ensure_ascii=False), 'application/json'
+    return Response(body, media_type=media, headers={
+        'Content-Disposition': f'attachment; filename="oneirodex-my-data-{stamp}.{fmt}"',
+        'Cache-Control': 'no-store',
+    })
+
+
 def my_backlog(ctx: JsonContext):
     from oneirodex.utils.backlog import build
 
@@ -514,6 +537,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/backlog', ['GET'], my_backlog)
     routes.add('/api/me/tier-list', ['GET'], my_tier_list)
     routes.add('/api/me/year-review', ['GET'], my_year_review)
+    routes.add('/api/me/export.{fmt}', ['GET'], my_export)
     routes.add('/api/me/year-review/{year}.svg', ['GET'], my_year_review_svg)
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
