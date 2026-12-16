@@ -44,6 +44,8 @@ import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { storeActivityText, storeActivityTitle } from '../utils/storeActivity'
 import type { StoreActivity } from './gameDetails/detailsTypes'
+import { RatingStars } from '../components/RatingStars'
+import { osSupportText } from '../utils/osSupport'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
@@ -121,6 +123,7 @@ export function GameDetailsPage() {
     [game, versions, versionsLoading],
   )
   const discChips = useMemo(() => detailsDiscChips(game), [game])
+  const osSupport = osSupportText(game?.store_specs)
   const baseAndUpdates = useMemo(
     () => versions.filter((row) => row.kind === 'base' || row.kind === 'update'),
     [versions],
@@ -339,7 +342,13 @@ export function GameDetailsPage() {
                 </span>
               ) : null}
               {game.is_favorite ? <span className="chip od-chip">Favorite</span> : null}
+              {osSupport ? (
+                <span className="chip od-chip" title="Systems Steam lists a build for">
+                  {osSupport}
+                </span>
+              ) : null}
             </div>
+            <RatingStars gameUuid={game.uuid} value={game.my_rating} />
             <GameActionBar
               gameUuid={game.uuid}
               gameName={game.name}

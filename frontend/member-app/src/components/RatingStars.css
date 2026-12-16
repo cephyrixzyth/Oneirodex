@@ -1,0 +1,60 @@
+/* A member's own rating: five stars in half steps. */
+
+.od-rating {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-2) var(--od-space-3);
+}
+
+.od-rating__stars {
+  display: inline-flex;
+  gap: var(--od-space-1);
+  border-radius: var(--od-radius-sm);
+}
+
+.od-rating__stars:focus-visible {
+  outline: 2px solid var(--od-focus-ring, var(--od-accent));
+  outline-offset: 2px;
+}
+
+.od-rating__star {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--od-accent);
+  cursor: pointer;
+}
+
+.od-rating__star svg {
+  width: 100%;
+  height: 100%;
+}
+
+.od-rating__outline {
+  fill: none;
+  stroke: var(--od-text-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.od-rating__fill {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.od-rating__text {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-rating__error {
+  color: var(--od-danger, var(--od-text));
+  font-size: var(--od-font-sm);
+}

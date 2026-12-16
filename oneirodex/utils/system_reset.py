@@ -140,6 +140,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'user_game_progress',
         'room_game_progress',
         'user_game_status',
+        'user_game_ratings',
         'user_notifications',
         'user_owned_titles',
         # A member's match history for those titles; cascades with the title.

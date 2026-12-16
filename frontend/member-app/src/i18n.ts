@@ -1,4 +1,14 @@
-export type MemberLocale = 'en' | 'es'
+export type MemberLocale = 'en' | 'es' | 'fr' | 'de' | 'it' | 'pt'
+
+/** Languages a member can pick, in their own words. */
+export const MEMBER_LANGUAGES: Array<{ code: MemberLocale; label: string }> = [
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
+  { code: 'fr', label: 'Français' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Português' },
+]
 
 const STRINGS: Record<MemberLocale, Record<string, string>> = {
   en: {
@@ -179,12 +189,367 @@ const STRINGS: Record<MemberLocale, Record<string, string>> = {
     'Set up stores': 'Configurar tiendas',
     'Not now': 'Ahora no',
   },
+  fr: {
+    'No libraries found. Add a library to get started.':
+      'Pas encore de bibliothèque. Ajoutez-en une et Oneirodex commencera à remplir les étagères.',
+    'No libraries are available.':
+      "Rien ici pour l'instant : aucun administrateur n'a encore ajouté de bibliothèque.",
+    'No games found in your libraries.':
+      "Les étagères sont prêtes mais vides. Aucune analyse n'a encore rien trouvé.",
+    'A scan finished without matching anything.':
+      "Une analyse s'est terminée sans aucune correspondance. Vérifiez que les chemins pointent vers des dossiers de jeux.",
+    'A scan finished without matching anything. {count} folders are waiting in Unmatched.':
+      "Une analyse s'est terminée sans aucune correspondance. {count} dossiers attendent dans Non reconnus.",
+    'No games match the current filters.':
+      'Aucun jeu ne passe ces filtres. Retirez-en un et réessayez.',
+    'Unable to load games.': 'Impossible de charger votre catalogue. Réessayez.',
+    'Unable to refresh games.':
+      "Impossible d'actualiser. Vous voyez toujours le dernier chargement réussi.",
+    'Unable to load filter options.':
+      'Impossible de charger les filtres. Vous pouvez quand même tout parcourir ci-dessous.',
+    Library: 'Bibliothèque',
+    'Game Catalog': 'Catalogue de jeux',
+    'Library filters': 'Filtres du catalogue',
+    'Library selection actions': 'Actions de sélection du catalogue',
+    'Library platform': 'Système / console',
+    'System / console': 'Système / console',
+    'IGDB platform': 'Plateforme du catalogue',
+    'Catalog platform': 'Plateforme du catalogue',
+    Genre: 'Genre',
+    Theme: 'Thème',
+    'Game mode': 'Mode de jeu',
+    'Player perspective': 'Perspective',
+    'All Libraries': 'Toutes les bibliothèques',
+    'All Library Platforms': 'Tous les systèmes',
+    'All systems': 'Tous les systèmes',
+    'All IGDB Platforms': 'Toutes les plateformes du catalogue',
+    'All catalog platforms': 'Toutes les plateformes du catalogue',
+    Installed: 'Installés',
+    Companion: 'Companion',
+    'All games': 'Tous les jeux',
+    'Installed only': 'Installés seulement',
+    'Companion installed': 'Installés via Companion',
+    'All Genres': 'Tous les genres',
+    'All Themes': 'Tous les thèmes',
+    'All Game Modes': 'Tous les modes',
+    'All Perspectives': 'Toutes les perspectives',
+    Rating: 'Note',
+    'Sort by': 'Trier par',
+    'Sort order': 'Ordre',
+    Name: 'Nom',
+    'Date Released': 'Date de sortie',
+    'Date Added': "Date d'ajout",
+    Filesize: 'Taille',
+    Ascending: 'Croissant',
+    Descending: 'Décroissant',
+    Apply: 'Appliquer',
+    Clear: 'Effacer les filtres',
+    Retry: 'Réessayer',
+    'Per page': 'Par page',
+    First: 'Première',
+    Previous: 'Précédente',
+    Next: 'Suivante',
+    Last: 'Dernière',
+    'Page {page} of {pages}': 'Page {page} sur {pages}',
+    Layout: 'Disposition',
+    Tile: 'Jaquettes',
+    Rows: 'Lignes',
+    Grid: 'Grille',
+    Ownership: 'Possession',
+    'Show games by ownership': 'Afficher les jeux selon la possession',
+    'Ignore store ownership': 'Ignorer les boutiques',
+    Owned: 'Possédés',
+    'Recorded as owned in your linked stores or imports':
+      'Enregistrés comme possédés dans vos boutiques liées ou vos imports',
+    'Not recorded': 'Non enregistrés',
+    'No linked store or import lists it. This is not proof you do not own it.':
+      "Aucune boutique liée ni aucun import ne le mentionne. Ce n'est pas la preuve que vous ne l'avez pas.",
+    Stores: 'Boutiques',
+    'Match stores': 'Correspondance des boutiques',
+    'In any selected store': 'Dans au moins une boutique choisie',
+    'In every selected store': 'Dans toutes les boutiques choisies',
+    'Games no selected store has recorded. Not proof you do not own them.':
+      "Jeux qu'aucune boutique choisie n'a enregistrés. Ce n'est pas la preuve que vous ne les avez pas.",
+    'Games no linked store or import has recorded. Not proof you do not own them.':
+      "Jeux qu'aucune boutique liée ni aucun import n'a enregistrés. Ce n'est pas la preuve que vous ne les avez pas.",
+    'Store setup': 'Configurer les boutiques',
+    'Link your game stores or import a list, and the library will mark what you already own.':
+      'Liez vos boutiques ou importez une liste, et la bibliothèque marquera ce que vous possédez déjà.',
+    'Set up stores': 'Configurer les boutiques',
+    'Not now': 'Pas maintenant',
+  },
+  de: {
+    'No libraries found. Add a library to get started.':
+      'Noch keine Bibliotheken. Füge eine hinzu, und Oneirodex beginnt, die Regale zu füllen.',
+    'No libraries are available.':
+      'Hier ist noch nichts: Ein Admin hat noch keine Bibliothek hinzugefügt.',
+    'No games found in your libraries.':
+      'Die Regale stehen, sind aber leer. Bisher hat kein Scan etwas gefunden.',
+    'A scan finished without matching anything.':
+      'Ein Scan ist ohne Treffer fertig geworden. Prüfe, ob die Scanpfade auf Spieleordner zeigen.',
+    'A scan finished without matching anything. {count} folders are waiting in Unmatched.':
+      'Ein Scan ist ohne Treffer fertig geworden. {count} Ordner warten unter Nicht zugeordnet.',
+    'No games match the current filters.':
+      'Kein Spiel passt zu diesen Filtern. Lockere einen und versuche es erneut.',
+    'Unable to load games.': 'Dein Katalog konnte nicht geladen werden. Versuch es noch einmal.',
+    'Unable to refresh games.':
+      'Aktualisieren fehlgeschlagen. Du siehst weiter den letzten erfolgreichen Stand.',
+    'Unable to load filter options.':
+      'Die Filter konnten nicht geladen werden. Du kannst trotzdem alles unten durchsehen.',
+    Library: 'Bibliothek',
+    'Game Catalog': 'Spielekatalog',
+    'Library filters': 'Katalogfilter',
+    'Library selection actions': 'Auswahlaktionen im Katalog',
+    'Library platform': 'System / Konsole',
+    'System / console': 'System / Konsole',
+    'IGDB platform': 'Katalogplattform',
+    'Catalog platform': 'Katalogplattform',
+    Genre: 'Genre',
+    Theme: 'Thema',
+    'Game mode': 'Spielmodus',
+    'Player perspective': 'Perspektive',
+    'All Libraries': 'Alle Bibliotheken',
+    'All Library Platforms': 'Alle Systeme',
+    'All systems': 'Alle Systeme',
+    'All IGDB Platforms': 'Alle Katalogplattformen',
+    'All catalog platforms': 'Alle Katalogplattformen',
+    Installed: 'Installiert',
+    Companion: 'Companion',
+    'All games': 'Alle Spiele',
+    'Installed only': 'Nur installierte',
+    'Companion installed': 'Im Companion installiert',
+    'All Genres': 'Alle Genres',
+    'All Themes': 'Alle Themen',
+    'All Game Modes': 'Alle Spielmodi',
+    'All Perspectives': 'Alle Perspektiven',
+    Rating: 'Bewertung',
+    'Sort by': 'Sortieren nach',
+    'Sort order': 'Reihenfolge',
+    Name: 'Name',
+    'Date Released': 'Erscheinungsdatum',
+    'Date Added': 'Hinzugefügt am',
+    Filesize: 'Dateigröße',
+    Ascending: 'Aufsteigend',
+    Descending: 'Absteigend',
+    Apply: 'Anwenden',
+    Clear: 'Filter löschen',
+    Retry: 'Erneut versuchen',
+    'Per page': 'Pro Seite',
+    First: 'Erste',
+    Previous: 'Zurück',
+    Next: 'Weiter',
+    Last: 'Letzte',
+    'Page {page} of {pages}': 'Seite {page} von {pages}',
+    Layout: 'Ansicht',
+    Tile: 'Cover',
+    Rows: 'Zeilen',
+    Grid: 'Raster',
+    Ownership: 'Besitz',
+    'Show games by ownership': 'Spiele nach Besitz anzeigen',
+    'Ignore store ownership': 'Shops ignorieren',
+    Owned: 'Im Besitz',
+    'Recorded as owned in your linked stores or imports':
+      'In deinen verknüpften Shops oder Importen als Besitz erfasst',
+    'Not recorded': 'Nicht erfasst',
+    'No linked store or import lists it. This is not proof you do not own it.':
+      'Kein verknüpfter Shop und kein Import führt es. Das beweist nicht, dass du es nicht besitzt.',
+    Stores: 'Shops',
+    'Match stores': 'Shop-Abgleich',
+    'In any selected store': 'In einem der gewählten Shops',
+    'In every selected store': 'In allen gewählten Shops',
+    'Games no selected store has recorded. Not proof you do not own them.':
+      'Spiele, die kein gewählter Shop erfasst hat. Kein Beweis, dass du sie nicht besitzt.',
+    'Games no linked store or import has recorded. Not proof you do not own them.':
+      'Spiele, die kein verknüpfter Shop und kein Import erfasst hat. Kein Beweis, dass du sie nicht besitzt.',
+    'Store setup': 'Shops einrichten',
+    'Link your game stores or import a list, and the library will mark what you already own.':
+      'Verknüpfe deine Spiele-Shops oder importiere eine Liste, und die Bibliothek markiert, was du schon besitzt.',
+    'Set up stores': 'Shops einrichten',
+    'Not now': 'Nicht jetzt',
+  },
+  it: {
+    'No libraries found. Add a library to get started.':
+      'Ancora nessuna libreria. Aggiungine una e Oneirodex inizierà a riempire gli scaffali.',
+    'No libraries are available.':
+      "Qui non c'è ancora niente: nessun amministratore ha aggiunto una libreria.",
+    'No games found in your libraries.':
+      'Gli scaffali ci sono ma sono vuoti. Nessuna scansione ha trovato qualcosa finora.',
+    'A scan finished without matching anything.':
+      'Una scansione è finita senza corrispondenze. Controlla che i percorsi puntino a cartelle di giochi.',
+    'A scan finished without matching anything. {count} folders are waiting in Unmatched.':
+      'Una scansione è finita senza corrispondenze. {count} cartelle attendono in Non abbinati.',
+    'No games match the current filters.':
+      'Nessun gioco supera questi filtri. Togline uno e riprova.',
+    'Unable to load games.': 'Impossibile caricare il catalogo. Riprova.',
+    'Unable to refresh games.':
+      "Impossibile aggiornare. Stai ancora vedendo l'ultimo caricamento riuscito.",
+    'Unable to load filter options.':
+      'Impossibile caricare i filtri. Puoi comunque sfogliare tutto qui sotto.',
+    Library: 'Libreria',
+    'Game Catalog': 'Catalogo giochi',
+    'Library filters': 'Filtri del catalogo',
+    'Library selection actions': 'Azioni di selezione del catalogo',
+    'Library platform': 'Sistema / console',
+    'System / console': 'Sistema / console',
+    'IGDB platform': 'Piattaforma del catalogo',
+    'Catalog platform': 'Piattaforma del catalogo',
+    Genre: 'Genere',
+    Theme: 'Tema',
+    'Game mode': 'Modalità di gioco',
+    'Player perspective': 'Prospettiva',
+    'All Libraries': 'Tutte le librerie',
+    'All Library Platforms': 'Tutti i sistemi',
+    'All systems': 'Tutti i sistemi',
+    'All IGDB Platforms': 'Tutte le piattaforme del catalogo',
+    'All catalog platforms': 'Tutte le piattaforme del catalogo',
+    Installed: 'Installati',
+    Companion: 'Companion',
+    'All games': 'Tutti i giochi',
+    'Installed only': 'Solo installati',
+    'Companion installed': 'Installati con Companion',
+    'All Genres': 'Tutti i generi',
+    'All Themes': 'Tutti i temi',
+    'All Game Modes': 'Tutte le modalità',
+    'All Perspectives': 'Tutte le prospettive',
+    Rating: 'Valutazione',
+    'Sort by': 'Ordina per',
+    'Sort order': 'Ordine',
+    Name: 'Nome',
+    'Date Released': 'Data di uscita',
+    'Date Added': 'Data di aggiunta',
+    Filesize: 'Dimensione',
+    Ascending: 'Crescente',
+    Descending: 'Decrescente',
+    Apply: 'Applica',
+    Clear: 'Cancella filtri',
+    Retry: 'Riprova',
+    'Per page': 'Per pagina',
+    First: 'Prima',
+    Previous: 'Precedente',
+    Next: 'Successiva',
+    Last: 'Ultima',
+    'Page {page} of {pages}': 'Pagina {page} di {pages}',
+    Layout: 'Layout',
+    Tile: 'Copertine',
+    Rows: 'Righe',
+    Grid: 'Griglia',
+    Ownership: 'Possesso',
+    'Show games by ownership': 'Mostra i giochi per possesso',
+    'Ignore store ownership': 'Ignora i negozi',
+    Owned: 'Posseduti',
+    'Recorded as owned in your linked stores or imports':
+      'Registrati come tuoi nei negozi collegati o nelle importazioni',
+    'Not recorded': 'Non registrati',
+    'No linked store or import lists it. This is not proof you do not own it.':
+      'Nessun negozio collegato né importazione lo elenca. Non prova che tu non lo possieda.',
+    Stores: 'Negozi',
+    'Match stores': 'Corrispondenza negozi',
+    'In any selected store': 'In almeno un negozio scelto',
+    'In every selected store': 'In tutti i negozi scelti',
+    'Games no selected store has recorded. Not proof you do not own them.':
+      'Giochi che nessun negozio scelto ha registrato. Non prova che tu non li possieda.',
+    'Games no linked store or import has recorded. Not proof you do not own them.':
+      'Giochi che nessun negozio collegato né importazione ha registrato. Non prova che tu non li possieda.',
+    'Store setup': 'Configura i negozi',
+    'Link your game stores or import a list, and the library will mark what you already own.':
+      'Collega i tuoi negozi o importa una lista, e la libreria segnerà ciò che possiedi già.',
+    'Set up stores': 'Configura i negozi',
+    'Not now': 'Non ora',
+  },
+  pt: {
+    'No libraries found. Add a library to get started.':
+      'Ainda não há bibliotecas. Adicione uma e o Oneirodex começa a encher as prateleiras.',
+    'No libraries are available.':
+      'Nada por aqui ainda: nenhum administrador adicionou uma biblioteca.',
+    'No games found in your libraries.':
+      'As prateleiras estão prontas, mas vazias. Nenhuma varredura encontrou nada ainda.',
+    'A scan finished without matching anything.':
+      'Uma varredura terminou sem correspondências. Verifique se os caminhos apontam para pastas de jogos.',
+    'A scan finished without matching anything. {count} folders are waiting in Unmatched.':
+      'Uma varredura terminou sem correspondências. {count} pastas aguardam em Sem correspondência.',
+    'No games match the current filters.':
+      'Nenhum jogo passou nesses filtros. Remova um e tente de novo.',
+    'Unable to load games.': 'Não foi possível carregar seu catálogo. Tente de novo.',
+    'Unable to refresh games.':
+      'Não foi possível atualizar. Você continua vendo o último carregamento correto.',
+    'Unable to load filter options.':
+      'Não foi possível carregar os filtros. Você ainda pode explorar tudo abaixo.',
+    Library: 'Biblioteca',
+    'Game Catalog': 'Catálogo de jogos',
+    'Library filters': 'Filtros do catálogo',
+    'Library selection actions': 'Ações de seleção do catálogo',
+    'Library platform': 'Sistema / console',
+    'System / console': 'Sistema / console',
+    'IGDB platform': 'Plataforma do catálogo',
+    'Catalog platform': 'Plataforma do catálogo',
+    Genre: 'Gênero',
+    Theme: 'Tema',
+    'Game mode': 'Modo de jogo',
+    'Player perspective': 'Perspectiva',
+    'All Libraries': 'Todas as bibliotecas',
+    'All Library Platforms': 'Todos os sistemas',
+    'All systems': 'Todos os sistemas',
+    'All IGDB Platforms': 'Todas as plataformas do catálogo',
+    'All catalog platforms': 'Todas as plataformas do catálogo',
+    Installed: 'Instalados',
+    Companion: 'Companion',
+    'All games': 'Todos os jogos',
+    'Installed only': 'Só instalados',
+    'Companion installed': 'Instalados no Companion',
+    'All Genres': 'Todos os gêneros',
+    'All Themes': 'Todos os temas',
+    'All Game Modes': 'Todos os modos',
+    'All Perspectives': 'Todas as perspectivas',
+    Rating: 'Avaliação',
+    'Sort by': 'Ordenar por',
+    'Sort order': 'Ordem',
+    Name: 'Nome',
+    'Date Released': 'Data de lançamento',
+    'Date Added': 'Data de inclusão',
+    Filesize: 'Tamanho',
+    Ascending: 'Crescente',
+    Descending: 'Decrescente',
+    Apply: 'Aplicar',
+    Clear: 'Limpar filtros',
+    Retry: 'Tentar de novo',
+    'Per page': 'Por página',
+    First: 'Primeira',
+    Previous: 'Anterior',
+    Next: 'Próxima',
+    Last: 'Última',
+    'Page {page} of {pages}': 'Página {page} de {pages}',
+    Layout: 'Layout',
+    Tile: 'Capas',
+    Rows: 'Linhas',
+    Grid: 'Grade',
+    Ownership: 'Posse',
+    'Show games by ownership': 'Mostrar jogos por posse',
+    'Ignore store ownership': 'Ignorar lojas',
+    Owned: 'Comprados',
+    'Recorded as owned in your linked stores or imports':
+      'Registrados como seus nas lojas vinculadas ou importações',
+    'Not recorded': 'Sem registro',
+    'No linked store or import lists it. This is not proof you do not own it.':
+      'Nenhuma loja vinculada nem importação o lista. Isso não prova que você não o tem.',
+    Stores: 'Lojas',
+    'Match stores': 'Correspondência de lojas',
+    'In any selected store': 'Em qualquer loja escolhida',
+    'In every selected store': 'Em todas as lojas escolhidas',
+    'Games no selected store has recorded. Not proof you do not own them.':
+      'Jogos que nenhuma loja escolhida registrou. Não prova que você não os tem.',
+    'Games no linked store or import has recorded. Not proof you do not own them.':
+      'Jogos que nenhuma loja vinculada nem importação registrou. Não prova que você não os tem.',
+    'Store setup': 'Configurar lojas',
+    'Link your game stores or import a list, and the library will mark what you already own.':
+      'Vincule suas lojas de jogos ou importe uma lista, e a biblioteca marcará o que você já tem.',
+    'Set up stores': 'Configurar lojas',
+    'Not now': 'Agora não',
+  },
 }
 
 export function normalizeLocale(locale?: string | null): MemberLocale {
-  const raw = (locale || 'en').toLowerCase()
-  if (raw.startsWith('es')) return 'es'
-  return 'en'
+  const short = (locale || 'en').toLowerCase().split(/[-_]/)[0]
+  return MEMBER_LANGUAGES.some((row) => row.code === short) ? (short as MemberLocale) : 'en'
 }
 
 export function createTranslator(locale?: string | null) {

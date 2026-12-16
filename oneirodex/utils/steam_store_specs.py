@@ -95,8 +95,15 @@ def parse_supported_languages(raw: str | None) -> list[dict[str, Any]]:
     return rows
 
 
+def parse_os_platforms(raw: Any) -> list[str]:
+    """``['windows', 'linux']`` from Steam's ``platforms`` booleans, in a fixed order."""
+    if not isinstance(raw, dict):
+        return []
+    return [key for key in _OS_KEYS if raw.get(key) is True]
+
+
 def store_specs_from_steam_details(details: dict | None) -> dict | None:
-    """Normalize the unused ``appdetails`` requirement / language fields."""
+    """Normalize the unused ``appdetails`` requirement / language / OS fields."""
     if not details:
         return None
     reqs: dict[str, dict[str, str]] = {}
@@ -105,13 +112,16 @@ def store_specs_from_steam_details(details: dict | None) -> dict | None:
         if block:
             reqs[dest] = block
     languages = parse_supported_languages(details.get('supported_languages'))
-    if not reqs and not languages:
+    platforms = parse_os_platforms(details.get('platforms'))
+    if not reqs and not languages and not platforms:
         return None
     out: dict[str, Any] = {}
     if reqs:
         out['system_requirements'] = reqs
     if languages:
         out['languages'] = languages
+    if platforms:
+        out['platforms'] = platforms
     return out
 
 
@@ -126,7 +136,11 @@ def _has_requirements(specs: dict | None) -> bool:
 
 
 def merge_store_specs(existing: dict | None, incoming: dict | None) -> dict | None:
-    """Fill missing requirement / language keys. Never replace a populated side."""
+    """Fill missing requirement / language keys. Never replace a populated side.
+
+    The OS list is the exception: it is a plain fact Steam keeps current (a
+    Linux build can ship later), so the newest answer wins.
+    """
     if not incoming:
         return existing if existing else None
     if not existing:
@@ -144,6 +158,9 @@ def merge_store_specs(existing: dict | None, incoming: dict | None) -> dict | No
         result['system_requirements'] = next_reqs
     if next_langs:
         result['languages'] = next_langs
+    platforms = incoming.get('platforms') or existing.get('platforms')
+    if isinstance(platforms, list) and platforms:
+        result['platforms'] = [key for key in _OS_KEYS if key in platforms]
     return result or None
 
 
@@ -180,11 +197,15 @@ def public_store_specs(raw: Any) -> dict | None:
             'audio': bool(row.get('audio')),
             'subtitles': bool(row.get('subtitles')),
         })
-    if not reqs and not languages:
+    platforms = parse_os_platforms({key: True for key in raw.get('platforms') or []
+                                    if isinstance(key, str)})
+    if not reqs and not languages and not platforms:
         return None
     out: dict[str, Any] = {}
     if reqs:
         out['system_requirements'] = reqs
     if languages:
         out['languages'] = languages
+    if platforms:
+        out['platforms'] = platforms
     return out

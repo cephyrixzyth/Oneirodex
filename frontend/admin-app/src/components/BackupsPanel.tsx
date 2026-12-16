@@ -101,9 +101,9 @@ export function BackupsPanel() {
         </Button>
       </div>
       {message ? (
-        <p role="status" className="od-admin-muted">
+        <PageStatus announcement="status" className="od-admin-muted">
           {message}
-        </p>
+        </PageStatus>
       ) : null}
       <PageStatus error={error || null} loading={!summary && !error} loadingMessage="Loading…" />
       {summary && summary.backups.length ? (

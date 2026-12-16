@@ -154,6 +154,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[PLUGIN HOOKS] Could not start: {exc}")
             try:
+                # Hourly: ask Steam which systems older Steam matches run on.
+                from oneirodex.utils.steam_os_support import start_steam_os_scheduler
+                _record_handle(start_steam_os_scheduler(app))
+            except Exception as exc:
+                logger.warning(f"[STEAM-OS] Could not start: {exc}")
+            try:
                 # Nightly pg_dump to ONEIRODEX_BACKUP_DIR (default /config/backups).
                 from oneirodex.utils.db_backup import start_auto_backup_scheduler
                 _record_handle(start_auto_backup_scheduler(app))

@@ -7,6 +7,7 @@ import { RenameGamePanel } from '../components/RenameGamePanel'
 import { LibraryFreshnessPanel } from '../components/LibraryFreshnessPanel'
 import { DiskHealthPanel } from '../components/DiskHealthPanel'
 import { AgeRatingsPanel } from '../components/AgeRatingsPanel'
+import { RommImportPanel } from '../components/RommImportPanel'
 import { Page } from '../components/Page'
 import { ScanConflictModal } from '../components/ScanConflictModal'
 import { useLibraryRefreshAll } from '../hooks/useLibraryRefreshAll'
@@ -29,7 +30,7 @@ export function NativeLibraryAddPage() {
   )
 }
 
-type LibraryTool = 'names' | 'rename' | 'updates' | 'disk' | 'ages'
+type LibraryTool = 'names' | 'rename' | 'updates' | 'disk' | 'ages' | 'romm'
 
 const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string; icon: ActionMenuIconName }> = [
   { id: 'names', label: 'Tidy folder names', icon: 'broom' },
@@ -37,6 +38,7 @@ const LIBRARY_TOOLS: Array<{ id: LibraryTool; label: string; icon: ActionMenuIco
   { id: 'updates', label: 'Check for updates', icon: 'refresh' },
   { id: 'disk', label: 'Disk health', icon: 'scan' },
   { id: 'ages', label: 'Age ratings', icon: 'lock' },
+  { id: 'romm', label: 'Import from RomM', icon: 'download' },
 ]
 
 export function NativeLibrariesPage() {
@@ -84,6 +86,7 @@ export function NativeLibrariesPage() {
             {tool === 'updates' ? <LibraryFreshnessPanel defaultOpen /> : null}
             {tool === 'disk' ? <DiskHealthPanel /> : null}
             {tool === 'ages' ? <AgeRatingsPanel /> : null}
+            {tool === 'romm' ? <RommImportPanel /> : null}
           </div>
         ) : null}
       </LibrariesPanel>

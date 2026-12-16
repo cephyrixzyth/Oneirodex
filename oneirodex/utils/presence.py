@@ -124,4 +124,10 @@ def list_friend_presence(viewer: User) -> list[dict[str, Any]]:
         row = presence_for_user(fid, viewer=viewer)
         row['name'] = user.name
         out.append(row)
+    try:
+        from oneirodex.utils.steam_presence import apply_to_presence
+
+        apply_to_presence(out, viewer=viewer)
+    except Exception:  # noqa: BLE001 - Steam never breaks the friends list
+        pass
     return out

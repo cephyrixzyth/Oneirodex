@@ -141,6 +141,12 @@ def _needs_translation(_value, ctx):
     return needs_translation_sql_filter(preferred)
 
 
+def _runs_on_linux(_value, _ctx):
+    from oneirodex.utils.steam_os_support import runs_on_clause
+
+    return runs_on_clause('linux')
+
+
 def _path_missing(_value, _ctx):
     return Game.path_status == PATH_STATUS_MISSING
 
@@ -188,6 +194,7 @@ FIELDS: dict[str, tuple[str, tuple[str, ...] | None, Any]] = {
     'recent_release': ('flag', None, _recent_release),
     'needs_translation': ('flag', None, _needs_translation),
     'path_missing': ('flag', None, _path_missing),
+    'runs_on_linux': ('flag', None, _runs_on_linux),
     'path_status': ('enum_list', _PATH_STATUS_ALLOWED, _path_status),
     'item_kind': ('enum_list', ('game', 'experience', 'emulator', 'tool'), _item_kind),
     'name': ('text', None, _name),

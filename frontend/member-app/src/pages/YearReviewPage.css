@@ -1,0 +1,172 @@
+/* Year in review: a year of play from play sessions. */
+
+.od-review__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-3);
+  margin: 0 0 var(--od-space-5);
+}
+
+.od-review__year {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-review__year select {
+  padding: var(--od-space-1) var(--od-space-2);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface);
+  color: var(--od-text);
+}
+
+.od-review__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-5) var(--od-space-6);
+  margin: 0 0 var(--od-space-6);
+}
+
+.od-review__stats div {
+  display: grid;
+  gap: var(--od-space-1);
+}
+
+.od-review__stats strong {
+  font-size: var(--od-font-3xl);
+  line-height: var(--od-line-tight);
+  color: var(--od-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.od-review__stats span,
+.od-review__muted {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-review h2 {
+  margin: 0 0 var(--od-space-3);
+  font-size: var(--od-font-lg);
+}
+
+.od-review h3 {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-sm);
+  color: var(--od-text-muted);
+  font-weight: 600;
+}
+
+.od-review section {
+  margin: 0 0 var(--od-space-6);
+}
+
+.od-review__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--od-space-6);
+}
+
+.od-review__top {
+  display: grid;
+  gap: var(--od-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-review__game {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+.od-review__game-text {
+  display: grid;
+  gap: var(--od-space-1);
+  min-width: 0;
+}
+
+.od-review__game-name {
+  color: var(--od-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-review__cover {
+  flex: none;
+  width: 2.75rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--od-radius-sm);
+  background: var(--od-surface-2);
+}
+
+.od-review__months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: end;
+  gap: var(--od-space-1);
+  height: 9rem;
+  margin: 0 0 var(--od-space-2);
+}
+
+.od-review__month {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: end;
+  height: 100%;
+  gap: var(--od-space-1);
+}
+
+.od-review__month-bar {
+  display: block;
+  min-height: 2px;
+  border-radius: var(--od-radius-sm) var(--od-radius-sm) 0 0;
+  background: var(--od-accent);
+}
+
+.od-review__month-label {
+  text-align: center;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs);
+}
+
+.od-review__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--od-space-5);
+}
+
+.od-review__facts p {
+  margin: 0;
+  color: var(--od-text);
+}
+
+.od-review__platforms {
+  display: grid;
+  gap: var(--od-space-2);
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-review__platforms li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--od-space-3);
+}
+
+.od-review__finished {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--od-space-3);
+}
