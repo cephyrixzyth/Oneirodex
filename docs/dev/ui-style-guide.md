@@ -5,8 +5,7 @@
 This is the shared visual and interaction contract for Oneirodex web surfaces.
 It guides the member and admin SPAs, Ops Glance, Python-built document shells,
 and future consumers. It is a baseline for review, not proof that every page
-already follows it. Unresolved page findings remain in the
-[UI debt log](ui-debt-log.md).
+already follows it. Unresolved page findings are tracked as GitHub issues.
 
 ## Product defaults
 
@@ -116,7 +115,7 @@ When contributing a shared pattern:
 6. Run the catalog build and tests above. For CSS/JSX style edits also run
    `node scripts/css-token-lint.mjs`; record exact commands, outcomes, and any
    unverified states with the change review. A catalog specimen alone does not
-   close matching page findings in the [UI debt log](ui-debt-log.md).
+   close matching page findings.
 
 External publication, asset distribution, a public versioning policy, remain follow-ups requiring separate design and release decisions. Further
 manifest migration requires per-key semantic and geometry review.

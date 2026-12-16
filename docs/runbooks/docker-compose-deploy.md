@@ -130,7 +130,6 @@ to cold-start; its database and persistent volume may reset after a restart or
 deploy. The free host subdomain is used directly; this is not a production
 storage target.
 
-`render.yaml` remains an alternate Render Blueprint for the same isolated demo.
 The demo seed runs from the app root via `PYTHONPATH=/app` so the script can
 import the `oneirodex` package when launched by the container entrypoint. The
 free ROM fetcher supports repeatable `--id` filters so the demo downloads only

@@ -136,8 +136,7 @@ def _scan_job_payload(job):
         # read a scan — counts, current folder, elapsed, ETA, stalled — and
         # dropped the one that explains a job that stopped. So the Ops console
         # could show that a scan failed and never why, including when the
-        # ownership sweep reclaimed it. Third surface with the same gap; see
-        # ui-debt-log UID-031.
+        # ownership sweep reclaimed it. Third surface with the same gap.
         #
         # Not a new disclosure: /api/scan_jobs_status has always returned this
         # field to the same admin-only audience.

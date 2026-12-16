@@ -60,6 +60,5 @@ static path. Both are in the CI core list.
 
 ## Related
 
-- `docs/dev/ui-debt-log.md` — UID-051, UID-052
 - `docs/dev/architecture.md` — runtime map
 - ADR 0007 — the SPAs this serves

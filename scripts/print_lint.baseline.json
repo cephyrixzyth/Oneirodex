@@ -52,14 +52,11 @@
   "scripts/api_envelope_lint.py": 14,
   "scripts/fetch-fonts.py": 14,
   "scripts/fetch-free-roms.py": 29,
-  "scripts/finish_capture_setup.py": 6,
   "scripts/gen_loading_motifs.py": 4,
   "scripts/generate_system_marks.py": 3,
   "scripts/import_bios.py": 10,
-  "scripts/monitor_memory.py": 15,
   "scripts/print_lint.py": 11,
   "scripts/render-brand-assets.py": 4,
   "scripts/seed_capture_games.py": 4,
-  "scripts/ship_commit.py": 3,
-  "scripts/update_game_paths.py": 53
+  "scripts/ship_commit.py": 3
 }
