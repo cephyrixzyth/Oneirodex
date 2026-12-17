@@ -111,6 +111,54 @@ export function moveToLibraryRows(
   }
 }
 
+/**
+ * Submenu loader (admins): the Noctiflux recipes that would do something for
+ * this game right now, such as compressing its disc images to CHD. Empty when
+ * Noctiflux is off or nothing applies, so the row explains itself.
+ */
+export function sendToNoctifluxRows(game: MenuGame): () => Promise<ActionMenuItem[]> {
+  return async () => {
+    const data = (await getJson(`/api/admin/noctiflux/games/${encodeURIComponent(game.uuid)}`, {
+      label: 'Noctiflux',
+    })) as { ready?: unknown; recipes?: unknown } | null
+    if (!data || data.ready !== true || !Array.isArray(data.recipes)) return []
+    type RecipeRow = { key?: unknown; label?: unknown; files?: unknown; ready?: unknown }
+    return (data.recipes as RecipeRow[])
+      .filter((row) => row && row.ready === true && typeof row.key === 'string')
+      .map((row) => {
+        const files = Array.isArray(row.files) ? row.files.length : 0
+        const label = String(row.label || row.key)
+        return {
+          key: String(row.key),
+          label: files > 1 ? `${label} (${files} files)` : label,
+          icon: 'tool' as const,
+          onSelect: () => void sendToNoctiflux(game, String(row.key), label),
+        }
+      })
+  }
+}
+
+async function sendToNoctiflux(game: MenuGame, recipe: string, label: string) {
+  try {
+    const { ok, data } = await sendResult(
+      `/api/admin/noctiflux/games/${encodeURIComponent(game.uuid)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipe }),
+      },
+    )
+    if (ok) {
+      showToast(`${label}: sent to Noctiflux`, 'success')
+      return true
+    }
+    showToast(resultMessage(data, 'Could not send to Noctiflux'), 'error')
+  } catch {
+    showToast('Could not send to Noctiflux', 'error')
+  }
+  return false
+}
+
 /** Submenu loader: the member's own editable shelves. */
 export function addToCollectionRows(game: MenuGame): () => Promise<ActionMenuItem[]> {
   return async () => {
@@ -237,6 +285,13 @@ export function adminManageSections({
         onSelect: () => void refreshGameImages(game),
       },
       ...extraEditRows,
+      {
+        key: 'noctiflux',
+        label: 'Send to Noctiflux',
+        icon: 'tool',
+        submenu: sendToNoctifluxRows(game),
+        submenuEmpty: 'Noctiflux is off, or nothing here to convert',
+      },
     ],
     danger: [
       {

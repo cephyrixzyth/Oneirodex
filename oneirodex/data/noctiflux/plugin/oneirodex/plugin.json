@@ -1,0 +1,53 @@
+{
+  "id": "oneirodex",
+  "name": "Oneirodex",
+  "elements": [
+    {
+      "id": "oneirodex.disc_to_chd",
+      "label": "Compress Disc to CHD",
+      "group": "Oneirodex",
+      "icon": "fas fa-compact-disc",
+      "outcomes": ["Converted", "Skipped"],
+      "fields": [
+        {"name": "media", "kind": "choice", "default": "auto", "options": ["auto", "cd", "dvd"],
+         "help": "cd for CUE/BIN, GDI and small ISOs; dvd for PS2 and PSP ISOs. auto uses what Oneirodex sends, then the file size."},
+        {"name": "chdman", "kind": "text", "default": "chdman", "help": "The chdman program, by name or full path."},
+        {"name": "verify", "kind": "flag", "default": true, "help": "Run chdman verify on the new file before reporting it."}
+      ]
+    },
+    {
+      "id": "oneirodex.disc_to_rvz",
+      "label": "Compress GameCube/Wii Disc to RVZ",
+      "group": "Oneirodex",
+      "icon": "fas fa-compact-disc",
+      "outcomes": ["Converted", "Skipped"],
+      "fields": [
+        {"name": "dolphin_tool", "kind": "text", "default": "dolphin-tool", "help": "The dolphin-tool program, by name or full path."},
+        {"name": "level", "kind": "integer", "default": 5, "help": "zstd level, 1 to 22."},
+        {"name": "block_size", "kind": "integer", "default": 131072, "help": "Block size in bytes."}
+      ]
+    },
+    {
+      "id": "oneirodex.repack_zip",
+      "label": "Repack Archive as Zip",
+      "group": "Oneirodex",
+      "icon": "fas fa-file-zipper",
+      "outcomes": ["Repacked", "Skipped"],
+      "fields": [
+        {"name": "seven_zip", "kind": "text", "default": "7z", "help": "The 7z program, by name or full path. It reads 7z and rar."}
+      ]
+    },
+    {
+      "id": "oneirodex.unpack_download",
+      "label": "Unpack Download into Library",
+      "group": "Oneirodex",
+      "icon": "fas fa-box-open",
+      "outcomes": ["Delivered", "Skipped"],
+      "fields": [
+        {"name": "seven_zip", "kind": "text", "default": "7z", "help": "The 7z program, by name or full path. It reads zip, 7z and rar, including split sets."},
+        {"name": "drop_patterns", "kind": "list", "default": ["*.nfo", "*.sfv", "*.url", "*.txt", "*sample*", "*.par2"],
+         "help": "Files left out of the library copy."}
+      ]
+    }
+  ]
+}

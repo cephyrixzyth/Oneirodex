@@ -119,6 +119,10 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 - Hardlink and proposal-cleanup failures return fixed wording; raw OS exceptions and local filesystem paths stay in server logs as exception classes only.
 - Hub / page banners explain why Apply is disabled when helpers/apply are off or the games mount is RO.
 
+## Noctiflux
+
+Optional bridge to a Noctiflux file-processing server: compress disc images to CHD or RVZ, repack 7z/rar as zip, and unpack finished downloads into a library. Page: **Connections → Downloads → Noctiflux** (`/admin/noctiflux`). Setup, checks and API: [noctiflux.md](noctiflux.md).
+
 ## LiveKit voice
 
 - Env: `ENABLE_LIVEKIT`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.

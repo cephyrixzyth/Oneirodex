@@ -46,6 +46,7 @@ ARR_SECRET_FIELDS = frozenset({
     'sabnzbd_api_key', 'nzbget_password',
     'real_debrid_token', 'alldebrid_api_key', 'premiumize_api_key',
     'torbox_api_key', 'challenge_token_api_key', 'hyperion_token', 'ha_token',
+    'noctiflux_api_token',
 })
 
 

@@ -1,0 +1,28 @@
+{
+  "format": "hellfiles.blueprint",
+  "name": "Oneirodex: Compress GameCube/Wii disc to RVZ",
+  "kind": "process",
+  "enabled": true,
+  "summary": "Compresses a GameCube or Wii image sent by Oneirodex into an RVZ beside it.",
+  "steps": [
+    {
+      "id": "source",
+      "element": "file.input",
+      "at": [
+        96,
+        96
+      ],
+      "routes": {
+        "Done": "work"
+      }
+    },
+    {
+      "id": "work",
+      "element": "oneirodex.disc_to_rvz",
+      "at": [
+        360,
+        96
+      ]
+    }
+  ]
+}

@@ -55,6 +55,7 @@ const KEYWORDS: Record<string, string> = {
   '/admin/support': 'issues reports inbox tickets',
   '/scan_management': 'scan jobs scanning folders',
   '/admin/storage': 'hardlink disk volume',
+  '/admin/noctiflux': 'compress chd rvz convert unpack hellfiles file processing',
   '/admin/arr':
     'prowlarr jackett qbittorrent torrent indexer indexers torznab acquire flaresolverr cloudflare challenge solver',
   '/admin/chat_emoji': 'voice livekit lobby rooms community chat stoat matrix',

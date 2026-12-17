@@ -1,0 +1,28 @@
+{
+  "format": "hellfiles.blueprint",
+  "name": "Oneirodex: Repack archive as zip",
+  "kind": "process",
+  "enabled": true,
+  "summary": "Repacks a 7z or rar sent by Oneirodex as a zip beside it, so browser play can read it directly.",
+  "steps": [
+    {
+      "id": "source",
+      "element": "file.input",
+      "at": [
+        96,
+        96
+      ],
+      "routes": {
+        "Done": "work"
+      }
+    },
+    {
+      "id": "work",
+      "element": "oneirodex.repack_zip",
+      "at": [
+        360,
+        96
+      ]
+    }
+  ]
+}

@@ -279,6 +279,13 @@
       "synthetic_fixture": "covered"
     },
     {
+      "foreign_key": "noctiflux_jobs.requested_by",
+      "on_delete": "SET NULL",
+      "disposition": "retain_shared_row_clear_user_reference",
+      "policy": "Retain the Noctiflux job log, which records what happened to library files, and clear who sent it.",
+      "synthetic_fixture": "covered"
+    },
+    {
       "foreign_key": "update_moves.created_by",
       "on_delete": "SET NULL",
       "disposition": "retain_shared_row_clear_user_reference",

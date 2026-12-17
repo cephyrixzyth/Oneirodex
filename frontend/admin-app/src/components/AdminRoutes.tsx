@@ -113,6 +113,7 @@ export function AdminRoutes() {
       <Route path="/admin/native_ports" element={<NativePortsPage />} />
       <Route path="/admin/quality_profiles" element={<DownloadsPipelinePage />} />
       <Route path="/admin/storage" element={<DownloadsPipelinePage />} />
+      <Route path="/admin/noctiflux" element={<DownloadsPipelinePage />} />
       <Route path="/admin/smtp_settings" element={<MailSsoPage />} />
       <Route path="/admin/attract_mode_settings" element={<AttractModePage />} />
       <Route path="/admin/igdb_settings" element={<MetadataPage />} />

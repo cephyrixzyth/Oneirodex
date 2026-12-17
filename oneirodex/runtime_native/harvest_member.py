@@ -613,6 +613,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
                role='admin')
+    from .noctiflux_routes import register_noctiflux_routes
+
+    register_noctiflux_routes(routes)
     return routes
 
 
