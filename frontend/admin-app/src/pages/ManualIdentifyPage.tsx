@@ -67,7 +67,7 @@ export function ManualIdentifyPage() {
           size="lg"
           type="submit"
           form="od-manual-identify-form"
-          disabled={saving || !options || Boolean(loadError) || scanRunning || !identifyFieldsValid}
+          disabled={saving || !options || Boolean(loadError) || !identifyFieldsValid}
         >
           {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
         </Button>
@@ -95,7 +95,8 @@ export function ManualIdentifyPage() {
       ) : null}
       {scanRunning ? (
         <PageStatus announcement="status" className="od-manual-identify__error">
-          A scan is running. Editing is paused until it finishes.
+          A scan is running. You can still save this fix; the scan leaves games you identify by hand
+          alone.
         </PageStatus>
       ) : null}
       {saveError ? (

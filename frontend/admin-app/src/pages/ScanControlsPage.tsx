@@ -135,8 +135,8 @@ export function ScanControlsPage() {
       >
         <h2 id="od-manual-identify-title">Manual identify</h2>
         <p className="od-admin-lede">
-          When no scan is running, list folders or supported game files to identify. If a scan is
-          already running, this action queues the manual scan using the selected scan options.
+          List folders or supported game files to identify. This works while a scan is running:
+          fixing one game does not stop or wait for the scan.
         </p>
         <Button
           type="button"

@@ -436,3 +436,65 @@ class TestCredentialFailureReasons:
         igdb_api._token_cache[('other', 'secret')] = ('tok2', 9e12)
         igdb_api.forget_access_tokens(' client_id ')
         assert list(igdb_api._token_cache) == [('other', 'secret')]
+
+
+class _FakeClock:
+    def __init__(self):
+        self.now = 100.0
+        self.slept = []
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def test_igdb_pacer_keeps_one_slot_a_second_for_people_during_scans():
+    from oneirodex.utils.igdb_api import IGDBPacer
+
+    clock = _FakeClock()
+    pacer = IGDBPacer(4, 3, clock=clock, sleep=clock.sleep)
+    for _ in range(3):
+        pacer.wait(background=True)
+    assert clock.slept == []
+
+    # A scan's fourth call in the same second waits for the window to move.
+    pacer.wait(background=True)
+    assert clock.slept and clock.now >= 101.0
+
+    # Within that new second the scan has used its three again, yet a person's
+    # search still goes straight through.
+    clock.slept.clear()
+    pacer.wait(background=True)
+    pacer.wait(background=True)
+    pacer.wait(background=False)
+    assert clock.slept == []
+
+
+def test_igdb_pacer_caps_everyone_at_the_igdb_limit():
+    from oneirodex.utils.igdb_api import IGDBPacer
+
+    clock = _FakeClock()
+    pacer = IGDBPacer(4, 3, clock=clock, sleep=clock.sleep)
+    for _ in range(4):
+        pacer.wait()
+    assert clock.slept == []
+    pacer.wait()
+    assert clock.now >= 101.0
+
+
+def test_igdb_background_flag_is_per_thread_and_restored():
+    import threading
+
+    from oneirodex.utils.igdb_api import igdb_background, is_igdb_background
+
+    seen = []
+    with igdb_background():
+        assert is_igdb_background()
+        worker = threading.Thread(target=lambda: seen.append(is_igdb_background()))
+        worker.start()
+        worker.join()
+    assert seen == [False]
+    assert not is_igdb_background()

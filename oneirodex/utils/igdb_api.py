@@ -5,6 +5,7 @@ import logging
 import requests
 import time
 import threading
+from contextlib import contextmanager
 from oneirodex.utils.global_settings import global_settings_row
 
 from oneirodex.utils.http_safe import safe_request_limited
@@ -33,6 +34,7 @@ _IGDB_RETRY_DELAYS = (2.0, 5.0)
 
 def _post_igdb_with_retry(endpoint_url, headers, query_params, *, sleep=time.sleep):
     for attempt in range(IGDB_REQUEST_ATTEMPTS):
+        _igdb_pacer.wait(background=is_igdb_background())
         try:
             with requests.Session() as session:
                 response = safe_request_limited(
@@ -50,6 +52,63 @@ def _post_igdb_with_retry(endpoint_url, headers, query_params, *, sleep=time.sle
             continue
         return response
     return response
+
+
+# IGDB allows 4 requests a second per client ID, shared by everything this
+# server does. A scan used to spend all four, so a person searching IGDB from
+# Manual identify or a Fix match dialog during a scan hit 429s, waited through
+# the retries and then saw "IGDB search failed". Every call now goes through
+# one process-wide pacer, and background work (scans) may use only three of
+# the four slots: the fourth is always left for someone at the screen.
+IGDB_REQUESTS_PER_SECOND = 4
+IGDB_BACKGROUND_REQUESTS_PER_SECOND = 3
+
+_background = threading.local()
+
+
+@contextmanager
+def igdb_background():
+    """Mark IGDB calls made on this thread as background work (scans)."""
+    previous = getattr(_background, 'active', False)
+    _background.active = True
+    try:
+        yield
+    finally:
+        _background.active = previous
+
+
+def is_igdb_background():
+    return bool(getattr(_background, 'active', False))
+
+
+class IGDBPacer:
+    """A sliding one-second window over every IGDB request in the process."""
+
+    def __init__(self, per_second=IGDB_REQUESTS_PER_SECOND,
+                 background_per_second=IGDB_BACKGROUND_REQUESTS_PER_SECOND,
+                 *, clock=time.monotonic, sleep=time.sleep):
+        self.per_second = per_second
+        self.background_per_second = min(background_per_second, per_second)
+        self._clock = clock
+        self._sleep = sleep
+        self._lock = threading.Lock()
+        self._sent = []
+
+    def wait(self, *, background=False):
+        limit = self.background_per_second if background else self.per_second
+        while True:
+            with self._lock:
+                now = self._clock()
+                self._sent = [stamp for stamp in self._sent if now - stamp < 1.0]
+                if len(self._sent) < limit:
+                    self._sent.append(now)
+                    return
+                # The window drops below the limit once this entry ages out.
+                delay = self._sent[len(self._sent) - limit] + 1.0 - now
+            self._sleep(max(delay, 0.01))
+
+
+_igdb_pacer = IGDBPacer()
 
 
 def make_igdb_api_request(endpoint_url, query_params):
