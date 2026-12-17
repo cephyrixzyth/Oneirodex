@@ -12,6 +12,7 @@ import {
 } from '@oneirodex/ui'
 import AdminCommandPalette from './AdminCommandPalette'
 import { resolveAdminPage } from './adminSection'
+import { ADMIN_NAV, findHubLink } from './navConfig'
 import './AdminTopNav.css'
 
 const SECTION_HOME = {
@@ -87,9 +88,15 @@ export function AdminTopNav({
   railState?: string
   isMobile?: boolean
 }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const section = resolveAdminPage(pathname)
-  const sectionHome = SECTION_HOME[section as keyof typeof SECTION_HOME] || SECTION_HOME.generic
+  // Name the section the way the rail does (Dashboard, Libraries, Members …).
+  // It is only a fallback: when the page puts its own title in the bar, CSS
+  // hides this label so a collapsed rail never shows two titles side by side.
+  const railSectionId = findHubLink(pathname, search)?.sectionId
+  const sectionLabel =
+    ADMIN_NAV.find(({ id }) => id === railSectionId)?.label ||
+    (SECTION_HOME[section as keyof typeof SECTION_HOME] || SECTION_HOME.generic).label
 
   const [identity] = useState(readAdminIdentity)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -155,7 +162,7 @@ export function AdminTopNav({
           </div>
 
           {railState === 'collapsed' ? (
-            <span className="od-topbar__section">{sectionHome.label}</span>
+            <span className="od-topbar__section">{sectionLabel}</span>
           ) : null}
           {/* Left title/lede cluster (Ops, etc.) — beside the rail toggle. */}
           <div id="od-admin-topbar-title" className="od-topbar__title-slot" />

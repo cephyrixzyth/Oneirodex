@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -182,6 +184,29 @@ test('dashboard section label is Dashboard (no product prefix)', () => {
   expect(section!.textContent).not.toMatch(/Oneirodex/i)
   expect(section).not.toHaveTextContent('HOME')
   expect(section).not.toHaveTextContent('Home')
+})
+
+test('collapsed section label uses the rail section names, never old "home" labels', () => {
+  for (const [at, label] of [
+    ['/admin/users', 'Members'],
+    ['/admin/new_server_settings', 'System'],
+    ['/admin/igdb_settings', 'Connections'],
+    ['/admin/statistics', 'Dashboard'],
+  ]) {
+    const { container, unmount } = renderTopBar({ at, railState: 'collapsed' })
+    const section = container.querySelector('.od-topbar__section')
+    expect(section).toHaveTextContent(label)
+    expect(section!.textContent).not.toMatch(/home/i)
+    unmount()
+  }
+})
+
+test('the bar CSS hides the section label whenever the page sets its own title', () => {
+  // One title in the bar: the collapsed-rail label is only a fallback.
+  const css = readFileSync(resolve(__dirname, 'AdminTopNav.css'), 'utf8')
+  expect(css).toMatch(
+    /\.od-topbar__start:has\(> \.od-topbar__title-slot:not\(:empty\)\) > \.od-topbar__section\s*\{\s*display: none;/,
+  )
 })
 
 test('top bar exposes the rail toggle and wires it up', async () => {
