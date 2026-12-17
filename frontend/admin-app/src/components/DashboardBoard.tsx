@@ -41,7 +41,7 @@ import {
   type WidgetItem,
   type WidgetMinsFn,
 } from './dashboardLayout'
-import { prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
+import { alignRowNeeds, prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
 
 export function DashboardBoard({
   widgets,
@@ -80,12 +80,6 @@ export function DashboardBoard({
   /** Widgets that start off the board until the admin adds them. */
   defaultHidden?: readonly string[]
   templates?: BoardTemplate[]
-  /**
-   * Let each widget take its content's height and only swap places, with no
-   * free resize. Off by default: Health keeps the 12-column board where every
-   * widget can be dragged, resized from its edges and corner, and sized with
-   * the S / M / L / Full presets, templates or not.
-   */
   contentSized?: boolean
 }) {
   const isCustom = Boolean(storageKey && typeof defaultLayout === 'function')
@@ -204,20 +198,7 @@ export function DashboardBoard({
         )
       }
       setLayout((prev) => {
-        // Cards that share a row and a height grow together, so one taller
-        // metric (Build) lifts its whole row instead of shoving neighbours
-        // out of line.
-        const rowNeed = new Map<string, number>()
-        for (const [id, need] of needs) {
-          const item = prev.find((entry) => entry.id === id)
-          if (!item) continue
-          const key = `${item.y}:${item.h}`
-          rowNeed.set(key, Math.max(rowNeed.get(key) ?? 0, need))
-        }
-        for (const id of needs.keys()) {
-          const item = prev.find((entry) => entry.id === id)
-          if (item) needs.set(id, rowNeed.get(`${item.y}:${item.h}`) ?? needs.get(id)!)
-        }
+        alignRowNeeds(prev, needs)
         let next = prev
         for (const [id, need] of needs) {
           const current = next.find((item) => item.id === id)
