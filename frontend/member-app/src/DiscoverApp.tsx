@@ -255,9 +255,7 @@ export function DiscoverApp() {
           />
         ) : null
       }
-      actions={
-        <DiscoverSurprise />
-      }
+      actions={<DiscoverSurprise />}
     />
   )
 
