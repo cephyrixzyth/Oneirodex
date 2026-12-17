@@ -129,8 +129,10 @@ def test_worker_only_caches_urls_that_change_when_their_bytes_change():
     # A bare prefix match is no longer sufficient on its own.
     assert 'CACHEABLE_PREFIXES.some' in SW
     assert 'if (url.pathname.startsWith(THEME_PREFIX)) return true;' not in SW
-    # Bumped so installs holding the unversioned copies drop them on activate.
-    assert "const VERSION = 'v3'" in SW
+    # v4: the SPA entry bundles are no longer pinned (see app-sw.js); bumped so
+    # installs holding a stale member-app.js drop it on activate.
+    assert "const VERSION = 'v4'" in SW
+    assert 'CONTENT_HASHED_FILE.test(url.pathname)' in SW
 
 
 def test_worker_drops_superseded_caches_on_activate():

@@ -7,12 +7,14 @@ import {
   AppErrorBoundary,
   AuthSessionBoundary,
   installCsrfRecovery,
+  installStaleBuildRecovery,
   installThemeFavicon,
 } from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import { VerifiedMemberBootstrap } from './VerifiedMemberBootstrap'
 import { installUnauthorizedRedirect } from './api/http'
 import { GameDetailsApp, parseGameDetailsRootConfig } from './GameDetailsApp'
+import { OneiErrorSlide, errorKindOf } from './components/OneiErrorSlide'
 
 // Wave B1.3: one QueryClient for the whole member SPA. `useResource`
 // (`@oneirodex/ui`) is the read path that consumes it; pages provide the
@@ -177,6 +179,7 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
 installUnauthorizedRedirect()
 installCsrfRecovery()
 installThemeFavicon()
+installStaleBuildRecovery()
 
 const memberAppRoot = document.getElementById('member-app-root')
 if (memberAppRoot) {
@@ -199,7 +202,11 @@ if (memberAppRoot) {
             {
               path: '*',
               element: (
-                <AppErrorBoundary>
+                <AppErrorBoundary
+                  fallback={({ error, reload }) => (
+                    <OneiErrorSlide kind={errorKindOf(error)} onReload={reload} fullPage />
+                  )}
+                >
                   <ViewerProvider value={viewerFromShell}>
                     <ShellConfigProvider value={shellConfig}>
                       <QueryClientProvider client={queryClient}>

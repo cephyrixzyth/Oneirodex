@@ -1,0 +1,38 @@
+"""Every page the member app routes to must be served by the server on a direct load.
+
+The SPA's router and the server's shell list are two separate lists. A route
+present only in App.tsx works when reached by clicking, then fails on a
+refresh, a bookmark or a link from outside, which is the hardest kind of
+broken page to notice.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from oneirodex.runtime_native.member_shell import member_shell_route
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = (ROOT / 'frontend' / 'member-app' / 'src' / 'App.tsx').read_text(encoding='utf-8-sig')
+
+
+def _route_paths() -> list[str]:
+    return sorted({p for p in re.findall(r'path="([^"]+)"', APP) if p != '*'})
+
+
+def _sample(path: str) -> str:
+    return re.sub(r':[A-Za-z]+', 'sample-1', path).replace('/members/sample-1', '/members/7')
+
+
+def test_found_the_member_routes():
+    paths = _route_paths()
+    assert len(paths) > 35
+    for expected in ('/wishlist', '/acquire', '/calendar', '/trailers', '/ways-to-play',
+                     '/big-picture', '/playtime', '/servers', '/vr', '/help', '/news',
+                     '/welcome', '/discover/:identifier'):
+        assert expected in paths
+
+
+def test_every_member_route_is_served_on_a_direct_load():
+    missing = [path for path in _route_paths() if not member_shell_route(_sample(path))]
+    assert missing == []

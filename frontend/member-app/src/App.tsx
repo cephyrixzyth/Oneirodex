@@ -1,11 +1,12 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+﻿import { lazy, useEffect, useState } from 'react'
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandPalette } from './chrome/CommandPalette'
-import { LoadingOverlay } from './components/LoadingOverlay'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
 import { useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
+import { OneiErrorSlide } from './components/OneiErrorSlide'
+import { LazyPage, RoutePane } from './chrome/routeFrames'
 import { ChatSlideOut } from './components/ChatSlideOut'
 import { SocialCompanionDock } from './components/SocialCompanionDock'
 import { isPopoutWindow, requestOpenChatPanel } from './hooks/chatPanelApi'
@@ -136,27 +137,6 @@ function libraryInitialConfig(shellConfig: any) {
   }
 }
 
-/**
- * Route fallback that holds the layout (GT-B9).
- *
- * This used to be a single line of text. Navigating to any lazy route therefore
- * collapsed the whole content pane to one line and expanded it again a frame
- * later — the "page vanishes for a split second" flash, and the reason text
- * appears to jump on every navigation. The height reservation is the fix; the
- * overlay is just so the wait is legible.
- */
-function RouteFallback() {
-  return (
-    <div className="od-route-fallback" role="status" aria-live="polite">
-      <LoadingOverlay active blocking delayMs={120} label="Loading…" />
-    </div>
-  )
-}
-
-function LazyPage({ children }: LooseProps) {
-  return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
-}
-
 function Layout({ tileSize, onTileSizeChange }: LooseProps) {
   const location = useLocation()
   const viewer = useViewer()
@@ -193,7 +173,9 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
           <span className="od-popout__title">Chat</span>
         </header>
         <main id="main-content" className="od-popout-main" tabIndex={-1}>
-          <Outlet />
+          <RoutePane>
+            <Outlet />
+          </RoutePane>
         </main>
       </div>
     )
@@ -241,7 +223,9 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
       )}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <main id="main-content" className="od-shell__main" tabIndex={-1}>
-        <Outlet />
+        <RoutePane>
+          <Outlet />
+        </RoutePane>
       </main>
       <OneiIdleScreen />
       {!hideDock ? (
@@ -338,7 +322,14 @@ export function App() {
             </LazyPage>
           }
         />
-        <Route path="/discover/:identifier" element={<DiscoverRowPage />} />
+        <Route
+          path="/discover/:identifier"
+          element={
+            <LazyPage>
+              <DiscoverRowPage />
+            </LazyPage>
+          }
+        />
         <Route
           path="/library"
           element={<LibraryApp initialConfig={libraryInitialConfig(shellConfig)} />}
@@ -591,6 +582,7 @@ export function App() {
           }
         />
         <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
+        <Route path="*" element={<OneiErrorSlide kind="not-found" />} />
       </Route>
     </Routes>
   )

@@ -273,6 +273,17 @@ def _install_native_api_error_handlers(native_app, config, logger, *, routing_ap
 
     async def unexpected_error(_request: Request, _exc: Exception):
         logger.exception('Unhandled native API request failure')
+        if _wants_error_page(_request):
+            from starlette.responses import Response as _HtmlResponse
+
+            from oneirodex.utils.error_page import branded_error_html
+
+            response = _HtmlResponse(
+                branded_error_html(500), status_code=500, media_type='text/html',
+            )
+            for key, value in security_header_values(config).items():
+                response.headers.setdefault(key, value)
+            return response
         payload, status = api_error_payload(
             'Something went wrong on our end. The error has been logged.',
             code='internal',
@@ -284,6 +295,18 @@ def _install_native_api_error_handlers(native_app, config, logger, *, routing_ap
 
     native_app.add_exception_handler(StarletteHTTPException, http_error)
     native_app.add_exception_handler(Exception, unexpected_error)
+
+
+def _wants_error_page(request) -> bool:
+    """A person loading a page (not a script) gets the Onei error slide."""
+    from oneirodex.utils.error_envelope import wants_json_error
+
+    try:
+        if request.method.upper() != 'GET' or wants_json_error(request):
+            return False
+        return 'text/html' in request.headers.get('Accept', '')
+    except Exception:
+        return False
 
 
 def _is_link_or_escape_refusal(exc: OSError) -> bool:

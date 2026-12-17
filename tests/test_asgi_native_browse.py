@@ -12366,7 +12366,10 @@ def test_lazy_asgi_uses_native_404_without_wsgi_fallback(monkeypatch):
     page_response = _run(runtime, '/route-that-does-not-exist')
     assert page_response.status_code == 404
     assert page_response.headers['content-type'].startswith('text/html')
-    assert '<title>404 Not Found</title>' in page_response.text
+    # A person gets the Onei error slide with a plain reason, not Werkzeug's text.
+    assert '<title>404 Page not found · Oneirodex</title>' in page_response.text
+    assert 'od-error-slide' in page_response.text
+    assert 'Why: ' in page_response.text
 
     api_response = _run(runtime, '/api/route-that-does-not-exist')
     assert api_response.status_code == 404

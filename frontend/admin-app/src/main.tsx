@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AdminTabs } from './components/AdminTabs'
 import { App } from './App'
-import { AppErrorBoundary, AuthSessionBoundary } from '@oneirodex/ui'
+import { AppErrorBoundary, AuthSessionBoundary, installStaleBuildRecovery } from '@oneirodex/ui'
 import { ImportLeafLibraries } from './components/ImportLeafLibraries'
 import { ProposeLeafLibraries } from './components/ProposeLeafLibraries'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
@@ -11,6 +11,7 @@ import './styles.css'
 
 installCsrfRecovery()
 installThemeFavicon()
+installStaleBuildRecovery()
 
 const root = document.getElementById('admin-app-root')
 if (root) {
