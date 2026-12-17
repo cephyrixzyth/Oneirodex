@@ -22,6 +22,7 @@ const ADMIN_EXACT_PATHS = new Set([
   '/admin/native_ports',
   '/admin/quality_profiles',
   '/admin/storage',
+  '/admin/noctiflux',
   '/admin/smtp_settings',
   '/admin/attract_mode_settings',
   '/admin/igdb_settings',

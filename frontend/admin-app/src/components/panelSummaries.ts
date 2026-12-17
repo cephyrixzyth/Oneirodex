@@ -184,6 +184,22 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
       return chips
     },
   },
+  noctiflux: {
+    blurb: 'Compress discs to CHD/RVZ and unpack downloads with Noctiflux',
+    load: async (signal) => {
+      const d = await read('/api/admin/noctiflux', signal)
+      if (!d?.settings?.enabled) return [{ text: 'Noctiflux off' }]
+      const chips: PanelChip[] = [
+        d.settings.ready
+          ? { text: 'Noctiflux on', tone: 'good' }
+          : { text: 'Needs URL and token', tone: 'warn' },
+      ]
+      const summary = d.summary || {}
+      if (summary.active) chips.push({ text: count(summary.active, 'job'), tone: 'info' })
+      if (summary.failed) chips.push({ text: `${summary.failed} failed`, tone: 'warn' })
+      return chips
+    },
+  },
   // Connections › Mail & SSO
   smtp: {
     blurb: 'Outbound mail for invites, resets and newsletters',

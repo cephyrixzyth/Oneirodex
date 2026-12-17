@@ -1,0 +1,28 @@
+{
+  "format": "hellfiles.blueprint",
+  "name": "Oneirodex: Compress disc to CHD",
+  "kind": "process",
+  "enabled": true,
+  "summary": "Compresses a CUE/BIN, GDI or ISO sent by Oneirodex into a CHD beside it.",
+  "steps": [
+    {
+      "id": "source",
+      "element": "file.input",
+      "at": [
+        96,
+        96
+      ],
+      "routes": {
+        "Done": "work"
+      }
+    },
+    {
+      "id": "work",
+      "element": "oneirodex.disc_to_chd",
+      "at": [
+        360,
+        96
+      ]
+    }
+  ]
+}

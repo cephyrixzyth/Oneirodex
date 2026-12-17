@@ -154,6 +154,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[PLUGIN HOOKS] Could not start: {exc}")
             try:
+                # Files out with Noctiflux: idle unless a job is active.
+                from oneirodex.utils.noctiflux_poller import start_noctiflux_poller
+                _record_handle(start_noctiflux_poller(app))
+            except Exception as exc:
+                logger.warning(f"[NOCTIFLUX] Could not start: {exc}")
+            try:
                 # Hourly: ask Steam which systems older Steam matches run on.
                 from oneirodex.utils.steam_os_support import start_steam_os_scheduler
                 _record_handle(start_steam_os_scheduler(app))

@@ -54,6 +54,7 @@ EXPECTED_USER_FKS = {
     'play_sessions.user_id': 'CASCADE',
     'unmatched_folders.bad_match_by_user_id': 'SET NULL',
     'update_moves.created_by': 'SET NULL',
+    'noctiflux_jobs.requested_by': 'SET NULL',
     'user_discover_impressions.user_id': 'CASCADE',
     'user_favorites.user_id': None,
     'user_game_progress.user_id': 'CASCADE',

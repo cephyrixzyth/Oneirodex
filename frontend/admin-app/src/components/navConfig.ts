@@ -210,6 +210,7 @@ export const HUB_LINKS: Record<AdminSectionId, HubLink[]> = {
         { href: '/admin/arr#challenge-solver', label: 'Challenge solver' },
         { href: '/admin/quality_profiles', label: 'Quality profiles' },
         { href: '/admin/storage', label: 'Storage / hardlinks' },
+        { href: '/admin/noctiflux', label: 'Noctiflux' },
       ],
     },
     {

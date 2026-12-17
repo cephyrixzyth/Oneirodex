@@ -33,6 +33,7 @@ from oneirodex.models import User, InviteToken
     ('/admin/ops', 'Ops · Oneirodex Admin'),
     ('/admin/settings', 'All settings · Oneirodex Admin'),
     ('/admin/storage', 'Storage / hardlinks · Oneirodex Admin'),
+    ('/admin/noctiflux', 'Noctiflux · Oneirodex Admin'),
 ])
 def test_react_only_admin_pages_use_the_non_template_shell(client, admin_user, configured_install, path, title):
     with client.session_transaction() as sess:

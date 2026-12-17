@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Noctiflux bridge: point Oneirodex at a Noctiflux file-processing server (Connections → Downloads → Noctiflux) and admins can send a game's disc images to be compressed to CHD (or RVZ for GameCube and Wii), 7z and rar games to be repacked as zip, and finished downloads to be unpacked into a library. The result is checked (name, place, file signature) before the library changes; playlists and the launch path follow the new file, the swap waits while someone is playing, and originals are moved to a folder you choose or deleted. Starter blueprints, an Oneirodex element plugin and a Docker Mod for chdman and 7z come with it. See docs/admin/noctiflux.md.
+
 ## [1.7.7] - 2026-12-16
 
 ### Added

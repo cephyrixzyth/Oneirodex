@@ -17,6 +17,7 @@ ADMIN_STATIC_ROUTES = (
     '/admin/native_ports',
     '/admin/quality_profiles',
     '/admin/storage',
+    '/admin/noctiflux',
     '/admin/smtp_settings',
     '/admin/scan_match',
     '/admin/plugins',

@@ -101,6 +101,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # Logged update-folder moves (Organize updates). Catalog scope: undo
         # only makes sense while the games and folders it points at exist.
         'update_moves',
+        # Files handed to Noctiflux; they point at catalog games.
+        'noctiflux_jobs',
         'pc_cheats',
         'developers',
         'publishers',

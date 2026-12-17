@@ -9,6 +9,7 @@ import { ProviderInventoryPanel } from '../components/ProviderInventoryPanel'
 import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 import { FeaturePreferencesPanel } from '../components/FeaturePreferencesPanel'
 import { HardlinkPipelinePanel } from '../components/HardlinkPipelinePanel'
+import { NoctifluxPanel } from '../components/NoctifluxPanel'
 import { AiAssistPage } from './AiAssistPage'
 import { AnnouncementsPage } from './AnnouncementsPage'
 import { ArrPage } from './ArrPage'
@@ -184,7 +185,7 @@ export function DownloadsPipelinePage() {
     <Stacked
       section="connections"
       row="Downloads"
-      lede="Indexers and download clients, release quality rules, and hardlinks."
+      lede="Indexers and download clients, release quality rules, hardlinks, and Noctiflux file processing."
       elements={{
         'Arr module and indexers': (
           <>
@@ -199,6 +200,7 @@ export function DownloadsPipelinePage() {
             <HardlinkPipelinePanel />
           </>
         ),
+        Noctiflux: <NoctifluxPanel />,
       }}
     />
   )
