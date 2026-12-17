@@ -23,7 +23,7 @@
  * — without pretending to be an offline library it cannot honestly be.
  */
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const ASSET_CACHE = `oneirodex-assets-${VERSION}`;
 const SHELL_CACHE = `oneirodex-shell-${VERSION}`;
 const OFFLINE_URL = '/offline';
@@ -39,8 +39,15 @@ const CACHEABLE_PREFIXES = [
   '/static/js/',
   '/static/library/themes/',
 ];
-/** Vite content-hashes these filenames, so the path itself is the version. */
+/**
+ * Vite content-hashes the files it writes under `chunks/` and `assets/`, so for
+ * those the path itself is the version. The *entry* files beside them
+ * (`member-app.js`, `admin-app.js`, `admin-app.css`, `ops-glance.js`) are not:
+ * they keep one name on purpose so the shells can link them, and they are
+ * rewritten in place by every upgrade.
+ */
 const CONTENT_HASHED_PREFIX = '/static/dist/';
+const CONTENT_HASHED_FILE = /\/(?:chunks|assets)\/[^/]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/;
 /** Never, under any circumstances. */
 const NEVER = ['/api/', '/admin/', '/login', '/logout', '/static/library/images/'];
 
@@ -54,15 +61,25 @@ const NEVER = ['/api/', '/admin/', '/login', '/logout', '/static/library/images/
  * would keep booting the old cores forever after an operator re-ran
  * `fetch-emulatorjs.sh` — unreachable except by uninstalling the app.
  *
- * So the rule now enforces what it always claimed: content-hashed paths
- * (`/static/dist/`, which Vite hashes), or a `?v=` — which `theme_asset` and
- * the favicon partial both add. Anything else goes to the network, which is
- * the correct answer for a file whose URL cannot tell us it changed.
+ * `/static/dist/` made the same mistake one level down (v3). Its entry bundles
+ * have stable names and lazy route chunks import them by their bare path, so
+ * the worker kept serving the previous release's `member-app.js` after an
+ * upgrade. That stale entry asked for route chunks the upgrade had deleted,
+ * and every lazily loaded page (Wishlist, Calendar, Help, News, Welcome, a
+ * Discover "See all" row...) failed to load. The pages bundled into the entry
+ * kept working, which is what made it look random.
+ *
+ * So the rule is: a content-hashed file under `/static/dist/`, or a `?v=`
+ * (which `theme_asset`, `dist_asset_url` for CSS and the favicon partial add).
+ * Anything else goes to the network, which is the correct answer for a file
+ * whose URL cannot tell us it changed; the server's ETag keeps that cheap.
  */
 function isCacheableAsset(url) {
   if (NEVER.some((prefix) => url.pathname.startsWith(prefix))) return false;
   if (!CACHEABLE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return false;
-  if (url.pathname.startsWith(CONTENT_HASHED_PREFIX)) return true;
+  if (url.pathname.startsWith(CONTENT_HASHED_PREFIX) && CONTENT_HASHED_FILE.test(url.pathname)) {
+    return true;
+  }
   return url.searchParams.has('v');
 }
 

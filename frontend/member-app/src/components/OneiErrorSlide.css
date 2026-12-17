@@ -1,0 +1,61 @@
+/* An error drawn as an Onei story slide: the scene, then the words. */
+.od-error-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--od-space-4);
+  max-width: 56rem;
+  margin: var(--od-space-6) auto;
+  padding: 0 var(--od-space-4);
+  text-align: center;
+}
+
+.od-error-slide--full {
+  min-height: 100vh;
+  justify-content: center;
+  margin: 0 auto;
+  background: var(--od-bg);
+}
+
+.od-onei.od-error-slide__scene {
+  width: min(100%, 48rem);
+  max-width: none;
+  margin: 0;
+}
+
+.od-error-slide__scene svg {
+  width: 100%;
+  height: auto;
+  border-radius: var(--od-radius-lg);
+}
+
+.od-error-slide__text {
+  max-width: 40rem;
+}
+
+.od-error-slide__label {
+  margin: 0 0 0.25rem;
+  font-size: var(--od-font-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.od-error-slide h1 {
+  margin: 0 0 0.75rem;
+  font-size: var(--od-font-xl);
+}
+
+.od-error-slide__why,
+.od-error-slide__next {
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+.od-error-slide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--od-space-2);
+  margin-top: var(--od-space-3);
+}

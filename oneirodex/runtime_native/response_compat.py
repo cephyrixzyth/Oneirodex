@@ -49,9 +49,24 @@ def flask_http_error_response(status_code: int, description: str | None = None, 
         raise ValueError(f'Unsupported HTTP error status: {status_code}')
     error = error_type(description=description) if description is not None else error_type()
     legacy_response = error.get_response()
-    body = b'' if head else legacy_response.get_data()
+    body = legacy_response.get_data()
+    if description is None:
+        body = _branded_body(status_code, body)
     headers = dict(legacy_response.headers)
-    return Response(content=body, status_code=status_code, headers=headers)
+    headers['Content-Length'] = str(len(body))
+    return Response(content=b'' if head else body, status_code=status_code, headers=headers)
+
+
+def _branded_body(status_code: int, fallback: bytes) -> bytes:
+    """The Onei error slide for a page a person loads, else Werkzeug's text."""
+    from oneirodex.utils.error_page import branded_error_html, has_branded_page
+
+    if not has_branded_page(status_code):
+        return fallback
+    try:
+        return branded_error_html(status_code)
+    except Exception:
+        return fallback
 
 
 def flask_route_not_found_response(flask_app, request) -> Response:
@@ -124,14 +139,11 @@ def flask_http_exception_response(
         response = JSONResponse(payload, status_code=status)
     else:
         legacy_response = error.get_response()
-        body = (
-            b'' if getattr(request, 'method', '').upper() == 'HEAD'
-            else legacy_response.get_data()
-        )
-        response = Response(
-            content=body, status_code=status_code,
-            headers=dict(legacy_response.headers),
-        )
+        headers = dict(legacy_response.headers)
+        page = _branded_body(status_code, legacy_response.get_data())
+        headers['Content-Length'] = str(len(page))
+        body = b'' if getattr(request, 'method', '').upper() == 'HEAD' else page
+        response = Response(content=body, status_code=status_code, headers=headers)
 
     if not wants_json_error(request):
         for key, value in (extra_headers or {}).items():

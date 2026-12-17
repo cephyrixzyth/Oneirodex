@@ -5,7 +5,8 @@ import { LoadingOverlay } from './components/LoadingOverlay'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
-import { useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
+import { AppErrorBoundary, useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
+import { OneiErrorSlide, errorKindOf } from './components/OneiErrorSlide'
 import { ChatSlideOut } from './components/ChatSlideOut'
 import { SocialCompanionDock } from './components/SocialCompanionDock'
 import { isPopoutWindow, requestOpenChatPanel } from './hooks/chatPanelApi'
@@ -157,6 +158,26 @@ function LazyPage({ children }: LooseProps) {
   return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
 }
 
+/**
+ * Catches a failing page inside the shell, so the rail and top bar stay and
+ * the member can go somewhere else. Cleared by navigating. A page whose
+ * download failed because the browser held an older build reloads once on its
+ * own (see staleBuild.ts) before this is ever shown.
+ */
+function RoutePane({ children }: LooseProps) {
+  const location = useLocation()
+  return (
+    <AppErrorBoundary
+      resetKey={location.pathname}
+      fallback={({ error, reload }) => (
+        <OneiErrorSlide kind={errorKindOf(error)} onReload={reload} />
+      )}
+    >
+      {children}
+    </AppErrorBoundary>
+  )
+}
+
 function Layout({ tileSize, onTileSizeChange }: LooseProps) {
   const location = useLocation()
   const viewer = useViewer()
@@ -193,7 +214,9 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
           <span className="od-popout__title">Chat</span>
         </header>
         <main id="main-content" className="od-popout-main" tabIndex={-1}>
-          <Outlet />
+          <RoutePane>
+            <Outlet />
+          </RoutePane>
         </main>
       </div>
     )
@@ -241,7 +264,9 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
       )}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <main id="main-content" className="od-shell__main" tabIndex={-1}>
-        <Outlet />
+        <RoutePane>
+          <Outlet />
+        </RoutePane>
       </main>
       <OneiIdleScreen />
       {!hideDock ? (
@@ -338,7 +363,14 @@ export function App() {
             </LazyPage>
           }
         />
-        <Route path="/discover/:identifier" element={<DiscoverRowPage />} />
+        <Route
+          path="/discover/:identifier"
+          element={
+            <LazyPage>
+              <DiscoverRowPage />
+            </LazyPage>
+          }
+        />
         <Route
           path="/library"
           element={<LibraryApp initialConfig={libraryInitialConfig(shellConfig)} />}
@@ -591,6 +623,7 @@ export function App() {
           }
         />
         <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
+        <Route path="*" element={<OneiErrorSlide kind="not-found" />} />
       </Route>
     </Routes>
   )

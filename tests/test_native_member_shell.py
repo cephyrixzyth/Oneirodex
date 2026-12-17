@@ -238,7 +238,7 @@ def test_game_details_shell_keeps_uuid_existence_and_library_acl(monkeypatch):
 
 
 def test_game_details_missing_resource_keeps_legacy_html_error_for_get_and_head(monkeypatch):
-    from werkzeug.exceptions import NotFound
+    from oneirodex.utils.error_page import branded_error_html
 
     valid_uuid = '7de1040c-42d9-4f42-904b-f469e68a9673'
     client, _ = _native_client(monkeypatch, query_result=None)
@@ -249,7 +249,9 @@ def test_game_details_missing_resource_keeps_legacy_html_error_for_get_and_head(
     assert get_response.status_code == head_response.status_code == 404
     assert get_response.headers['content-type'] == 'text/html; charset=utf-8'
     assert head_response.headers['content-type'] == 'text/html; charset=utf-8'
-    assert get_response.content == NotFound().get_response().get_data()
+    # The status and type are the legacy ones; the body is the Onei error slide.
+    assert get_response.content == branded_error_html(404)
+    assert b'There\xe2\x80\x99s no page at this address' in get_response.content
     assert head_response.content == b''
     assert head_response.headers['content-length'] == str(len(get_response.content))
 
