@@ -1,7 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { ShellHarness } from '../testShell'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { DiscoverSurprise } from './DiscoverSurprise'
 
 function jsonResponse(body: unknown) {
@@ -18,15 +17,6 @@ function jsonResponse(body: unknown) {
   }
 }
 
-const GENRES = [
-  { id: 7, name: 'Platformer' },
-  { id: 9, name: 'Puzzle' },
-]
-
-function game(uuid: string, name: string) {
-  return { uuid, name, cover_url: '', genres: [], is_favorite: false, has_local_override: false }
-}
-
 function mockSurprise(picks: Array<Record<string, unknown>>) {
   const calls: string[] = []
   let next = 0
@@ -34,72 +24,71 @@ function mockSurprise(picks: Array<Record<string, unknown>>) {
     calls.push(String(url))
     const pick = picks[Math.min(next, picks.length - 1)]
     next += 1
-    return Promise.resolve(jsonResponse({ ok: true, genres: GENRES, genre: null, ...pick }))
+    return Promise.resolve(jsonResponse({ ok: true, genres: [], genre: null, ...pick }))
   }) as unknown as typeof global.fetch
   return calls
 }
 
+function DetailsStub() {
+  const { uuid } = useParams()
+  return (
+    <div>
+      <p>Details for {uuid}</p>
+      <DiscoverSurprise />
+    </div>
+  )
+}
+
 function renderSurprise() {
   return render(
-    <MemoryRouter>
-      <ShellHarness>
-        <DiscoverSurprise />
-      </ShellHarness>
+    <MemoryRouter initialEntries={['/discover']}>
+      <Routes>
+        <Route path="/discover" element={<DiscoverSurprise />} />
+        <Route path="/game_details/:uuid" element={<DetailsStub />} />
+      </Routes>
     </MemoryRouter>,
   )
 }
 
-test('offers the member’s genres but draws nothing until asked', async () => {
-  mockSurprise([{ game: game('g-1', 'Hidden Until Asked'), reason: 'Picked from what you play' }])
+beforeEach(() => window.sessionStorage.clear())
+
+test('one press opens the picked game, with no panel in between', async () => {
+  const calls = mockSurprise([{ game: { uuid: 'g-1', name: 'First' }, reason: 'Picked' }])
   renderSurprise()
 
-  expect(await screen.findByRole('button', { name: 'Platformer' })).toBeInTheDocument()
-  expect(screen.queryByText('Hidden Until Asked')).not.toBeInTheDocument()
+  expect(calls).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
+  expect(await screen.findByText('Details for g-1')).toBeInTheDocument()
+  expect(calls).toHaveLength(1)
 })
 
-test('a pick shows the title, and "another" asks not to repeat it', async () => {
+test('pressing again skips games it already picked this session', async () => {
   const calls = mockSurprise([
-    { game: null, reason: '' },
-    { game: game('g-1', 'First Pick'), reason: 'Picked from what you play' },
-    { game: game('g-2', 'Second Pick'), reason: 'Picked from what you play' },
+    { game: { uuid: 'g-1', name: 'First' }, reason: 'Picked' },
+    { game: { uuid: 'g-2', name: 'Second' }, reason: 'Picked' },
   ])
-  const user = userEvent.setup()
   renderSurprise()
 
-  await user.click(await screen.findByRole('button', { name: 'Pick something' }))
-  expect((await screen.findAllByText('First Pick')).length).toBeGreaterThan(0)
-
-  await user.click(screen.getByRole('button', { name: 'Another' }))
-  expect((await screen.findAllByText('Second Pick')).length).toBeGreaterThan(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
+  await screen.findByText('Details for g-1')
+  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
+  expect(await screen.findByText('Details for g-2')).toBeInTheDocument()
   expect(calls.at(-1)).toContain('exclude=g-1')
 })
 
-test('choosing a genre steers the draw and says so', async () => {
-  const calls = mockSurprise([
-    { game: null, reason: '' },
-    { game: game('g-3', 'Genre Pick'), reason: 'From your Puzzle picks' },
-  ])
-  const user = userEvent.setup()
+test('says why when there is nothing to pick, and stays put', async () => {
+  mockSurprise([{ game: null, reason: 'Play a few games first.' }])
   renderSurprise()
 
-  const chip = await screen.findByRole('button', { name: 'Puzzle' })
-  await user.click(chip)
-
-  expect((await screen.findAllByText('Genre Pick')).length).toBeGreaterThan(0)
-  expect(chip).toHaveAttribute('aria-pressed', 'true')
-  expect(calls.at(-1)).toContain('genre=9')
+  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
+  expect(await screen.findByText('Play a few games first.')).toBeInTheDocument()
+  expect(screen.queryByText(/Details for/)).not.toBeInTheDocument()
 })
 
-test('an empty draw is said plainly, not rendered as a broken tile', async () => {
-  mockSurprise([
-    { game: null, reason: '' },
-    { game: null, reason: 'Nothing left you haven’t already tried.' },
-  ])
-  const user = userEvent.setup()
+test('a failed draw shows a retry note', async () => {
+  global.fetch = vi.fn(() => Promise.reject(new Error('down'))) as unknown as typeof global.fetch
   renderSurprise()
 
-  await user.click(await screen.findByRole('button', { name: 'Pick something' }))
-  await waitFor(() =>
-    expect(screen.getByText('Nothing left you haven’t already tried.')).toBeInTheDocument(),
-  )
+  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
+  expect(await screen.findByText('Couldn’t pick right now. Try again.')).toBeInTheDocument()
 })

@@ -78,6 +78,18 @@ def _epic_cover_image_url(images: Any) -> str | None:
     return fallback
 
 
+def _epic_has_tall_image(images: Any) -> bool:
+    """True when the Epic catalog ships one of the portrait key images."""
+    if not isinstance(images, list):
+        return False
+    kinds = {
+        str(img.get('type') or '')
+        for img in images
+        if isinstance(img, dict) and (img.get('url') or '').strip()
+    }
+    return any(kind in kinds for kind in _EPIC_TALL_IMAGE_TYPES)
+
+
 def _steam_portrait_capsule_url(appid: str) -> str:
     """Steam's 600×900 library capsule — the 2×3 shape Discover tiles use.
 
@@ -455,7 +467,8 @@ def fetch_epic_free_games() -> list[dict[str, Any]]:
         if not path_slug:
             continue
         claim = f'https://store.epicgames.com/en-US/p/{path_slug}'
-        image_url = _epic_cover_image_url(el.get('keyImages') or [])
+        key_images = el.get('keyImages') or []
+        image_url = _epic_cover_image_url(key_images)
         eid = str(el.get('id') or _stable_id('epic', path_slug, title))
         out.append({
             'store': 'epic',
@@ -463,6 +476,8 @@ def fetch_epic_free_games() -> list[dict[str, Any]]:
             'title': title[:255],
             'description': (el.get('description') or '')[:500] or None,
             'image_url': image_url,
+            # Not persisted: False sends the offer to the IGDB cover lookup.
+            'portrait': _epic_has_tall_image(key_images),
             'claim_url': claim,
             'store_url': claim,
             'worth': None,
@@ -678,6 +693,38 @@ def igdb_cover_for_title(title: str) -> str | None:
     return url
 
 
+_STEAM_APP_IN_URL = re.compile(r'/steam/apps/(\d+)/library_600x900\.jpg$')
+
+
+def resolve_steam_portraits(offers: list[dict[str, Any]]) -> None:
+    """Swap guessed Steam capsule URLs for the real 2×3 art, in place.
+
+    The guessed ``/steam/apps/<id>/library_600x900.jpg`` 404s for most newer
+    apps (Steam moved their art under hashed folders), so those tiles fell back
+    to the wide header and letterboxed. One batched store call fixes the URL;
+    an app Steam says has no tall capsule gets its header and ``portrait``
+    False so the IGDB lookup can try. A failed call leaves offers untouched.
+    """
+    from oneirodex.utils.steam_lookup import steam_portraits_for_apps
+
+    guessed: dict[str, list[dict[str, Any]]] = {}
+    for offer in offers:
+        match = _STEAM_APP_IN_URL.search(offer.get('image_url') or '')
+        if match:
+            guessed.setdefault(match.group(1), []).append(offer)
+    if not guessed:
+        return
+    found = steam_portraits_for_apps(list(guessed))
+    for appid, url in found.items():
+        for offer in guessed.get(appid, []):
+            if url:
+                offer['image_url'] = url
+                offer['portrait'] = True
+            else:
+                offer['image_url'] = steam_image_fallback_url(offer['image_url'])
+                offer['portrait'] = False
+
+
 def collect_remote_offers() -> dict[str, list[dict[str, Any]]]:
     """Fetch per source (empty list still counts so stale rows can deactivate)."""
     official_epic = fetch_epic_free_games()
@@ -694,9 +741,13 @@ def collect_remote_offers() -> dict[str, list[dict[str, Any]]]:
             (o['store'], key) in official_keys for key in dedupe_title_keys(o['title'])
         )
     ]
+    everything = official_epic + official_steam + gp_filtered
+    resolve_steam_portraits(everything)
     if _cover_lookup_enabled():
-        for offer in gp_filtered:
-            if offer.get('portrait'):
+        for offer in everything:
+            # Only offers known to lack portrait art: an unknown (no key)
+            # Steam guess is left alone rather than spending an IGDB call.
+            if offer.get('portrait', True):
                 continue
             cover = igdb_cover_for_title(offer['title'])
             if cover:

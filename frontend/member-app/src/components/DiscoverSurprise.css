@@ -1,44 +1,22 @@
-/* Surprise me (INSP-4b). Lives in a popover from Discover's top bar, so it
-   carries no page gutter of its own. Genre chips reuse `.od-seg__item` so they
-   match every other bar button. */
+/* Surprise me (INSP-4b): a single bar button that opens a picked game. The
+   note only appears when there was nothing to pick or the draw failed. */
 .od-surprise {
-  display: grid;
-  gap: var(--od-space-3, 0.75rem);
-  width: min(26rem, calc(100vw - 2rem));
-  padding: var(--od-space-3, 0.75rem);
-}
-
-.od-surprise__head {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--od-space-3, 0.75rem);
-}
-
-.od-surprise__title {
-  margin: 0;
-  font-size: var(--od-font-lg, 1.1rem);
-  font-weight: 700;
-}
-
-.od-surprise__genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.od-surprise__card {
-  width: var(--od-tile-min, 200px);
-  max-width: 100%;
+  gap: var(--od-space-2, 0.5rem);
+  min-width: 0;
 }
 
 .od-surprise__note {
   min-width: 0;
-  margin: 0;
+  max-width: 18rem;
   color: var(--od-text-muted);
   font-size: var(--od-font-sm);
-  line-height: 1.45;
+  line-height: 1.3;
   white-space: normal;
   overflow-wrap: anywhere;
-  text-wrap: pretty;
+}
+
+.od-surprise__note:empty {
+  display: none;
 }
