@@ -422,8 +422,8 @@ test('zones are buttons in the top bar and Surprise me is a bar action', async (
   expect(screen.getByRole('button', { name: 'Popular here' })).toBeInTheDocument()
   // The old gutter strip of pill links is gone.
   expect(screen.queryByRole('navigation', { name: 'Discover zones' })).not.toBeInTheDocument()
-  // Surprise me is a bar button that opens its panel, not a section on the page.
+  // Surprise me is one bar button: no panel, no section on the page.
   expect(screen.queryByRole('heading', { name: 'Surprise me' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Surprise me' }))
-  expect(await screen.findByRole('button', { name: 'Pick something' })).toBeInTheDocument()
+  const surprise = screen.getByRole('button', { name: 'Surprise me' })
+  expect(surprise).not.toHaveAttribute('aria-haspopup')
 })

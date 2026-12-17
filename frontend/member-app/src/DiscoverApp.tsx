@@ -3,7 +3,7 @@ import { useShellConfig, useViewer } from '@oneirodex/ui'
 import { fetchDiscoverSections } from './api/discover'
 import { fetchDiscoverPins, saveDiscoverPins } from './api/discoverPins'
 import { useShelfGridNavigation } from './hooks/useShelfGridNavigation'
-import { ContextBar, Popover } from './chrome/ContextBar'
+import { ContextBar } from './chrome/ContextBar'
 import { DiscoverShelf, formatEventEnds, rowItems } from './components/DiscoverShelf'
 import { DiscoverRowSettings } from './components/DiscoverRowSettings'
 import { DiscoverSurprise } from './components/DiscoverSurprise'
@@ -232,7 +232,7 @@ export function DiscoverApp() {
   }
 
   /* One bar for the whole page: zones as the view strip (same control Game
-     Catalog uses), Surprise me as a bar action, and the row settings behind the
+     Catalog uses), Surprise me as a one-press bar button, and the row settings behind the
      "N rows" summary when the server told us what the feed could contain. The
      bar renders even without settings — zones and Surprise me do not depend on
      them. */
@@ -255,15 +255,7 @@ export function DiscoverApp() {
           />
         ) : null
       }
-      actions={
-        <Popover label="Surprise me" chromeless align="end">
-          <DiscoverSurprise
-            isAdmin={isAdmin}
-            showPlayStatus={Boolean(shellConfig.showPlayStatus)}
-            enableDeleteOnDisk={Boolean(shellConfig.enableDeleteOnDisk)}
-          />
-        </Popover>
-      }
+      actions={<DiscoverSurprise />}
     />
   )
 

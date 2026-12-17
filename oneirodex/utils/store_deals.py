@@ -274,8 +274,34 @@ def merge_deal_rows(*sources: list[dict[str, Any]] | None) -> list[dict[str, Any
     return rows_out
 
 
+def resolve_deal_portraits(rows: list[dict[str, Any]] | None) -> None:
+    """Point Steam deals at their real 2×3 capsule, in place.
+
+    The guessed ``library_600x900_2x.jpg`` path 404s for most newer apps, so
+    the tile fell back to CheapShark's short banner and letterboxed. One
+    batched store call gives the real path; an app with no tall capsule goes
+    straight to the banner. A failed call keeps the guess and its fallback.
+    """
+    from oneirodex.utils.steam_lookup import steam_portraits_for_apps
+
+    steam_rows = [r for r in rows or [] if str(r.get('steam_app_id') or '').isdigit()]
+    if not steam_rows:
+        return
+    found = steam_portraits_for_apps([r['steam_app_id'] for r in steam_rows])
+    for row in steam_rows:
+        appid = row['steam_app_id']
+        if appid not in found:
+            continue
+        if found[appid]:
+            row['image_url'] = found[appid]
+        elif row.get('image_fallback_url'):
+            row['image_url'] = row['image_fallback_url']
+            row['image_fallback_url'] = None
+
+
 def _fetch_all_deals() -> list[dict[str, Any]] | None:
     cheapshark = fetch_cheapshark_deals()
+    resolve_deal_portraits(cheapshark)
     itad = fetch_itad_deals()
     # A CheapShark failure with nothing from ITAD (no key, or no rows) is
     # still a failure: keep the last good snapshot.
@@ -355,6 +381,7 @@ def list_deep_discount_articles(user, *, limit: int = 20) -> list[dict[str, Any]
             'title': deal['title'],
             'summary': summary,
             'image_url': deal.get('image_url'),
+            'image_fallback_url': deal.get('image_fallback_url'),
             'href': deal['href'],
             'store': store,
             'savings': savings,
