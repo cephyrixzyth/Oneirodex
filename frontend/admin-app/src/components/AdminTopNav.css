@@ -39,6 +39,13 @@ body.od-shell-host header.od-topbar .od-topbar__title-slot:empty {
   display: none;
 }
 
+/* One title in the bar. With the rail collapsed the section label stands in
+   for the rail, but a page that sets its own title already says where you
+   are, so the label steps aside instead of reading as a second title. */
+.od-topbar__start:has(> .od-topbar__title-slot:not(:empty)) > .od-topbar__section {
+  display: none;
+}
+
 body.od-shell-host header.od-topbar .od-topbar__title-block {
   display: flex;
   flex-direction: column;

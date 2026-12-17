@@ -1115,8 +1115,20 @@ body.od-shell-host .od-admin-main:has(.od-dash),
   justify-self: start;
 }
 
-.od-dash__item:not(.is-pinned) .od-dash__body > :is(.od-ops-status, .od-ops-panel, .od-ops-metric) {
-  padding-inline-end: 1.7rem;
+/* Keep each widget's heading clear of the corner controls (grip and the
+   controls handle), without narrowing the tables and meters underneath. */
+.od-dash__item
+  .od-dash__body
+  > :is(.od-ops-metric, .od-ops-panel, .od-ops-status)
+  > :is(.od-ops-metric__label, h2, .od-ops-panel__head, .od-ops-status__head) {
+  padding-inline-end: 1.6rem;
+}
+
+.od-dash__item:not(.is-pinned)
+  .od-dash__body
+  > :is(.od-ops-metric, .od-ops-panel, .od-ops-status)
+  > :is(.od-ops-metric__label, h2, .od-ops-panel__head, .od-ops-status__head) {
+  padding-inline-end: 3.1rem;
 }
 
 .od-dash__board--stacked
@@ -1234,11 +1246,43 @@ body.od-shell-host .od-admin-main:has(.od-dash),
   display: none;
 }
 
+/* Hovering the widget shows just the corner handle. The strip itself opens
+   only while the pointer is on it or a control has keyboard focus, so it never
+   covers the widget's wording and a mouse click does not leave it stuck open
+   (focus-within stayed true after a click, which is what kept it up). */
 .od-dash__item:hover .od-dash__tools,
-.od-dash__item:focus-within .od-dash__tools,
-.od-dash__item.is-pinned .od-dash__tools:has([aria-pressed='true']) {
+.od-dash__item:has(:focus-visible) .od-dash__tools,
+.od-dash__item.is-pinned .od-dash__tools {
   opacity: 1;
   pointer-events: auto;
+}
+
+.od-dash__tools-handle {
+  display: grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  line-height: 1;
+  cursor: default;
+}
+
+.od-dash__tools:not(:hover, :has(:focus-visible)) > .od-dash__tool {
+  display: none;
+}
+
+.od-dash__tools:not(:hover, :has(:focus-visible)) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.od-dash__tools:is(:hover, :has(:focus-visible)) > .od-dash__tools-handle {
+  display: none;
+}
+
+.od-dash__item.is-pinned:not(:hover) .od-dash__tools-handle {
+  opacity: 0.55;
 }
 
 .od-dash__item.is-dragging .od-dash__tools {

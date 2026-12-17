@@ -66,6 +66,8 @@ test('shows an empty message when there are no favorites', async () => {
   render(<FavoritesApp initialConfig={{ showPlayStatus: false, isAdmin: false }} />)
 
   expect(await screen.findByText("You haven't added any favorites yet!")).toBeInTheDocument()
+  // Favorites is a plain list page: no Onei story scene above the message.
+  expect(document.querySelector('.od-onei')).toBeNull()
 })
 
 test('removes a card after it is unfavorited', async () => {

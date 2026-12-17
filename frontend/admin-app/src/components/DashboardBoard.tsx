@@ -41,7 +41,7 @@ import {
   type WidgetItem,
   type WidgetMinsFn,
 } from './dashboardLayout'
-import { prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
+import { alignRowNeeds, prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
 
 export function DashboardBoard({
   widgets,
@@ -60,6 +60,7 @@ export function DashboardBoard({
   widgetLabels = {},
   defaultHidden = [],
   templates,
+  contentSized = false,
 }: {
   widgets: Record<string, ReactNode>
   hasErrors?: boolean
@@ -79,6 +80,7 @@ export function DashboardBoard({
   /** Widgets that start off the board until the admin adds them. */
   defaultHidden?: readonly string[]
   templates?: BoardTemplate[]
+  contentSized?: boolean
 }) {
   const isCustom = Boolean(storageKey && typeof defaultLayout === 'function')
 
@@ -93,7 +95,6 @@ export function DashboardBoard({
     defaultHidden,
   )
   const { pinned, hidden } = prefs
-  const contentSized = Boolean(templates)
   const [addOpen, setAddOpen] = useState(false)
   const [reordering, setReordering] = useState(false)
   const labelFor = useCallback((id: string) => widgetLabels[id] || prettyId(id), [widgetLabels])
@@ -197,6 +198,7 @@ export function DashboardBoard({
         )
       }
       setLayout((prev) => {
+        alignRowNeeds(prev, needs)
         let next = prev
         for (const [id, need] of needs) {
           const current = next.find((item) => item.id === id)

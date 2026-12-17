@@ -9,9 +9,17 @@ const PRESET_SHORT: Record<SizePreset, string> = {
   full: 'Full',
 }
 
+function presetTitle(preset: SizePreset) {
+  const name = SIZE_PRESET_LABELS[preset]
+  return /width$/i.test(name) ? name : `${name} width`
+}
+
 /**
  * Per-widget toolbar: pin (lock position and size), size presets, hide.
- * Shown on hover and keyboard focus so it does not add chrome to a quiet board.
+ * Hovering a widget shows only a small handle in its corner, so the controls
+ * never sit over the widget's own text; pointing at the handle (or tabbing to
+ * a control) opens the full strip, and it closes again when the pointer leaves
+ * even after one of its buttons was clicked.
  */
 export function WidgetChrome({
   label,
@@ -32,6 +40,9 @@ export function WidgetChrome({
 }) {
   return (
     <div className="od-dash__tools" role="toolbar" aria-label={`${label} controls`}>
+      <span className="od-dash__tools-handle" aria-hidden="true">
+        {pinned ? '📌' : '⋯'}
+      </span>
       <button
         type="button"
         className="od-dash__tool od-dash__tool--collapse"
@@ -48,8 +59,8 @@ export function WidgetChrome({
             type="button"
             className="od-dash__tool"
             disabled={pinned}
-            title={`${SIZE_PRESET_LABELS[preset]} width`}
-            aria-label={`${label}: ${SIZE_PRESET_LABELS[preset]} width`}
+            title={presetTitle(preset)}
+            aria-label={`${label}: ${presetTitle(preset)}`}
             onClick={() => onPreset(preset)}
           >
             {PRESET_SHORT[preset]}

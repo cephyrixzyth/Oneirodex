@@ -106,15 +106,18 @@ export function defaultOpsLayout({
   items.push(...packed.items)
   y = packed.y
 
+  // Starting heights fit each panel's usual content; every panel can still be
+  // dragged taller or shorter and scrolls inside when its data outgrows it.
+  const detailHeights: Record<string, number> = { 'detail-system': 7, 'detail-database': 5 }
   let panels = [
-    { id: 'host', w: 6, h: 4 },
-    { id: 'services', w: 6, h: 4 },
+    { id: 'host', w: 6, h: 6 },
+    { id: 'services', w: 6, h: 5 },
     { id: 'companions', w: 6, h: 4 },
-    { id: 'library', w: 6, h: 4 },
+    { id: 'library', w: 6, h: 5 },
     { id: 'scans', w: 12, h: 4 },
     { id: 'errors', w: 12, h: 3 },
-    ...OPS_DETAIL_IDS.map((id) => ({ id, w: 6, h: 4 })),
-    { id: 'recent-log', w: 12, h: 5 },
+    ...OPS_DETAIL_IDS.map((id) => ({ id, w: 6, h: detailHeights[id] ?? 4 })),
+    { id: 'recent-log', w: 12, h: 8 },
   ].filter((panel) => show(panel.id))
 
   if (template === 'infrastructure' || template === 'library') {
