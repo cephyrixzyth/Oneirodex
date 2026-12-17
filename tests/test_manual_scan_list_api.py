@@ -56,7 +56,8 @@ def test_idle_manual_list_returns_candidates_without_starting_scan(client, app, 
     assert response.get_json()['games'][0]['name'] == 'Metroid'
     assert response.get_json()['read_only'] is True
     assert response.headers['Cache-Control'] == 'no-store'
-    busy.assert_called_once()
+    # Listing is read-only, so it never waits on (or asks about) a scan.
+    busy.assert_not_called()
     start.assert_not_called()
 
 
@@ -100,7 +101,7 @@ def test_busy_manual_list_queues_same_folder_and_manual_options(client, app, db_
     }
 
 
-def test_busy_manual_inspect_returns_conflict_without_queuing(client, app, db_session, tmp_path, monkeypatch):
+def test_busy_manual_inspect_still_lists_games_without_queuing(client, app, db_session, tmp_path, monkeypatch):
     import oneirodex.utils.scan_queue as queue
 
     user = _admin(db_session)
@@ -111,6 +112,9 @@ def test_busy_manual_inspect_returns_conflict_without_queuing(client, app, db_se
     app.config['DATA_FOLDER_GAMES'] = str(tmp_path)
     monkeypatch.setattr('oneirodex.utils.library_roots.resolve_scan_path', lambda *_args: (str(folder), None))
     monkeypatch.setattr('oneirodex.utils.services.scan_orchestration.resolve_scan_mode_for_path', lambda _path, _mode: 'folders')
+    monkeypatch.setattr('oneirodex.utils.functions.load_scanning_filter_patterns', lambda: ([], []))
+    monkeypatch.setattr('oneirodex.utils.gamenames.get_game_names_from_folder', lambda *_args, **_kwargs: [{'name': 'Metroid', 'full_path': str(folder / 'Metroid')}])
+    monkeypatch.setattr('oneirodex.utils.global_settings.global_settings_row', lambda: SimpleNamespace(write_local_metadata=False))
     monkeypatch.setattr(queue, 'is_scan_busy', lambda: True)
     start = Mock()
     monkeypatch.setattr(queue, 'start_or_queue_scan', start)
@@ -119,7 +123,8 @@ def test_busy_manual_inspect_returns_conflict_without_queuing(client, app, db_se
         'library_uuid': library.uuid, 'folder': 'Manual', 'root': 'games', 'scan_mode': 'folders',
     })
     assert response.status_code == 200
-    assert response.get_json()['action'] == 'conflict'
+    assert response.get_json()['action'] == 'preview'
+    assert response.get_json()['games'][0]['name'] == 'Metroid'
     assert response.get_json()['read_only'] is True
     assert response.headers['Cache-Control'] == 'no-store'
     start.assert_not_called()

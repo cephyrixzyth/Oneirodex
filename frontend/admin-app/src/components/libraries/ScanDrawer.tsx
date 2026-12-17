@@ -51,7 +51,17 @@ export function ScanDrawer({
   // Portalled to <body>: the admin main pane is its own stacking context, so a
   // drawer rendered inside it would sit under the top bar.
   return createPortal(
-    <div className="od-scan-drawer" onClick={() => !controls.scanning && onClose()}>
+    <div
+      className="od-scan-drawer"
+      onClick={(event) => {
+        // Only a click on the dimmed backdrop itself closes the drawer. The
+        // folder picker and conflict dialog are portalled modals, but React
+        // still bubbles their clicks through this element: without this check,
+        // choosing a folder closed the whole drawer and nothing could be scanned.
+        if (event.target !== event.currentTarget || controls.scanning) return
+        onClose()
+      }}
+    >
       <div
         ref={panelRef}
         className="od-scan-drawer__panel"

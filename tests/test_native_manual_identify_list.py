@@ -160,7 +160,8 @@ def test_idle_preview_returns_candidates_and_persists_exact_legacy_session_keys(
     assert response.json()['action'] == 'preview'
     assert response.json()['games'][0]['name'] == 'Metroid'
     assert response.json()['read_only'] is True
-    assert ('busy',) in data.calls
+    # Listing never asks whether a scan runs: it is read-only either way.
+    assert ('busy',) not in data.calls
     assert not any(call[0] == 'queue' for call in data.calls)
     saved = load_session_cookie(
         response.cookies['session'], flask_app.config['SECRET_KEY'], max_age=31_536_000,
@@ -198,16 +199,18 @@ def test_busy_queue_and_force_preserve_scheduler_options(runtime, policy):
     }
 
 
-def test_busy_inspect_is_read_only_and_never_queues(runtime):
+def test_busy_inspect_still_lists_games_and_never_queues(runtime):
+    """A running scan must not block listing folders for a manual fix."""
     _app, _flask_app, data, cookies = runtime
     data.busy = True
     response = request(runtime, cookie=cookies['admin'], json=body(queue_policy='inspect'))
 
     assert response.status_code == 200
     assert response.headers['Cache-Control'] == 'no-store'
-    assert {key: response.json()[key] for key in ('action', 'message', 'read_only')} == {
-        'action': 'conflict', 'message': 'Another scan is already running.', 'read_only': True,
-    }
+    payload = response.json()
+    assert payload['action'] == 'preview'
+    assert payload['read_only'] is True
+    assert payload['games'] == [{'name': 'Metroid', 'full_path': '/safe/scan/Metroid'}]
     assert not any(call[0] == 'queue' for call in data.calls)
 
 

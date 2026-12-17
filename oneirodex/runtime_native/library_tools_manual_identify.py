@@ -183,12 +183,10 @@ async def _manual_identify_list(request, app, data, auth, *, database_scope=None
         return _error(400, 'bad_request', 'The selected folder does not exist or cannot be read')
 
     mode = data.scan_mode(app, folder_path, body.scan_mode)
-    if data.is_scan_busy():
-        if body.queue_policy == 'inspect':
-            return _ok({
-                'action': 'conflict', 'message': 'Another scan is already running.',
-                'read_only': True,
-            }, headers={'Cache-Control': 'no-store'})
+    # Listing only reads the folder, so it runs beside a scan: one manual fix
+    # must not wait for (or disturb) a long library scan. Queueing or forcing
+    # a whole manual scan stays an explicit choice.
+    if body.queue_policy != 'inspect' and data.is_scan_busy():
         queue_options = dict(
             folder_path=folder_path, library_uuid=library.uuid, scan_mode=mode,
             remove_missing=False, download_missing_images=False,
