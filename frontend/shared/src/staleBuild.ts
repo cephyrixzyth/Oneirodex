@@ -17,10 +17,14 @@ const CHUNK_ERROR =
 
 export function isChunkLoadError(error: unknown): boolean {
   if (!error) return false
-  const text =
-    error instanceof Error
-      ? `${error.name}: ${error.message}`
-      : String((error as any)?.message ?? error)
+  let text: string
+  if (error instanceof Error) {
+    text = `${error.name}: ${error.message}`
+  } else if (typeof error === 'object' && 'message' in error) {
+    text = String((error as { message: unknown }).message)
+  } else {
+    text = String(error)
+  }
   return CHUNK_ERROR.test(text)
 }
 

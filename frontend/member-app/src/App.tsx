@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+﻿import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandPalette } from './chrome/CommandPalette'
 import { LoadingOverlay } from './components/LoadingOverlay'
@@ -164,7 +164,7 @@ function LazyPage({ children }: LooseProps) {
  * download failed because the browser held an older build reloads once on its
  * own (see staleBuild.ts) before this is ever shown.
  */
-function RoutePane({ children }: LooseProps) {
+function RoutePane({ children }: { children: ReactNode }) {
   const location = useLocation()
   return (
     <AppErrorBoundary
