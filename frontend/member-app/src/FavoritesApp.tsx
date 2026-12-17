@@ -6,7 +6,6 @@ import { ITEM_KIND_FILTER_CHIPS } from './components/ItemKindFilterChips'
 import { PaginationBar } from './components/PaginationBar'
 import { PageStatus } from './components/PageStatus'
 import { CATALOG_LAYOUTS, useCatalogLayout } from './utils/catalogLayout'
-import { OneiTonight } from './onei/OneiScene'
 
 export function FavoritesApp({ initialConfig }: LooseProps = {}) {
   // perPage rides in on initialConfig now (App builds it from useShellConfig()),
@@ -155,7 +154,6 @@ export function FavoritesApp({ initialConfig }: LooseProps = {}) {
     return (
       <>
         {bar}
-        {name || itemKind ? null : <OneiTonight className="od-onei--compact" />}
         <p className="od-favorites-empty">
           {name || itemKind
             ? 'No favorites match that. Clear the filter to see them all.'

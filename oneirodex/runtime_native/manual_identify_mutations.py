@@ -30,9 +30,8 @@ class ManualIdentifyMutationData:
         game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
         if not game:
             return _failure('Game could not be found.', 'not_found')
-        from oneirodex.utils.scanning import is_scan_job_running
-        if is_scan_job_running():
-            return _failure('A scan is running. Editing games is available again when it finishes.', 'conflict')
+        # A running scan does not block a manual fix: the scan skips folders
+        # that already have a game and never re-matches a locked one.
         library = db.session.get(Library, body.library_uuid)
         if not library:
             return _failure('Choose a valid library.', 'bad_request')

@@ -806,7 +806,10 @@ test('OpsPage uses a dashboard-style board with reset and detail panels', async 
     expect(await screen.findByRole('heading', { name: 'System', level: 2 })).toBeInTheDocument()
     expect(document.querySelector('.od-dash__board')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Move Status/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Resize Status' })).not.toBeInTheDocument()
+    // Every unpinned widget can be resized again: corner, right edge, bottom edge.
+    expect(screen.getByRole('button', { name: 'Resize Status' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resize Status width' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resize Status height' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Move System/ })).not.toBeInTheDocument()
 
     const reset = screen.getByRole('button', { name: 'Reset layout' })
@@ -841,7 +844,7 @@ test('Health offers three alternate templates and can restore a saved arrangemen
   ])
   const host = await screen.findByRole('group', { name: 'Host widget' })
   await user.selectOptions(templates, 'inspection')
-  expect(host.style.gridColumn).toBe('span 12')
+  expect(host.style.gridColumn).toMatch(/span 12$/)
   await user.click(screen.getByRole('button', { name: 'Save layout' }))
   expect(screen.getByText('Layout saved.')).toBeInTheDocument()
   first.unmount()
@@ -849,11 +852,11 @@ test('Health offers three alternate templates and can restore a saved arrangemen
   render(<OpsPage />)
   const next = await screen.findByRole('combobox', { name: 'Layout template' })
   await user.selectOptions(next, 'library')
-  expect((await screen.findByRole('group', { name: 'Host widget' })).style.gridColumn).toBe(
-    'span 6',
+  expect((await screen.findByRole('group', { name: 'Host widget' })).style.gridColumn).toMatch(
+    /span 6$/,
   )
   await user.selectOptions(next, 'saved')
-  expect(screen.getByRole('group', { name: 'Host widget' }).style.gridColumn).toBe('span 12')
+  expect(screen.getByRole('group', { name: 'Host widget' }).style.gridColumn).toMatch(/span 12$/)
 })
 
 test('OpsPage Full log opens a modal instead of navigating away', async () => {

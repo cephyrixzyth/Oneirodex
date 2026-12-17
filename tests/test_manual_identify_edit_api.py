@@ -109,6 +109,20 @@ def test_admin_edit_saves_fields_creates_a_developer_and_logs_it(client, db_sess
     ).first() is not None
 
 
+def test_a_running_scan_does_not_block_a_manual_fix(client, db_session, game, monkeypatch):
+    """One manual fix must save while a library scan runs."""
+    monkeypatch.setattr('oneirodex.utils.scanning.is_scan_job_running', lambda: True)
+    _login(client, _user(db_session, 'admin'))
+
+    response = _put(client, game, _body(game))
+
+    assert response.status_code == 200, response.get_json()
+    db_session.expire_all()
+    saved = db_session.get(Game, game.id)
+    assert saved.name == 'Updated Name'
+    assert saved.match_locked is True
+
+
 def test_overlong_name_is_refused_with_field_detail(client, db_session, game):
     _login(client, _user(db_session, 'admin'))
     response = _put(client, game, _body(game, name='x' * 501))

@@ -1068,3 +1068,52 @@ test('searches the stores straight away for a Steam ID sent from Fix search', as
     ),
   ).toHaveLength(6)
 })
+
+test('a running scan does not lock the Save button on a manual fix', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.endsWith('/api/admin/manual-identify/options'))
+      return response({
+        libraries: [{ uuid: 'lib-1', name: 'Parity Batch Library', platform_name: 'PC Windows' }],
+        taxonomies: {
+          genres: [],
+          game_modes: [],
+          themes: [],
+          platforms: [],
+          player_perspectives: [],
+        },
+        categories: [],
+        statuses: [],
+      }) as any
+    if (url.endsWith('/api/admin/manual-identify/game-1'))
+      return response({
+        game: {
+          uuid: 'game-1',
+          igdb_id: 2000777140,
+          name: 'Scan-time fix',
+          library_uuid: 'lib-1',
+          full_disk_path: '/storage/ParityRoot/notes.txt',
+          provider_urls: {},
+          genre_ids: [],
+          game_mode_ids: [],
+          theme_ids: [],
+          platform_ids: [],
+          player_perspective_ids: [],
+        },
+        scan_running: true,
+      }) as any
+    return response({}) as any
+  })
+  globalThis.fetch = fetchMock as unknown as typeof fetch
+  render(
+    <MemoryRouter initialEntries={['/game_edit/game-1']}>
+      <Routes>
+        <Route path="/game_edit/:gameUuid" element={<ManualIdentifyPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByLabelText('Name')).toHaveValue('Scan-time fix')
+  expect(await screen.findByText(/You can still save this fix/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+})

@@ -219,22 +219,25 @@ def scan_and_add_games(folder_path, scan_mode='folders', library_uuid=None, remo
         return
 
     scan_job_id = getattr(existing_job, 'id', None)
+    from oneirodex.utils.igdb_api import igdb_background
+
     try:
-        body_job_id = _scan_and_add_games_body(
-            folder_path,
-            scan_mode=scan_mode,
-            library_uuid=library_uuid,
-            remove_missing=remove_missing,
-            existing_job=existing_job,
-            download_missing_images=download_missing_images,
-            force_updates_extras_scan=force_updates_extras_scan,
-            fetch_hltb=fetch_hltb,
-            force_hltb_refetch=force_hltb_refetch,
-            schedule=schedule,
-            force_parallel=force_parallel,
-            database_scope=database_scope,
-            app=app,
-        )
+        with igdb_background():
+            body_job_id = _scan_and_add_games_body(
+                folder_path,
+                scan_mode=scan_mode,
+                library_uuid=library_uuid,
+                remove_missing=remove_missing,
+                existing_job=existing_job,
+                download_missing_images=download_missing_images,
+                force_updates_extras_scan=force_updates_extras_scan,
+                fetch_hltb=fetch_hltb,
+                force_hltb_refetch=force_hltb_refetch,
+                schedule=schedule,
+                force_parallel=force_parallel,
+                database_scope=database_scope,
+                app=app,
+            )
         if body_job_id:
             scan_job_id = body_job_id
     except Exception as exc:
@@ -275,6 +278,14 @@ def scan_and_add_games(folder_path, scan_mode='folders', library_uuid=None, remo
                     _drain_scan_queue_safe(app, database_scope)
             except Exception as safety_exc:
                 logger.error(f"[SCAN QUEUE] Safety-net drain failed: {safety_exc}")
+
+
+def _run_as_igdb_background(func, *args, **kwargs):
+    """Run a scan worker task with its IGDB calls marked as background work."""
+    from oneirodex.utils.igdb_api import igdb_background
+
+    with igdb_background():
+        return func(*args, **kwargs)
 
 
 def scan_job_match_options(job):
@@ -682,6 +693,7 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
                     break
                 future_to_game = {
                     executor.submit(
+                        _run_as_igdb_background,
                         process_single_game,
                         game_info,
                         scan_job_id,
