@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.8] - 2026-12-17
+
 ### Added
 
 - Noctiflux bridge: point Oneirodex at a Noctiflux file-processing server (Connections → Downloads → Noctiflux) and admins can send a game's disc images to be compressed to CHD (or RVZ for GameCube and Wii), 7z and rar games to be repacked as zip, and finished downloads to be unpacked into a library. The result is checked (name, place, file signature) before the library changes; playlists and the launch path follow the new file, the swap waits while someone is playing, and originals are moved to a folder you choose or deleted. Starter blueprints, an Oneirodex element plugin and a Docker Mod for chdman and 7z come with it. See docs/admin/noctiflux.md.
+
+### Changed
+
+- Discover's **Surprise me** is one press: it draws a game you haven't been shown this session and opens its page.
+- The free games and deals rows show real tall covers instead of letterboxed wide banners, using Steam's own capsule art (cached for 30 days) and falling back to IGDB covers.
+- Health widgets resize again from their edges and corners, cards in one row grow together, and the widget controls open from a small handle instead of covering the heading.
+
+### Fixed
+
+- Pages that failed to load after upgrading to 1.7.7 (Wishlist, Acquire, Calendar, Trailers, Ways to Play, Big Picture, Playtime, Servers, VR, Help, News, Welcome and Discover "See all") load again. Installed browsers no longer keep an old copy of the app, and a page that can't load its code reloads once. Page errors and the server's error pages now show an Onei slide that says what happened, inside the normal menus.
+- Picking a folder in the Libraries scan drawer no longer closes the drawer.
+- Manual identify works while a scan runs: listing games, saving a fix, and IGDB searches (scans now leave room in the IGDB rate limit for someone at the screen).
+- The admin top bar shows one title when the rail is collapsed, using the rail's section names; Admin help uses the full window width; Favorites no longer shows a story scene above its empty message.
 
 ## [1.7.7] - 2026-12-16
 
