@@ -20,11 +20,11 @@
   "dependencies": {
     "@oneirodex/api-client": "*",
     "@tanstack/react-query": "5.108.7",
-    "@tanstack/react-virtual": "^3.14.34",
+    "@tanstack/react-virtual": "^3.15.2",
     "cmdk": "^1.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "three": "0.187.0"
   },
   "devDependencies": {
