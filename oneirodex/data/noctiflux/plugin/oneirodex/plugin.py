@@ -1,8 +1,7 @@
 """Oneirodex elements for Noctiflux.
 
 Install: copy this ``oneirodex`` folder into the directory named by
-``HELLFILES_ELEMENT_PLUGINS`` (the server kept its original setting name)
-on the Noctiflux server and on every worker, then
+``NOCTIFLUX_ELEMENT_PLUGINS`` on the Noctiflux server and on every worker, then
 restart them. Each element writes its result beside the original (or into the
 library folder for downloads) and hands Noctiflux a small JSON receipt as the
 working file. Oneirodex downloads that receipt to learn where the result is.
@@ -48,6 +47,31 @@ def _var(step, name, default=''):
     return default if value is None else str(value)
 
 
+def _source(step):
+    """The file Oneirodex sent, where it really is.
+
+    ``step.file`` is Noctiflux' private working copy: it has no extension, and
+    the tracks of a CUE or GDI are not beside it. The result has to land beside
+    the original anyway, so work from the original's own path.
+    """
+    original = _var(step, 'file.original.path')
+    if not original:
+        return Path(step.file)
+    source = Path(original)
+    if not source.is_file():
+        raise ToolFailed(f'{source} is not a file this worker can see')
+    return source
+
+
+def _receipt_folder(step):
+    """Noctiflux only takes a new working file from its own job folder, which
+    it also cleans up. Never put a receipt in the library."""
+    working = Path(step.file)
+    if _var(step, 'file.original.path') and working != Path(_var(step, 'file.original.path')):
+        return working.parent
+    return Path(tempfile.mkdtemp(prefix='oneirodex-receipt-'))
+
+
 def _run(step, command, *, timeout=None):
     step.log('Running ' + ' '.join(str(part) for part in command))
     try:
@@ -67,8 +91,7 @@ def _receipt(step, **fields):
     """Write the receipt and make it the working file. Returns the outcome."""
     body = {'format': RECEIPT_FORMAT, 'version': 1, 'job': _var(step, 'oneirodex.job') or None,
             'recipe': _var(step, 'oneirodex.recipe') or None, 'element': step.element, **fields}
-    folder = Path(tempfile.mkdtemp(prefix='oneirodex-receipt-'))
-    path = folder / 'oneirodex-receipt.json'
+    path = _receipt_folder(step) / 'oneirodex-receipt.json'
     path.write_text(json.dumps(body, indent=2), encoding='utf-8')
     step.use_file(path)
     if body.get('skipped'):
@@ -146,11 +169,11 @@ def _clear(*paths):
 # -- elements ------------------------------------------------------------------
 
 def disc_to_chd(step):
-    source = Path(step.file)
+    source = _source(step)
     if source.suffix.lower() not in DISC_SOURCES:
         return _skip(step, source, f'{source.suffix or "this file"} is not a disc image chdman reads')
     final, part, ready = _targets(source, '.chd')
-    if final.exists() or ready.exists():
+    if final.exists():
         return _skip(step, source, f'{final.name} already exists')
     media = step.settings.get('media') or 'auto'
     if media == 'auto':
@@ -158,7 +181,7 @@ def disc_to_chd(step):
     if media not in ('cd', 'dvd'):
         media = 'dvd' if source.suffix.lower() == '.iso' and (_size(source) or 0) > CD_LIMIT else 'cd'
     chdman = step.settings.get('chdman') or 'chdman'
-    _clear(part)
+    _clear(part, ready)  # a cancelled or failed job can leave its result behind
     try:
         _run(step, [chdman, 'createcd' if media == 'cd' else 'createdvd', '-i', source, '-o', part, '-f'])
         if step.settings.get('verify', True):
@@ -174,16 +197,16 @@ def disc_to_chd(step):
 
 
 def disc_to_rvz(step):
-    source = Path(step.file)
+    source = _source(step)
     if source.suffix.lower() not in RVZ_SOURCES:
         return _skip(step, source, f'{source.suffix or "this file"} is not a GameCube or Wii image')
     final, part, ready = _targets(source, '.rvz')
-    if final.exists() or ready.exists():
+    if final.exists():
         return _skip(step, source, f'{final.name} already exists')
     tool = step.settings.get('dolphin_tool') or 'dolphin-tool'
     level = max(1, min(22, int(step.settings.get('level') or 5)))
     block = int(step.settings.get('block_size') or 131072)
-    _clear(part)
+    _clear(part, ready)  # a cancelled or failed job can leave its result behind
     try:
         _run(step, [tool, 'convert', '-i', source, '-o', part, '-f', 'rvz', '-c', 'zstd',
                     '-l', level, '-b', block])
@@ -208,14 +231,14 @@ def _extract(step, tool, archive, into):
 
 
 def repack_zip(step):
-    source = Path(step.file)
+    source = _source(step)
     if source.suffix.lower() not in REPACK_SOURCES:
         return _skip(step, source, f'{source.suffix or "this file"} is not a 7z or rar archive')
     final, part, ready = _targets(source, '.zip')
-    if final.exists() or ready.exists():
+    if final.exists():
         return _skip(step, source, f'{final.name} already exists')
     tool = step.settings.get('seven_zip') or '7z'
-    _clear(part)
+    _clear(part, ready)
     with tempfile.TemporaryDirectory(prefix='oneirodex-repack-') as scratch:
         try:
             _extract(step, tool, source, scratch)

@@ -386,8 +386,9 @@ export function NoctifluxPanel() {
           <p className="od-admin-hint">
             The starter blueprints use the Oneirodex elements in that plugin. Copy its{' '}
             <code>plugin/oneirodex</code> folder into the element plugin folder (
-            <code>HELLFILES_ELEMENT_PLUGINS</code>) on the Noctiflux server and every worker, and
+            <code>NOCTIFLUX_ELEMENT_PLUGINS</code>) on the Noctiflux server and every worker, and
             import <code>docker-mods/oneirodex-tools.sh</code> as a Docker Mod for chdman and 7z.
+            For RVZ, import <code>docker-mods/oneirodex-dolphin.sh</code> too.
           </p>
           {test ? (
             <details>

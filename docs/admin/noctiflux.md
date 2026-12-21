@@ -19,8 +19,26 @@ Admin page: **Connections → Downloads → Noctiflux** (`/admin/noctiflux`).
 2. In Oneirodex, fill in the Noctiflux URL and token, tick **Use Noctiflux** and save.
 3. If Noctiflux sees your folders under other paths, add a **path map**, one `this server=>Noctiflux` pair per line (for example `/storage/roms=>/media/roms`). Files outside the mapped folders are refused.
 4. Choose what happens to originals after a verified swap: **Moved to a folder outside the libraries** (choose the folder) or **Deleted**.
-5. **Download the Noctiflux plugin** and copy its `plugin/oneirodex` folder into the element plugin folder on the Noctiflux server and every worker (the server still reads that folder from `HELLFILES_ELEMENT_PLUGINS`, its setting from before the rename), then restart them. Import `docker-mods/oneirodex-tools.sh` as a Docker Mod to install `chdman` and `7z`; RVZ needs `dolphin-tool` on the workers.
+5. **Download the Noctiflux plugin** and copy its `plugin/oneirodex` folder into the element plugin folder on the Noctiflux server and every worker (the folder named by `NOCTIFLUX_ELEMENT_PLUGINS`), then restart them. Import `docker-mods/oneirodex-tools.sh` as a Docker Mod to install `chdman` and `7z`, and `docker-mods/oneirodex-dolphin.sh` for `dolphin-tool` if you want RVZ. Enable them after importing. The first job waits while they download (about 65 MB and 180 MB).
 6. **Test connection**, then **Add starter blueprints to Noctiflux**. That imports one blueprint per recipe and fills in their ids. You can point a recipe at your own blueprint id instead.
+
+### Reaching Noctiflux
+
+Noctiflux only answers requests addressed to `localhost` or `127.0.0.1` on its own port, and refuses anything else with HTTP 403. When it runs in another container or on another machine, put a proxy beside it that forwards only the signed API and rewrites the `Host` header, and use the proxy's address as the Noctiflux URL. With nginx:
+
+```nginx
+server {
+  listen 80;
+  location /api/ {
+    proxy_pass http://noctiflux:8787;
+    proxy_set_header Host 127.0.0.1:8787;
+  }
+}
+```
+
+### Folder access
+
+Both servers need **read-write** access to the library folders: Noctiflux writes the new file beside the original and Oneirodex renames it and moves the original away. The Unraid template and the Compose files mount games read-only by default, so change that mount to read-write first. The originals folder must be writable by Oneirodex too.
 
 ## Use
 

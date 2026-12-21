@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Noctiflux bridge: the starter blueprints import again (current Noctiflux only takes the `noctiflux.blueprint` format and UUID step ids), and the element plugin works on the original file instead of Noctiflux' private copy, which has no extension or disc tracks. The plugin folder setting is `NOCTIFLUX_ELEMENT_PLUGINS`. Download the plugin again and add the starter blueprints again after updating.
+- Noctiflux bridge: PS2 and PSP discs compress to DVD CHDs on the Noctiflux Docker image, whose packaged `chdman` was too old. A second Docker Mod installs `dolphin-tool` for RVZ.
+- Noctiflux bridge: **Send again** works after a job was cancelled late or its swap failed, instead of skipping because the earlier result was still there.
+- Noctiflux bridge: Wii U games are no longer offered CHD compression, and an HTTP 403 from Noctiflux now says why.
+
 ## [1.7.8] - 2026-12-17
 
 ### Added

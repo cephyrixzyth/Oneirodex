@@ -1,23 +1,23 @@
 {
-  "format": "hellfiles.blueprint",
+  "format": "noctiflux.blueprint",
   "name": "Oneirodex: Repack archive as zip",
   "kind": "process",
   "enabled": true,
   "summary": "Repacks a 7z or rar sent by Oneirodex as a zip beside it, so browser play can read it directly.",
   "steps": [
     {
-      "id": "source",
+      "id": "4f3bed85-860d-5b12-a170-b5e5ea7bd04f",
       "element": "file.input",
       "at": [
         96,
         96
       ],
       "routes": {
-        "Done": "work"
+        "Done": "95883fb1-e51a-52e1-8248-797d9ce4ba98"
       }
     },
     {
-      "id": "work",
+      "id": "95883fb1-e51a-52e1-8248-797d9ce4ba98",
       "element": "oneirodex.repack_zip",
       "at": [
         360,
