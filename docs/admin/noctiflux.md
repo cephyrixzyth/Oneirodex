@@ -24,17 +24,7 @@ Admin page: **Connections → Downloads → Noctiflux** (`/admin/noctiflux`).
 
 ### Reaching Noctiflux
 
-Noctiflux only answers requests addressed to `localhost` or `127.0.0.1` on its own port, and refuses anything else with HTTP 403. When it runs in another container or on another machine, put a proxy beside it that forwards only the signed API and rewrites the `Host` header, and use the proxy's address as the Noctiflux URL. With nginx:
-
-```nginx
-server {
-  listen 80;
-  location /api/ {
-    proxy_pass http://noctiflux:8787;
-    proxy_set_header Host 127.0.0.1:8787;
-  }
-}
-```
+Noctiflux only answers requests addressed to `localhost` or `127.0.0.1` on its own port, plus the addresses listed in its `NOCTIFLUX_DESK_ORIGINS` setting, and refuses anything else with HTTP 403. When it runs in another container or on another machine, set that to the same address you use as the Noctiflux URL here, for example `NOCTIFLUX_DESK_ORIGINS=http://noctiflux:8787`, and restart Noctiflux. If your copy does not have the setting yet, update it.
 
 ### Folder access
 
