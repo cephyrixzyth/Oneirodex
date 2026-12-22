@@ -172,6 +172,9 @@ def _error_text(status: int, content: bytes) -> str:
         pass
     if status == 401:
         return 'Noctiflux refused the API token (HTTP 401). Check the token and that the clocks agree.'
+    if status == 403:
+        return ('Noctiflux refused the address (HTTP 403). Add this Noctiflux URL to NOCTIFLUX_DESK_ORIGINS on '
+                'the Noctiflux server and restart it.')
     if status == 404:
         return 'Noctiflux answered 404. Is its API turned on under API settings?'
     return f'Noctiflux answered HTTP {status}'

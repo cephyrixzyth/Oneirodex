@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.9] - 2026-12-22
+
 ### Changed
 
 - Server settings are read one way everywhere. Settings that the running server used to ignore now apply as documented: `ENABLE_PCDOS_BROWSER` (on by default, so PC DOS browser play is offered wherever the dosbox core is installed), `IGDB_API_ENDPOINT`, `FONT_PATH`, `FONT_MAX_BYTES`, `TRUSTED_LINK_HOSTS`, the patch catalog settings, and the sign-in rate limit settings.
@@ -34,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin: editing one user after another no longer carries the first user's role over, a role-only save keeps a child's age limit, and a failed library deletion says so.
 - Desktop app: a dropped connection no longer ends playtime tracking, failed updates clean up after themselves and resume, and a game cannot be uninstalled or updated while it is running.
 - Deleting a user no longer alters unrelated words in the audit log.
+- Noctiflux bridge: the starter blueprints import again (current Noctiflux only takes the `noctiflux.blueprint` format and UUID step ids), and the element plugin works on the original file instead of Noctiflux' private copy, which has no extension or disc tracks. The plugin folder setting is `NOCTIFLUX_ELEMENT_PLUGINS`. Download the plugin again and add the starter blueprints again after updating.
+- Noctiflux bridge: PS2 and PSP discs compress to DVD CHDs on the Noctiflux Docker image, whose packaged `chdman` was too old. A second Docker Mod installs `dolphin-tool` for RVZ.
+- Noctiflux bridge: **Send again** works after a job was cancelled late or its swap failed, instead of skipping because the earlier result was still there.
+- Noctiflux bridge: Wii U games are no longer offered CHD compression, and an HTTP 403 from Noctiflux now says why.
 
 ## [1.7.8] - 2026-12-17
 
