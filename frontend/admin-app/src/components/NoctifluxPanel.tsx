@@ -129,6 +129,7 @@ export function NoctifluxPanel() {
   const [message, setMessage] = useState('')
   const [reload, setReload] = useState(0)
   const pending = useRef(false)
+  const dirtyRef = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -139,7 +140,8 @@ export function NoctifluxPanel() {
         if (!isSettings(data.settings))
           throw new Error('Noctiflux settings returned an invalid response.')
         setSettings(data.settings)
-        setDraft(draftOf(data.settings))
+        // A refresh or a job action reloads the panel; unsaved edits stay.
+        if (!dirtyRef.current) setDraft(draftOf(data.settings))
         setJobs(Array.isArray(data.jobs) ? data.jobs : [])
         setSummary(data.summary ?? null)
         setError('')
@@ -186,6 +188,7 @@ export function NoctifluxPanel() {
 
   const dirty =
     Boolean(settings && draft) && JSON.stringify(draftOf(settings!)) !== JSON.stringify(draft)
+  dirtyRef.current = dirty
   const disabled = loading || busy
 
   return (

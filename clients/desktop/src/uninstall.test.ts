@@ -230,7 +230,12 @@ describe('update helper', () => {
     })
     expect(next).toBe('installed')
     expect(registry.get('game-9')).toBe('installed')
-    expect(invoke.mock.calls.some(([command]) => command === 'remove_path')).toBe(false)
+    // Only leftovers of an earlier attempt at the new generation may be removed.
+    const removed = invoke.mock.calls
+      .filter(([command]) => command === 'remove_path')
+      .map(([, args]) => (args as { path: string }).path)
+    expect(removed).not.toContain('/appdata/installs/game-9')
+    expect(removed).not.toContain('/appdata/downloads/game-9.zip')
   })
 
   it.each(['download', 'extract', 'retain', 'commit'])(
@@ -262,7 +267,18 @@ describe('update helper', () => {
         'injected failure',
       )
       expect(registry.get('game')).toBe('update_available')
-      expect(invoke.mock.calls.some(([command]) => command === 'remove_path')).toBe(false)
+      const removed = invoke.mock.calls
+        .filter(([command]) => command === 'remove_path')
+        .map(([, args]) => (args as { path: string }).path)
+      // The working install is never touched; a failed attempt removes only its own files.
+      expect(removed).not.toContain(old.archivePath)
+      expect(removed).not.toContain(old.extractPath)
+      if (failure === 'download' || failure === 'commit') {
+        expect(removed).not.toContain(next.archivePath)
+      }
+      if (failure === 'extract') {
+        expect(removed).toEqual(expect.arrayContaining([next.extractPath, next.archivePath]))
+      }
       if (failure !== 'commit') expect(saveInstallsToDisk).not.toHaveBeenCalled()
     },
   )

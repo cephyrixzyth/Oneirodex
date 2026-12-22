@@ -62,9 +62,26 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
       .map((id) => selectedRows.current.get(id))
       .filter((row): row is UnmatchedRow => Boolean(row))
     if (!ids.length) return
-    if (action === 'clear' && !window.confirm(`Clear ${ids.length} selected unmatched entries?`))
+    if (
+      action === 'clear' &&
+      !(await confirmAction({
+        title: `Clear ${ids.length} selected unmatched ${entryLabel(ids.length)}?`,
+        body: 'This removes the database entries only; it does not delete files from storage.',
+        confirmLabel: 'Clear selected',
+        cancelLabel: 'Keep entries',
+      }))
+    )
       return
-    if (action === 'ignore_selected' && !window.confirm(`Ignore ${ids.length} selected entries?`))
+    if (
+      action === 'ignore_selected' &&
+      !(await confirmAction({
+        title: `Ignore ${ids.length} selected ${entryLabel(ids.length)}?`,
+        body: 'Ignored folders are skipped by later scans until you restore them.',
+        confirmLabel: 'Ignore selected',
+        cancelLabel: 'Keep entries',
+        tone: 'neutral',
+      }))
+    )
       return
     setLoading(true)
     setActionStatus('')
@@ -106,22 +123,36 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
       } else if (action === 'ignore_selected') {
         const eligible = selectedRowData.filter((row) => row.status !== 'Ignore')
         let ignored = 0
-        for (let index = 0; index < eligible.length; index += 100) {
+        // The endpoint toggles. A row ignored elsewhere since this list loaded
+        // would be restored by one call, so a reply that is not "Ignore" is
+        // toggled once more.
+        const toggle = async (row: UnmatchedRow): Promise<string | null> => {
+          const response = await fetch(
+            `/toggle_ignore_status/${encodeURIComponent(String(row.id))}`,
+            {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: csrfHeaders({
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+              }),
+              body: JSON.stringify({}),
+            },
+          )
+          if (!response.ok) return null
+          try {
+            const data = (await response.json()) as { new_status?: unknown }
+            return typeof data?.new_status === 'string' ? data.new_status : 'Ignore'
+          } catch {
+            return 'Ignore'
+          }
+        }
+        for (let index = 0; index < eligible.length; index += 8) {
           const results = await Promise.all(
-            eligible.slice(index, index + 100).map(async (row) => {
-              const response = await fetch(
-                `/toggle_ignore_status/${encodeURIComponent(String(row.id))}`,
-                {
-                  method: 'POST',
-                  credentials: 'same-origin',
-                  headers: csrfHeaders({
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                  }),
-                  body: JSON.stringify({}),
-                },
-              )
-              return response.ok
+            eligible.slice(index, index + 8).map(async (row) => {
+              const status = await toggle(row)
+              if (status === null || status === 'Ignore') return status !== null
+              return (await toggle(row)) === 'Ignore'
             }),
           )
           ignored += results.filter(Boolean).length
@@ -168,9 +199,12 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
   async function clearRows(statusFilter: 'all' | 'Unmatched') {
     const label = statusFilter === 'all' ? 'all unmatched-folder entries' : 'all Unmatched entries'
     if (
-      !window.confirm(
-        `Clear ${label}? This removes the database entries only; it does not delete files from storage.`,
-      )
+      !(await confirmAction({
+        title: `Clear ${label}?`,
+        body: 'This removes the database entries only; it does not delete files from storage.',
+        confirmLabel: 'Clear entries',
+        cancelLabel: 'Keep entries',
+      }))
     )
       return
     setLoading(true)
@@ -367,7 +401,14 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
 
   async function deleteFolderFromDisk(row: UnmatchedRow) {
     const folderPath = String(row.folder_path || '')
-    if (!window.confirm(`Are you sure you want to delete the folder ${folderPath} FROM DISK?`))
+    if (
+      !(await confirmAction({
+        title: 'Delete this folder from disk?',
+        body: [folderPath, 'The folder and everything in it is deleted. This cannot be undone.'],
+        confirmLabel: 'Delete from disk',
+        cancelLabel: 'Keep folder',
+      }))
+    )
       return
     setBusyId(row.id)
     setError(null)

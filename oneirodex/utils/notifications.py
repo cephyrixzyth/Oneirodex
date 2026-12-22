@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import threading
 from datetime import datetime, timezone
 from typing import Any
@@ -35,22 +36,85 @@ def _pref_allows(user_id: int, flag: str, *, default: bool = True) -> bool:
 
 
 def _absolute_member_link(path: str | None) -> str:
+    """``path`` on the public site, for links read outside the app (email, push)."""
     if not path:
         return ''
     if path.startswith('http://') or path.startswith('https://'):
         return path
+    root = ''
     try:
-        from flask import has_request_context, request
+        from oneirodex.utils.public_origin import configured_site_url, is_local_site_url
+        from oneirodex.utils.trusted_host import trusted_origin_from_request
 
-        in_request = has_request_context()
-        request_root = request.url_root if in_request else None
-    except ImportError:
-        request_root = None
-    if request_root:
-        root = request_root.rstrip('/')
-        if root:
-            return f'{root}{path if path.startswith("/") else "/" + path}'
+        configured = configured_site_url()
+        if configured and not is_local_site_url(configured):
+            root = configured
+        else:
+            root = trusted_origin_from_request() or configured
+    except Exception:  # noqa: BLE001 -- a link never breaks delivery
+        root = ''
+    root = (root or '').rstrip('/')
+    if root:
+        return f'{root}{path if path.startswith("/") else "/" + path}'
     return path
+
+
+# Email and push delivery run on a small worker pool so a slow mail server
+# never holds a chat post or a scan thread. The in-app row is already stored
+# by then; a full queue only drops the outside copy.
+_DELIVERY_WORKERS = 2
+_DELIVERY_QUEUE_MAX = 500
+_delivery_queue: queue.Queue = queue.Queue(maxsize=_DELIVERY_QUEUE_MAX)
+_delivery_lock = threading.Lock()
+_delivery_threads: list[threading.Thread] = []
+
+
+def _delivery_loop() -> None:
+    from oneirodex.runtime_native.db_session import native_engine_session_scope
+
+    while True:
+        engine, job = _delivery_queue.get()
+        try:
+            with native_engine_session_scope(engine):
+                job()
+        except Exception:  # noqa: BLE001 -- delivery is best effort
+            pass
+        finally:
+            _delivery_queue.task_done()
+
+
+def _deliver_outside(job) -> None:
+    """Run ``job`` (email / push) off the caller's thread when possible."""
+    from sqlalchemy.engine import Engine
+
+    from oneirodex.runtime_native.db_session import current_native_engine
+
+    engine = current_native_engine()
+    if not isinstance(engine, Engine):
+        # Legacy or test scope bound to one connection: stay on this thread.
+        try:
+            job()
+        except Exception:  # noqa: BLE001
+            pass
+        return
+    with _delivery_lock:
+        alive = [thread for thread in _delivery_threads if thread.is_alive()]
+        _delivery_threads[:] = alive
+        while len(_delivery_threads) < _DELIVERY_WORKERS:
+            thread = threading.Thread(
+                target=_delivery_loop, name='notify-delivery', daemon=True,
+            )
+            thread.start()
+            _delivery_threads.append(thread)
+    try:
+        _delivery_queue.put_nowait((engine, job))
+    except queue.Full:
+        print('[NOTIFY] Delivery queue is full; skipped one email/push copy')
+
+
+def wait_for_outside_delivery() -> None:
+    """Block until queued email / push deliveries have run (tests, shutdown)."""
+    _delivery_queue.join()
 
 
 def maybe_email_social_notify(
@@ -104,27 +168,35 @@ def notify_user(
     )
     db.session.add(row)
     db.session.commit()
-    if row.kind in _SOCIAL_EMAIL_KINDS:
-        try:
-            maybe_email_social_notify(
-                user_id,
-                kind=row.kind,
-                title=row.title,
-                body=row.body,
-                link=row.link,
-            )
-        except Exception:
-            # Email must never break in-app notification delivery.
-            pass
-    # INSP-6: the BYO bus (Apprise API / ntfy). Social kinds go only when the
-    # operator opted in (NOTIFY_SOCIAL_TO_BUS) -- the member's in-app
-    # preference was already honoured above.
-    try:
-        from oneirodex.utils.notification_bus import publish_user_event
+    row_kind, row_title, row_body, row_link = row.kind, row.title, row.body, row.link
 
-        publish_user_event(kind=row.kind, title=row.title, body=row.body, link=_absolute_member_link(row.link))
-    except Exception:  # noqa: BLE001 -- the bus never breaks in-app delivery
-        pass
+    def _deliver() -> None:
+        if row_kind in _SOCIAL_EMAIL_KINDS:
+            try:
+                maybe_email_social_notify(
+                    user_id,
+                    kind=row_kind,
+                    title=row_title,
+                    body=row_body,
+                    link=row_link,
+                )
+            except Exception:
+                # Email must never break in-app notification delivery.
+                pass
+        # INSP-6: the BYO bus (Apprise API / ntfy). Social kinds go only when the
+        # operator opted in (NOTIFY_SOCIAL_TO_BUS) -- the member's in-app
+        # preference was already honoured above.
+        try:
+            from oneirodex.utils.notification_bus import publish_user_event
+
+            publish_user_event(
+                kind=row_kind, title=row_title, body=row_body,
+                link=_absolute_member_link(row_link),
+            )
+        except Exception:  # noqa: BLE001 -- the bus never breaks in-app delivery
+            pass
+
+    _deliver_outside(_deliver)
     return row
 
 
@@ -219,12 +291,15 @@ def notify_admins(
     )
     # INSP-6: one bus event per admin alert (not one per admin). The caller
     # already checked the admin_notify_* flag for this kind.
-    try:
-        from oneirodex.utils.notification_bus import publish_admin_event
+    def _deliver() -> None:
+        try:
+            from oneirodex.utils.notification_bus import publish_admin_event
 
-        publish_admin_event(kind=kind, title=title, body=body, link=_absolute_member_link(link))
-    except Exception:  # noqa: BLE001
-        pass
+            publish_admin_event(kind=kind, title=title, body=body, link=_absolute_member_link(link))
+        except Exception:  # noqa: BLE001
+            pass
+
+    _deliver_outside(_deliver)
     return count
 
 
@@ -299,7 +374,7 @@ def library_add_digest_seconds() -> float:
     return max(2.0, min(30.0, value))
 
 
-def _flush_library_add_digest(library_uuid: str, app=None) -> None:
+def _flush_library_add_digest(library_uuid: str, app=None, engine=None) -> None:
     """Emit one staff notification + SystemEvent for coalesced adds."""
     with _library_add_lock:
         batch = _library_add_pending.pop(library_uuid, None)
@@ -350,6 +425,16 @@ def _flush_library_add_digest(library_uuid: str, app=None) -> None:
 
     if app is not None:
         with app.app_context():
+            _emit()
+        return
+    from oneirodex.runtime_native.db_session import (
+        current_native_engine,
+        native_engine_session_scope,
+    )
+
+    if engine is not None and current_native_engine() is None:
+        # The debounce timer fires on its own thread, outside any request.
+        with native_engine_session_scope(engine):
             _emit()
     else:
         _emit()
@@ -410,10 +495,17 @@ def schedule_library_add_digest(
             except Exception:
                 flask_app = None
 
+        from sqlalchemy.engine import Engine
+
+        from oneirodex.runtime_native.db_session import current_native_engine
+
+        engine = current_native_engine() if flask_app is None else None
+        if not isinstance(engine, Engine):
+            engine = None
         timer = threading.Timer(
             delay,
             _flush_library_add_digest,
-            args=(library_uuid, flask_app),
+            args=(library_uuid, flask_app, engine),
         )
         timer.daemon = True
         _library_add_timers[library_uuid] = timer

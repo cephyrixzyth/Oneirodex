@@ -10,7 +10,7 @@ from sqlalchemy import select
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Game, PlaySession, User
 from oneirodex.utils.library_acl import user_can_access_game
-from oneirodex.utils.presence import accepted_friend_ids
+from oneirodex.utils.presence import accepted_friend_ids, activity_hidden_user_ids
 
 
 def list_recent_activity(
@@ -39,16 +39,35 @@ def list_recent_activity(
         ).scalars().all(),
     )
     active_cutoff = datetime.now(timezone.utc) - timedelta(minutes=active_within_minutes)
+    user_ids = {row.user_id for row in rows if row.user_id}
+    game_uuids = {row.game_uuid for row in rows if row.game_uuid}
+    users = {
+        row.id: row
+        for row in db.session.execute(select(User).where(User.id.in_(user_ids))).scalars()
+    } if user_ids else {}
+    games = {
+        row.uuid: row
+        for row in db.session.execute(select(Game).where(Game.uuid.in_(game_uuids))).scalars()
+    } if game_uuids else {}
+    # Members who turned off "let friends see what I am playing" only show
+    # up in their own feed.
+    hidden = activity_hidden_user_ids(user_ids, viewer=viewer)
+    access: dict[str, bool] = {}
     out: list[dict[str, Any]] = []
     for session in rows:
         if friend_ids is not None and session.user_id not in friend_ids:
             continue
-        game = db.session.execute(
-            select(Game).filter_by(uuid=session.game_uuid),
-        ).scalars().first() if getattr(session, 'game_uuid', None) else None
-        if viewer is not None and (not game or not user_can_access_game(viewer, game)):
+        if session.user_id in hidden:
             continue
-        user = db.session.get(User, session.user_id) if getattr(session, 'user_id', None) else None
+        game = games.get(session.game_uuid)
+        if viewer is not None:
+            if not game:
+                continue
+            if game.uuid not in access:
+                access[game.uuid] = bool(user_can_access_game(viewer, game))
+            if not access[game.uuid]:
+                continue
+        user = users.get(session.user_id)
         ended = getattr(session, 'ended_at', None)
         last = getattr(session, 'last_heartbeat_at', None) or ended or session.started_at
         if last and last.tzinfo is None:

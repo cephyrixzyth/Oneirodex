@@ -9,6 +9,7 @@ import pytest
 from oneirodex import db
 from oneirodex.models import User
 from oneirodex.utils.security import is_readable_game_path, is_safe_path_strict
+from oneirodex.utils.tokens import password_reset_token_digest
 
 
 def _reset_user(token, issued_at):
@@ -18,7 +19,7 @@ def _reset_user(token, issued_at):
         email=f'{uuid4().hex[:8]}@example.com',
         role='user',
         is_email_verified=True,
-        password_reset_token=token,
+        password_reset_token=password_reset_token_digest(token),
         token_creation_time=issued_at,
         created=datetime.now(timezone.utc),
     )

@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Connectors on private LAN addresses (Prowlarr, qBittorrent, RomM, Noctiflux and the rest) are allowed by default on every install, as the setting always documented. Set `ALLOW_PRIVATE_LAN_URLS=false` to turn that off.
+- Sign-in lockout now applies per address and account, so someone guessing a password elsewhere no longer locks the real owner out. A much higher account-wide ceiling still stops guessing from many addresses.
+- An invited person can sign in straight away when no mail server is configured.
+- Emulator save history keeps the newest 20 versions of each slot.
+- The chat Voice, Screenshare and Party buttons are hidden until a voice client ships.
+
+### Fixed
+
+- The server no longer stalls for everyone while it generates AI artwork, searches mod catalogs, probes a game server, retries a match, checks for updates, builds a folder ZIP, or sends account, mention and alert mail.
+- Playing a disc game sends only the tracks its cue sheet names, not every disc file in the folder.
+- A recurring scan goes back on its schedule after a failed or stopped run. A first scan of a large library no longer exhausts database connections, library watch no longer retriggers on Oneirodex's own files, and games copied in during a scan are picked up afterwards.
+- Members who turn off "Let friends see what I am playing" are hidden from Activity, now playing and friend presence.
+- Mention and message emails link to your Site URL. Mentions match names in any letter case, chat search finds results in rooms you can see, and reopening a conversation you left returns to the same one.
+- Play sessions left open by a closed tab are ended and counted, and stopping twice no longer counts the time twice.
+- Emulator saves no longer fill the quota with old history. A second disc or archive play no longer waits for someone else's download to finish. Resume downloads are not re-hashed on every request. Malformed xdelta patches and broken RAR archives are refused instead of served.
+- Big Picture's Discover and Systems tabs reload after a failed or interrupted load, chat messages stay in their own room when you switch quickly, and Library favorites and statuses stay put while scrolling.
+- A brief network or server hiccup shows "Try again" instead of "Sign in to continue".
+- Admin: editing one user after another no longer carries the first user's role over, a role-only save keeps a child's age limit, and a failed library deletion says so.
+- Desktop app: a dropped connection no longer ends playtime tracking, failed updates clean up after themselves and resume, and a game cannot be uninstalled or updated while it is running.
+- Deleting a user no longer alters unrelated words in the audit log.
+
 ## [1.7.8] - 2026-12-17
 
 ### Added

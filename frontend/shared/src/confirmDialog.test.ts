@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { confirmAction } from './confirmDialog.js'
 
 afterEach(() => {
@@ -87,4 +87,22 @@ describe('confirmAction (UID-042)', () => {
 
     expect(document.activeElement).toBe(opener)
   })
+})
+
+test('Escape and Tab do not reach a dialog underneath', async () => {
+  const underneath = vi.fn()
+  document.addEventListener('keydown', underneath)
+  try {
+    const answer = confirmAction({ title: 'Remove it?', confirmLabel: 'Remove' })
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
+    )
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    await expect(answer).resolves.toBe(false)
+    expect(underneath).not.toHaveBeenCalled()
+  } finally {
+    document.removeEventListener('keydown', underneath)
+  }
 })

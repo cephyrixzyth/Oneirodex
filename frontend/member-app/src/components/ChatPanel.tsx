@@ -8,7 +8,6 @@ import {
   fetchChatMessages,
   openChatDm,
   postChatMessage,
-  probeChatAttachmentUpload,
   searchChat,
   toggleChatReaction,
 } from '../api/chat'
@@ -63,6 +62,9 @@ export function ChatPanel({
     FIXED_REACTION_EMOJIS.map((emoji) => ({ emoji, label: emoji })),
   )
   const messagesRef = useRef<any[]>([])
+  const activeIdRef = useRef<any>(initialChannelId)
+  activeIdRef.current = activeId
+  const sendingRef = useRef(false)
   const listEndRef = useRef<any>(null)
   const composerRef = useRef<any>(null)
   const fileInputRef = useRef<any>(null)
@@ -112,21 +114,8 @@ export function ChatPanel({
   }, [activeId])
 
   useEffect(() => {
-    if (viewerIsChild) {
-      setAttachAvailable(false)
-      return undefined
-    }
-    if (!activeId || attachAvailable === false) return undefined
-    let cancelled = false
-    void probeChatAttachmentUpload(activeId).then((result) => {
-      if (cancelled) return
-      if (result === 'no') setAttachAvailable(false)
-      else if (result === 'yes') setAttachAvailable(true)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [activeId, attachAvailable, setAttachAvailable, viewerIsChild])
+    if (viewerIsChild) setAttachAvailable(false)
+  }, [setAttachAvailable, viewerIsChild])
 
   async function loadEmoji() {
     try {
@@ -165,6 +154,8 @@ export function ChatPanel({
   async function loadMessages(channelId: any, { sinceId }: LooseProps = {}) {
     if (!channelId) return
     const data = (await fetchChatMessages(channelId, { sinceId })) ?? {}
+    // The member may have switched rooms while this was in flight.
+    if (activeIdRef.current !== channelId) return
     const next = Array.isArray(data.messages) ? data.messages : []
     if (sinceId) {
       setMessages((prev) => mergeById(prev, next))
@@ -261,17 +252,27 @@ export function ChatPanel({
       parent_message_id: replyTo?.id || undefined,
     }
     if (attachmentIds.length) payload.attachment_ids = attachmentIds
-    const result = await postChatMessage(activeId, payload)
-    if (!result.ok) {
-      showStatus(result.error, { isError: true })
-      return
+    if (sendingRef.current) return
+    sendingRef.current = true
+    try {
+      const result = await postChatMessage(activeId, payload)
+      if (!result.ok) {
+        showStatus(result.error, { isError: true })
+        return
+      }
+      setBody('')
+      setReplyTo(null)
+      setPendingAttachments([])
+      setShowEmojiPicker(false)
+      showStatus(null)
+      await loadMessages(activeId)
+    } catch {
+      showStatus('Could not send the message. Check your connection and try again.', {
+        isError: true,
+      })
+    } finally {
+      sendingRef.current = false
     }
-    setBody('')
-    setReplyTo(null)
-    setPendingAttachments([])
-    setShowEmojiPicker(false)
-    showStatus(null)
-    await loadMessages(activeId)
   }
 
   async function openDm(event: any) {

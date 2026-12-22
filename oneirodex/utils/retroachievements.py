@@ -21,6 +21,8 @@ What this is and is not:
 
 from __future__ import annotations
 
+import threading
+
 import hashlib
 import logging
 import os
@@ -581,10 +583,13 @@ def status_summary() -> dict[str, Any]:
 # --- member progress ---------------------------------------------------------
 
 _progress_cache: dict[tuple[str, int], tuple[datetime, dict[str, Any]]] = {}
+_progress_cache_lock = threading.Lock()
+_PROGRESS_CACHE_MAX = 512
 
 
 def clear_progress_cache() -> None:
-    _progress_cache.clear()
+    with _progress_cache_lock:
+        _progress_cache.clear()
 
 
 def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] | None:
@@ -599,7 +604,8 @@ def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] |
         return None
     cache_key = (name.lower(), int(ra_game_id))
     now = datetime.now(timezone.utc)
-    hit = _progress_cache.get(cache_key)
+    with _progress_cache_lock:
+        hit = _progress_cache.get(cache_key)
     if hit and now - hit[0] < PROGRESS_CACHE_TTL:
         return hit[1]
     try:
@@ -633,5 +639,11 @@ def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] |
         'completion_hardcore': str(raw.get('UserCompletionHardcore') or '') if isinstance(raw, dict) else '',
         'achievements': rows,
     }
-    _progress_cache[cache_key] = (now, payload)
+    with _progress_cache_lock:
+        if len(_progress_cache) >= _PROGRESS_CACHE_MAX:
+            for key in [k for k, (at, _v) in _progress_cache.items() if now - at >= PROGRESS_CACHE_TTL]:
+                _progress_cache.pop(key, None)
+            while len(_progress_cache) >= _PROGRESS_CACHE_MAX:
+                _progress_cache.pop(next(iter(_progress_cache)))
+        _progress_cache[cache_key] = (now, payload)
     return payload

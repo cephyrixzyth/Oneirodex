@@ -60,7 +60,7 @@ def _connector_validator(config=None):
     if config is None:
         return validate_connector_http_url
     values = _config_values(config)
-    allow_lan = _env_bool('ALLOW_PRIVATE_LAN_URLS', False, values)
+    allow_lan = _env_bool('ALLOW_PRIVATE_LAN_URLS', True, values)
     return lambda url: validate_outbound_http_url(
         url, allow_http=True, allow_private_lan=allow_lan,
     )

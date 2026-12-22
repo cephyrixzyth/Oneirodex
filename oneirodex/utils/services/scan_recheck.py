@@ -1,9 +1,9 @@
 """Explicit matching requests processed by the normal persistent scan queue."""
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from oneirodex.models import Game, Library, UnmatchedFolder
+from oneirodex.models import Game, Library, ScanJob, UnmatchedFolder
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.utils.library_acl import allowed_library_uuids, apply_game_access_filters
 from oneirodex.utils.security import get_allowed_base_directories, is_safe_path
@@ -148,10 +148,31 @@ def run_match_job(job, targets, app, *, database_scope=None):
         job.status = 'Failed'
         job.error_message = 'Could not complete the selected match checks.'
     finally:
-        job.current_processing = None
-        job.is_enabled = False
-        db.session.commit()
+        job_id = job.id
+        final_status = job.status if job.status != 'Running' else 'Failed'
         try:
-            publish_scan_event(job.id, job.status)
+            job.current_processing = None
+            job.is_enabled = False
+            db.session.commit()
+        except Exception:
+            # Never leave the row Running under a live owner: that blocks the
+            # scan queue until the long stale-job timeout.
+            db.session.rollback()
+            final_status = 'Failed'
+            try:
+                db.session.execute(
+                    update(ScanJob).where(
+                        ScanJob.id == job_id, ScanJob.status.in_(('Running', 'Stopping')),
+                    ).values(
+                        status='Failed', is_enabled=False, current_processing=None,
+                        error_message='Could not save the result of the match checks.',
+                    ).execution_options(synchronize_session=False)
+                )
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                app.logger.error('Could not mark match job %s finished', job_id)
+        try:
+            publish_scan_event(job_id, final_status)
         finally:
             drain_scan_queue(app, database_scope=database_scope)

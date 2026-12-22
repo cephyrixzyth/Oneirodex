@@ -17,18 +17,28 @@ class ScanJobMutationData:
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import ScanJob
 
-        job = db.session.get(ScanJob, job_id)
-        if job and job.status == 'Running':
-            job.is_enabled = False
-            job.status = 'Stopping'
-            job.error_message = 'Scan is stopping, waiting for threads to complete'
+        from sqlalchemy import update
+
+        # Conditional updates: the worker may finish between a read and a
+        # write, and an unconditional write would strand the job in Stopping
+        # with nobody left to finish it.
+        stopping = db.session.execute(
+            update(ScanJob).where(ScanJob.id == job_id, ScanJob.status == 'Running').values(
+                is_enabled=False, status='Stopping',
+                error_message='Scan is stopping, waiting for threads to complete',
+            ).execution_options(synchronize_session=False)
+        ).rowcount
+        if stopping:
             db.session.commit()
             return ('Scan job is stopping. Waiting for threads to complete...', 'message')
-        if job and job.status == 'Queued':
-            job.is_enabled = False
-            job.status = 'Cancelled'
-            job.error_message = 'Queued scan cancelled before start'
-            db.session.commit()
+        cancelled = db.session.execute(
+            update(ScanJob).where(ScanJob.id == job_id, ScanJob.status == 'Queued').values(
+                is_enabled=False, status='Cancelled',
+                error_message='Queued scan cancelled before start',
+            ).execution_options(synchronize_session=False)
+        ).rowcount
+        db.session.commit()
+        if cancelled:
             return (f'Queued scan job {job_id} cancelled.', 'message')
         return ('Scan job not found or not in a cancellable state.', 'error')
 
@@ -39,6 +49,8 @@ class ScanJobMutationData:
         job = db.session.get(ScanJob, job_id)
         if job is None:
             return False
+        if job.status in ('Running', 'Stopping'):
+            return 'busy'
         _detach_unmatched_folders(db, ScanJob.id == job_id)
         db.session.delete(job)
         db.session.commit()
@@ -213,16 +225,22 @@ async def _handle(
                         message, category = data.cancel(job_id)
                         auth.session_data.setdefault('_flashes', []).append((category, message))
                     elif action == 'delete':
-                        if not data.delete(job_id):
+                        deleted = data.delete(job_id)
+                        if not deleted:
                             from .response_compat import flask_http_exception_response
 
                             return _finish(
                                 flask_http_exception_response(app, request, 404),
                                 app, auth, request,
                             )
-                        auth.session_data.setdefault('_flashes', []).append(
-                            ('success', 'Scan job deleted successfully.'),
-                        )
+                        if deleted == 'busy':
+                            auth.session_data.setdefault('_flashes', []).append(
+                                ('error', 'Stop the scan before deleting it.'),
+                            )
+                        else:
+                            auth.session_data.setdefault('_flashes', []).append(
+                                ('success', 'Scan job deleted successfully.'),
+                            )
                     elif action == 'restart':
                         form = await request.form(
                             max_files=0, max_fields=10, max_part_size=16 * 1024,

@@ -1,13 +1,10 @@
 """
-Async file streaming module for non-blocking file downloads.
-Replaces the synchronous streaming system with async I/O using aiofiles.
+Async ZIP response helpers and download MIME types.
 """
 
 import os
 import mimetypes
-import aiofiles
 from werkzeug.utils import secure_filename
-from oneirodex.utils.event_logging import log_system_event
 from oneirodex.utils.zipstream import async_generate_zipstream_chunks
 
 
@@ -86,52 +83,6 @@ def get_content_type_for_file(file_path, filename):
     
     # Default to binary stream if we can't determine the type
     return mime_type if mime_type else 'application/octet-stream'
-
-
-async def async_generate_file_chunks(file_path, chunk_size=2097152):
-    """
-    Async generator that yields file chunks for streaming downloads.
-    
-    Args:
-        file_path (str): Absolute path to the file to stream
-        chunk_size (int): Size of each chunk in bytes (default 2MB)
-        
-    Yields:
-        bytes: File chunks of specified size
-        
-    Raises:
-        FileNotFoundError: If file doesn't exist
-        PermissionError: If file cannot be read
-        IOError: If other I/O errors occur during reading
-    """
-    
-    try:
-        file_size = os.path.getsize(file_path)
-        log_system_event(f"Starting async file stream: {os.path.basename(file_path)} ({file_size:,} bytes, {chunk_size:,} byte chunks)", 
-                        event_type='download', event_level='information')
-        
-        async with aiofiles.open(file_path, 'rb') as file:
-            while True:
-                chunk = await file.read(chunk_size)
-                if not chunk:
-                    break
-                yield chunk
-                
-        log_system_event(f"Completed async file stream: {os.path.basename(file_path)}", 
-                        event_type='download', event_level='information')
-                        
-    except FileNotFoundError:
-        log_system_event(f"File not found for async streaming: {file_path[:100]}", 
-                        event_type='download', event_level='error')
-        raise
-    except PermissionError:
-        log_system_event(f"Permission denied for async streaming: {file_path[:100]}", 
-                        event_type='download', event_level='error')
-        raise
-    except Exception as e:
-        log_system_event(f"I/O error during async streaming: {str(e)}", 
-                        event_type='download', event_level='error')
-        raise
 
 
 def async_generate_zipstream_response(source_path, filename, chunk_size=65536, 

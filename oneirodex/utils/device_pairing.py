@@ -23,7 +23,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 
 from oneirodex.models import DevicePairing, User
 from oneirodex.runtime_native.db_session import native_db as db
@@ -33,6 +33,9 @@ CODE_LENGTH = 8
 TTL = timedelta(minutes=10)
 MAX_OPEN = 50
 PRESETS = ('companion', 'thin', 'handheld')
+#: Serializes ``start_pairing`` so the open-pairings cap is counted and
+#: inserted as one step.
+_PAIRING_START_LOCK_KEY = 0x6F64_7061_6972  # "odpair"
 
 
 class PairingError(Exception):
@@ -70,6 +73,10 @@ def start_pairing(device_name: str | None, preset: str | None = None) -> dict:
     preset = (preset or 'companion').strip().lower()
     if preset not in PRESETS:
         raise PairingError('Unknown device kind')
+    db.session.execute(
+        text('SELECT pg_advisory_xact_lock(:lock_key)'),
+        {'lock_key': _PAIRING_START_LOCK_KEY},
+    )
     _purge_expired()
     open_count = db.session.execute(
         select(func.count()).select_from(DevicePairing).where(

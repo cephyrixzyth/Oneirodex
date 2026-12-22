@@ -27,6 +27,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import threading
 from typing import Any
 
 from sqlalchemy import func, select
@@ -51,6 +52,10 @@ ARCHIVE_FIRST = re.compile(r'(\.part0*1\.rar|\.rar|\.7z|\.zip|\.001)$', re.IGNOR
 
 class NoctifluxJobError(ValueError):
     pass
+
+
+ATTEMPT_VARIABLE = 'oneirodex.attempt'
+_SEND_LOCK = threading.Lock()
 
 
 def _now():
@@ -165,7 +170,8 @@ def _submit(job: NoctifluxJob, current: dict, variables: dict[str, str]) -> None
     try:
         job.remote_path = bridge.to_remote(job.source_path, current['path_map'])
         bridge.client(current).submit([job.remote_path], job.blueprint_id,
-                                      {'oneirodex.job': job.uuid, 'oneirodex.recipe': job.recipe, **variables})
+                                      {'oneirodex.job': job.uuid, 'oneirodex.recipe': job.recipe,
+                                       ATTEMPT_VARIABLE: str((job.attempts or 0) + 1), **variables})
         job.status = 'sent'
         job.message = None
     except (NoctifluxError, bridge.NoctifluxConfigError) as exc:
@@ -177,6 +183,13 @@ def _submit(job: NoctifluxJob, current: dict, variables: dict[str, str]) -> None
 
 
 def send_game(game_uuid: str, key: str, *, user_id: int | None = None) -> list[dict]:
+    # One at a time: the "already with Noctiflux" check and the insert must not
+    # interleave, or a double click sends the same file twice.
+    with _SEND_LOCK:
+        return _send_game(game_uuid, key, user_id=user_id)
+
+
+def _send_game(game_uuid: str, key: str, *, user_id: int | None = None) -> list[dict]:
     current = bridge.settings()
     if not bridge.is_ready(current):
         raise NoctifluxJobError('Noctiflux is not set up. Turn it on and add its URL and API token.')
@@ -217,6 +230,12 @@ def send_game(game_uuid: str, key: str, *, user_id: int | None = None) -> list[d
 
 def send_download(content_path: str, library_uuid: str, *, name: str | None = None,
                   user_id: int | None = None) -> dict:
+    with _SEND_LOCK:
+        return _send_download(content_path, library_uuid, name=name, user_id=user_id)
+
+
+def _send_download(content_path: str, library_uuid: str, *, name: str | None = None,
+                   user_id: int | None = None) -> dict:
     current = bridge.settings()
     if not bridge.is_ready(current):
         raise NoctifluxJobError('Noctiflux is not set up. Turn it on and add its URL and API token.')
@@ -347,8 +366,17 @@ def _find_record(hf, job: NoctifluxJob) -> dict | None:
         if not identifier:
             continue
         record = hf.file(str(identifier))
-        if (record.get('variables') or {}).get('oneirodex.job') == job.uuid:
-            return record
+        variables = record.get('variables') or {}
+        if variables.get('oneirodex.job') != job.uuid:
+            continue
+        # A job sent again keeps its uuid, so the record of the earlier failed
+        # attempt matches too. Only the record of this attempt counts.
+        attempt = variables.get(ATTEMPT_VARIABLE)
+        if attempt is not None and str(attempt) != str(job.attempts or 1):
+            continue
+        if attempt is None and (job.attempts or 1) > 1:
+            continue
+        return record
     return None
 
 
@@ -449,7 +477,15 @@ def finish_game(job: NoctifluxJob, receipt: dict, current: dict) -> None:
         return
     output = bridge.to_local(str(receipt.get('output') or ''), current['path_map'])
     final_name = os.path.basename(str(receipt.get('final_name') or ''))
-    if not output or not output.endswith(READY) or not os.path.isfile(output):
+    # ``output_path`` is saved just before the rename below. Finding it set, the
+    # ready file gone and the final file present means an earlier run stopped
+    # between the rename and its commit, so pick up after the rename.
+    resumed = bool(
+        output and output.endswith(READY) and final_name and job.output_path
+        and job.output_path == os.path.join(os.path.dirname(output), final_name)
+        and not os.path.exists(output) and os.path.isfile(job.output_path)
+    )
+    if not resumed and (not output or not output.endswith(READY) or not os.path.isfile(output)):
         return _fail(job, f'The converted file is not where Noctiflux said: {output}')
     if not _same_dir(output, job.source_path):
         return _fail(job, 'The converted file is not in the same folder as the original')
@@ -458,11 +494,11 @@ def finish_game(job: NoctifluxJob, receipt: dict, current: dict) -> None:
             not final_name.lower().endswith(expected):
         return _fail(job, 'The receipt names a file Oneirodex did not expect')
     final = os.path.join(os.path.dirname(output), final_name)
-    if os.path.exists(final):
+    if not resumed and os.path.exists(final):
         return _fail(job, f'{final_name} already exists; Oneirodex will not replace it')
     try:
-        _check_magic(output)
-        if os.path.getsize(output) <= 0:
+        _check_magic(final if resumed else output)
+        if os.path.getsize(final if resumed else output) <= 0:
             raise NoctifluxJobError('The converted file is empty')
     except (OSError, NoctifluxJobError) as exc:
         return _fail(job, str(exc))
@@ -470,8 +506,14 @@ def finish_game(job: NoctifluxJob, receipt: dict, current: dict) -> None:
         return _fail(job, 'The original file is gone; nothing was swapped')
 
     originals = [job.source_path, *companions(job.source_path)]
-    os.replace(output, final)
-    job.output_path = final
+    if not resumed:
+        # A cancel may have been saved while this poll was talking to Noctiflux.
+        db.session.refresh(job)
+        if job.status not in NoctifluxJob.ACTIVE:
+            return
+        job.output_path = final
+        db.session.commit()
+        os.replace(output, final)
     job.bytes_after = os.path.getsize(final)
     _rewrite_playlists(job.source_path, final)
     game = db.session.execute(select(Game).where(Game.uuid == job.game_uuid)).scalars().first() \
@@ -641,6 +683,7 @@ def retry_job(job_uuid: str) -> dict:
     if job.kind == 'game':
         _originals_ready(current)
     job.status, job.noctiflux_file_id, job.finished_at = 'queued', None, None
+    job.output_path = None
     job.created_at = _now()
     db.session.commit()
     variables: dict[str, str] = {}
