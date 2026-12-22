@@ -49,7 +49,7 @@ RECIPES: dict[str, dict[str, Any]] = {
         'output': '.chd',
         # chdman cannot read these systems' images as CD/DVD (or the emulators
         # in use do not load CHD for them), so the recipe is not offered.
-        'platforms_excluded': ('NGC', 'WII', 'XBOX', 'X360', 'PS3', 'WIIU'),
+        'platforms_excluded': ('NGC', 'WII', 'XBOX', 'X360', 'PS3', 'WII_U'),
     },
     'rvz': {
         'label': 'Compress GameCube/Wii disc to RVZ',
