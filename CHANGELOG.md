@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Play sessions left open by a closed tab are ended on a quiet server too, not only when someone else plays.
+- A damaged companion command queue is kept beside a fresh one and logged, instead of being replaced without a trace.
+- Admin: removing an unmatched entry and moving or undoing update folders ask through the app's own confirm dialog.
 - Digest emails link to your Site URL. The malware scan follows the admin toggle everywhere it runs. Folder size, NFO and sidecar metadata reads are held to the library folders. A scan queued by a finished Noctiflux download no longer blocks the scan queue. Room lighting is reset when a stale play session is closed.
 - The server no longer stalls for everyone while it generates AI artwork, searches mod catalogs, probes a game server, retries a match, checks for updates, builds a folder ZIP, or sends account, mention and alert mail.
 - Playing a disc game sends only the tracks its cue sheet names, not every disc file in the folder.

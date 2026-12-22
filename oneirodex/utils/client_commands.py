@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -190,12 +191,33 @@ def _read_queue(path: str) -> list[dict[str, Any]]:
     try:
         with open(path, 'r', encoding='utf-8') as fh:
             data = json.load(fh)
-    except (OSError, ValueError):
+    except OSError:
+        return []
+    except ValueError:
+        _set_aside_unreadable_queue(path)
         return []
     commands = data.get('commands') if isinstance(data, dict) else None
     if not isinstance(commands, list):
+        _set_aside_unreadable_queue(path)
         return []
     return [row for row in commands if isinstance(row, dict)]
+
+
+def _set_aside_unreadable_queue(path: str) -> None:
+    """Keep a queue file that cannot be parsed instead of silently replacing it.
+
+    The next write starts a fresh queue; the damaged copy stays beside it so
+    the lost commands can be inspected, and the log says it happened.
+    """
+    aside = f'{path}.unreadable'
+    try:
+        os.replace(path, aside)
+    except OSError:
+        return
+    logging.getLogger(__name__).warning(
+        'Companion command queue %s could not be read; kept as %s and started a new queue',
+        os.path.basename(path), os.path.basename(aside),
+    )
 
 
 def _write_queue(path: str, commands: list[dict[str, Any]]) -> None:
