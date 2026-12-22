@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from datetime import datetime, timezone
@@ -109,7 +110,7 @@ def _deliver_outside(job) -> None:
     try:
         _delivery_queue.put_nowait((engine, job))
     except queue.Full:
-        print('[NOTIFY] Delivery queue is full; skipped one email/push copy')
+        logging.getLogger(__name__).warning('Delivery queue is full; skipped one email/push copy')
 
 
 def wait_for_outside_delivery() -> None:
