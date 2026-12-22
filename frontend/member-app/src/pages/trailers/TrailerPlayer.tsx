@@ -29,7 +29,7 @@ export function TrailerPlayer({
     let isPlaying = false
     // A removed or embed-blocked video never plays and never ends, which would
     // park an unattended loop on it. Move on if nothing starts.
-    let stalled: any = setTimeout(() => {
+    let stalled: ReturnType<typeof setTimeout> | null = setTimeout(() => {
       stalled = null
       if (!cancelled && settingsRef.current.enabled) advanceRef.current?.()
     }, NO_PLAY_TIMEOUT_MS)

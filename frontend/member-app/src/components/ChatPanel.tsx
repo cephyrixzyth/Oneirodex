@@ -62,7 +62,7 @@ export function ChatPanel({
     FIXED_REACTION_EMOJIS.map((emoji) => ({ emoji, label: emoji })),
   )
   const messagesRef = useRef<any[]>([])
-  const activeIdRef = useRef<any>(initialChannelId)
+  const activeIdRef = useRef<unknown>(initialChannelId)
   activeIdRef.current = activeId
   const sendingRef = useRef(false)
   const listEndRef = useRef<any>(null)
