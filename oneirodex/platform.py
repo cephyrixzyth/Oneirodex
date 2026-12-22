@@ -374,15 +374,15 @@ def cheat_surface_for_platform(key: str | None) -> str:
 
 
 def pcdos_browser_enabled() -> bool:
-    """Operator opt-in — DOS WASM is large; default stays companion-only."""
-    try:
-        from flask import current_app, has_app_context
+    """On by default; browser play still needs the dosbox WASM core on disk."""
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        if not has_app_context():
-            return False
-        return bool(current_app.config.get('ENABLE_PCDOS_BROWSER'))
-    except Exception:
-        return False
+    config = get_runtime_config()
+    if config is not None:
+        return bool(config.get('ENABLE_PCDOS_BROWSER'))
+    import os
+
+    return os.getenv('ENABLE_PCDOS_BROWSER', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 # INSP-43 (v11 H4b): the arcade shelf *is* the platform -- there is no MAME

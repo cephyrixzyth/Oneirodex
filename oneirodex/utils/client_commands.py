@@ -37,53 +37,35 @@ _OPEN_PATH_MAX_LEN = 4096
 
 def rom_patch_apply_enabled() -> bool:
     """True when companion Flips apply is allowed (ENABLE_ROM_PATCH_APPLY)."""
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return str(current_app.config.get('ENABLE_ROM_PATCH_APPLY', '')).lower() in (
-            '1',
-            'true',
-            'yes',
-            'on',
-        )
-    except (ImportError, RuntimeError):
-        return os.getenv('ENABLE_ROM_PATCH_APPLY', 'true').lower() in (
-            '1',
-            'true',
-            'yes',
-            'on',
-        )
+    config = get_runtime_config()
+    if config is not None:
+        raw = config.get('ENABLE_ROM_PATCH_APPLY', '')
+    else:
+        raw = os.getenv('ENABLE_ROM_PATCH_APPLY', 'true')
+    return str(raw).lower() in ('1', 'true', 'yes', 'on')
 
 
 def mod_tracking_enabled() -> bool:
     """True when companion mod pack apply is allowed (ENABLE_MOD_TRACKING)."""
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return str(current_app.config.get('ENABLE_MOD_TRACKING', 'true')).lower() in (
-            '1',
-            'true',
-            'yes',
-            'on',
-        )
-    except (ImportError, RuntimeError):
-        return os.getenv('ENABLE_MOD_TRACKING', 'true').lower() in (
-            '1',
-            'true',
-            'yes',
-            'on',
-        )
+    config = get_runtime_config()
+    if config is not None:
+        raw = config.get('ENABLE_MOD_TRACKING', 'true')
+    else:
+        raw = os.getenv('ENABLE_MOD_TRACKING', 'true')
+    return str(raw).lower() in ('1', 'true', 'yes', 'on')
 
 
 def _library_root() -> str:
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        upload = current_app.config.get('UPLOAD_FOLDER')
-        if upload:
-            return upload
-    except (ImportError, RuntimeError):
-        pass
+    config = get_runtime_config()
+    upload = config.get('UPLOAD_FOLDER') if config is not None else None
+    if upload:
+        return upload
     return library_dir(os.path.dirname(os.path.dirname(__file__)))
 
 
@@ -91,24 +73,13 @@ def _open_path_allowed_bases() -> list[str]:
     """Configured library / scan roots that may be revealed via open_path."""
     bases: list[str] = []
     app_config = None
-    try:
-        from flask import current_app, has_app_context
+    from types import SimpleNamespace
 
-        if has_app_context():
-            app_config = current_app
-    except (ImportError, RuntimeError):
-        pass
-    if app_config is None:
-        try:
-            from types import SimpleNamespace
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-            from oneirodex.runtime_native.runtime_context import get_runtime_config
-
-            runtime_config = get_runtime_config()
-            if runtime_config is not None:
-                app_config = SimpleNamespace(config=runtime_config)
-        except (ImportError, RuntimeError):
-            pass
+    runtime_config = get_runtime_config()
+    if runtime_config is not None:
+        app_config = SimpleNamespace(config=runtime_config)
     if app_config is not None:
         from oneirodex.utils.security import get_allowed_base_directories
 

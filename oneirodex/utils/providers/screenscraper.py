@@ -65,12 +65,9 @@ def _env(name: str) -> str:
 
 
 def _testing() -> bool:
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return bool(has_app_context() and current_app.config.get('TESTING'))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool((get_runtime_config() or {}).get('TESTING'))
 
 
 def is_configured() -> bool:

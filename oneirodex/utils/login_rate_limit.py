@@ -26,11 +26,12 @@ def _defaults() -> tuple[int, float]:
     max_attempts = 10
     window = 300.0
     try:
-        from flask import current_app, has_app_context
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-        if has_app_context():
-            max_attempts = int(current_app.config.get('LOGIN_RATE_LIMIT_ATTEMPTS') or max_attempts)
-            window = float(current_app.config.get('LOGIN_RATE_LIMIT_WINDOW_SECONDS') or window)
+        config = get_runtime_config()
+        if config is not None:
+            max_attempts = int(config.get('LOGIN_RATE_LIMIT_ATTEMPTS') or max_attempts)
+            window = float(config.get('LOGIN_RATE_LIMIT_WINDOW_SECONDS') or window)
         else:
             max_attempts = int(os.getenv('LOGIN_RATE_LIMIT_ATTEMPTS', str(max_attempts)) or max_attempts)
             window = float(os.getenv('LOGIN_RATE_LIMIT_WINDOW_SECONDS', str(window)) or window)
@@ -44,13 +45,11 @@ def _defaults() -> tuple[int, float]:
 
 
 def rate_limit_enabled() -> bool:
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        if has_app_context():
-            return bool(current_app.config.get('ENABLE_LOGIN_RATE_LIMIT', True))
-    except Exception:
-        pass
+    config = get_runtime_config()
+    if config is not None:
+        return bool(config.get('ENABLE_LOGIN_RATE_LIMIT', True))
     return os.getenv('ENABLE_LOGIN_RATE_LIMIT', 'true').lower() in (
         '1', 'true', 'yes', 'on',
     )

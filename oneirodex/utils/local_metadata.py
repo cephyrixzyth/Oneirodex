@@ -26,12 +26,16 @@ _MAX_SIDECAR_BYTES = 256 * 1024
 
 
 def _current_app_or_none():
-    try:
-        from flask import current_app
+    """The active settings as an object with ``.config``, or None outside a scope.
 
-        return current_app._get_current_object()
-    except (ImportError, RuntimeError):
-        return None
+    Only ``.config`` is read from it (the allowed base directories).
+    """
+    from types import SimpleNamespace
+
+    from oneirodex.utils.runtime_config import get_runtime_config
+
+    config = get_runtime_config()
+    return SimpleNamespace(config=config) if config is not None else None
 
 
 def _resolve_metadata_path(full_disk_path, filename):

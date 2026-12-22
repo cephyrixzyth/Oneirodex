@@ -28,12 +28,7 @@ _USER_DIR_RE = re.compile(r'([Uu]sers?|[Hh]ome)([/\\])[^/\\]+')
 def _active_logger(logger=None):
     if logger is not None:
         return logger
-    try:
-        from flask import current_app
-
-        return current_app.logger
-    except (ImportError, RuntimeError):
-        return logging.getLogger(__name__)
+    return logging.getLogger(__name__)
 
 
 def is_safe_path(user_path, allowed_bases, *, logger=None):

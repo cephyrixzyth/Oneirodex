@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Server settings are read one way everywhere. Settings that the running server used to ignore now apply as documented: `ENABLE_PCDOS_BROWSER` (on by default, so PC DOS browser play is offered wherever the dosbox core is installed), `IGDB_API_ENDPOINT`, `FONT_PATH`, `FONT_MAX_BYTES`, `TRUSTED_LINK_HOSTS`, the patch catalog settings, and the sign-in rate limit settings.
 - Connectors on private LAN addresses (Prowlarr, qBittorrent, RomM, Noctiflux and the rest) are allowed by default on every install, as the setting always documented. Set `ALLOW_PRIVATE_LAN_URLS=false` to turn that off.
 - Sign-in lockout now applies per address and account, so someone guessing a password elsewhere no longer locks the real owner out. A much higher account-wide ceiling still stops guessing from many addresses.
 - An invited person can sign in straight away when no mail server is configured.
@@ -17,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Digest emails link to your Site URL. The malware scan follows the admin toggle everywhere it runs. Folder size, NFO and sidecar metadata reads are held to the library folders. A scan queued by a finished Noctiflux download no longer blocks the scan queue. Room lighting is reset when a stale play session is closed.
 - The server no longer stalls for everyone while it generates AI artwork, searches mod catalogs, probes a game server, retries a match, checks for updates, builds a folder ZIP, or sends account, mention and alert mail.
 - Playing a disc game sends only the tracks its cue sheet names, not every disc file in the folder.
 - A recurring scan goes back on its schedule after a failed or stopped run. A first scan of a large library no longer exhausts database connections, library watch no longer retriggers on Oneirodex's own files, and games copied in during a scan are picked up afterwards.

@@ -147,10 +147,6 @@ def _drain_scan_queue_safe(app=None, database_scope=None):
 
         if not should_continue_processing():
             return
-        if app is None:
-            from flask import current_app
-
-            app = current_app._get_current_object()
         drain_scan_queue(app, database_scope=database_scope)
     except Exception as drain_exc:
         logger.error(f"[SCAN QUEUE] Drain failed: {drain_exc}")

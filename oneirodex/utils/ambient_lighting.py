@@ -101,9 +101,15 @@ def _lighting_cfg() -> dict[str, Any]:
 def _config_values(config=None):
     if config is not None:
         return config
-    from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-    return current_app.config
+    active = get_runtime_config()
+    if active is not None:
+        return active
+    # No request or worker scope (a background sweep): the effective settings.
+    from oneirodex.runtime_native.app_config import build_runtime_config
+
+    return build_runtime_config()
 
 
 def _env_bool(key: str, default: bool = False, config=None) -> bool:
@@ -637,7 +643,16 @@ def _run_async(fn, *args, config=None, engine=None) -> None:
 
             app = current_app._get_current_object()
         except Exception:
-            return
+            # No Flask app (the shipped image): run with the resolved settings
+            # and the caller's database engine instead of dropping the call.
+            config = _config_values()
+            if engine is None:
+                try:
+                    from oneirodex.runtime_native.db_session import current_native_engine
+
+                    engine = current_native_engine()
+                except Exception:  # noqa: BLE001 - lighting never breaks a session
+                    engine = None
 
     def worker() -> None:
         try:

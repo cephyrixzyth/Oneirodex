@@ -188,16 +188,13 @@ def upsert_releases_from_igdb_payload(
 
 
 def _igdb_endpoint() -> str:
-    try:
-        from flask import current_app
+    import os
 
-        return current_app.config.get(
-            'IGDB_API_ENDPOINT',
-            'https://api.igdb.com/v4/games',
-        )
-    except (ImportError, RuntimeError):
-        pass
-    return 'https://api.igdb.com/v4/games'
+    from oneirodex.utils.runtime_config import get_runtime_config
+
+    config = get_runtime_config()
+    configured = config.get('IGDB_API_ENDPOINT') if config is not None else os.getenv('IGDB_API_ENDPOINT')
+    return configured or 'https://api.igdb.com/v4/games'
 
 
 def _page_query(igdb_platform_id: int, offset: int) -> str:
