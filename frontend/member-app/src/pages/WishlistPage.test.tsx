@@ -185,14 +185,20 @@ test('librarian can resolve a request and toggle the all-requests view', async (
 
 test('surfaces a failed create request to the user', async () => {
   const user = userEvent.setup()
-  vi.mocked(global.fetch)
-    .mockReturnValueOnce(jsonResponse({ requests: [] }))
-    .mockReturnValueOnce(
-      jsonResponse(
+  // Answer by request, not by call order: the page's story scene also reads
+  // the household night, and that read must not consume the wishlist answers.
+  vi.mocked(global.fetch).mockImplementation((input: any, init: any) => {
+    const url = String(input?.url ?? input)
+    const method = String(init?.method ?? input?.method ?? 'GET').toUpperCase()
+    if (!url.includes('/api/requests')) return jsonResponse({})
+    if (method === 'POST') {
+      return jsonResponse(
         { error: 'Wishlist requests are not available for this account' },
         { ok: false, status: 403 },
-      ),
-    )
+      )
+    }
+    return jsonResponse({ requests: [] })
+  })
 
   render(
     <ShellHarness shell={{}}>

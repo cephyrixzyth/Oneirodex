@@ -7,6 +7,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
@@ -160,7 +161,7 @@ def create_batch_refresh_router(
                                 skipped.append({'uuid': uuid, 'reason': 'fresh'})
                                 continue
                         try:
-                            public = data.check_freshness(game)
+                            public = await run_in_threadpool(data.check_freshness, game)
                             updated.append({
                                 'uuid': uuid, 'name': game.name,
                                 'status': public.get('status'),
@@ -252,7 +253,7 @@ def create_batch_refresh_router(
                                 skipped += 1
                                 continue
                         try:
-                            public = data.check_freshness(game)
+                            public = await run_in_threadpool(data.check_freshness, game)
                             updated.append({
                                 'uuid': game.uuid, 'name': game.name,
                                 'status': public.get('status'),

@@ -408,12 +408,15 @@ def anonymize_user_audit_events(session, user) -> None:
         select(SystemEvents).where(or_(*predicates)).with_for_update()
     ).scalars()
     for event in events:
-        text = event.event_text
-        for value in identifiers:
-            text = re.sub(re.escape(value), '[deleted account]', text, flags=re.IGNORECASE)
-        text = _ABSOLUTE_PATH_PATTERN.sub('[redacted path]', text)
-        event.event_text = text
-        if event.audit_user == user.id:
+        own_event = event.audit_user == user.id
+        text = _replace_identifiers(event.event_text, identifiers)
+        if own_event:
+            # Paths are only scrubbed from this account's own events; rows that
+            # merely matched the name search belong to other people's history.
+            text = _ABSOLUTE_PATH_PATTERN.sub('[redacted path]', text)
+        if text != event.event_text:
+            event.event_text = text
+        if own_event:
             event.audit_user = None
 
 
@@ -510,11 +513,18 @@ def anonymize_user_retained_content(session, user) -> None:
         )
 
 
+def _replace_identifiers(text: str, identifiers: list[str]) -> str:
+    """Replace whole identifiers only: deleting "tom" must not touch "Custom"."""
+    for value in identifiers:
+        pattern = rf'(?<![A-Za-z0-9_]){re.escape(value)}(?![A-Za-z0-9_])'
+        text = re.sub(pattern, '[deleted account]', text, flags=re.IGNORECASE)
+    return text
+
+
 def _redact_account_text(text: str | None, identifiers: list[str]) -> str | None:
     if not text:
         return text
-    for value in identifiers:
-        text = re.sub(re.escape(value), '[deleted account]', text, flags=re.IGNORECASE)
+    text = _replace_identifiers(text, identifiers)
     return _ABSOLUTE_PATH_PATTERN.sub('[redacted path]', text)
 
 

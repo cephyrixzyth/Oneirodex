@@ -922,6 +922,10 @@ def extract_rom_from_rar(
         raise
     except Exception as exc:
         # rarfile.Error / RarCannotExec / OSError — prefer CLI before failing.
+        # Whatever this attempt wrote is partial. Left in place, the CLI path
+        # would take the half file for a finished extraction and serve it.
+        for target_name in locals().get('targets', []):
+            _drop_member_files(cache_dir, target_name)
         if tools.get('7z') or tools.get('7za') or tools.get('bsdtar'):
             # The CLI path knows *why* it failed (missing codec, damaged member,
             # password). Reporting a generic "failed to read" over the top of it

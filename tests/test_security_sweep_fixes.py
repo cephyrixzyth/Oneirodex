@@ -264,6 +264,7 @@ def test_mixed_case_registration_email_confirms_successfully(app, db_session, mo
 
     sent = []
     monkeypatch.setattr('oneirodex.utils.smtp.send_email_quiet', lambda *a, **k: sent.append(a) or True)
+    monkeypatch.setattr('oneirodex.utils.account_invites.smtp_ready', lambda: True)
     inviter = _user(db_session, prefix='mixed_case_inviter')
     invite = InviteToken(token=f'inv-{uuid4().hex}', creator_user_id=inviter.user_id)
     db_session.add(invite)
@@ -312,6 +313,7 @@ def test_registration_confirmation_link_ignores_host_header(app, db_session, mon
 
     sent = []
     monkeypatch.setattr('oneirodex.utils.smtp.send_email_quiet', lambda *args, **kwargs: sent.append(args) or True)
+    monkeypatch.setattr('oneirodex.utils.account_invites.smtp_ready', lambda: True)
     settings = global_settings_row_or_create()
     settings.site_url = 'https://library.example'
     db_session.commit()

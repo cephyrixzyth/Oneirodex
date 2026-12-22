@@ -6,7 +6,8 @@ import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import (
@@ -46,16 +47,20 @@ def is_allowed_reaction(emoji: str) -> bool:
     return False
 
 
+_DEFAULT_CHANNELS = (
+    ('general', '#general', True),
+    ('looking-for-players', '#looking-for-players', True),
+)
+
+
 def ensure_default_channels() -> None:
-    for slug, name, child_safe in (
-        ('general', '#general', True),
-        ('looking-for-players', '#looking-for-players', True),
-    ):
-        existing = db.session.execute(
-            select(ChatChannel).where(ChatChannel.slug == slug),
-        ).scalars().first()
-        if existing:
-            continue
+    present = set(db.session.execute(
+        select(ChatChannel.slug).where(
+            ChatChannel.slug.in_([slug for slug, _name, _safe in _DEFAULT_CHANNELS]),
+        )
+    ).scalars().all())
+    missing = [row for row in _DEFAULT_CHANNELS if row[0] not in present]
+    for slug, name, child_safe in missing:
         db.session.add(
             ChatChannel(
                 kind='channel',
@@ -80,10 +85,14 @@ def ensure_channel_membership(channel: ChatChannel, user: User) -> ChatChannelMe
     row = _is_member(channel.id, user.id)
     if row:
         return row
-    row = ChatChannelMember(channel_id=channel.id, user_id=user.id)
-    db.session.add(row)
+    # ON CONFLICT: a second tab joining at the same moment is not an error.
+    db.session.execute(
+        pg_insert(ChatChannelMember)
+        .values(channel_id=channel.id, user_id=user.id)
+        .on_conflict_do_nothing(constraint='uq_chat_channel_member')
+    )
     db.session.commit()
-    return row
+    return _is_member(channel.id, user.id)
 
 
 def _space_allows(user: User, channel: ChatChannel) -> bool:
@@ -110,11 +119,18 @@ def user_can_access_channel(user: User, channel: ChatChannel) -> bool:
     return _is_member(channel.id, user.id) is not None
 
 
-def _unread_for_member(channel_id: int, last_read_message_id: int | None) -> int:
-    q = select(func.count()).select_from(ChatMessage).where(ChatMessage.channel_id == channel_id)
-    if last_read_message_id is not None:
-        q = q.where(ChatMessage.id > last_read_message_id)
-    return int(db.session.execute(q).scalar() or 0)
+def _unread_counts(user_id: int) -> dict[int, int]:
+    """Unread message count per channel the member has a row in."""
+    rows = db.session.execute(
+        select(ChatChannelMember.channel_id, func.count(ChatMessage.id))
+        .join(ChatMessage, ChatMessage.channel_id == ChatChannelMember.channel_id)
+        .where(
+            ChatChannelMember.user_id == user_id,
+            ChatMessage.id > func.coalesce(ChatChannelMember.last_read_message_id, 0),
+        )
+        .group_by(ChatChannelMember.channel_id)
+    ).all()
+    return {channel_id: int(count or 0) for channel_id, count in rows}
 
 
 def list_channels_for_user(user: User) -> list[dict]:
@@ -123,7 +139,13 @@ def list_channels_for_user(user: User) -> list[dict]:
     channels = db.session.execute(
         select(ChatChannel).order_by(ChatChannel.kind.asc(), ChatChannel.name.asc())
     ).scalars().all()
-    out = []
+    members = {
+        row.channel_id: row
+        for row in db.session.execute(
+            select(ChatChannelMember).where(ChatChannelMember.user_id == user.id)
+        ).scalars().all()
+    }
+    visible: list[tuple[ChatChannel, ChatChannelMember]] = []
     for ch in channels:
         if ch.archived_at is not None:
             continue
@@ -132,18 +154,19 @@ def list_channels_for_user(user: User) -> list[dict]:
                 continue
             if not _space_allows(user, ch):
                 continue  # an invite-only space this member is not in
-            member = ensure_channel_membership(ch, user)
-            payload = ch.to_dict()
-            payload['muted'] = bool(member.muted)
-            payload['unread'] = _unread_for_member(ch.id, member.last_read_message_id)
-            out.append(payload)
+            member = members.get(ch.id) or ensure_channel_membership(ch, user)
+            visible.append((ch, member))
             continue
-        member = _is_member(ch.id, user.id)
+        member = members.get(ch.id)
         if member:
-            payload = ch.to_dict()
-            payload['muted'] = bool(member.muted)
-            payload['unread'] = _unread_for_member(ch.id, member.last_read_message_id)
-            out.append(payload)
+            visible.append((ch, member))
+    unread = _unread_counts(user.id)
+    out = []
+    for ch, member in visible:
+        payload = ch.to_dict()
+        payload['muted'] = bool(member.muted)
+        payload['unread'] = unread.get(ch.id, 0)
+        out.append(payload)
     return out
 
 
@@ -165,6 +188,13 @@ def set_channel_muted(user: User, channel: ChatChannel, muted: bool) -> bool:
 def open_or_create_dm(user: User, other: User) -> ChatChannel:
     if user.id == other.id:
         raise ValueError('Cannot DM yourself')
+    # Two opens at once (both people, or a double click) must not each
+    # create a channel: take a lock on the pair for this transaction.
+    low, high = sorted((int(user.id), int(other.id)))
+    db.session.execute(
+        text('SELECT pg_advisory_xact_lock(hashtext(:lock_key))'),
+        {'lock_key': f'chat-dm:{low}:{high}'},
+    )
     # Find existing DM with exactly these two members
     mine = {
         m.channel_id
@@ -181,8 +211,12 @@ def open_or_create_dm(user: User, other: User) -> ChatChannel:
     for cid in mine & theirs:
         ch = db.session.get(ChatChannel, cid)
         if ch and ch.kind == 'dm':
+            db.session.commit()
             return ch
     names = sorted([user.name, other.name])
+    rejoined = _rejoin_left_dm(user, other, theirs - mine, f'{names[0]} / {names[1]}')
+    if rejoined is not None:
+        return rejoined
     ch = ChatChannel(
         kind='dm',
         name=f'{names[0]} / {names[1]}',
@@ -196,6 +230,47 @@ def open_or_create_dm(user: User, other: User) -> ChatChannel:
     db.session.add(ChatChannelMember(channel_id=ch.id, user_id=other.id))
     db.session.commit()
     return ch
+
+
+def _rejoin_left_dm(user: User, other: User, candidate_ids, pair_name: str) -> ChatChannel | None:
+    """Put ``user`` back into the DM with ``other`` that they left earlier.
+
+    Leaving drops only the leaver's membership, so the other person still has
+    the conversation. Opening it again must reuse that channel: a second one
+    would leave them writing into a room nobody else is looking at.
+    """
+    if not candidate_ids:
+        return None
+    channels = db.session.execute(
+        select(ChatChannel)
+        .where(ChatChannel.id.in_(candidate_ids), ChatChannel.kind == 'dm')
+        .order_by(ChatChannel.id.desc())
+    ).scalars().all()
+    for ch in channels:
+        member_count = int(db.session.execute(
+            select(func.count()).select_from(ChatChannelMember)
+            .where(ChatChannelMember.channel_id == ch.id)
+        ).scalar() or 0)
+        if member_count != 1:
+            continue
+        was_mine = ch.created_by_user_id == user.id or ch.name == pair_name
+        if not was_mine:
+            was_mine = db.session.execute(
+                select(ChatMessage.id)
+                .where(ChatMessage.channel_id == ch.id, ChatMessage.user_id == user.id)
+                .limit(1)
+            ).first() is not None
+        if not was_mine:
+            continue
+        last_id = db.session.execute(
+            select(func.max(ChatMessage.id)).where(ChatMessage.channel_id == ch.id)
+        ).scalar()
+        db.session.add(ChatChannelMember(
+            channel_id=ch.id, user_id=user.id, last_read_message_id=last_id,
+        ))
+        db.session.commit()
+        return ch
+    return None
 
 
 def _slugify_channel(name: str, slug: str | None = None) -> str:
@@ -378,8 +453,11 @@ def toggle_reaction(message: ChatMessage, user: User, emoji: str) -> dict:
         db.session.commit()
         active = False
     else:
-        db.session.add(
-            ChatMessageReaction(message_id=message.id, user_id=user.id, emoji=emoji)
+        # ON CONFLICT: a double click lands twice; the second is a no-op.
+        db.session.execute(
+            pg_insert(ChatMessageReaction)
+            .values(message_id=message.id, user_id=user.id, emoji=emoji)
+            .on_conflict_do_nothing(constraint='uq_chat_message_reaction')
         )
         db.session.commit()
         active = True
@@ -393,26 +471,42 @@ def search_messages(user: User, query: str, *, limit: int = 20) -> list[dict]:
         raise ValueError('Query too short')
     if len(q) > 120:
         q = q[:120]
-    pattern = f'%{q}%'
+    escaped = q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    pattern = f'%{escaped}%'
+    # Work out which rooms the member can open first: limiting before that
+    # let matches in other people's rooms use up the whole page.
+    channels = {
+        ch.id: ch
+        for ch in db.session.execute(
+            select(ChatChannel).where(ChatChannel.archived_at.is_(None))
+        ).scalars().all()
+        if user_can_access_channel(user, ch)
+    }
+    if not channels:
+        return []
     rows = db.session.execute(
         select(ChatMessage)
-        .where(ChatMessage.body.ilike(pattern))
+        .where(
+            ChatMessage.channel_id.in_(list(channels)),
+            ChatMessage.body.ilike(pattern, escape='\\'),
+        )
         .order_by(ChatMessage.id.desc())
         .limit(max(1, min(limit, 50)))
     ).scalars().all()
+    author_ids = {msg.user_id for msg in rows if msg.user_id}
+    authors = {
+        u.id: u
+        for u in db.session.execute(select(User).where(User.id.in_(author_ids))).scalars().all()
+    } if author_ids else {}
+    attachment_map = attachments_for_messages([msg.id for msg in rows])
     out = []
     for msg in rows:
-        channel = db.session.get(ChatChannel, msg.channel_id)
-        if not channel or not user_can_access_channel(user, channel):
-            continue
-        if channel.kind == 'dm' and not _is_member(channel.id, user.id):
-            continue
-        author = db.session.get(User, msg.user_id)
-        att = attachments_for_messages([msg.id]).get(msg.id, [])
+        channel = channels[msg.channel_id]
+        author = authors.get(msg.user_id)
         out.append({
             'message': msg.to_dict(
                 author_name=getattr(author, 'name', None),
-                attachments=att,
+                attachments=attachment_map.get(msg.id, []),
             ),
             'channel': channel.to_dict(),
         })
@@ -479,11 +573,9 @@ def _fanout_mentions_and_dm(channel: ChatChannel, author: User, msg: ChatMessage
     names = {m.group(1).lower() for m in MENTION_RE.finditer(msg.body)}
     notified: set[int] = set()
     if names:
-        users = db.session.execute(select(User).where(User.name.in_(list(names)))).scalars().all()
-        # case-insensitive fallback
-        if not users:
-            all_u = db.session.execute(select(User)).scalars().all()
-            users = [u for u in all_u if u.name and u.name.lower() in names]
+        users = db.session.execute(
+            select(User).where(func.lower(User.name).in_(list(names)))
+        ).scalars().all()
         for target in users:
             if target.id == author.id or target.id in notified:
                 continue

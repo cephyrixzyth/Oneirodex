@@ -45,6 +45,7 @@ export function GameCard({
   isAdmin = false,
   enableDeleteOnDisk = false,
   onToggleFavorite,
+  onStatusChange,
   hidePlatformChip = false,
   selectionEnabled = false,
   selected = false,
@@ -210,9 +211,7 @@ export function GameCard({
   const handleFavoriteClick = async (event: any) => {
     event.preventDefault()
     event.stopPropagation()
-    if (favoritePending) {
-      return
-    }
+    if (favoritePending) return
 
     setFavoritePending(true)
     try {
@@ -227,15 +226,14 @@ export function GameCard({
   }
 
   const handleStatusSelect = async (nextStatus: any) => {
-    if (statusPending) {
-      return
-    }
+    if (statusPending) return
 
     setStatusOpen(false)
     setStatusPending(true)
     try {
       const result = await setGameStatus(game.uuid, nextStatus)
       setStatus(result.status || '')
+      onStatusChange?.(game.uuid, result.status || '')
     } catch {
       showToast('Could not update game status. Please try again.', 'error')
     } finally {

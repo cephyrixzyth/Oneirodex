@@ -1,6 +1,8 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { checkStatus, deleteDownload, fetchMyDownloads } from '../api/downloads'
+import { confirmAction } from '@oneirodex/ui'
 import { PageStatus } from '../components/PageStatus'
+import { showToast } from '../utils/toast'
 import { CompanionQueuePanel } from '../components/CompanionQueuePanel'
 
 const TERMINAL_STATUSES = new Set([
@@ -129,12 +131,19 @@ function DownloadFiles() {
   }, [downloads])
 
   async function handleDelete(id: any) {
+    const confirmed = await confirmAction({
+      title: 'Remove this download?',
+      body: 'The prepared file is deleted. You can request it again from the game page.',
+      confirmLabel: 'Remove download',
+    })
+    if (!confirmed) return
     setDeletingId(id)
     try {
       await deleteDownload(id)
       setDownloads((current: any) => (current || []).filter((row: any) => row.id !== id))
-    } catch (deleteError: any) {
-      setError(deleteError)
+    } catch {
+      // The list is still good; only this removal failed.
+      showToast('Could not remove the download. Try again.', 'error')
     } finally {
       setDeletingId(null)
     }

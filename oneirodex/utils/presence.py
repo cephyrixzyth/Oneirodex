@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import ClientDevice, Game, PlaySession, User, UserFriendship
+from oneirodex.models import ClientDevice, Game, PlaySession, User, UserFriendship, UserPreference
 from oneirodex.utils.client_presence import CLIENT_HEARTBEAT_TTL_SECONDS
 from oneirodex.utils.library_acl import user_can_access_game
 from oneirodex.utils.playtime import HEARTBEAT_TTL_SECONDS as PLAY_TTL
@@ -49,13 +49,38 @@ def accepted_friend_ids(user_id: int) -> set[int]:
     return out
 
 
-def presence_for_user(user_id: int, *, viewer: User | None = None) -> dict[str, Any]:
+def activity_hidden_user_ids(user_ids, *, viewer: User | None = None) -> set[int]:
+    """Members among ``user_ids`` whose play activity ``viewer`` may not see.
+
+    A member who turned off "let friends see what I am playing" stays visible
+    to themselves only.
+    """
+    ids = {int(uid) for uid in user_ids if uid is not None}
+    if viewer is not None:
+        ids.discard(viewer.id)
+    if not ids:
+        return set()
+    return set(
+        db.session.execute(
+            select(UserPreference.user_id).where(
+                UserPreference.user_id.in_(ids),
+                UserPreference.share_activity.is_(False),
+            )
+        ).scalars().all()
+    )
+
+
+def presence_for_user(
+    user_id: int, *, viewer: User | None = None, hide_activity: bool | None = None,
+) -> dict[str, Any]:
     """Derive presence from companion/web heartbeat + active play sessions."""
+    if hide_activity is None:
+        hide_activity = bool(activity_hidden_user_ids([user_id], viewer=viewer)) if viewer is not None else False
     now = _utcnow()
     play_cutoff = now - timedelta(seconds=PLAY_TTL)
     device_cutoff = now - timedelta(seconds=CLIENT_HEARTBEAT_TTL_SECONDS)
 
-    session = (
+    session = None if hide_activity else (
         db.session.execute(
             select(PlaySession)
             .where(
@@ -117,11 +142,18 @@ def presence_for_user(user_id: int, *, viewer: User | None = None) -> dict[str, 
 def list_friend_presence(viewer: User) -> list[dict[str, Any]]:
     friend_ids = accepted_friend_ids(viewer.id)
     out = []
+    if not friend_ids:
+        return out
+    users = {
+        row.id: row
+        for row in db.session.execute(select(User).where(User.id.in_(friend_ids))).scalars()
+    }
+    hidden = activity_hidden_user_ids(friend_ids, viewer=viewer)
     for fid in sorted(friend_ids):
-        user = db.session.get(User, fid)
+        user = users.get(fid)
         if not user or not user.state:
             continue
-        row = presence_for_user(fid, viewer=viewer)
+        row = presence_for_user(fid, viewer=viewer, hide_activity=fid in hidden)
         row['name'] = user.name
         out.append(row)
     try:

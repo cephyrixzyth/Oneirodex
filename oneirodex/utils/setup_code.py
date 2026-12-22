@@ -97,7 +97,8 @@ def check(submitted) -> bool:
     if expected is None:
         return True
     given = normalize(submitted)
-    return bool(given) and hmac.compare_digest(given, expected)
+    # Bytes, not str: compare_digest raises on non-ASCII text.
+    return bool(given) and hmac.compare_digest(given.encode('utf-8'), expected.encode('utf-8'))
 
 
 def forget() -> None:

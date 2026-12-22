@@ -18,6 +18,9 @@ def test_unmatched_integrity_error_rolls_back_before_best_effort_audit(monkeypat
         def execute(self, _statement):
             return Mock(scalar_one_or_none=lambda: None)
 
+        def get(self, _model, _key):
+            return None
+
         def add(self, _row):
             calls.append('add')
 

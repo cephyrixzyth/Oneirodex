@@ -2,8 +2,7 @@
 
 Bodies moved verbatim from the root module ``oneirodex/utilities.py`` in wave
 A2.3 (``scan_and_add_games`` + ``_scan_and_add_games_body`` + nested
-``process_single_game``, schedule math, queue drain/fail helpers, and the
-``handle_auto_scan`` / ``handle_manual_scan`` Flask form handlers).
+``process_single_game``, schedule math and queue drain/fail helpers).
 """
 import os
 from datetime import datetime, timedelta, timezone
@@ -155,6 +154,42 @@ def _drain_scan_queue_safe(app=None, database_scope=None):
         drain_scan_queue(app, database_scope=database_scope)
     except Exception as drain_exc:
         logger.error(f"[SCAN QUEUE] Drain failed: {drain_exc}")
+
+
+def _tail_guard(items, scan_job_id, interval=5.0):
+    """Yield ``items`` until Stop or shutdown, keeping the job's heartbeat fresh.
+
+    The work after identify (pruning, match re-checks) can run for a long time.
+    Without a heartbeat the stale-job reclaim marks a live scan Failed, and
+    without the status check Stop is ignored until the tail ends.
+    """
+    import time
+
+    from sqlalchemy import update
+
+    from oneirodex.utils.shutdown import should_continue_processing
+
+    last = time.monotonic()
+    for item in items:
+        if scan_job_id and time.monotonic() - last >= interval:
+            last = time.monotonic()
+            if not should_continue_processing():
+                return
+            try:
+                row = db.session.execute(
+                    select(ScanJob.status, ScanJob.is_enabled).where(ScanJob.id == scan_job_id)
+                ).first()
+                if row is None or row[0] != 'Running' or not row[1]:
+                    return
+                db.session.execute(
+                    update(ScanJob).where(ScanJob.id == scan_job_id)
+                    .values(last_progress_update=datetime.now(timezone.utc))
+                    .execution_options(synchronize_session=False)
+                )
+                db.session.commit()
+            except SQLAlchemyError:
+                db.session.rollback()
+        yield item
 
 
 def _fail_scan_job_and_drain(job_or_id, error_message, app=None, database_scope=None):
@@ -891,7 +926,7 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
         scan_job_entry.error_message = ' '.join(filter(None, (scan_job_entry.error_message, message)))
     root = Path(folder_path).resolve()
     games_in_library = db.session.execute(select(Game).filter_by(library_uuid=library_uuid)).scalars().all()
-    for game in games_in_library:
+    for game in _tail_guard(games_in_library, scan_job_id):
         path = game.full_disk_path
         if not path or not os.path.isabs(path):
             continue
@@ -942,12 +977,14 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
             else:
                 error_message = f"Missing images scan failed: {result.get('error', 'Unknown error')}"
                 logger.error(error_message)
-                scan_job_entry.error_message += f" | {error_message}"
-                
+                scan_job_entry.error_message = ' | '.join(
+                    filter(None, (scan_job_entry.error_message, error_message)))
+
         except Exception as e:
             error_message = f"Error during missing images processing: {str(e)}"
             logger.error(error_message)
-            scan_job_entry.error_message += f" | {error_message}"
+            scan_job_entry.error_message = ' | '.join(
+                filter(None, (scan_job_entry.error_message, error_message)))
 
     db.session.refresh(scan_job_entry, attribute_names=['status', 'is_enabled'])
     if scan_job_entry.status == 'Stopping' or not scan_job_entry.is_enabled:
@@ -1083,7 +1120,7 @@ def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, s
 
     try:
         changes = audit_library_matches(
-            in_scope, library,
+            _tail_guard(in_scope, scan_job_id), library,
             match_policy=match_policy,
             allowed_bases=allowed_bases,
             on_rematched=_after,
@@ -1115,271 +1152,6 @@ def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, s
     return changes + upgrades
 
 
-def handle_auto_scan(auto_form):
-    from flask import current_app, flash, redirect, session, url_for
-    from oneirodex.utils.security import get_allowed_base_directories, is_safe_path
-
-    logger.info("handle_auto_scan: function running.")
-    logger.info(f"Auto-scan form data: {auto_form.data}")
-    library_uuid = auto_form.library_uuid.data
-    if auto_form.validate_on_submit():
-        from flask import request
-        from flask_login import current_user
-        from oneirodex.utils.scan_queue import (
-            normalize_schedule_fields,
-            parse_force_parallel,
-            parse_queue_policy,
-            start_or_queue_scan,
-        )
-
-        remove_missing = auto_form.remove_missing.data
-        download_missing_images = auto_form.download_missing_images.data
-        force_updates_extras_scan = auto_form.force_updates_extras_scan.data
-        fetch_hltb = auto_form.fetch_hltb.data
-        force_hltb_refetch = auto_form.force_hltb_refetch.data
-        schedule = (auto_form.schedule.data or '').strip() or None
-        schedule_fields = normalize_schedule_fields(
-            schedule,
-            interval_value=auto_form.schedule_interval_value.data,
-            interval_unit=auto_form.schedule_interval_unit.data,
-            cron_expr=auto_form.schedule_cron.data,
-        )
-        if schedule_fields.get('error'):
-            flash(schedule_fields['error'], 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='auto'))
-
-        library = db.session.execute(select(Library).filter_by(uuid=library_uuid)).scalars().first()
-        if not library:
-            logger.warning("Selected library does not exist. Please select a valid library.")
-            flash('Selected library does not exist. Please select a valid library.', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='auto'))
-
-        folder_path = (auto_form.folder_path.data or '').strip()
-        scan_mode = auto_form.scan_mode.data
-        logger.info(
-            f"Auto-scan form submitted. Library: {library.name}, Folder: {folder_path}, "
-            f"Scan mode: {scan_mode}, Download missing images: {download_missing_images}"
-        )
-
-        allowed_bases = get_allowed_base_directories(current_app)
-        if not allowed_bases:
-            flash('Service configuration error: No allowed base directories configured.', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='auto'))
-
-        # folder_path is relative to whichever scan location the admin browsed
-        # (the OS base folder unless they picked another declared root).
-        from oneirodex.utils.library_roots import resolve_scan_path
-
-        full_path, root_error = resolve_scan_path(
-            folder_path, auto_form.library_root.data, current_app,
-        )
-        if root_error:
-            flash(f'Service configuration error: {root_error}', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='auto'))
-
-        is_safe, error_message = is_safe_path(full_path, allowed_bases)
-        if not is_safe:
-            logger.warning(f"Security error: Auto-scan path validation failed for {full_path}: {error_message}")
-            flash(f"Access denied: {error_message}", 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='auto'))
-
-        if not os.path.exists(full_path) or not os.access(full_path, os.R_OK):
-            flash(f"Cannot access folder: {full_path}. Please check the path and permissions.", 'danger')
-            logger.warning("Cannot access folder: %s. Check the path and permissions.", full_path)
-            session['active_tab'] = 'auto'
-            return redirect(url_for('admin2.scan_management', library_uuid=library_uuid, active_tab='auto'))
-
-        force_raw = request.form.get('force_parallel') or request.args.get('force_parallel')
-        policy_raw = request.form.get('queue_policy') or request.args.get('queue_policy')
-        queue_policy = parse_queue_policy(policy_raw, force_parallel=force_raw)
-        is_admin = bool(
-            getattr(current_user, 'is_authenticated', False)
-            and getattr(current_user, 'role', None) == 'admin'
-        )
-
-        scan_mode = resolve_scan_mode_for_path(full_path, auto_form.scan_mode.data)
-        logger.info(f"Resolved scan mode for {full_path}: {scan_mode}")
-
-        result = start_or_queue_scan(
-            folder_path=full_path,
-            library_uuid=library_uuid,
-            scan_mode=scan_mode,
-            remove_missing=remove_missing,
-            download_missing_images=download_missing_images,
-            force_updates_extras_scan=force_updates_extras_scan,
-            fetch_hltb=fetch_hltb,
-            force_hltb_refetch=force_hltb_refetch,
-            schedule=schedule,
-            schedule_fields=schedule_fields,
-            queue_policy=queue_policy,
-            allow_force=is_admin,
-            app=current_app._get_current_object(),
-        )
-        flash_cat = 'info' if result['status'] in ('started', 'queued') else 'danger'
-        if result['status'] == 'started' and parse_force_parallel(force_raw):
-            flash_cat = 'warning'
-        flash(result['message'], flash_cat)
-        session['active_tab'] = 'auto'
-    else:
-        flash(f"Auto-scan form validation failed: {auto_form.errors}", 'danger')
-        logger.warning(f"Auto-scan form validation failed: {auto_form.errors}")
-    return redirect(url_for('admin2.scan_management', library_uuid=library_uuid, active_tab='auto'))
-
-
-
-def handle_manual_scan(manual_form):
-    from flask import current_app, flash, redirect, session, url_for
-    from oneirodex.utils.security import get_allowed_base_directories, is_safe_path
-    from oneirodex.utils.functions import (
-        load_scanning_filter_patterns,
-        load_skip_dir_patterns,
-        load_skip_dir_regex_patterns,
-    )
-    from oneirodex.utils.gamenames import get_game_names_from_folder, get_game_names_from_files
-
-    session['active_tab'] = 'manual'
-    library_uuid = manual_form.library_uuid.data
-    if manual_form.validate_on_submit():
-        from flask import request
-        from flask_login import current_user
-        from oneirodex.utils.scan_queue import (
-            is_scan_busy,
-            parse_force_parallel,
-            parse_queue_policy,
-            start_or_queue_scan,
-        )
-
-        folder_path = (manual_form.folder_path.data or '').strip()
-        scan_mode = manual_form.scan_mode.data
-        force_updates_extras_scan = manual_form.force_updates_extras_scan.data
-        fetch_hltb = manual_form.fetch_hltb.data
-        force_hltb_refetch = manual_form.force_hltb_refetch.data
-
-        if not library_uuid:
-            flash('Please select a library.', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='manual'))
-
-        # Store library_uuid in session for use in identify page
-        session['selected_library_uuid'] = library_uuid
-        logger.info(f"Manual scan: Selected library UUID: {library_uuid}")
-
-        # Validate folder path security
-        allowed_bases = get_allowed_base_directories(current_app)
-        if not allowed_bases:
-            flash('Service configuration error: No allowed base directories configured.', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='manual'))
-
-        from oneirodex.utils.library_roots import resolve_scan_path
-
-        full_path, root_error = resolve_scan_path(
-            folder_path, manual_form.library_root.data, current_app,
-        )
-        if root_error:
-            flash(f'Service configuration error: {root_error}', 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='manual'))
-        logger.info(f"Manual scan form submitted. Full path: {full_path}, Library UUID: {library_uuid}")
-
-        # Security validation: ensure the constructed path is within allowed directories
-        is_safe, error_message = is_safe_path(full_path, allowed_bases)
-        if not is_safe:
-            logger.warning(f"Security error: Manual scan path validation failed for {full_path}: {error_message}")
-            flash(f"Access denied: {error_message}", 'danger')
-            return redirect(url_for('admin2.scan_management', active_tab='manual'))
-
-        if not (os.path.exists(full_path) and os.access(full_path, os.R_OK)):
-            flash("Folder does not exist or cannot be accessed.", "danger")
-            return redirect(url_for('admin2.scan_management', library_uuid=library_uuid, active_tab='manual'))
-
-        # Busy → same queue contract as Auto Scan (queue by default; admin may force).
-        # Idle Manual remains identify "List Games" (does not start a ScanJob).
-        if is_scan_busy():
-            force_raw = request.form.get('force_parallel') or request.args.get('force_parallel')
-            policy_raw = request.form.get('queue_policy') or request.args.get('queue_policy')
-            queue_policy = parse_queue_policy(policy_raw, force_parallel=force_raw)
-            is_admin = bool(
-                getattr(current_user, 'is_authenticated', False)
-                and getattr(current_user, 'role', None) == 'admin'
-            )
-            scan_mode = resolve_scan_mode_for_path(full_path, manual_form.scan_mode.data)
-            result = start_or_queue_scan(
-                folder_path=full_path,
-                library_uuid=library_uuid,
-                scan_mode=scan_mode,
-                remove_missing=False,
-                download_missing_images=False,
-                force_updates_extras_scan=force_updates_extras_scan,
-                fetch_hltb=fetch_hltb,
-                force_hltb_refetch=force_hltb_refetch,
-                schedule=None,
-                queue_policy=queue_policy,
-                allow_force=is_admin,
-                app=current_app._get_current_object(),
-            )
-            flash_cat = 'info' if result['status'] in ('started', 'queued') else 'danger'
-            if result['status'] == 'started' and parse_force_parallel(force_raw):
-                flash_cat = 'warning'
-            flash(result['message'], flash_cat)
-            session['active_tab'] = 'manual'
-            return redirect(url_for('admin2.scan_management', library_uuid=library_uuid, active_tab='manual'))
-
-        # Check write permissions if local metadata writing is enabled
-        from oneirodex.utils.local_metadata import check_library_write_permissions
-        settings = global_settings_row()
-
-        if settings and settings.write_local_metadata:
-            logger.info(f"🔍 [PERMISSIONS] Checking write permissions for library path: {full_path}")
-            all_ok, failed_paths = check_library_write_permissions(full_path)
-
-            if not all_ok:
-                logger.warning(f"🚫 [PERMISSIONS] Write permission check failed for {len(failed_paths)} path(s)")
-                # Store permission errors in session to show in modal
-                session['permission_check_failed'] = True
-                session['permission_errors'] = failed_paths
-                session['permission_check_path'] = full_path
-                flash('Write permission check failed. Please review the permission errors.', 'danger')
-                return redirect(url_for('admin2.scan_management', active_tab='manual', show_permissions_modal='true'))
-
-        logger.info("Folder exists and can be accessed.")
-        # Idle Manual must resolve Auto the same way the busy path does;
-        # otherwise scan_mode stays 'auto' and falls through to files mode.
-        scan_mode = resolve_scan_mode_for_path(full_path, manual_form.scan_mode.data)
-        logger.info(f"Resolved idle Manual scan mode for {full_path}: {scan_mode}")
-        insensitive_patterns, sensitive_patterns = load_scanning_filter_patterns()
-        skip_dir_patterns = load_skip_dir_patterns()
-        skip_dir_regexes = load_skip_dir_regex_patterns()
-        if scan_mode == 'folders':
-            lib = db.session.execute(select(Library).filter_by(uuid=library_uuid)).scalars().first()
-            scan_depth = getattr(lib, 'scan_depth', 1) or 1 if lib else 1
-            games_with_paths = get_game_names_from_folder(
-                full_path,
-                insensitive_patterns,
-                sensitive_patterns,
-                scan_depth=scan_depth,
-                skip_dir_patterns=skip_dir_patterns,
-                skip_dir_regexes=skip_dir_regexes, strict=True,
-            )
-        else:  # files mode
-            # Load allowed file types from database
-            allowed_file_types = db.session.execute(select(AllowedFileType)).scalars().all()
-            supported_extensions = [file_type.value for file_type in allowed_file_types]
-            if not supported_extensions:
-                flash("No allowed file types defined in the database.", "danger")
-                return redirect(url_for('admin2.scan_management', active_tab='manual'))
-
-            games_with_paths = get_game_names_from_files(full_path, supported_extensions, insensitive_patterns, sensitive_patterns)
-        session['game_paths'] = {game['name']: game['full_path'] for game in games_with_paths}
-        session['force_updates_extras_scan'] = force_updates_extras_scan
-        session['fetch_hltb'] = fetch_hltb
-        session['force_hltb_refetch'] = force_hltb_refetch
-        logger.info(f"Found {len(session['game_paths'])} games in the folder.")
-        flash('Manual scan processed for folder: ' + full_path, 'info')
-    else:
-        flash('Manual scan form validation failed.', 'danger')
-
-    logger.debug("Game paths: %s", session.get('game_paths', {}))
-    return redirect(url_for('admin2.scan_management', library_uuid=library_uuid, active_tab='manual'))
-
-
 __all__ = [
     "SCHEDULE_HOURS",
     "compute_next_run",
@@ -1388,6 +1160,4 @@ __all__ = [
     "_fail_scan_job_and_drain",
     "scan_and_add_games",
     "_scan_and_add_games_body",
-    "handle_auto_scan",
-    "handle_manual_scan",
 ]

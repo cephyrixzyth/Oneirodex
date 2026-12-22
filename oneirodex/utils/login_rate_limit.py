@@ -56,34 +56,6 @@ def rate_limit_enabled() -> bool:
     )
 
 
-_PROXY_WARNED = False
-
-
-def _warn_if_behind_an_untrusted_proxy(request) -> None:
-    """Say once, in the log, when requests carry X-Forwarded-For but
-    proxy identity is not configured: visitors may share the proxy's address,
-    so one person's failed logins can lock everyone out of the per-address limit."""
-    global _PROXY_WARNED
-    if _PROXY_WARNED or not request.headers.get('X-Forwarded-For'):
-        return
-    try:
-        from flask import current_app
-
-        if (
-            int(current_app.config.get('TRUSTED_PROXIES') or 0) > 0
-            and current_app.config.get('TRUSTED_PROXY_CIDRS')
-        ):
-            return
-        current_app.logger.warning(
-            'Requests carry X-Forwarded-For but trusted proxy identity is not fully configured: the login '
-            'rate limit sees the proxy as the client, so one visitor can lock '
-            'everyone out. Set TRUSTED_PROXIES and TRUSTED_PROXY_CIDRS.'
-        )
-    except Exception:  # noqa: BLE001 — a warning must never break login
-        return
-    _PROXY_WARNED = True
-
-
 def _prune(bucket: Deque[float], now: float, window: float) -> None:
     while bucket and (now - bucket[0]) > window:
         bucket.popleft()
@@ -210,6 +182,12 @@ def reset_for_tests() -> None:
 # a household behind one proxy address does not normally reach.
 ADDRESS_GUARD_SCALE = 5
 
+# One account may fail this many times the limit, counted across every
+# address, before sign-in to it pauses for everyone. The ordinary pause is per
+# address and account, so a stranger's wrong guesses do not lock the owner out;
+# this ceiling only stops guessing spread over many addresses.
+ACCOUNT_GUARD_SCALE = 10
+
 
 def account_rate_key(username: str | None) -> str:
     """Failed sign-ins for one account, from any address."""
@@ -219,11 +197,30 @@ def account_rate_key(username: str | None) -> str:
 
 def login_rate_key(ip: str, username: str | None = None) -> str:
     user_part = (username or '').strip().casefold()[:64] or '-'
-    return f'login:{ip}:{user_part}'
+    return f'login:{_address_bucket(ip)}:{user_part}'
+
+
+def _address_bucket(ip: str) -> str:
+    """One bucket per IPv4 address or IPv6 /64.
+
+    A single home or host is handed a whole /64, so counting each IPv6
+    address on its own would let one machine use a fresh address per try.
+    """
+    import ipaddress
+
+    try:
+        address = ipaddress.ip_address(str(ip or '').strip())
+    except ValueError:
+        return str(ip)
+    if address.version == 6:
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f'{address}/64', strict=False).network_address) + '/64'
+    return str(address)
 
 
 def auth_endpoint_key(endpoint: str, ip: str) -> str:
-    return f'{endpoint}:{ip}'
+    return f'{endpoint}:{_address_bucket(ip)}'
 
 
 def password_reset_email_key(email: str, secret_key: str) -> str:

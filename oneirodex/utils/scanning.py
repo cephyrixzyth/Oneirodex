@@ -347,6 +347,9 @@ def log_unmatched_folder(
             failed_time=datetime.now(timezone.utc),
             content_type='Games',
             library_uuid=library_uuid,
+            # Lets the scan's failure summary count folders first seen in
+            # this run. A job row that is gone must not fail the insert.
+            scan_job_id=str(scan_job_id) if scan_job_id and db.session.get(ScanJob, str(scan_job_id)) else None,
             status=matched_status,
             matched_game_uuid=matched_game_uuid,
             match_reason=match_reason,
@@ -678,7 +681,9 @@ def refresh_images_in_background(game_uuid, *, app=None):
             if 'error' not in response_json and response_json:
                 cache.set(f'image_refresh_progress_{game_uuid}', {'status': 'in_progress', 'progress': 40}, timeout=300)
 
-                delete_game_images(game_uuid, config=app.config)
+                # Nothing to put in their place: keep the images the game has.
+                if response_json[0].get('cover') or response_json[0].get('screenshots'):
+                    delete_game_images(game_uuid, config=app.config)
 
                 cache.set(f'image_refresh_progress_{game_uuid}', {'status': 'in_progress', 'progress': 60}, timeout=300)
 
@@ -753,8 +758,10 @@ def delete_game_images(game_uuid, *, config=None):
 
                 db.session.delete(image)
             except Exception as e:
-                print(f"Error deleting image or database operation failed: {e}")
-                db.session.rollback()
+                # Keep this row (its file is still there) and carry on. A
+                # rollback here would bring back the rows of images whose
+                # files were already removed above.
+                print(f"Error deleting image file: {e}")
                 continue  # next image
 
         try:

@@ -98,7 +98,7 @@ export ONEIRODEX_INITIALIZATION_COMPLETE=true
 # Set port for uvicorn (default 5006, can be overridden by PORT env var)
 export PORT=${PORT:-5006}
 
-# Default 2 workers — high worker counts + WsgiToAsgi can trigger
+# Default 1 worker — high worker counts + WsgiToAsgi can trigger
 # "CurrentThreadExecutor already quit" under concurrent asset load.
 # Static files are now served natively in asgi.py; keep workers modest.
 WORKERS="${UVICORN_WORKERS:-1}"

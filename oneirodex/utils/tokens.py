@@ -28,14 +28,13 @@ def email_verification_token_digest(token: str) -> str:
 
 
 def email_verification_token_matches(stored: str | None, token: str) -> bool:
-    """Accept hashed tokens and short-lived raw tokens from pre-migration rows.
+    """Match a confirmation token against the stored hash.
 
-    A missing value preserves the historical signed-token behavior for older
-    unverified rows that predate persisted confirmation tokens.
+    The stored value itself is never accepted as a token: a copy of the
+    database must not be enough to confirm a mailbox. A missing value keeps the
+    historical signed-token behavior for older unverified rows that predate
+    persisted confirmation tokens.
     """
     if not stored:
         return True
-    return (
-        hmac.compare_digest(stored, email_verification_token_digest(token))
-        or hmac.compare_digest(stored, token)
-    )
+    return hmac.compare_digest(stored, email_verification_token_digest(token))

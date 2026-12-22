@@ -558,17 +558,25 @@ def is_cloud_metadata_host(hostname: str | None) -> bool:
 
 
 def allow_private_lan_urls_enabled() -> bool:
-    """Homelab opt-in: allow private/RFC1918 hosts for *arr / Ollama connectors."""
-    try:
-        from flask import current_app, has_app_context
+    """Homelab default: allow private/RFC1918 hosts for *arr / Ollama connectors.
 
-        if has_app_context():
-            return bool(current_app.config.get('ALLOW_PRIVATE_LAN_URLS'))
+    The running server's config wins; the environment is the fallback for
+    code with no config in scope. Both default on, matching ``config.py``.
+    """
+    try:
+        from oneirodex.utils.runtime_config import get_runtime_config
+
+        config = get_runtime_config()
     except Exception:
-        pass
+        config = None
+    if config is not None and config.get('ALLOW_PRIVATE_LAN_URLS') is not None:
+        value = config.get('ALLOW_PRIVATE_LAN_URLS')
+        if isinstance(value, str):
+            return value.strip().lower() in ('1', 'true', 'yes', 'on')
+        return bool(value)
     import os
 
-    return os.getenv('ALLOW_PRIVATE_LAN_URLS', 'false').lower() in ('1', 'true', 'yes')
+    return os.getenv('ALLOW_PRIVATE_LAN_URLS', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 #: What RFC 3986 lets into an authority (userinfo, host and port): unreserved
@@ -651,7 +659,14 @@ def validate_outbound_http_url(
         return False, 'URL host required'
     if not url_authority_is_unambiguous(candidate):
         return False, 'Invalid URL'
-    lan_ok = allow_private_lan_urls_enabled() if allow_private_lan is None else bool(allow_private_lan)
+    if allow_private_lan is not None:
+        lan_ok = bool(allow_private_lan)
+    elif allowed_hostnames is not None:
+        # A named public provider never lives on the LAN: a name that resolves
+        # to a private address there is a hijacked lookup, not a homelab host.
+        lan_ok = False
+    else:
+        lan_ok = allow_private_lan_urls_enabled()
     if is_blocked_outbound_host(parsed.hostname):
         # Homelab installs legitimately point connectors at RFC1918 hosts, so
         # ALLOW_PRIVATE_LAN_URLS reopens those — but never cloud metadata, which

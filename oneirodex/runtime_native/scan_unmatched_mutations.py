@@ -1113,7 +1113,7 @@ async def _mark_kind(request, app, data, auth, *, folder_id, **_):
 
 async def _retry_match(_request, app, data, _auth, *, folder_id, **_):
     try:
-        return _ok(data.retry_match(app, folder_id))
+        return _ok(await run_in_threadpool(data.retry_match, app, folder_id))
     except MutationProblem as exc:
         return _error(exc.status, exc.code, exc.message)
 

@@ -83,7 +83,7 @@ def test_confirmation_api_accepts_digest_and_clears_it_after_activation(client, 
     assert user.email_verification_token is None
 
 
-def test_confirmation_api_keeps_legacy_raw_token_rows_working(client, app, db_session):
+def test_confirmation_api_rejects_the_stored_value_as_a_token(client, app, db_session):
     user = make_unverified_user(db_session)
     token = token_for(app, user.email)
     user.email_verification_token = token
@@ -95,9 +95,9 @@ def test_confirmation_api_keeps_legacy_raw_token_rows_working(client, app, db_se
     })
     db_session.refresh(user)
 
-    assert activated.status_code == 200 and activated.get_json()['confirmed'] is True
-    assert user.is_email_verified is True
-    assert user.email_verification_token is None
+    assert activated.status_code != 200
+    assert user.is_email_verified is False
+    assert user.email_verification_token == token
 
 
 def test_confirmation_api_rejects_token_that_does_not_match_saved_digest(client, app, db_session):
@@ -156,7 +156,7 @@ def test_native_confirmation_resolver_accepts_digest_and_rejects_mismatch(app, m
 
         user.email_verification_token = token
         resolved, outcome = data._resolve_user(token, app.config['SECRET_KEY'])
-        assert resolved is user and outcome == 'confirmed'
+        assert resolved is None and outcome == 'invalid'
 
         other_token = token_for(app, f'other-{user.email}')
         user.email_verification_token = email_verification_token_digest(other_token)

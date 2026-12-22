@@ -176,8 +176,13 @@ def apply_bps(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -> b
                 target_rel += delta
                 if target_rel < 0 or target_rel >= out_pos:
                     raise PatchError('BPS patch reads outside the ROM')
-                for i in range(length):
-                    out[out_pos + i] = out[target_rel + i]
+                if target_rel + length <= out_pos:
+                    out[out_pos:out_pos + length] = out[target_rel:target_rel + length]
+                else:
+                    # Overlapping copy repeats the bytes between the two
+                    # positions; build the run once instead of byte by byte.
+                    period = bytes(out[target_rel:out_pos])
+                    out[out_pos:out_pos + length] = (period * (length // len(period) + 1))[:length]
                 target_rel += length
         out_pos += length
     result = bytes(out)
@@ -403,6 +408,11 @@ def apply_vcdiff(rom: bytes, patch: bytes, max_bytes: int = DEFAULT_MAX_BYTES) -
                     continue
                 if size == 0:
                     size = inst.varint()
+                # An instruction may not grow the window past the size the
+                # header declared, or a few bytes of patch could ask for
+                # gigabytes of output.
+                if len(window) + size > target_len:
+                    raise PatchError('xdelta window has the wrong size')
                 if kind == _ADD:
                     window += data.take(size)
                 elif kind == _RUN:

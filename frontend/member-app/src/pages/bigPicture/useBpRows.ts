@@ -68,7 +68,8 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
   useEffect(() => {
     if (tab !== 'discover' || discover) return undefined
     const controller = new AbortController()
-    loadDiscoverRows(controller.signal).then(setDiscover, () => setDiscover([]))
+    // A failed or abandoned load leaves `null`, so reopening the tab tries again.
+    loadDiscoverRows(controller.signal).then(setDiscover, () => {})
     return () => controller.abort()
   }, [tab, discover])
 
@@ -80,7 +81,7 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
         setSystems(list)
         if (list[0]) setSystemKey((key) => key || list[0].key)
       },
-      () => setSystems([]),
+      () => {},
     )
     return () => controller.abort()
   }, [tab, systems])

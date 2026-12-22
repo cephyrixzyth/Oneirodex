@@ -174,7 +174,7 @@ def test_reset_confirmation_preserves_password_form_validation(client, db_sessio
     assert {'password', 'confirm_password'} <= set(response.get_json()['detail'])
 
 
-def test_native_reset_handlers_accept_digest_and_legacy_token_storage(client, db_session):
+def test_native_reset_handlers_accept_only_the_digest_of_a_token(client, db_session):
     user = reset_user(db_session)
     raw_token = f'native-reset-{uuid4().hex}'
     user.password_reset_token = password_reset_token_digest(raw_token)
@@ -194,8 +194,9 @@ def test_native_reset_handlers_accept_digest_and_legacy_token_storage(client, db
     user.token_creation_time = datetime.now(timezone.utc)
     db_session.commit()
 
-    assert pages.reset_token_active(legacy_token) is True
-    assert reset.valid_reset_token(legacy_token) is True
-    assert reset.reset(legacy_token, 'legacy-new-password') is True
-    assert user.password_reset_token is None
-    assert user.check_password('legacy-new-password')
+    # A stored value is a digest: presenting it as the token must not match.
+    assert pages.reset_token_active(legacy_token) is False
+    assert reset.valid_reset_token(legacy_token) is False
+    assert reset.reset(legacy_token, 'legacy-new-password') is False
+    assert user.password_reset_token == legacy_token
+    assert not user.check_password('legacy-new-password')
