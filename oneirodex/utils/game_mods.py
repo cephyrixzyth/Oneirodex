@@ -35,11 +35,15 @@ def _setting(name: str, default=None):
     config = _mod_config.get()
     if config is not None:
         return config.get(name, default)
-    # Flask is only needed by legacy callers that rely on the implicit app
-    # context. Native ASGI routes always bind their explicit config scope.
-    from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-    return current_app.config.get(name, default)
+    config = get_runtime_config()
+    if config is None:
+        # Outside any request or worker scope: the effective settings.
+        from oneirodex.runtime_native.app_config import build_runtime_config
+
+        config = build_runtime_config()
+    return config.get(name, default)
 
 
 def mods_root() -> str:

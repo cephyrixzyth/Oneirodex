@@ -78,19 +78,12 @@ def _truthy(raw: str | None, default: bool) -> bool:
 
 def _testing() -> bool:
     """Read test mode without requiring Flask in the production runtime."""
-    from oneirodex.runtime_native.runtime_context import get_runtime_config
+    from oneirodex.utils.runtime_config import get_runtime_config
 
     config = get_runtime_config()
     if config is not None:
         return bool(config.get('TESTING'))
-    if 'pytest' in sys.modules or 'PYTEST_CURRENT_TEST' in os.environ:
-        return True
-    try:
-        from flask import current_app, has_app_context
-
-        return bool(has_app_context() and current_app.config.get('TESTING'))
-    except (ImportError, RuntimeError):
-        return False
+    return 'pytest' in sys.modules or 'PYTEST_CURRENT_TEST' in os.environ
 
 
 def is_enabled() -> bool:

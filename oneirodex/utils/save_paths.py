@@ -69,12 +69,9 @@ def _testing() -> bool:
         return bool(config.get('TESTING'))
     if 'pytest' in sys.modules or 'PYTEST_CURRENT_TEST' in os.environ:
         return True
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return bool(has_app_context() and current_app.config.get('TESTING'))
-    except (ImportError, RuntimeError):
-        return False
+    return bool((get_runtime_config() or {}).get('TESTING'))
 
 
 def is_enabled() -> bool:

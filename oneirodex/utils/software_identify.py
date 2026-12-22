@@ -303,14 +303,9 @@ def titles_identify_agree(left: str | None, right: str | None) -> bool:
 
 def _catalog_http_allowed() -> bool:
     """Skip live Steam/GOG/Moby/TGDB in pytest. Production still consults them."""
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        if has_app_context() and current_app.config.get('TESTING'):
-            return False
-    except (ImportError, RuntimeError):
-        pass
-    return True
+    return not (get_runtime_config() or {}).get('TESTING')
 
 
 def gather_catalog_identify_signals(

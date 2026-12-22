@@ -725,12 +725,11 @@ def refresh_images_in_background(game_uuid, *, app=None):
             
 def delete_game_images(game_uuid, *, config=None):
     if config is None:
-        from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-        config = current_app.config
-        app = current_app._get_current_object()
-    else:
-        app = None
+        config = get_runtime_config()
+        if config is None:
+            raise RuntimeError('Deleting game images needs the running configuration')
 
     def delete_images():
         game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalar_one_or_none()
@@ -770,11 +769,7 @@ def delete_game_images(game_uuid, *, config=None):
         except Exception as e:
             db.session.rollback()
             print(f"Error committing image deletion changes to the database: {e}")
-    if app is None:
-        delete_images()
-    else:
-        with app.app_context():
-            delete_images()
+    delete_images()
             
 def is_scan_job_running():
     """
