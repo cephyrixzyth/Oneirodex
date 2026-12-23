@@ -299,9 +299,11 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ITAD_COUNTRY` | Price region for ITAD deals (default `US`) |
 | `LAUNCHBOX_METADATA_PATH` | LaunchBox Games DB dump (`Metadata.zip` or `Metadata.xml`) used as an offline metadata source, matched by exact title and platform |
 | `LAUNCHBOX_METADATA_DOWNLOAD` | `true` fetches that dump monthly instead (default off) |
-| `SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD` | ScreenScraper app credentials. With them, a console ROM no IGDB search, reference DAT or hash service knows is identified by checksum (only when ScreenScraper lists a dump with that checksum), with box art, synopsis, developer, publisher and genres |
+| `SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD` | ScreenScraper app credentials. With them, a console ROM no IGDB search, reference DAT or hash service knows is identified by checksum or disc serial (only when ScreenScraper lists a dump with that checksum or serial), with box art, synopsis, developer, publisher and genres |
 | `SCREENSCRAPER_USER`, `SCREENSCRAPER_PASSWORD` | Optional ScreenScraper member account (higher daily quota) |
 | `ENABLE_SCREENSCRAPER` | `false` turns ScreenScraper off without removing the credentials |
+| `ENABLE_PLAYMATCH` | `false` turns off Playmatch, the keyless community lookup from a ROM's checksums to its IGDB id (default on). It is asked when the IGDB title search, reference DATs and hash service miss, and needs IGDB set up for the title. The request carries the checksums, file name and size |
+| `PLAYMATCH_API_URL` | Another Playmatch instance (default `https://playmatch.retrorealm.dev/api/v2`) |
 | `GAME_SERVER_DOCKER_HOST` | Docker endpoint (`tcp://socket-proxy:2375` or `unix:///var/run/docker.sock`) for Start, Stop and Restart on the Game servers page; unset shows status only |
 | `LAUNCHBOX_CACHE_DIR` | Where the dump and its search index live (default `static/library/launchbox/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |

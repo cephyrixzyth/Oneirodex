@@ -27,6 +27,7 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('provider.wikidata', 'Wikidata', 'metadata', 'Keyless last-resort enrichment for exact titles: description, date, credits, genres (INSP-7b)'),
     PluginInfo('provider.screenscraper', 'ScreenScraper', 'metadata', 'Console ROM identify by checksum, with box art and details (needs ScreenScraper app credentials)'),
     PluginInfo('provider.hash_identify', 'Hash identify', 'metadata', 'Keyless community hash lookup for console ROMs after an IGDB + DAT miss (INSP-31)'),
+    PluginInfo('provider.playmatch', 'Playmatch', 'metadata', 'Keyless community lookup from ROM checksums to IGDB ids, for ROMs a title search misses'),
     PluginInfo('arr.native', 'Native indexers', 'acquire', 'Torznab/Newznab registry + curated presets'),
     PluginInfo('arr.prowlarr', 'Prowlarr', 'acquire', 'Optional BYO indexer manager hub'),
     PluginInfo('arr.jackett', 'Jackett', 'acquire', 'Optional BYO indexer proxy hub'),
@@ -118,6 +119,12 @@ def _runtime_status_map() -> dict[str, str]:
         status['provider.hash_identify'] = 'configured' if _hash_identify_enabled() else 'disabled'
     except Exception:
         status['provider.hash_identify'] = 'available'
+    try:
+        from oneirodex.utils.playmatch import is_enabled as _playmatch_enabled
+
+        status['provider.playmatch'] = 'configured' if _playmatch_enabled() else 'disabled'
+    except Exception:
+        status['provider.playmatch'] = 'available'
     try:
         from oneirodex.utils.providers.screenscraper import is_configured as _ss_configured
 
