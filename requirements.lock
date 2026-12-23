@@ -2306,6 +2306,7 @@ requests==2.34.2 \
     # via
     #   -r requirements.txt
     #   howlongtobeatpy
+    #   psnawp
 soupsieve==4.0.1 \
     --hash=sha256:2e68cf7dd5a0f29d81f9d485275ccf294e6475f615e211895d91cb81f8614f04 \
     --hash=sha256:7621e3c5f6b371ed2c5eabaac5de300ac3d66d05e6d7f34783e31b63c4f90c75
@@ -2419,6 +2420,7 @@ typing-extensions==4.16.0 \
     #   fastapi
     #   httpx2
     #   opentelemetry-api
+    #   psnawp
     #   pydantic
     #   pydantic-core
     #   sqlalchemy
