@@ -212,17 +212,41 @@ class CollectionReadData:
         if refusal:
             return None, refusal
         normalized = [str(value).strip() for value in game_uuids if value is not None]
-        current = {item.game_uuid for item in collection.items}
-        if len(normalized) != len(set(normalized)) or set(normalized) != current:
+        # The detail view hides games in libraries the viewer can no longer
+        # open, so the client can only send back the ones it was shown.
+        # Demanding every item made such a collection impossible to reorder.
+        visible = self._visible_item_uuids(collection, user, admin_access)
+        if len(normalized) != len(set(normalized)) or set(normalized) != visible:
             return None, (400, 'bad_request', 'game_uuids must list each collection item exactly once')
         by_uuid = {item.game_uuid: item for item in collection.items}
-        for position, game_uuid in enumerate(normalized):
+        hidden = [
+            item.game_uuid
+            for item in sorted(collection.items, key=lambda item: (item.position or 0, item.id))
+            if item.game_uuid not in visible
+        ]
+        for position, game_uuid in enumerate(normalized + hidden):
             by_uuid[game_uuid].position = position
         db.session.commit()
-        db.session.refresh(collection)
-        return _collection_payload(
-            collection, user, admin_access=admin_access, include_items=True
-        ), None
+        payload, _status = self.detail(user, collection_uuid, admin_access=admin_access)
+        return payload, None
+
+    @staticmethod
+    def _visible_item_uuids(collection, user, admin_access) -> set:
+        if admin_access:
+            return {item.game_uuid for item in collection.items}
+        from sqlalchemy import select
+
+        from oneirodex.runtime_native.db_session import native_db as db
+        from oneirodex.models import Game, GameCollectionItem
+        from oneirodex.utils.library_acl import apply_game_access_filters
+
+        query = apply_game_access_filters(
+            select(GameCollectionItem.game_uuid)
+            .join(Game, Game.uuid == GameCollectionItem.game_uuid)
+            .where(GameCollectionItem.collection_id == collection.id),
+            user,
+        )
+        return set(db.session.execute(query).scalars().all())
 
     def _editable_collection(self, collection_uuid, user, admin_access):
         from sqlalchemy import select
