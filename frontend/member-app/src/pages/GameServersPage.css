@@ -115,3 +115,8 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+.od-game-servers__added {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
