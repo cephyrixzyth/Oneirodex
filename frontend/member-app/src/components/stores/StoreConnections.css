@@ -176,6 +176,17 @@
   font: inherit;
 }
 
+.od-store-card__field-help {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs);
+}
+
+.od-store-card__field-help a {
+  display: inline-block;
+  margin-right: 0.75rem;
+  color: var(--od-accent);
+}
+
 .od-store-card :focus-visible {
   outline: 2px solid var(--od-accent);
   outline-offset: 2px;

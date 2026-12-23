@@ -23,6 +23,8 @@ export type ConnectField = {
   secret?: boolean
   /** A value stored alongside credentials and therefore unavailable without the key ring. */
   requiresKeyring?: boolean
+  /** Where to get the value: shown under the field, each step a new-tab link. */
+  help?: { text: string; links: { label: string; href: string }[] }
 }
 
 export const CONNECT_FIELDS: Record<string, ConnectField[]> = {
@@ -76,6 +78,10 @@ export const CONNECT_FIELDS: Record<string, ConnectField[]> = {
       label: 'OpenXBL key (easiest: sign in at xbl.io and copy your API key)',
       kind: 'secret',
       secret: true,
+      help: {
+        text: 'Sign in with your Microsoft account, then copy the API key from your profile.',
+        links: [{ label: 'Open xbl.io', href: 'https://xbl.io/' }],
+      },
     },
     {
       name: 'credential',
@@ -88,9 +94,17 @@ export const CONNECT_FIELDS: Record<string, ConnectField[]> = {
     { name: 'online_id', label: 'Online ID or label (optional)', kind: 'text' },
     {
       name: 'npsso',
-      label: 'npsso token (from a signed-in PlayStation browser session)',
+      label: 'npsso token',
       kind: 'secret',
       secret: true,
+      placeholder: '{"npsso":"…"} or the 64 characters',
+      help: {
+        text: 'Sign in to PlayStation in your browser, then open the token page in the same browser and paste everything it shows. A token lasts about two months.',
+        links: [
+          { label: '1. Sign in at playstation.com', href: 'https://www.playstation.com/' },
+          { label: '2. Open the token page', href: 'https://ca.account.sony.com/api/v1/ssocookie' },
+        ],
+      },
     },
   ],
 }

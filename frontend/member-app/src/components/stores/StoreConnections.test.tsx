@@ -901,3 +901,31 @@ test('csv preview explains each row before anything is imported', async () => {
   expect(within(steam).getByText('Not a Steam App ID (numbers only)')).toBeInTheDocument()
   expect(fetchMock.mock.calls.some(([url]: any) => url === '/api/ownership/steam/csv')).toBe(false)
 })
+
+test('the PlayStation form links to the sign-in and token pages and sends the pasted answer as it is', async () => {
+  const user = userEvent.setup()
+  const fetchMock = stubFetch((url: string, init: any) => {
+    if (url === '/api/ownership/psn' && init?.method === 'POST')
+      return jsonResponse({ ok: true, account: { store: 'psn' } }, { status: 201 })
+    return jsonResponse(connectionsBody([connection('psn', { name: 'PlayStation' })]))
+  })
+  render(<StoreConnections />)
+  const psn = await screen.findByRole('listitem', { name: 'PlayStation' })
+  await user.click(within(psn).getByRole('button', { name: 'Link account' }))
+  const tokenPage = within(psn).getByRole('link', { name: /Open the token page/ })
+  expect(tokenPage).toHaveAttribute('href', 'https://ca.account.sony.com/api/v1/ssocookie')
+  expect(tokenPage).toHaveAttribute('target', '_blank')
+  expect(tokenPage).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(within(psn).getByRole('link', { name: /Sign in at playstation.com/ })).toHaveAttribute(
+    'href',
+    'https://www.playstation.com/',
+  )
+  const token = within(psn).getByLabelText(/npsso token/)
+  expect(token).toHaveAttribute('type', 'password')
+  fireEvent.change(token, { target: { value: '{"npsso":"abc123"}' } })
+  await user.click(within(psn).getByRole('button', { name: 'Save link' }))
+  const post = fetchMock.mock.calls.find(
+    ([url, init]: any) => url === '/api/ownership/psn' && init?.method === 'POST',
+  )
+  expect(JSON.parse(post![1].body)).toEqual({ npsso: '{"npsso":"abc123"}' })
+})

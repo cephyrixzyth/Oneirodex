@@ -377,7 +377,8 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
                 notes=(
                     f'Ownership register, live via the unofficial {pkg} client (installed: {"yes" if has_client else "no"}); IDs + names only, never a download'
                     if on
-                    else f'Ownership register, CSV snapshot only. Live sync is opt-in: ENABLE_UNOFFICIAL_STORE_SYNC={sid} plus the optional {pkg} package'
+                    else f'Ownership register, CSV snapshot only. Live sync is opt-in: ENABLE_UNOFFICIAL_STORE_SYNC={sid}'
+                    + ('' if has_client else f' plus the optional {pkg} package')
                 ),
             )
     except Exception:  # noqa: BLE001
