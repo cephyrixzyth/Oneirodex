@@ -331,6 +331,16 @@ export function StoreConnectionCard({
                   }
                 />
               )}
+              {field.help ? (
+                <span className="od-store-card__field-help">
+                  {field.help.text}{' '}
+                  {field.help.links.map((link) => (
+                    <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
+                      {link.label}
+                    </a>
+                  ))}
+                </span>
+              ) : null}
             </label>
           ))}
           <p className="od-store-card__note">

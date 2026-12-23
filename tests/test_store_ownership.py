@@ -876,6 +876,54 @@ def test_unofficial_stores_go_live_only_when_opted_in(db_session, user, monkeypa
     assert 'rejected' in str(exc.value) and 'CSV' in str(exc.value)
 
 
+def test_psn_npsso_accepts_what_sonys_cookie_page_shows(db_session, user, monkeypatch):
+    from oneirodex.utils import store_ownership_psn
+    from oneirodex.utils.store_credentials import read_store_credential
+    from oneirodex.utils.store_ownership import connect_psn_account, sync_psn_owned_games
+
+    token = 'Ab1' * 21 + 'Z'
+    norm = store_ownership_psn.normalize_npsso
+    for pasted in (
+        token, f'  "{token}"  ', f'{{"npsso":"{token}"}}', f'{{ "npsso" : "{token}" }}\n',
+        f'{{"npsso":"{token}"', f'npsso={token}; Path=/', {'npsso': token},
+    ):
+        assert norm(pasted) == token
+    assert norm(None) == '' and norm('{}') == '' and norm('{"error":"x"}') == ''
+
+    monkeypatch.setenv('ENABLE_UNOFFICIAL_STORE_SYNC', 'psn')
+    _ensure_global_settings(db_session, enable_store_ownership_sync=True)
+    account = connect_psn_account(user.id, npsso=f'{{"npsso":"{token}"}}')
+    assert json.loads(read_store_credential(account)) == {'npsso': token}
+
+    seen = []
+    monkeypatch.setattr(store_ownership_psn, 'client_available', lambda: True)
+    monkeypatch.setattr(store_ownership_psn, '_psn_titles', lambda npsso: (seen.append(npsso) or [], None))
+    sync_psn_owned_games(user.id)
+    assert seen == [token]
+
+    # psnawp's own error for an expired token reads as a rejected sign-in.
+    class PSNAWPAuthenticationError(Exception):
+        pass
+
+    def expired(npsso):
+        raise PSNAWPAuthenticationError('Your npsso code has expired or is incorrect.')
+    monkeypatch.setattr(store_ownership_psn, '_psn_titles', expired)
+    with pytest.raises(ValueError) as exc:
+        sync_psn_owned_games(user.id)
+    assert 'rejected' in str(exc.value) and 'ssocookie' in str(exc.value)
+
+    monkeypatch.setenv('PSN_NPSSO', f'{{"npsso":"{token}"}}')
+    assert store_ownership_psn.get_psn_api_token() == token
+
+
+def test_psn_client_ships_in_the_image_lock():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert '\npsnawp==' in (root / 'requirements.lock').read_text(encoding='utf-8')
+    assert '\npsnawp==' in (root / 'requirements.txt').read_text(encoding='utf-8')
+
+
 def test_unofficial_store_routes(client, app, db_session, user, monkeypatch):
     monkeypatch.delenv('ENABLE_UNOFFICIAL_STORE_SYNC', raising=False)
     _ensure_global_settings(db_session, enable_store_ownership_sync=True)
