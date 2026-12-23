@@ -62,6 +62,7 @@ export function PlayHeatmap() {
   const [error, setError] = useState<unknown>(null)
   const [noteFor, setNoteFor] = useState<number | null>(null)
   const [noteText, setNoteText] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -82,6 +83,7 @@ export function PlayHeatmap() {
   const weeks = useMemo(() => (heat ? heatmapWeeks(heat.start, heat.end) : []), [heat])
 
   async function saveNote(id: number) {
+    setSavingNote(true)
     try {
       const row = await saveSessionNote(id, noteText)
       setSessions((rows) =>
@@ -90,6 +92,8 @@ export function PlayHeatmap() {
       setNoteFor(null)
     } catch (err) {
       setError(err)
+    } finally {
+      setSavingNote(false)
     }
   }
 
@@ -151,10 +155,28 @@ export function PlayHeatmap() {
                       aria-label={`Note for ${row.game_name}`}
                       value={noteText}
                       maxLength={1000}
+                      autoFocus
                       onChange={(event) => setNoteText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setNoteFor(null)
+                        else if (event.key === 'Enter' && !savingNote) void saveNote(row.id)
+                      }}
                     />
-                    <Button type="button" size="sm" onClick={() => void saveNote(row.id)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingNote}
+                      onClick={() => void saveNote(row.id)}
+                    >
                       Save note
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingNote}
+                      onClick={() => setNoteFor(null)}
+                    >
+                      Cancel
                     </Button>
                   </span>
                 ) : (
