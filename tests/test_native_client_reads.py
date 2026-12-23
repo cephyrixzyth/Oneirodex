@@ -99,7 +99,7 @@ class FakeData:
         return len(ids)
 
 
-def make_client(*, scopes=('read:library', 'write:download')):
+def make_client(*, scopes=('read:library', 'write:download'), database_scope=None):
     user = SimpleNamespace(
         id=27, user_id='account-uuid-27', role='user', state=True, is_active=True
     )
@@ -130,6 +130,7 @@ def make_client(*, scopes=('read:library', 'write:download')):
         load_user_id=lambda value: user if value.split(':', 1)[0] == '27' else None,
         login_manager=login_manager,
         data_access=data,
+        database_scope=database_scope,
     )
     app = FastAPI()
     app.include_router(router)
@@ -153,14 +154,29 @@ def browser_headers():
     }
 
 
-def test_queue_lists_owner_work_without_leasing_and_cancels_pending(tmp_path, monkeypatch):
+def _queue_members(app, session, monkeypatch, tmp_path):
+    """Real rows for members 27 and 28, and a client whose requests use the test app."""
+    from oneirodex.models import User
     from oneirodex.utils import client_commands
 
     monkeypatch.setattr(client_commands, '_library_root', lambda: str(tmp_path))
+    for user_id in (27, 28):
+        member = User(id=user_id, name=f'queue{user_id}', email=f'queue{user_id}@example.com',
+                      role='user', user_id=f'queue-member-{user_id}', state=True)
+        member.set_password('password123')
+        session.add(member)
+    session.commit()
+    return make_client(database_scope=lambda _app: app.app_context())
+
+
+def test_queue_lists_owner_work_without_leasing_and_cancels_pending(
+        app, no_savepoint_db, tmp_path, monkeypatch):
+    from oneirodex.utils import client_commands
+
+    client = _queue_members(app, no_savepoint_db, monkeypatch, tmp_path)
     own = client_commands.enqueue_client_command(27, 'game-1', 'install')
     other = client_commands.enqueue_client_command(28, 'game-1', 'install')
     headers = {'Authorization': f'Bearer {RAW_TOKEN}'}
-    client = make_client()
 
     listing = client.get('/api/client/queue', headers=headers)
     assert listing.status_code == 200
@@ -174,16 +190,15 @@ def test_queue_lists_owner_work_without_leasing_and_cancels_pending(tmp_path, mo
     assert client_commands.list_command_status(27) == []
 
 
-def test_queue_retries_and_dismisses_failed_commands(tmp_path, monkeypatch):
+def test_queue_retries_and_dismisses_failed_commands(app, no_savepoint_db, tmp_path, monkeypatch):
     from oneirodex.utils import client_commands
 
-    monkeypatch.setattr(client_commands, '_library_root', lambda: str(tmp_path))
+    client = _queue_members(app, no_savepoint_db, monkeypatch, tmp_path)
     command = client_commands.enqueue_client_command(27, 'game-1', 'install', target_device_id='pc-1')
     claimed = client_commands.claim_pending_commands(27, device_id='pc-1')
     assert client_commands.finish_leased_command(
         27, command['id'], 'pc-1', claimed[0]['lease_id'], 'error') == 1
     headers = {'Authorization': f'Bearer {RAW_TOKEN}'}
-    client = make_client()
 
     row = client.get('/api/client/queue', headers=headers).json()['commands'][0]
     assert row['status'] == 'failed' and row['result'] == 'error' and row['attempts'] == 1

@@ -77,7 +77,6 @@ def test_lock_is_reentrant_free_and_released_after_an_error(tmp_path):
 
 
 STORES = (
-    'oneirodex/utils/client_commands.py',
     'oneirodex/utils/client_lifecycle.py',
     'oneirodex/utils/wanted_updates.py',
     'oneirodex/utils/game_mods.py',
@@ -95,7 +94,6 @@ def test_json_stores_write_through_the_shared_atomic_writer(relative):
 
 
 @pytest.mark.parametrize('relative', (
-    'oneirodex/utils/client_commands.py',
     'oneirodex/utils/client_lifecycle.py',
     'oneirodex/utils/wanted_updates.py',
     'oneirodex/utils/game_mods.py',
