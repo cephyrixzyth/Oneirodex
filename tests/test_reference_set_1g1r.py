@@ -110,3 +110,26 @@ def test_clone_parent_lookup_by_hash_and_title(db_session):
 
 def test_advisory_reason_has_a_plain_language_line():
     assert 'clone' in MATCH_REASON_SUMMARIES['clone_of_owned_parent'].lower()
+
+
+def test_other_regions_of_a_title_are_still_identified_by_hash(db_session):
+    from oneirodex.utils.set_completion import lookup_unique_dat_hash_hit
+
+    alternates: list = []
+    _h, entries = parse_dat_bytes(REGION_DAT.encode(), source='nointro', alternates=alternates)
+    assert [e['name'] for e in entries] == ['Lemmings (USA)', 'Tetris (Europe)']
+    assert sorted(e['crc'] for e in alternates) == ['00000001', '00000002']
+
+    ref = upsert_reference_set(
+        library_platform='GB',
+        region='WORLD',
+        source='nointro',
+        dat_bytes=REGION_DAT.encode(),
+        name=f'regions {uuid4().hex[:6]}',
+    )
+    # Completion still counts one row per title.
+    assert len(preferred_entries(ref.id)) == 2
+    for crc, name in (('00000001', 'Lemmings (Japan)'), ('00000003', 'Lemmings (USA)')):
+        hit = lookup_unique_dat_hash_hit(library_platform='GB', crc=crc)
+        assert hit is not None and hit['name'] == name
+        assert hit['normalized_name'] == entries[0]['normalized_name']
