@@ -183,20 +183,23 @@ class GameDeleteMutationData:
 
     def stage_path(self, path):
         """Move a path aside so a failed database delete can restore it."""
-        staged = f'{path}.delete-{uuid4().hex}'
-        os.replace(path, staged)
-        return staged
+        from oneirodex.utils.services.game_disk_delete import stage_path
+
+        return stage_path(path)
 
     def restore_staged_path(self, staged, path):
-        os.replace(staged, path)
+        from oneirodex.utils.services.game_disk_delete import restore_staged_path
+
+        restore_staged_path(staged, path)
 
     def discard_staged_path(self, staged):
+        from oneirodex.utils.services.game_disk_delete import (
+            GameDeletionRecoveryPending, purge_staged_path,
+        )
+
         try:
-            if os.path.isdir(staged) and not os.path.islink(staged):
-                shutil.rmtree(staged)
-            else:
-                os.unlink(staged)
-        except OSError:
+            purge_staged_path(staged)
+        except (OSError, GameDeletionRecoveryPending):
             # The route restores the staged path and its DB row before it
             # reports a failed deletion to the caller.
             logging.getLogger(__name__).warning(
@@ -679,7 +682,7 @@ def _delete_full_game(app, data, payload, *, too_large=False):
     from oneirodex.utils.validation import format_validation_errors
     from oneirodex.utils.services.game_disk_delete import (
         GameDeletionConflict, GameDeletionLinked, GameDeletionRecoveryPending,
-        GameDeletionScanRunning, GameDeletionUnsupported,
+        GameDeletionScanRunning,
     )
 
     if too_large:
@@ -757,13 +760,6 @@ def _delete_full_game(app, data, payload, *, too_large=False):
         return _error(
             'A scan is running. Deleting games is available again as soon as it finishes.',
             'forbidden', 403,
-        )
-    except GameDeletionUnsupported:
-        data.rollback()
-        return _error(
-            'The games mount forces file ownership or permissions, so Oneirodex cannot delete safely '
-            'there. Nothing was deleted. Use Remove from library, then delete the files on the server.',
-            'unavailable', 503,
         )
     except GameDeletionRecoveryPending:
         return _error(
