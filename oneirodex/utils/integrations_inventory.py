@@ -232,7 +232,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         enabled=playmatch_on,
         notes=f'Keyless community lookup ({playmatch_host or "unset"}) from a ROM\'s checksums to its IGDB id, for console ROMs '
               'a title search misses. Sends the checksums, file name and size; needs IGDB for the title '
-              '(ENABLE_PLAYMATCH, PLAYMATCH_API_URL)',
+              '(off until ENABLE_PLAYMATCH=true; PLAYMATCH_API_URL)',
     )
     try:
         from oneirodex.utils.providers.screenscraper import is_configured as _ss_configured

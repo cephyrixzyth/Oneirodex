@@ -18,7 +18,7 @@ from oneirodex.utils.software_identify import CUSTOM_IGDB_BASE
 pytestmark = pytest.mark.integration
 
 HASHES = {'crc': 'aabbccdd', 'md5': '0123456789abcdef0123456789abcdef', 'sha1': 'f' * 40}
-PM_ENV = {'PLAYMATCH_IN_TESTS': '1'}
+PM_ENV = {'ENABLE_PLAYMATCH': 'true', 'PLAYMATCH_IN_TESTS': '1'}
 
 LIBRETRO_DAT = b'''clrmamepro (
 	name "Sony - PlayStation"
@@ -312,11 +312,11 @@ def test_playmatch_lookup_sends_checksums_name_and_size(app):
             assert playmatch.lookup_ids(HASHES) is None
     assert found['igdb_id'] == 1070
 
-    # Off under tests unless asked for, off by setting, and nothing to ask without checksums.
+    # Off under tests unless asked for, off until turned on, and nothing to ask without checksums.
     with patch('oneirodex.utils.http_safe.safe_request') as request:
         assert playmatch.lookup_ids(HASHES) is None
-        with patch.dict('os.environ', {**PM_ENV, 'ENABLE_PLAYMATCH': 'false'}):
-            assert playmatch.lookup_ids(HASHES) is None
+        with patch.dict('os.environ', {'PLAYMATCH_IN_TESTS': '1', 'ENABLE_PLAYMATCH': ''}):
+            assert playmatch.lookup_ids(HASHES) is None  # opt in: unset is off
         with patch.dict('os.environ', PM_ENV):
             assert playmatch.lookup_ids({'crc': ''}) is None
     request.assert_not_called()

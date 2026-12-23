@@ -16,9 +16,9 @@ Rules, the same as the other hash source:
 * **Every failure is a miss.** Disabled, offline, rate-limited, an unknown
   answer shape: ``None``.
 * **Off under pytest** unless a test sets ``PLAYMATCH_IN_TESTS=1``.
-* The request carries the checksums, the file's name and its size, nothing
-  else. ``ENABLE_PLAYMATCH=false`` turns it off; ``PLAYMATCH_API_URL`` points
-  at a self-hosted instance.
+* **Opt in.** The request carries the checksums, the file's name and its
+  size to a community service, so it is off until ``ENABLE_PLAYMATCH=true``.
+  ``PLAYMATCH_API_URL`` points at a self-hosted instance.
 """
 
 from __future__ import annotations
@@ -77,8 +77,8 @@ def _testing() -> bool:
 
 
 def is_enabled() -> bool:
-    """On by default; ``ENABLE_PLAYMATCH=false`` turns it off; off under pytest."""
-    if (_env('ENABLE_PLAYMATCH') or '1').lower() in ('0', 'false', 'no', 'off'):
+    """Off unless ``ENABLE_PLAYMATCH=true``; off under pytest."""
+    if _env('ENABLE_PLAYMATCH').lower() not in ('1', 'true', 'yes', 'on'):
         return False
     if _testing() and _env('PLAYMATCH_IN_TESTS').lower() not in ('1', 'true', 'yes'):
         return False
