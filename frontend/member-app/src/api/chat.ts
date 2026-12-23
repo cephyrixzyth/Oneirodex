@@ -112,30 +112,6 @@ export async function joinChatSpace(token: any) {
 }
 
 /**
- * Probe whether channel attachment upload exists (OPTIONS or empty POST → 404 = off).
- * @returns {Promise<'yes'|'no'|'unknown'>}
- */
-export async function probeChatAttachmentUpload(channelId: any) {
-  if (!channelId) return 'unknown'
-  const url = chatAttachmentUploadUrl(channelId)
-  try {
-    const options = await sendResult(url, { method: 'OPTIONS' })
-    if (options.status === 404) return 'no'
-    if (options.ok || options.status === 204 || options.status === 405) return 'yes'
-  } catch {
-    // Fall through to a no-body POST probe.
-  }
-  try {
-    const result = await sendResult(url, { method: 'POST', body: new FormData() })
-    if (result.status === 404 || result.status === 405) return 'no'
-    if (result.status !== 404) return 'yes'
-  } catch {
-    return 'unknown'
-  }
-  return 'no'
-}
-
-/**
  * Multipart upload for chat attach. Soft-degrades on 404.
  * @returns {Promise<{ ok: boolean, unavailable?: boolean, attachment?: object, error?: string, status: number }>}
  */

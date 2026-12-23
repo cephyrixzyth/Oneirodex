@@ -102,6 +102,14 @@ export function GameDetailsPage() {
   }, [])
   const [pathModal, setPathModal] = useState<any>(null)
 
+  // The route reuses this page from one game to the next; nothing picked for
+  // the last game (core, open screenshot, failed shots) belongs to this one.
+  useEffect(() => {
+    setSelectedCore('')
+    setShotIndex(null)
+    setBrokenShots(new Set())
+  }, [gameUuid])
+
   useEffect(() => {
     const onDevice = game ? deviceCoreForGame(game) : null
     if (onDevice) {

@@ -159,7 +159,7 @@ def test_generated_artwork_save_errors_do_not_expose_filesystem_path(
 
     private_path = r'C:\private\oneirodex\covers'
     game = SimpleNamespace(name='Test Game', library=None, genres=[])
-    query_result = SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: game))
+    query_result = SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: game, all=lambda: []))
     monkeypatch.setattr(
         db_session, 'native_db',
         SimpleNamespace(session=SimpleNamespace(execute=lambda _query: query_result)),
@@ -229,6 +229,9 @@ def test_generated_artwork_save_still_persists_when_filesystem_is_available(
 
         def delete(self, _image):
             raise AssertionError('No previous generated image should be deleted')
+
+        def flush(self):
+            pass
 
         def commit(self):
             self.committed = True

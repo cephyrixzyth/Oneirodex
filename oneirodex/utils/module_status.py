@@ -17,11 +17,10 @@ from oneirodex.runtime_native.db_session import native_db
 
 def env_flag(name: str, default: str = '', *, config=None) -> bool:
     if config is None:
-        try:
-            from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-            app_config = current_app.config
-        except (ImportError, RuntimeError):
+        app_config = get_runtime_config()
+        if app_config is None:
             from oneirodex.runtime_native.app_config import build_runtime_config
 
             app_config = build_runtime_config()

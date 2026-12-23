@@ -1,13 +1,11 @@
 """``retrieve_and_save_game`` (scan identify god-function) + its collaborators.
 
-Bodies moved verbatim from ``oneirodex/utils/game_core.py`` in wave A2.3.
-The implicit module-global ``settings`` written by ``create_game_instance``
-(``global settings``) lives here, exactly as it did in game_core.
+Bodies moved from ``oneirodex/utils/game_core.py`` in wave A2.3.
 """
 from datetime import datetime, UTC
 import os, uuid
 from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 from oneirodex.runtime_native.db_session import native_db as db
@@ -460,10 +458,9 @@ def create_game_instance(
     *,
     peel: dict | None = None,
 ):
-    global settings
-    settings = global_settings_row()
     new_game = None  # Initialize new_game to None
-    
+    persisted = False
+
     try:
         if not isinstance(game_data, dict):
             raise ValueError("create_game_instance game_data is not a dictionary")
@@ -519,6 +516,7 @@ def create_game_instance(
 
         db.session.add(new_game)
         db.session.flush()
+        persisted = True
         try:
             from oneirodex.utils.rom_hash import apply_file_hashes_to_game
 
@@ -563,7 +561,17 @@ def create_game_instance(
     except Exception as e:
         game_name = game_data.get('name') if isinstance(game_data, dict) else str(game_data)
         logger.error(f"create_game_instance Error during the game instance creation or URL fetching for game '{game_name}'. Error: {e}")
-    
+        if not persisted or isinstance(e, SQLAlchemyError):
+            # The row never reached the database (for example another worker
+            # just inserted the same IGDB id), so the session must be rolled
+            # back and the caller told there is no game. It then records the
+            # folder as unmatched instead of failing on a broken session.
+            try:
+                db.session.rollback()
+            except SQLAlchemyError:
+                pass
+            return None
+
     return new_game
 
 

@@ -168,7 +168,8 @@ def test_wave19a_vice_browser_unlocks_when_wasm_vendored(monkeypatch):
     assert pm('VICE_X64SC') == 'browser'
 
 
-def test_wave19b_pcdos_companion_by_default():
+def test_wave19b_pcdos_companion_when_flag_off(monkeypatch):
+    monkeypatch.setenv('ENABLE_PCDOS_BROWSER', 'false')
     assert play_mode_for_platform('PCDOS') == 'companion'
     library = SimpleNamespace(platform=SimpleNamespace(name='PCDOS'))
     game = SimpleNamespace(uuid='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', library=library, full_disk_path='fixture.rom')

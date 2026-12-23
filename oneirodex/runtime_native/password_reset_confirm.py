@@ -23,7 +23,6 @@ class PasswordResetConfirmData:
             auth_endpoint_key, is_rate_limited, password_reset_email_key,
             record_failure,
         )
-        from oneirodex.utils.smtp import send_email_quiet
         from oneirodex.utils.tokens import get_serializer, password_reset_token_digest
 
         reset_key = auth_endpoint_key('pwd_reset', ip)
@@ -60,9 +59,8 @@ class PasswordResetConfirmData:
                 '<p>If you did not request this, you can ignore this message.</p>'
                 '<p>Oneirodex</p>'
             )
-            send_email_quiet(
+            send_account_mail_after_response(
                 user.email, f'{PRODUCT_NAME} password reset request', html,
-                preflight=True, audit_user='system',
             )
         return 'requested'
 
@@ -74,9 +72,9 @@ class PasswordResetConfirmData:
         from oneirodex.utils.tokens import password_reset_token_digest
 
         user = db.session.execute(
-            select(User).where(User.password_reset_token.in_(
-                (password_reset_token_digest(token), token),
-            ))
+            select(User).where(
+                User.password_reset_token == password_reset_token_digest(token),
+            )
         ).scalar_one_or_none()
         issued_at = user.token_creation_time if user else None
         if issued_at is not None and issued_at.tzinfo is None:
@@ -98,9 +96,9 @@ class PasswordResetConfirmData:
         from oneirodex.utils.tokens import password_reset_token_digest
 
         user = db.session.execute(
-            select(User).where(User.password_reset_token.in_(
-                (password_reset_token_digest(token), token),
-            ))
+            select(User).where(
+                User.password_reset_token == password_reset_token_digest(token),
+            )
         ).scalar_one_or_none()
         issued_at = user.token_creation_time if user else None
         if issued_at is not None and issued_at.tzinfo is None:
@@ -235,6 +233,49 @@ def create_password_reset_confirm_router(
 def mount_password_reset_confirm_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_password_reset_confirm_router(flask_app, **kwargs))
     return app
+
+
+def send_account_mail_after_response(to, subject, html):
+    """Send one account mail without holding the request open.
+
+    A slow or unreachable mail server would otherwise stall the server for the
+    whole SMTP timeout, and the wait would show whether the address has an
+    account. The worker thread gets its own database session and the caller's
+    config; the request's session is closed by the time it runs.
+    """
+    import threading
+
+    from sqlalchemy.engine import Connection
+
+    from oneirodex.runtime_native.db_session import (
+        current_native_engine, native_engine_session_scope,
+    )
+    from oneirodex.runtime_native.runtime_context import (
+        get_runtime_config, runtime_config_scope,
+    )
+    from oneirodex.utils import smtp
+
+    def send():
+        return smtp.send_email_quiet(to, subject, html, preflight=True, audit_user='system')
+
+    engine = current_native_engine()
+    if engine is None or isinstance(engine, Connection):
+        # No engine to open a second session on (or one pinned to a single
+        # connection, which threads cannot share): send in place.
+        return send()
+    config = get_runtime_config()
+
+    def worker():
+        try:
+            with runtime_config_scope(config), native_engine_session_scope(engine):
+                send()
+        except Exception:  # noqa: BLE001 — a mail failure has no request to report to
+            import logging
+
+            logging.getLogger(__name__).exception('Account mail to a member failed')
+
+    threading.Thread(target=worker, name='account-mail', daemon=True).start()
+    return True
 
 
 def _password_form_errors(body):

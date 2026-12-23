@@ -171,8 +171,9 @@ export function BigPicturePage() {
 
   const requestInstall = (uuid: string) => {
     if (isChild) return
-    void queueClientCommand(uuid, 'install').then(() =>
-      showToast('Install queued for companion', 'success'),
+    void queueClientCommand(uuid, 'install').then(
+      () => showToast('Install queued for companion', 'success'),
+      () => showToast('Could not queue the install. Try again.', 'error'),
     )
   }
 

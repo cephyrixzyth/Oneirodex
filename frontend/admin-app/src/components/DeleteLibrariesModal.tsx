@@ -55,7 +55,11 @@ export function DeleteLibrariesModal({
             Number(data.games_failed) ? 'warn' : 'success',
           )
         } else {
-          setError(data.message || 'Library deletion failed.')
+          // The dialog closes once every job has ended, so the failure has to
+          // outlive it.
+          const message = data.message || 'Library deletion failed.'
+          setError(message)
+          showToast(message, 'error')
         }
         if (terminal.size === jobIds.length) {
           sources.forEach((source) => source.close())
@@ -68,20 +72,35 @@ export function DeleteLibrariesModal({
     const watch = (jobId: string) => {
       let timer: number | undefined
       let pollFallbackStarted = false
+      let pollFailures = 0
       let source: EventSource | null = null
+      const again = (delayMs: number) => {
+        if (disposed || terminal.has(jobId)) return
+        timer = window.setTimeout(() => void poll(), delayMs)
+        timers.add(timer)
+      }
       const poll = async () => {
         try {
           const data = await getJson(`/check_deletion_progress/${encodeURIComponent(jobId)}`)
+          pollFailures = 0
+          if (!disposed) setError('')
           if (data?.status !== 'not_found') finish(jobId, data)
-          if (!disposed && !terminal.has(jobId)) {
-            timer = window.setTimeout(() => void poll(), 1000)
-            timers.add(timer)
-          }
+          again(1000)
         } catch (cause) {
-          if (!disposed) {
-            setError(errorText(cause) || 'Unable to read deletion progress.')
+          if (disposed) return
+          // The server job keeps running; stay busy so Confirm cannot resubmit
+          // the batch, and keep trying with a growing pause.
+          pollFailures += 1
+          if (pollFailures > 10) {
+            // Let the dialog be closed; Confirm stays off while jobs exist.
+            setError('Lost contact with the server. Reload the page to see what was deleted.')
             setBusy(false)
+            return
           }
+          setError(
+            `${errorText(cause) || 'Unable to read deletion progress.'} Still deleting; retrying…`,
+          )
+          again(Math.min(30_000, 1000 * 2 ** Math.min(pollFailures, 5)))
         }
       }
       const startPollingFallback = () => {
@@ -97,9 +116,9 @@ export function DeleteLibrariesModal({
             const data = JSON.parse(event.data) as Progress
             if (data.status !== 'connected') finish(jobId, data)
           } catch {
-            setError('Unable to read deletion progress.')
-            setBusy(false)
             source?.close()
+            source = null
+            startPollingFallback()
           }
         }
         source.onerror = () => {
@@ -259,7 +278,7 @@ export function DeleteLibrariesModal({
         <Button
           type="button"
           variant="danger"
-          disabled={busy || !valid}
+          disabled={busy || !valid || jobIds.length > 0}
           onClick={() => void confirmDelete()}
         >
           {jobIds.length ? 'Deleting…' : busy ? 'Starting…' : 'Confirm Delete'}

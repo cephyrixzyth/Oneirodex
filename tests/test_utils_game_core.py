@@ -26,8 +26,8 @@ from oneirodex.utils.game_core import (
     process_and_save_image, download_single_image_worker,
     retrieve_and_save_game, fetch_and_store_game_urls,
     enumerate_companies, get_game_by_uuid, remove_from_lib,
-    delete_game, download_pending_images, start_background_image_downloader,
-    turbo_download_images, start_turbo_background_downloader,
+    delete_game, download_pending_images,
+    turbo_download_images,
     find_missing_images_for_library, queue_missing_images_for_download,
     process_missing_images_for_scan, get_or_create_entity
 )
@@ -913,15 +913,6 @@ class TestBackgroundImageProcessing:
             # Should return count of processed images
             assert isinstance(result, int)
     
-    @patch('oneirodex.utils.services.image_pipeline.download_pending_images')
-    @patch('oneirodex.utils.game_core.threading.Thread')
-    def test_start_background_image_downloader(self, mock_thread, mock_download, app, sample_global_settings):
-        """Test start_background_image_downloader."""
-        start_background_image_downloader()
-        
-        mock_thread.assert_called_once()
-        mock_thread.return_value.start.assert_called_once()
-    
     def test_turbo_download_images(self, app, sample_global_settings):
         """Test turbo_download_images function."""
         with app.app_context():
@@ -933,14 +924,6 @@ class TestBackgroundImageProcessing:
             else:
                 assert result >= 0
     
-    @patch('oneirodex.utils.services.image_pipeline.turbo_download_images')
-    @patch('oneirodex.utils.game_core.threading.Thread')
-    def test_start_turbo_background_downloader(self, mock_thread, mock_turbo, app, sample_global_settings):
-        """Test start_turbo_background_downloader."""
-        start_turbo_background_downloader(max_workers=4)
-        
-        mock_thread.assert_called_once()
-        mock_thread.return_value.start.assert_called_once()
 
 
 class TestMissingImageProcessing:

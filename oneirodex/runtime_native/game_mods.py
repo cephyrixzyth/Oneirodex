@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context, require_bearer_scope
@@ -337,7 +338,10 @@ async def _catalog(request, app, data, auth, *, game_uuid, **_):
             limit = int(first_query_value(request.query_params, 'limit')) if first_query_value(request.query_params, 'limit') is not None else None
         except (TypeError, ValueError):
             limit = None
-        result = data.catalog_search(
+        # The catalogue search calls out to the mod sites with pacing and
+        # retries; keep that wait off the event loop.
+        result = await run_in_threadpool(
+            data.catalog_search,
             app, source, game.name or '', (first_query_value(request.query_params, 'q') or '').strip(),
             limit, pack['mods'],
         )

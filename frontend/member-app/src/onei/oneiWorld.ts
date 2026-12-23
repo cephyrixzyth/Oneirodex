@@ -18,14 +18,24 @@ const worldApi = memberResource((request) => ({
   read: (signal?: AbortSignal) => request<OneiWorld>('/api/onei/world', { signal }),
 }))
 
-let cached: Promise<OneiWorld | null> | null = null
+/** The night changes once a day; an hour keeps a tab left open overnight honest. */
+const WORLD_TTL_MS = 60 * 60 * 1000
 
-/** One read per page load; scenes are decoration, so failures fall back quietly. */
+let cached: Promise<OneiWorld | null> | null = null
+let cachedAt = 0
+
+/** One read per hour; scenes are decoration, so failures fall back quietly. */
 export function loadOneiWorld(): Promise<OneiWorld | null> {
-  if (!cached) {
-    cached = withMemberError(worldApi.read(), 'Onei world')
+  if (!cached || Date.now() - cachedAt > WORLD_TTL_MS) {
+    const read = withMemberError(worldApi.read(), 'Onei world')
       .then((world) => (Number.isFinite(world?.night) ? world : null))
       .catch(() => null)
+    cached = read
+    cachedAt = Date.now()
+    // A failed read is not worth remembering: the next scene asks again.
+    void read.then((world) => {
+      if (!world && cached === read) cached = null
+    })
   }
   return cached
 }
@@ -33,6 +43,7 @@ export function loadOneiWorld(): Promise<OneiWorld | null> {
 /** For tests: forget the cached read. */
 export function resetOneiWorldCache(): void {
   cached = null
+  cachedAt = 0
 }
 
 /** The household's night counted across the whole story, or null until (or unless) the server answers. */
@@ -40,14 +51,18 @@ export function useOneiNight(): number | null {
   const [night, setNight] = useState<number | null>(null)
   useEffect(() => {
     let active = true
-    void loadOneiWorld().then((world) => {
-      if (active && world) {
-        const chapter = Number.isFinite(world.chapter) ? Math.max(1, world.chapter) : 1
-        setNight((chapter - 1) * (world.nights_in_chapter || 25) + world.night)
-      }
-    })
+    const read = () =>
+      void loadOneiWorld().then((world) => {
+        if (active && world) {
+          const chapter = Number.isFinite(world.chapter) ? Math.max(1, world.chapter) : 1
+          setNight((chapter - 1) * (world.nights_in_chapter || 25) + world.night)
+        }
+      })
+    read()
+    const timer = window.setInterval(read, WORLD_TTL_MS)
     return () => {
       active = false
+      window.clearInterval(timer)
     }
   }, [])
   return night

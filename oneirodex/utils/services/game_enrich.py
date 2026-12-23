@@ -3,6 +3,7 @@
 Bodies moved verbatim from ``oneirodex/utils/game_core.py`` in wave A2.3.
 """
 import threading
+from collections import deque
 from oneirodex.runtime_native.db_session import native_db as db
 from sqlalchemy import select
 from oneirodex.models import Game, Genre, GameMode, PlayerPerspective
@@ -24,6 +25,39 @@ __all__ = [
     "enrich_game_all_sources",
     "queue_post_identify_enrichment",
 ]
+
+
+#: Enrichment holds a database connection through folder walks and web calls,
+#: so a large first scan must not start one thread per identified game.
+_ENRICH_MAX_WORKERS = 3
+_enrich_queue = deque()
+_enrich_lock = threading.Lock()
+_enrich_active = 0
+
+
+def _enrich_drain():
+    global _enrich_active
+    while True:
+        with _enrich_lock:
+            if not _enrich_queue:
+                _enrich_active -= 1
+                return
+            job = _enrich_queue.popleft()
+        try:
+            job()
+        except Exception as exc:  # noqa: BLE001
+            logger.info(f"Post-identify enrichment worker failed: {exc}")
+
+
+def _submit_enrichment(job):
+    """Queue one enrichment job on a small pool of daemon threads."""
+    global _enrich_active
+    with _enrich_lock:
+        _enrich_queue.append(job)
+        if _enrich_active >= _ENRICH_MAX_WORKERS:
+            return
+        _enrich_active += 1
+    threading.Thread(target=_enrich_drain, daemon=True, name='enrich-worker').start()
 
 
 def enrich_game_with_steam(game, lookup_name=None):
@@ -372,10 +406,5 @@ def queue_post_identify_enrichment(
         _worker()
         return None
 
-    thread = threading.Thread(
-        target=_worker,
-        daemon=True,
-        name=f'enrich-{str(game_uuid)[:8]}',
-    )
-    thread.start()
-    return thread
+    _submit_enrichment(_worker)
+    return None

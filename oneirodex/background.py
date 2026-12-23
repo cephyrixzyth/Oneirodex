@@ -148,6 +148,13 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[SAVE PATHS] Could not start: {exc}")
             try:
+                # Abandoned play sessions (closed tab, crashed client) are
+                # ended and counted even when nobody else is playing.
+                from oneirodex.utils.play_session_sweeper import start_play_session_sweeper
+                _record_handle(start_play_session_sweeper(app))
+            except Exception as exc:
+                logger.warning(f"[PLAY SESSIONS] Could not start: {exc}")
+            try:
                 # Operator event hooks: off unless ENABLE_PLUGIN_HOOKS is set.
                 from oneirodex.utils.plugin_hooks import start_plugin_hooks
                 _record_handle(start_plugin_hooks(app))

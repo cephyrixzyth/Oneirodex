@@ -666,8 +666,23 @@ fn save_installs(app: tauri::AppHandle, installs_file: InstallsFile) -> Result<(
     install_recovery::atomic_write(&path, data.as_bytes()).map_err(|error| error.to_string())
 }
 
+// These copy or delete whole game folders, so they run off the main thread.
 #[tauri::command]
-fn retain_install_files(app: tauri::AppHandle, from: String, to: String) -> Result<(), String> {
+async fn retain_install_files(
+    app: tauri::AppHandle,
+    from: String,
+    to: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || retain_install_files_blocking(app, from, to))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn retain_install_files_blocking(
+    app: tauri::AppHandle,
+    from: String,
+    to: String,
+) -> Result<(), String> {
     let root = installs_root(&app)?;
     let source = PathBuf::from(from);
     let destination = PathBuf::from(to);
@@ -712,7 +727,19 @@ fn log_skipped_links(operation: &str, summary: &install_recovery::RetainSummary)
 }
 
 #[tauri::command]
-fn preserve_install_files(
+async fn preserve_install_files(
+    app: tauri::AppHandle,
+    path: String,
+    backup_path: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        preserve_install_files_blocking(app, path, backup_path)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn preserve_install_files_blocking(
     app: tauri::AppHandle,
     path: String,
     backup_path: String,
@@ -741,7 +768,17 @@ fn preserve_install_files(
 }
 
 #[tauri::command]
-fn restore_install_snapshot(
+async fn restore_install_snapshot(
+    app: tauri::AppHandle,
+    from: String,
+    to: String,
+) -> Result<ExtractZipResult, String> {
+    tauri::async_runtime::spawn_blocking(move || restore_install_snapshot_blocking(app, from, to))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn restore_install_snapshot_blocking(
     app: tauri::AppHandle,
     from: String,
     to: String,
@@ -1956,7 +1993,13 @@ fn remove_path_inner(path: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn remove_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+async fn remove_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || remove_path_blocking(app, path))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn remove_path_blocking(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let downloads = resolve_subdir(&app, "downloads")?;
     let installs = resolve_subdir(&app, "installs")?;
     let cheats = resolve_subdir(&app, "cheats")?;

@@ -124,6 +124,10 @@ def _stream_vetted_file(real_root: str, path: str, chunk_size: int = 65536) -> I
             yield block
 
 
+#: How much finished ZIP output one trip to the worker thread brings back.
+_ZIP_BATCH_BYTES = 1024 * 1024
+
+
 async def async_generate_zipstream_chunks(
     source_path: str, 
     chunk_size: int = 65536,
@@ -158,16 +162,18 @@ async def async_generate_zipstream_chunks(
     if excluded_folders is None:
         excluded_folders = ['updates', 'extras']
     
-    try:
+    read_size = max(4096, int(chunk_size or 65536))
+
+    def _open_stream() -> Iterator[bytes]:
         # Verify source path exists
         if not os.path.exists(source_path):
             raise FileNotFoundError(f"Source path does not exist: {source_path}")
-        
+
         # Initialize zipstream with proper API and ZIP64 support
         from zipfile import ZIP_STORED, ZIP_DEFLATED
         compression_method = ZIP_DEFLATED if compression_level > 0 else ZIP_STORED
         zs = _ModePreservingZipFile(mode='w', compression=compression_method, allowZip64=enable_zip64)
-        
+
         # Resolved once, here or by the caller: every file is compared against
         # this string, so nothing renamed after this point can move the boundary.
         real_root = source_path if source_is_resolved else os.path.realpath(source_path)
@@ -182,7 +188,7 @@ async def async_generate_zipstream_chunks(
                 info.st_size,
                 info.st_mtime,
                 info.st_mode,
-                _stream_vetted_file(os.path.dirname(real_root), real_root),
+                _stream_vetted_file(os.path.dirname(real_root), real_root, read_size),
             )
         else:
             # Directory - walk and add files while excluding certain folders
@@ -198,19 +204,49 @@ async def async_generate_zipstream_chunks(
                     info.st_size,
                     info.st_mtime,
                     info.st_mode,
-                    _stream_vetted_file(real_root, file_path),
+                    _stream_vetted_file(real_root, file_path, read_size),
                 )
-        
-        # Generate chunks asynchronously
-        for chunk in zs:
-            if chunk:
+        return iter(zs)
+
+    def _next_batch(stream: Iterator[bytes]) -> Tuple[list, Optional[Exception]]:
+        # A failure part-way keeps what was already produced: those bytes go
+        # out first, as they would have chunk by chunk, and then it is raised.
+        batch, size = [], 0
+        try:
+            for chunk in stream:
+                if chunk:
+                    batch.append(chunk)
+                    size += len(chunk)
+                    if size >= _ZIP_BATCH_BYTES:
+                        break
+        except Exception as exc:
+            return batch, exc
+        return batch, None
+
+    # The folder walk and every file read block on the disk (a spun-down array
+    # disk takes seconds), so they run in a worker thread; the event loop only
+    # hands finished chunks to the client.
+    stream = None
+    try:
+        stream = await asyncio.to_thread(_open_stream)
+        while True:
+            batch, failure = await asyncio.to_thread(_next_batch, stream)
+            for chunk in batch:
                 yield chunk
-                # Allow other coroutines to run
-                await asyncio.sleep(0)
-                
+            if failure is not None:
+                raise failure
+            if not batch:
+                break
     except Exception as e:
         log_system_event(f"Error in zipstream generation for {source_path}: {str(e)}")
         raise
+    finally:
+        close = getattr(stream, 'close', None)
+        if close is not None:
+            try:
+                await asyncio.shield(asyncio.to_thread(close))
+            except Exception:
+                pass
 
 
 def estimate_zip_size(source_path: str) -> Optional[int]:

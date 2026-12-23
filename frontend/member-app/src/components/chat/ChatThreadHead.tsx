@@ -1,3 +1,4 @@
+import { VOICE_CLIENT_AVAILABLE } from '../../api/rtc'
 import type { ChatChannel } from './chatTypes'
 /** The thread header: room name, mute / archive / leave / voice, expand and close. */
 export function ChatThreadHead({
@@ -45,24 +46,28 @@ export function ChatThreadHead({
       <div className="od-chat-thread__actions">
         {active ? (
           <>
-            <button
-              type="button"
-              className="od-chat-icon-btn od-chat-icon-btn--accent"
-              onClick={() => openVoice({ screenshare: false })}
-              aria-pressed={voiceOpen && !preferScreenshare}
-              title="Join household voice"
-            >
-              Voice
-            </button>
-            <button
-              type="button"
-              className="od-chat-icon-btn od-chat-icon-btn--accent"
-              onClick={() => openVoice({ screenshare: true })}
-              aria-pressed={voiceOpen && preferScreenshare}
-              title="Request screenshare (may be blocked for child accounts)"
-            >
-              Screenshare
-            </button>
+            {VOICE_CLIENT_AVAILABLE ? (
+              <>
+                <button
+                  type="button"
+                  className="od-chat-icon-btn od-chat-icon-btn--accent"
+                  onClick={() => openVoice({ screenshare: false })}
+                  aria-pressed={voiceOpen && !preferScreenshare}
+                  title="Join household voice"
+                >
+                  Voice
+                </button>
+                <button
+                  type="button"
+                  className="od-chat-icon-btn od-chat-icon-btn--accent"
+                  onClick={() => openVoice({ screenshare: true })}
+                  aria-pressed={voiceOpen && preferScreenshare}
+                  title="Request screenshare (may be blocked for child accounts)"
+                >
+                  Screenshare
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className="od-chat-icon-btn"

@@ -71,7 +71,8 @@ test('dock shows friends with gaming actions', async () => {
 
   expect(await screen.findByText('Alex')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^DM$/i })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Party$/i })).toBeInTheDocument()
+  // No voice client ships yet, so the party shortcut stays hidden.
+  expect(screen.queryByRole('button', { name: /^Party$/i })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Share$/i })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /pop out/i })).toBeInTheDocument()
 })

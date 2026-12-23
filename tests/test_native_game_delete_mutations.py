@@ -325,7 +325,8 @@ def test_native_unmatched_folder_delete_restores_folder_and_row_when_staged_clea
 
     assert response.status_code == 500
     assert response.json()['message'] == (
-        'Could not delete the item. The folder and database entry were restored.'
+        'Could not finish deleting the item. Some files may already be removed; '
+        'what is left of the folder and its database entry were put back.'
     )
     assert marker.read_text(encoding='utf-8') == 'restore after staged cleanup failure'
     assert not list(tmp_path.glob('*.delete-*'))

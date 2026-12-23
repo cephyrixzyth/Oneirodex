@@ -168,7 +168,7 @@ export function CommandPalette({ open: openProp, onOpenChange, defaultOpen = fal
       // Type-to-search: any printable key opens the palette with that character
       // already in it, so finding a game does not require remembering a
       // shortcut. Deliberately narrow about when it fires — see typeToSearchKey.
-      if (!open && typeToSearchKey(event)) {
+      if (!open && !event.defaultPrevented && typeToSearchKey(event)) {
         event.preventDefault()
         setQuery(event.key)
         setOpen(true)

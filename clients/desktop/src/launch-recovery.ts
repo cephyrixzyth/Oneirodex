@@ -57,6 +57,7 @@ export function createLaunchRecovery() {
   const pending = new Map<string, Promise<ReportingResult>>()
   const attempted = new Set<string>()
   let generation = 0
+  let lastProfile: string | null = null
   let clientPromise: Promise<string> | null = null
 
   function client(): Promise<string> {
@@ -88,6 +89,7 @@ export function createLaunchRecovery() {
   ): Promise<ReportingResult> {
     const key = `${profile}:${game}`
     if (!current()) return unavailable
+    lastProfile = profile
     const existing = active.get(key)
     if (existing) return { sessionId: existing.sessionId, state: 'active' }
     const starting = pending.get(key)
@@ -194,6 +196,7 @@ export function createLaunchRecovery() {
       current: () => boolean,
     ): Promise<RecoveryResult> {
       if (!current()) return { resumed: 0, unverified: 0 }
+      lastProfile = profile
       try {
         const records = await inventory(profile)
         if (!current() || !records.supported) return { resumed: 0, unverified: 0 }
@@ -212,6 +215,22 @@ export function createLaunchRecovery() {
       }
     },
     stopAll,
+    /**
+     * Whether a launch of this game is known to be alive: a reporter is
+     * watching it, or the native launch inventory still lists it. An
+     * inventory that cannot be read counts as not running, so a broken
+     * tracker never blocks uninstalling.
+     */
+    async isRunning(game: string): Promise<boolean> {
+      for (const reporter of active.values()) if (reporter.game === game) return true
+      if (!lastProfile) return false
+      try {
+        const live = await inventory(lastProfile)
+        return live.launches.some((record) => record.game_uuid === game)
+      } catch {
+        return false
+      }
+    },
     async forget(): Promise<void> {
       stopAll()
       await clientPromise?.catch(() => undefined)
