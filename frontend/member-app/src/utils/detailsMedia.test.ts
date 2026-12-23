@@ -203,7 +203,9 @@ test('extrasPanelModel prefers Backend extras and falls back to versions', () =>
   ])
   expect(fromVersions.source).toBe('versions')
   expect(fromVersions.rows).toHaveLength(1)
-  expect(fromVersions.rows[0].download_url).toBe('/api/downloads/games/g1?kind=extra&version_uuid=x1')
+  expect(fromVersions.rows[0].download_url).toBe(
+    '/api/downloads/games/g1?kind=extra&version_uuid=x1',
+  )
 
   const missingExtra = extrasPanelModel({ uuid: 'g1' }, [
     { kind: 'extra', uuid: 'x2', label: 'Gone', path_missing: true },

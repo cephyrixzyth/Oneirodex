@@ -1,4 +1,4 @@
-import { installCsrfRecovery, installThemeFavicon } from '@oneirodex/ui'
+import { installThemeFavicon } from '@oneirodex/ui'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AdminTabs } from './components/AdminTabs'
@@ -9,7 +9,6 @@ import { ProposeLeafLibraries } from './components/ProposeLeafLibraries'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import './styles.css'
 
-installCsrfRecovery()
 installThemeFavicon()
 installStaleBuildRecovery()
 

@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 // Toasts on every mutation (GT-B25). Outcomes were reported inline only,
 // which is easy to miss when the triggering control has scrolled away.
@@ -43,7 +44,7 @@ export function EmulatorFirmwarePanel() {
     setLoading(true)
     setError(null)
     try {
-      const response = await fetch(ENDPOINT, { credentials: 'same-origin' })
+      const response = await apiFetch(ENDPOINT, { credentials: 'same-origin' })
       if (!response.ok) {
         throw new Error(await readError(response, 'Could not read the firmware volume.'))
       }
@@ -138,7 +139,7 @@ export function EmulatorFirmwarePanel() {
         // upload in this app does: the header for CSRFProtect, and the field
         // for any surface that reads it out of the form.
         form.append('csrf_token', csrfToken())
-        const response = await fetch(ENDPOINT, {
+        const response = await apiFetch(ENDPOINT, {
           method: 'POST',
           body: form,
           credentials: 'same-origin',
@@ -213,7 +214,7 @@ export function EmulatorFirmwarePanel() {
           form.append('file', copies[0], canonical)
           form.append('csrf_token', csrfToken())
           try {
-            const response = await fetch(ENDPOINT, {
+            const response = await apiFetch(ENDPOINT, {
               method: 'POST',
               body: form,
               credentials: 'same-origin',

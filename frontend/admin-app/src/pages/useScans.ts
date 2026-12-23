@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { confirmAction, errorFromResponse } from '@oneirodex/ui'
 import { useRef, useState } from 'react'
 import { scanJobsStructureSignature } from '../../../../oneirodex/setup/default_theme/js/scanJobsDom.js'
@@ -160,7 +161,7 @@ export function useScans() {
     setActionMessage('')
     actionSeqRef.current += 1
     try {
-      const response = await fetch(`/cancel_scan_job/${encodeURIComponent(id)}`, {
+      const response = await apiFetch(`/cancel_scan_job/${encodeURIComponent(id)}`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(),
@@ -214,7 +215,7 @@ export function useScans() {
       const url = allTerminal
         ? '/clear_all_scan_jobs'
         : `/clear_scan_jobs?status=${encodeURIComponent(target)}`
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(),

@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 
@@ -46,7 +47,7 @@ export interface CreateTokenResponse {
 export async function listTokens({
   signal,
 }: { signal?: AbortSignal } = {}): Promise<ListTokensResponse> {
-  const response = await fetch('/api/tokens', {
+  const response = await apiFetch('/api/tokens', {
     credentials: 'same-origin',
     signal,
   })
@@ -78,7 +79,7 @@ export function extractOneTimeSecret(data: unknown): string {
 }
 
 export async function createToken(body: CreateTokenBody): Promise<CreateTokenResponse> {
-  const response = await fetch('/api/tokens', {
+  const response = await apiFetch('/api/tokens', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -96,7 +97,7 @@ export async function createToken(body: CreateTokenBody): Promise<CreateTokenRes
 }
 
 export async function revokeToken(tokenId: number): Promise<unknown> {
-  const response = await fetch(`/api/tokens/${tokenId}`, {
+  const response = await apiFetch(`/api/tokens/${tokenId}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: csrfHeaders(),

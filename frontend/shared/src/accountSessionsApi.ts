@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 
@@ -16,7 +17,7 @@ export interface ListAccountLoginSessionsResponse {
 export async function listAccountLoginSessions({
   signal,
 }: { signal?: AbortSignal } = {}): Promise<ListAccountLoginSessionsResponse> {
-  const response = await fetch('/api/account/sessions', {
+  const response = await apiFetch('/api/account/sessions', {
     credentials: 'same-origin',
     signal,
   })
@@ -27,7 +28,7 @@ export async function listAccountLoginSessions({
 }
 
 export async function revokeAccountLoginSession(sessionId: string): Promise<unknown> {
-  const response = await fetch(`/api/account/sessions/${encodeURIComponent(sessionId)}`, {
+  const response = await apiFetch(`/api/account/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: csrfHeaders(),
@@ -39,7 +40,7 @@ export async function revokeAccountLoginSession(sessionId: string): Promise<unkn
 }
 
 export async function revokeAllAccountLoginSessions(): Promise<unknown> {
-  const response = await fetch('/api/account/sessions', {
+  const response = await apiFetch('/api/account/sessions', {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: csrfHeaders(),

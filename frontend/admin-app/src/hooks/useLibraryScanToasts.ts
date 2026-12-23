@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useEffect } from 'react'
 import {
   burstToastMessages,
@@ -25,7 +26,7 @@ export function useLibraryScanToasts({ enabled = true, intervalMs = POLL_MS } = 
 
     async function poll() {
       try {
-        const res = await fetch('/api/notifications?limit=20', {
+        const res = await apiFetch('/api/notifications?limit=20', {
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
         })

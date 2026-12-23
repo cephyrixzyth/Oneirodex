@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { PageStatus, Button } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
@@ -82,7 +83,7 @@ async function fetchCatalog(): Promise<{
   items: SystemMarksRow[]
   allPlatforms: PlatformChoice[]
 }> {
-  const response = await fetch(CATALOG_URL, { credentials: 'same-origin' })
+  const response = await apiFetch(CATALOG_URL, { credentials: 'same-origin' })
   if (response.status === 401) {
     window.location.href = '/login'
     throw new Error('unauthorized')

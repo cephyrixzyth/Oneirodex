@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { PageStatus, Button } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
@@ -64,7 +65,7 @@ export function normalizeStockCatalog(data: unknown): StockItem[] {
 }
 
 async function fetchStockCatalog(): Promise<{ unavailable: boolean; items: StockItem[] }> {
-  const response = await fetch(STOCK_CATALOG_URL, { credentials: 'same-origin' })
+  const response = await apiFetch(STOCK_CATALOG_URL, { credentials: 'same-origin' })
   if (response.status === 401) {
     window.location.href = '/login'
     throw new Error('unauthorized')

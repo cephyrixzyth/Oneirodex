@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useEffect, useId, useRef, useState } from 'react'
 import './OpenPathModal.css'
 import { Button, Modal, copyText, errorFromResponse } from '@oneirodex/ui'
@@ -34,7 +35,7 @@ export function OpenPathModal({
     setBusy(true)
     setItems([])
     setFolderError('')
-    fetch(
+    apiFetch(
       `/api/games/${encodeURIComponent(gameUuid)}/folder?${new URLSearchParams({ path: folder })}`,
       {
         signal: controller.signal,

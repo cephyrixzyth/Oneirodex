@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { LoadingTrivia, PageStatus, SessionEndedNotice, errorFromResponse } from '@oneirodex/ui'
 import { requirePrivateVrControl } from './api/vr'
@@ -39,7 +40,7 @@ export function VerifiedMemberBootstrap({
         finish('unreachable')
         controller.abort()
       }, 10_000)
-      const response = await fetch('/api/client/identity', {
+      const response = await apiFetch('/api/client/identity', {
         credentials: 'same-origin',
         cache: 'no-store',
         // A signed-out session answers with a redirect to the sign-in page.

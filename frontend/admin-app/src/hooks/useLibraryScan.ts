@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { postJsonResult } from '../api/adminApi'
 import {
@@ -115,7 +116,7 @@ export function useLibraryScan({
         // Check for a busy scan before posting rather than only reacting to a
         // 409: not every rejection comes back as one, and a job queued by
         // accident is still a job someone has to go and cancel.
-        const response = await fetch(SCAN_STATUS_URL, {
+        const response = await apiFetch(SCAN_STATUS_URL, {
           credentials: 'same-origin',
           cache: 'no-store',
         })
