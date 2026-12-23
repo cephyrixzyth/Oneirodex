@@ -152,7 +152,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/generate')
     async def generate(request: Request):
-        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -188,7 +188,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/stock/generate')
     async def generate_stock(request: Request):
-        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -223,14 +223,14 @@ def create_admin_art_studio_action_router(
     @router.api_route(
         '/admin/api/art-studio/download/{pack_id}', methods=['GET', 'HEAD'],
     )
-    def download(pack_id: str, request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+    async def download(pack_id: str, request: Request):
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
             return _finish(denied, flask_app, auth, scope)
         try:
-            payload = service.download(pack_id, flask_app.root_path)
+            payload = await run_blocking(service.download, pack_id, flask_app.root_path)
             response = Response(
                 payload, media_type='application/zip',
                 headers={'Content-Disposition': f'attachment; filename=oneirodex-art-{pack_id}.zip'},
@@ -245,7 +245,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/system-marks/generate')
     async def generate_system_marks(request: Request):
-        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -297,7 +297,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/apply')
     async def apply_pack(request: Request):
-        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -354,7 +354,7 @@ def create_admin_art_studio_action_router(
     @router.post('/admin/api/art-studio/batch-generate')
     @router.post('/admin/api/art-studio/apply-batch')
     async def batch_generate(request: Request):
-        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -403,12 +403,13 @@ def create_admin_art_studio_action_router(
     return router
 
 
-def _authorize(request, app, find_user, find_token, commit_token_touch,
+async def _authorize(request, app, find_user, find_token, commit_token_touch,
                load_user_id, login_manager, database_scope):
     scope = database_scope(app) if database_scope else nullcontext()
     scope.__enter__()
     try:
-        auth = request_auth_context(
+        auth = await run_blocking(
+            request_auth_context,
             request, app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,

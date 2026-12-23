@@ -173,6 +173,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'api_tokens',
         'persistent_login_sessions',
         'client_devices',
+        'client_commands',
         'invite_tokens',
         'support_tickets',
         'support_delivery_attempts',

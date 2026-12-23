@@ -47,8 +47,7 @@ def create_admin_cover_search_router(
 
     @router.post('/admin/api/covers/search')
     async def search_one(request: Request):
-        auth, denied, scope = await run_blocking(_authorize,
-            request, flask_app, find_user, find_token, commit_token_touch,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token, commit_token_touch,
             load_user_id, login_manager, database_scope,
         )
         if denied is not None:
@@ -99,8 +98,7 @@ def create_admin_cover_search_router(
 
     @router.post('/admin/api/covers/batch/search')
     async def search_batch(request: Request):
-        auth, denied, scope = await run_blocking(_authorize,
-            request, flask_app, find_user, find_token, commit_token_touch,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token, commit_token_touch,
             load_user_id, login_manager, database_scope,
         )
         if denied is not None:
@@ -139,12 +137,13 @@ def create_admin_cover_search_router(
     return router
 
 
-def _authorize(request, app, find_user, find_token, commit_token_touch,
+async def _authorize(request, app, find_user, find_token, commit_token_touch,
                load_user_id, login_manager, database_scope):
     scope = database_scope(app) if database_scope else nullcontext()
     scope.__enter__()
     try:
-        auth = request_auth_context(
+        auth = await run_blocking(
+            request_auth_context,
             request, app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,

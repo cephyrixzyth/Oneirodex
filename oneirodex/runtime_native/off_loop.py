@@ -8,26 +8,28 @@ to be ``async`` (they await the request body) send their blocking calls through
     auth = await run_blocking(request_auth_context, request, config, ...)
     rows = await run_blocking(data.list_rows, auth.user.id)
 
-The request's database session lives in context variables, which the
-threadpool copies, so the call sees the same session. Signing a request in
-also records who is acting and which theme they use in context variables; a
-value set on the worker thread would be lost, so it is carried back here.
+The call runs in a copy of the handler's context, so it sees the request's
+database session. Context variables it sets are copied back afterwards: signing
+a request in records who is acting and which theme they use, and some helpers
+open the database scope themselves, and the handler needs to see both.
 """
 from __future__ import annotations
+
+import contextvars
 
 from starlette.concurrency import run_in_threadpool
 
 
 async def run_blocking(func, /, *args, **kwargs):
     """Call ``func`` on the threadpool and return its result."""
-    from oneirodex.utils.event_logging import _ACTING_USER
-    from oneirodex.utils.request_theme import _REQUEST_THEME
-
-    def call():
-        result = func(*args, **kwargs)
-        return result, _ACTING_USER.get(), _REQUEST_THEME.get()
-
-    result, acting_user, theme = await run_in_threadpool(call)
-    _ACTING_USER.set(acting_user)
-    _REQUEST_THEME.set(theme)
-    return result
+    context = contextvars.copy_context()
+    try:
+        return await run_in_threadpool(context.run, func, *args, **kwargs)
+    finally:
+        for variable, value in context.items():
+            try:
+                unchanged = variable.get() is value
+            except LookupError:
+                unchanged = False
+            if not unchanged:
+                variable.set(value)
