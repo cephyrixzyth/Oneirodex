@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, confirmAction } from '@oneirodex/ui'
 import {
   clearControllerProfile,
   getControllerProfile,
@@ -114,6 +114,12 @@ export function ControllerProfilePanel({ gameUuid }: { gameUuid: string }) {
   }
 
   async function clear() {
+    const confirmed = await confirmAction({
+      title: 'Clear this controller layout?',
+      body: 'Every button goes back to not mapped, on every computer you use.',
+      confirmLabel: 'Clear layout',
+    })
+    if (!confirmed) return
     setBusy(true)
     try {
       await clearControllerProfile(gameUuid)

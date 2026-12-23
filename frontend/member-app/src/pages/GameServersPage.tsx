@@ -93,6 +93,7 @@ export function GameServersPage() {
       />
       {canManage && editing === null ? (
         <ServerDiscovery
+          existing={servers}
           onAdd={(input) => {
             setPrefill(input)
             setEditing('new')

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.
+- Controller layouts: Clear asks before it removes the layout.
+- Play calendar: editing a session note has a Cancel button, and Escape cancels too.
+
 ### Fixed
 
 - PlayStation sync works in the Docker image: the `psnawp` client it needs is now installed, so setting `ENABLE_UNOFFICIAL_STORE_SYNC=psn` is the only server step.
