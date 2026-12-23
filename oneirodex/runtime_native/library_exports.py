@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context, require_bearer_scope
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 
 class LibraryExportData:
@@ -108,7 +109,7 @@ async def _export(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -120,11 +121,11 @@ async def _export(
         if auth.user is not None and response is None:
             try:
                 if format_name == 'esde':
-                    content = data.esde(auth.user, platform, flask_app)
+                    content = await run_blocking(data.esde, auth.user, platform, flask_app)
                     filename = f'gamelist-{platform or "all"}.xml'
                     media_type = 'application/xml'
                 else:
-                    content = data.pegasus(auth.user, platform, flask_app)
+                    content = await run_blocking(data.pegasus, auth.user, platform, flask_app)
                     collection = platform or 'Library'
                     filename = f'metadata-{collection}.pegasus.txt'
                     media_type = 'text/plain'

@@ -11,6 +11,8 @@ from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context, require_bearer_scope
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish
 
 _OWNERSHIP_DECISION_BODY_MAX_BYTES = 64 * 1024
 
@@ -292,7 +294,7 @@ def create_ownership_provider_router(
         )
 
     @router.post('/api/ownership/{store:str}/sync/cancel')
-    async def cancel_ownership_sync(store: str, request: Request):
+    def cancel_ownership_sync(store: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
@@ -348,15 +350,6 @@ def mount_ownership_provider_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
-
-
 def _error_response(status: int, code: str, message: str):
     from oneirodex.utils.api_contract import api_error_payload
 
@@ -370,7 +363,7 @@ async def _decide_match(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config,
             find_user=find_user,
             find_token=find_token,
@@ -410,12 +403,12 @@ async def _decide_match(
                     from oneirodex.utils.ownership_review import ReviewError
 
                     try:
-                        result = data.decide(
+                        result = await run_blocking(data.decide,
                             auth.user, title_id, payload.get('expected_revision'),
                             payload.get('game_uuid'), undo=undo,
                         )
                     except ReviewError as exc:
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         status = {'bad_request': 400, 'not_found': 404, 'conflict': 409}.get(
                             exc.code, 400,
                         )

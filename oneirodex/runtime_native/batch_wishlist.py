@@ -14,6 +14,7 @@ from .batch_favorite import (
     bounded_json_object,
 )
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 BATCH_WISHLIST_MAX = 50
 _logger = logging.getLogger(__name__)
@@ -102,7 +103,7 @@ def create_batch_wishlist_router(
     async def set_batch_wishlist(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -116,7 +117,7 @@ def create_batch_wishlist_router(
                 response = _api_error('Missing scope: write:library', 'forbidden')
             if response is None and auth.user is None:
                 response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None and not data.can_request_games(auth.user):
+            if response is None and not await run_blocking(data.can_request_games, auth.user):
                 response = _api_error(
                     'Wishlist requests are not available for this account',
                     'forbidden', updated=[], skipped=[], errors=[],
@@ -150,7 +151,7 @@ def create_batch_wishlist_router(
                 }))
             if response is None:
                 try:
-                    games, pending_rows = data.state(auth.user, uuids)
+                    games, pending_rows = await run_blocking(data.state, auth.user, uuids)
                     pending_titles = {
                         (row.title or '').strip().lower()
                         for row in pending_rows if row.title
@@ -171,13 +172,13 @@ def create_batch_wishlist_router(
                                 skipped.append({'uuid': uuid, 'reason': 'not_pending'})
                                 continue
                             try:
-                                data.delete(row)
+                                await run_blocking(data.delete, row)
                                 updated.append({'uuid': uuid, 'id': row.id})
                             except Exception:  # noqa: BLE001 — preserve legacy item result
                                 _logger.warning('wishlist batch remove failed')
                                 errors.append({'uuid': uuid, 'error': 'delete_failed'})
                         if updated:
-                            data.commit()
+                            await run_blocking(data.commit)
                         from oneirodex.utils.api_contract import api_ok_payload
 
                         response = JSONResponse(api_ok_payload({
@@ -191,7 +192,7 @@ def create_batch_wishlist_router(
                             if game is None:
                                 skipped.append({'uuid': uuid, 'reason': 'not_found'})
                                 continue
-                            if not data.can_access(auth.user, game):
+                            if not await run_blocking(data.can_access, auth.user, game):
                                 skipped.append({'uuid': uuid, 'reason': 'forbidden'})
                                 continue
                             title = (game.name or '').strip()
@@ -203,7 +204,7 @@ def create_batch_wishlist_router(
                                 skipped.append({'uuid': uuid, 'reason': 'already_pending'})
                                 continue
                             try:
-                                row = data.create(auth.user.id, title, uuid)
+                                row = await run_blocking(data.create, auth.user.id, title, uuid)
                                 pending_titles.add(title_key)
                                 pending_linked.add(uuid)
                                 updated.append({
@@ -213,9 +214,9 @@ def create_batch_wishlist_router(
                             except Exception:  # noqa: BLE001 — keep database details private
                                 errors.append({'uuid': uuid, 'error': 'Could not create request'})
                         try:
-                            data.commit()
+                            await run_blocking(data.commit)
                         except Exception:  # noqa: BLE001 — do not expose DB exceptions
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             _logger.warning('wishlist batch commit failed')
                             response = _api_error(
                                 'Could not save the change', 'internal',
@@ -225,7 +226,7 @@ def create_batch_wishlist_router(
                         if response is None:
                             if updated:
                                 try:
-                                    data.log_created(
+                                    await run_blocking(data.log_created,
                                         len(updated), audit_user=auth.user.id,
                                     )
                                 except Exception:  # noqa: BLE001 — logging is best effort
@@ -237,7 +238,7 @@ def create_batch_wishlist_router(
                                 'requested': len(uuids), 'count': len(updated),
                             })
                 except Exception:  # noqa: BLE001 — safe batch-level failure
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     _logger.warning('wishlist batch processing failed')
                     response = _api_error('Could not save the change', 'internal')
             _finish(response, flask_app, auth)

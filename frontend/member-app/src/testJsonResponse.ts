@@ -8,13 +8,15 @@ import { vi } from 'vitest'
 
 export function jsonResponse(body: unknown, { ok = true, status = 200 } = {}): Promise<any> {
   const payload = typeof body === 'string' ? body : JSON.stringify(body ?? {})
-  return Promise.resolve({
+  const response = {
     ok,
     status,
     headers: new Headers({ 'content-type': 'application/json' }),
     json: () => Promise.resolve(body),
     text: () => Promise.resolve(payload),
-  })
+    clone: () => response,
+  }
+  return Promise.resolve(response)
 }
 
 export function jsonFrom(result: any): Promise<any> {
@@ -29,13 +31,17 @@ export function jsonFrom(result: any): Promise<any> {
       return res
     }
     const jsonFn = typeof res.json === 'function' ? () => res.json() : async () => res
-    return Promise.resolve(jsonFn()).then((body) => ({
-      ok: res.ok !== false && (res.status == null || (res.status >= 200 && res.status < 300)),
-      status: res.status ?? (res.ok === false ? 500 : 200),
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: () => Promise.resolve(body),
-      text: () => Promise.resolve(JSON.stringify(body ?? {})),
-    }))
+    return Promise.resolve(jsonFn()).then((body) => {
+      const response = {
+        ok: res.ok !== false && (res.status == null || (res.status >= 200 && res.status < 300)),
+        status: res.status ?? (res.ok === false ? 500 : 200),
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve(body),
+        text: () => Promise.resolve(JSON.stringify(body ?? {})),
+        clone: () => response,
+      }
+      return response
+    })
   })
 }
 

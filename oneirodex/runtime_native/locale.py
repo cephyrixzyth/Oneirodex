@@ -19,6 +19,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 _logger = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ def create_locale_router(
     async def locale(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -107,7 +108,7 @@ def create_locale_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            data.set(auth.user, chosen)
+                            await run_blocking(data.set, auth.user, chosen)
                         except Exception:
                             _logger.exception('Failed to save UI locale')
                             from oneirodex.utils.api_contract import api_error_payload
@@ -128,7 +129,7 @@ def create_locale_router(
             elif auth.user is None:
                 response = _login_redirect(flask_app, request, login_manager, auth)
             else:
-                response = JSONResponse(_payload(data.get(auth.user)))
+                response = JSONResponse(_payload(await run_blocking(data.get, auth.user)))
                 if auth.should_set_session_cookie:
                     _set_session_cookie(response, flask_app, auth)
 

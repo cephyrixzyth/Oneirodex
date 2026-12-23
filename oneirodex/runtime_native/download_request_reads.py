@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context, require_bearer_scope
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 
 class DownloadRequestReadData:
@@ -340,7 +341,7 @@ def create_download_request_read_router(
                 response = csrf
                 auth = None
             else:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -352,7 +353,7 @@ def create_download_request_read_router(
                         category=getattr(login_manager, 'login_message_category', 'message'),
                         include_next=True,
                     )
-                elif not data.delete_for_user(auth.user, download_id):
+                elif not await run_blocking(data.delete_for_user, auth.user, download_id):
                     response = Response(status_code=404)
                 else:
                     flashes = list(auth.session_data.get('_flashes') or [])
@@ -395,7 +396,7 @@ def create_download_request_read_router(
                 response = csrf
                 auth = None
             else:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -419,7 +420,7 @@ def create_download_request_read_router(
                         'This token does not have the admin scope', code='forbidden',
                     )
                     response = JSONResponse(payload, status_code=status)
-                elif not data.delete_admin_form(request_id):
+                elif not await run_blocking(data.delete_admin_form, request_id):
                     flashes = list(auth.session_data.get('_flashes') or [])
                     flashes.append(('error', 'Download request not found.'))
                     auth.session_data['_flashes'] = flashes

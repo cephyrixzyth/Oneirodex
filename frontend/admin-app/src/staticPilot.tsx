@@ -1,4 +1,5 @@
-import { installCsrfRecovery, installThemeFavicon } from '@oneirodex/ui'
+import { apiFetch } from '@oneirodex/ui'
+import { installThemeFavicon } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -72,7 +73,7 @@ async function loadAsset(url: string, kind: 'style' | 'script') {
 }
 
 async function prepareRuntime() {
-  const response = await fetch('/admin/api/runtime-bootstrap', {
+  const response = await apiFetch('/admin/api/runtime-bootstrap', {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
     cache: 'no-store',
@@ -165,7 +166,6 @@ function StaticPilot() {
   )
 }
 
-installCsrfRecovery()
 installThemeFavicon()
 
 createRoot(document.getElementById('admin-app-root')!).render(

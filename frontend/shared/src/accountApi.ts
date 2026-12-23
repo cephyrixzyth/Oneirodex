@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 
@@ -84,7 +85,7 @@ export interface CreateInviteResponse {
 export async function getAccountSummary({
   signal,
 }: { signal?: AbortSignal } = {}): Promise<AccountSummary> {
-  const response = await fetch('/api/account/summary', {
+  const response = await apiFetch('/api/account/summary', {
     credentials: 'same-origin',
     signal,
   })
@@ -98,7 +99,7 @@ export async function getAccountSummary({
  * Pick one of the avatars Oneirodex ships. Takes the id, never a path.
  */
 export async function chooseStockAvatar(id: string): Promise<AvatarChangeResponse> {
-  const response = await fetch('/api/account/avatar/stock', {
+  const response = await apiFetch('/api/account/avatar/stock', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -111,7 +112,7 @@ export async function chooseStockAvatar(id: string): Promise<AvatarChangeRespons
 }
 
 export async function changePassword(body: ChangePasswordBody): Promise<{ changed: boolean }> {
-  const response = await fetch('/api/account/password', {
+  const response = await apiFetch('/api/account/password', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -126,7 +127,7 @@ export async function changePassword(body: ChangePasswordBody): Promise<{ change
 export async function listInvites({
   signal,
 }: { signal?: AbortSignal } = {}): Promise<ListInvitesResponse> {
-  const response = await fetch('/api/account/invites', {
+  const response = await apiFetch('/api/account/invites', {
     credentials: 'same-origin',
     signal,
   })
@@ -141,7 +142,7 @@ export async function listInvites({
  * comes back for the inviter to pass on however they like.
  */
 export async function createInvite(body: CreateInviteBody = {}): Promise<CreateInviteResponse> {
-  const response = await fetch('/api/account/invites', {
+  const response = await apiFetch('/api/account/invites', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -154,7 +155,7 @@ export async function createInvite(body: CreateInviteBody = {}): Promise<CreateI
 }
 
 export async function revokeInvite(token: string): Promise<unknown> {
-  const response = await fetch(`/api/account/invites/${encodeURIComponent(token)}`, {
+  const response = await apiFetch(`/api/account/invites/${encodeURIComponent(token)}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: csrfHeaders(),

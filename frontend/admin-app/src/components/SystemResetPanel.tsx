@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useCallback, useEffect, useState } from 'react'
 
 import { adminError, csrfHeaders } from '../api/adminApi'
@@ -123,7 +124,7 @@ export function SystemResetPanel() {
     Promise.all(
       SCOPES.map(async (scope) => {
         try {
-          const response = await fetch(ENDPOINT, {
+          const response = await apiFetch(ENDPOINT, {
             method: 'POST',
             credentials: 'same-origin',
             headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -148,7 +149,7 @@ export function SystemResetPanel() {
   }, [])
 
   async function post(body: Record<string, unknown>) {
-    const response = await fetch(ENDPOINT, {
+    const response = await apiFetch(ENDPOINT, {
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfHeaders({ 'Content-Type': 'application/json' }),

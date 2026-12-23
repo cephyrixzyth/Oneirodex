@@ -17,6 +17,7 @@ from .csrf_compat import (
 from .form_compat import first_form_value, first_form_values
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -125,7 +126,7 @@ def create_account_preferences_router(
     async def account_preferences(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -177,7 +178,7 @@ def create_account_preferences_router(
                                 detail=format_validation_errors(exc),
                             )
                         else:
-                            payload, status = data.update(
+                            payload, status = await run_blocking(data.update,
                                 auth.user, body.model_dump(exclude_unset=True)
                             )
                             if 'error' in payload:
@@ -198,7 +199,7 @@ def create_account_preferences_router(
                 if response is None:
                     from oneirodex.utils.api_contract import api_ok_payload
 
-                    response = JSONResponse(api_ok_payload(data.choices(auth.user)))
+                    response = JSONResponse(api_ok_payload(await run_blocking(data.choices, auth.user)))
 
             from oneirodex.utils.security_headers import security_header_values
 
@@ -212,7 +213,7 @@ def create_account_preferences_router(
     async def legacy_preferences_form(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -234,7 +235,7 @@ def create_account_preferences_router(
                 payload.pop(str(flask_app.config.get('WTF_CSRF_FIELD_NAME') or 'csrf_token'), None)
                 if full_form and 'show_tile_titles' not in payload:
                     payload['show_tile_titles'] = False
-                result, status = data.update(auth.user, payload)
+                result, status = await run_blocking(data.update, auth.user, payload)
                 from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
 
                 if 'error' in result:

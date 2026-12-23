@@ -6,6 +6,8 @@ from contextlib import nullcontext
 
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse, Response
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AuthConfirmationData:
@@ -107,9 +109,9 @@ def create_auth_confirmation_router(*, data_access=None, database_scope=None, ap
                         return _error('Password must be at least 8 characters.', 'unprocessable', 422)
                     if password != confirm_password:
                         return _error('Passwords do not match.', 'unprocessable', 422)
-                    outcome = data.confirm(token, secret, password)
+                    outcome = await run_blocking(data.confirm, token, secret, password)
                 else:
-                    outcome = data.inspect(token, secret)
+                    outcome = await run_blocking(data.inspect, token, secret)
             except Exception:  # noqa: BLE001 — keep token/database internals private
                 return _error('Confirmation is unavailable.', 'internal', 500)
             if outcome == 'expired':
@@ -154,10 +156,3 @@ def create_auth_confirmation_router(*, data_access=None, database_scope=None, ap
 def mount_auth_confirmation_routes(app: FastAPI, **kwargs):
     app.include_router(create_auth_confirmation_router(**kwargs))
     return app
-
-
-def _error(message, code, status):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)

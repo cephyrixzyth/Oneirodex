@@ -11,8 +11,9 @@ from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 BATCH_FAVORITE_MAX = 100
 BATCH_JSON_BODY_MAX_BYTES = 64 * 1024
@@ -81,7 +82,7 @@ def create_batch_favorite_router(
     async def set_batch_favorite(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -130,7 +131,7 @@ def create_batch_favorite_router(
                     }))
                 else:
                     try:
-                        games, already = data.state(auth.user, uuids)
+                        games, already = await run_blocking(data.state, auth.user, uuids)
                         updated = []
                         skipped = []
                         errors = []
@@ -139,7 +140,7 @@ def create_batch_favorite_router(
                             if game is None:
                                 skipped.append({'uuid': uuid, 'reason': 'not_found'})
                                 continue
-                            if not data.can_access(auth.user, game):
+                            if not await run_blocking(data.can_access, auth.user, game):
                                 skipped.append({'uuid': uuid, 'reason': 'forbidden'})
                                 continue
                             is_favorite = uuid in already
@@ -147,7 +148,7 @@ def create_batch_favorite_router(
                                 skipped.append({'uuid': uuid, 'reason': 'already_set'})
                                 continue
                             try:
-                                data.set_favorite(auth.user, game, body.favorite)
+                                await run_blocking(data.set_favorite, auth.user, game, body.favorite)
                                 if body.favorite:
                                     already.add(uuid)
                                 else:
@@ -156,9 +157,9 @@ def create_batch_favorite_router(
                             except Exception:  # noqa: BLE001 — keep database details private
                                 errors.append({'uuid': uuid, 'error': 'Could not update favorite'})
                         try:
-                            data.commit()
+                            await run_blocking(data.commit)
                         except Exception:  # noqa: BLE001 — keep exception details private
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             _logger.warning('batch favorite commit failed')
                             response = _api_error(
                                 'Could not save the change', 'internal',
@@ -179,7 +180,7 @@ def create_batch_favorite_router(
                                 'count': len(updated),
                             })
                     except Exception:  # noqa: BLE001 — prevent private DB detail leakage
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         _logger.warning('batch favorite processing failed')
                         response = _api_error('Could not save the change', 'internal')
             _finish(response, flask_app, auth)
@@ -261,10 +262,4 @@ def _error(message, code, *, detail=None, **extra):
 
 
 def _finish(response, flask_app, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    return response
+    return finish_response(response, flask_app, auth=auth)

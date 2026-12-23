@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 
@@ -40,14 +41,17 @@ async function checked<T>(response: Response, label: string): Promise<T> {
 }
 
 export async function getPreferences(signal?: AbortSignal): Promise<PreferencesPayload> {
-  const response = await fetch('/api/account/preferences', { credentials: 'same-origin', signal })
+  const response = await apiFetch('/api/account/preferences', {
+    credentials: 'same-origin',
+    signal,
+  })
   return checked(response, 'preferences load failed')
 }
 
 export async function putPreferences(
   values: Record<string, string | number | boolean>,
 ): Promise<{ preferences: Record<string, string> }> {
-  const response = await fetch('/api/account/preferences', {
+  const response = await apiFetch('/api/account/preferences', {
     method: 'PUT',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),

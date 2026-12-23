@@ -12,6 +12,7 @@ from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .route_plumbing import status_error as _error
 
 
 class PathAvailabilityData:
@@ -93,10 +94,3 @@ def create_system_path_check_router(
 def mount_system_path_check_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_system_path_check_router(flask_app, **kwargs))
     return app
-
-
-def _error(status, code, message, **extra):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **extra)
-    return JSONResponse(payload, status_code=resolved)

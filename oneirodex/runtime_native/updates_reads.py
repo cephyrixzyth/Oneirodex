@@ -9,8 +9,8 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
 
 
 class UpdateReadData:
@@ -220,30 +220,3 @@ def mount_update_reads_routes(app: FastAPI, flask_app, **kwargs):
 def _first(request, key):
     values = request.query_params.getlist(key)
     return values[0] if values else None
-
-
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
-def _error(message, code):
-    from oneirodex.utils.api_contract import api_error_payload
-    from starlette.responses import JSONResponse
-
-    payload, status = api_error_payload(message, code=code)
-    return JSONResponse(payload, status_code=status)
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

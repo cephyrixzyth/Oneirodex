@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse, Response
 
 from .query_compat import first_query_value
 from .request_auth import request_auth_context
+from .route_plumbing import json_error as _error
 
 
 class AdminOpsReadData:
@@ -347,10 +348,3 @@ def _bounded_device_limit(value):
     if parsed == 0:
         parsed = 200
     return max(1, min(parsed, 1000))
-
-
-def _error(message, code, status):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    body, resolved = api_error_payload(message, code=code, status=status)
-    return JSONResponse(body, status_code=resolved)

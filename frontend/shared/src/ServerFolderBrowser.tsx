@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from './Button.js'
 import { Modal } from './Modal.js'
@@ -9,7 +10,7 @@ import './ServerFolderBrowser.css'
 export type FolderBrowserLoader = (url: string) => Promise<unknown>
 
 async function defaultLoadJson(url: string): Promise<unknown> {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
   })

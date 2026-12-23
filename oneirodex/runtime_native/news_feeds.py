@@ -156,7 +156,7 @@ def create_news_feeds_router(
             return response
 
     @router.post('/api/news/free-games/{offer_id:int}/claim-assist')
-    async def free_games_claim_assist(offer_id: int, request: Request):
+    def free_games_claim_assist(offer_id: int, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             from .csrf_compat import csrf_error_response

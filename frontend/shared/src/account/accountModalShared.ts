@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch.js'
 import { createOneirodexBrowserClient } from '@oneirodex/api-client'
 import type { AccountSummary } from '../accountApi.js'
 import { getCsrfToken } from '../csrf.js'
@@ -6,7 +7,7 @@ import { getCsrfToken } from '../csrf.js'
 
 export const accountClient = createOneirodexBrowserClient({
   baseUrl: '',
-  fetchImpl: (input, init) => fetch(input, init),
+  fetchImpl: apiFetch,
   csrfToken: getCsrfToken,
   onUnauthorized: () => {
     window.location.href = '/login'

@@ -11,6 +11,7 @@ from .form_compat import first_form_value
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 _AUTH_FORM_MAX_FIELDS = 32
 _AUTH_FORM_MAX_FIELD_BYTES = 16 * 1024
@@ -72,7 +73,7 @@ def create_auth_form_post_router(
         )
         auth = None
         if csrf_error is None:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,

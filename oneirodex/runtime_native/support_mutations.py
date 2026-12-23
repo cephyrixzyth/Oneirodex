@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _WINDOW = timedelta(hours=1)
 _RATE_LIMIT = 5
@@ -142,7 +143,7 @@ async def _mutate(request, *, flask_app, data, find_user, find_token,
         csrf = csrf_error_response(request, session, flask_app.config)
         auth = None
         if csrf is None:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -164,14 +165,14 @@ async def _mutate(request, *, flask_app, data, find_user, find_token,
             from oneirodex.utils.support_delivery import SupportRequestConflict, SupportRequestNotFound, SupportRateLimited
             try:
                 model = ReconcileSupportDeliveryBody.model_validate(await _read_json(request))
-                candidate = data.reconciliation_candidate(
+                candidate = await run_blocking(data.reconciliation_candidate,
                     auth.user.id, ticket_id,
                     admin=normalize_role(getattr(auth.user, 'role', None) or '') == 'admin',
                 )
                 result = candidate['ticket']
                 if result is None:
                     issue = await run_in_threadpool(read_support_issue, repository=candidate['repository'], issue_number=model.issue_number)
-                    result = data.finish_reconciliation(candidate, issue)
+                    result = await run_blocking(data.finish_reconciliation, candidate, issue)
                 response = JSONResponse(api_ok_payload({'ticket': result}))
             except (SupportRequestConflict, SupportRequestNotFound, SupportRateLimited) as exc:
                 from oneirodex.runtime_native.db_session import native_db as db
@@ -198,7 +199,7 @@ async def _mutate(request, *, flask_app, data, find_user, find_token,
                 from oneirodex.utils.support_reports import preview_support_report, valid_support_preview
                 model = CreateSupportTicketBody.model_validate(body if body is not None else {})
                 values = model.model_dump()
-                receipt = data.request_receipt(auth.user.id, values) if not preview else None
+                receipt = await run_blocking(data.request_receipt, auth.user.id, values) if not preview else None
                 existing, replay = receipt if receipt is not None else (None, False)
                 approval = valid_support_preview(auth.user, values, flask_app.config['SECRET_KEY']) if model.sync_to_github and not preview else None
                 if preview:
@@ -209,13 +210,13 @@ async def _mutate(request, *, flask_app, data, find_user, find_token,
                 elif model.sync_to_github and not approval:
                     payload, status = api_error_payload('Preview this report and its destination again before sending to GitHub.', code='conflict')
                     response = JSONResponse(payload, status_code=status)
-                elif existing is None and data.recent_count(auth.user.id, datetime.now(timezone.utc) - _WINDOW) >= _RATE_LIMIT:
+                elif existing is None and await run_blocking(data.recent_count, auth.user.id, datetime.now(timezone.utc) - _WINDOW) >= _RATE_LIMIT:
                     payload, status = api_error_payload('Support report limit reached. Try again later.', code='rate_limited')
                     response = JSONResponse(payload, status_code=status)
                 else:
                     if approval:
                         values['_approved_repository'] = approval['destination']
-                    result = data.create(auth.user, values, datetime.now(timezone.utc))
+                    result = await run_blocking(data.create, auth.user, values, datetime.now(timezone.utc))
                     response = JSONResponse(api_ok_payload({'ticket': result}), status_code=201)
             except (SupportRequestConflict, SupportRateLimited) as exc:
                 code = 'rate_limited' if isinstance(exc, SupportRateLimited) else 'conflict'
@@ -238,7 +239,7 @@ async def _mutate(request, *, flask_app, data, find_user, find_token,
             payload, status = api_error_payload('This token does not have the admin scope', code='forbidden')
             response = JSONResponse(payload, status_code=status)
         else:
-            result = data.resolve(ticket_id, auth.user.id, datetime.now(timezone.utc))
+            result = await run_blocking(data.resolve, ticket_id, auth.user.id, datetime.now(timezone.utc))
             if result is None:
                 payload, status = api_error_payload('Ticket not found', code='not_found')
                 response = JSONResponse(payload, status_code=status)

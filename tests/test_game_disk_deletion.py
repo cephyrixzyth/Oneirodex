@@ -287,43 +287,44 @@ def test_scan_admitted_after_early_guard_blocks_staging(app, db_session, game_on
     assert db_session.get(GameDiskDeletion, game_uuid) is None
 
 
-def test_delete_falls_back_when_storage_lacks_noreplace_rename(
-    app, db_session, game_on_disk, monkeypatch,
-):
-    # NFS, SMB and FUSE shares without rename2 (Unraid /mnt/user) say EINVAL.
-    import errno
-
-    game_uuid, media = game_on_disk
-
-    def unsupported(*args, **kwargs):
-        raise OSError(errno.EINVAL, 'Invalid argument')
-
-    monkeypatch.setattr(game_disk_delete, '_rename_noreplace_syscall', unsupported)
-
-    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
-
-    assert response.status_code == 200
-    assert not media.parent.exists()
-    assert GameDeleteMutationData().game(game_uuid) is None
-    assert db_session.get(GameDiskDeletion, game_uuid) is None
-    assert not [p for p in media.parent.parent.iterdir() if p.name.startswith('.oneirodex-delete-')]
-
-
-def test_fallback_rename_never_replaces_an_existing_entry(tmp_path, monkeypatch):
-    import errno
-
-    def unsupported(*args, **kwargs):
-        raise OSError(errno.ENOSYS, 'Function not implemented')
-
-    monkeypatch.setattr(game_disk_delete, '_rename_noreplace_syscall', unsupported)
+def test_rename_never_replaces_an_existing_entry(tmp_path):
     (tmp_path / 'source').write_text('moved')
     (tmp_path / 'destination').write_text('kept')
 
     with pytest.raises(FileExistsError):
-        game_disk_delete._rename_without_replace(
-            tmp_path / 'source', tmp_path / 'destination', source_fd=None, destination_fd=None,
-        )
+        game_disk_delete._rename_without_replace(tmp_path / 'source', tmp_path / 'destination')
     assert (tmp_path / 'destination').read_text() == 'kept'
+    assert (tmp_path / 'source').read_text() == 'moved'
+
+
+def test_staged_folder_can_be_restored_or_purged(tmp_path):
+    folder = tmp_path / 'Unmatched'
+    folder.mkdir()
+    (folder / 'file.bin').write_bytes(b'data')
+
+    staged = game_disk_delete.stage_path(str(folder))
+    assert not folder.exists()
+    assert Path(staged).parent.name.startswith('.oneirodex-delete-')
+    game_disk_delete.restore_staged_path(staged, str(folder))
+    assert (folder / 'file.bin').read_bytes() == b'data'
+    assert [p.name for p in tmp_path.iterdir()] == ['Unmatched']
+
+    staged = game_disk_delete.stage_path(str(folder))
+    game_disk_delete.purge_staged_path(staged)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_staging_a_link_moves_the_link_and_keeps_its_target(tmp_path):
+    target = tmp_path / 'elsewhere'
+    target.mkdir()
+    (target / 'keep.bin').write_bytes(b'keep')
+    link = tmp_path / 'linked'
+    link.symlink_to(target, target_is_directory=True)
+
+    game_disk_delete.purge_staged_path(game_disk_delete.stage_path(str(link)))
+
+    assert not link.is_symlink()
+    assert (target / 'keep.bin').read_bytes() == b'keep'
 
 
 def test_symlinked_game_is_refused_with_a_clear_message(app, db_session, game_on_disk):
@@ -341,32 +342,6 @@ def test_symlinked_game_is_refused_with_a_clear_message(app, db_session, game_on
     assert media.read_bytes() == b'fixture game bytes'
     assert GameDeleteMutationData().game(game_uuid) is not None
     assert db_session.get(GameDiskDeletion, game_uuid) is None
-
-
-def test_mount_with_forced_modes_fails_cleanly_without_blocking_the_game(
-    app, db_session, game_on_disk, monkeypatch,
-):
-    # SMB/CIFS file_mode=0777 or uid= mounts can't keep the quarantine private.
-    game_uuid, media = game_on_disk
-    real_fstat = game_disk_delete.os.fstat
-
-    def forced_modes(fd):
-        info = real_fstat(fd)
-        values = list(info)
-        values[0] = (info.st_mode & ~0o777) | 0o777
-        return game_disk_delete.os.stat_result(values)
-
-    monkeypatch.setattr(game_disk_delete.os, 'fstat', forced_modes)
-
-    response = _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid})
-
-    assert response.status_code == 503
-    assert b'Remove from library' in response.body
-    assert media.read_bytes() == b'fixture game bytes'
-    assert db_session.get(GameDiskDeletion, game_uuid) is None
-    assert not [p for p in media.parent.parent.iterdir() if p.name.startswith('.oneirodex-delete-')]
-    monkeypatch.undo()
-    assert _delete_full_game(app, GameDeleteMutationData(), {'game_uuid': game_uuid}).status_code == 200
 
 
 def test_worker_abandons_a_journal_that_never_finishes(db_session, game_on_disk):

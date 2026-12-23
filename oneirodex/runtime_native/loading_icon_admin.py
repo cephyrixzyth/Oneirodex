@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse, Response
 from .acquire_status import _login_redirect, _set_session_cookie
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class LoadingIconAdminData:
@@ -96,7 +97,7 @@ def create_loading_icon_admin_router(
     async def loading_icon_config(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -117,7 +118,7 @@ def create_loading_icon_admin_router(
                     payload, config=flask_app.config, status=status,
                 )
             if response is None and request.method == 'GET':
-                response = JSONResponse(data.get())
+                response = JSONResponse(await run_blocking(data.get))
             if response is None:
                 body = await _json_object(request)
                 if not body:
@@ -127,7 +128,7 @@ def create_loading_icon_admin_router(
                     response = JSONResponse(payload, status_code=status)
                 else:
                     try:
-                        saved = data.save(body)
+                        saved = await run_blocking(data.save, body)
                     except ValueError as exc:
                         from oneirodex.utils.api_contract import api_error_payload
 

@@ -15,6 +15,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 _logger = logging.getLogger(__name__)
@@ -140,7 +141,7 @@ def create_account_tokens_router(
     async def create_api_token(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,

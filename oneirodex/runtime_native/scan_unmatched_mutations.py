@@ -15,6 +15,8 @@ from starlette.responses import HTMLResponse, JSONResponse
 from .form_compat import first_form_value
 from .query_compat import first_query_value
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 UNMATCHED_BATCH_ID_CAP = 100
 VALID_DUPLICATE_FIX_ACTIONS = {'merge', 'keep', 'ignore'}
@@ -603,7 +605,7 @@ def create_scan_unmatched_mutations_router(
                 not isinstance(value, str) or not value or len(value) > 36 for value in ids
             ):
                 raise MutationProblem('Provide between 1 and 100 valid game IDs')
-            return _ok(data.keep_matches(ids, getattr(auth.user, 'id', None)))
+            return _ok(await run_blocking(data.keep_matches, ids, getattr(auth.user, 'id', None)))
 
         return await _run(request, **options, handler=keep, privilege='librarian')
 
@@ -758,7 +760,7 @@ async def _run(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -825,7 +827,7 @@ async def _amend_name(request, _app, data, _auth, *, folder_id, **_):
             disk_rename=False,
         )
     try:
-        return _ok(data.amend_name(folder_id, payload))
+        return _ok(await run_blocking(data.amend_name, folder_id, payload))
     except MutationProblem as exc:
         return _error(exc.status, exc.code, exc.message,
                       **({'disk_rename': False} if exc.code == 'bad_request' else {}))
@@ -846,7 +848,7 @@ def _compat_is_ajax(request):
 
 async def _compat_clear_all(_request, _app, data, auth, **_):
     try:
-        data.clear_all_compat()
+        await run_blocking(data.clear_all_compat)
         message, category = 'All unmatched folders deleted successfully.', 'success'
     except Exception:
         rollback = getattr(data, 'rollback', None)
@@ -857,7 +859,7 @@ async def _compat_clear_all(_request, _app, data, auth, **_):
 
 
 async def _compat_clear_one(request, _app, data, auth, *, folder_id, **_):
-    result = data.clear_one(folder_id)
+    result = await run_blocking(data.clear_one, folder_id)
     if result.get('ok'):
         if _compat_is_ajax(request):
             return _ok({'status': 'success', 'message': 'Entry cleared successfully'})
@@ -869,7 +871,7 @@ async def _compat_clear_one(request, _app, data, auth, *, folder_id, **_):
 
 async def _compat_toggle_ignore(request, _app, data, auth, *, folder_id, **_):
     try:
-        status = data.toggle_status_compat(folder_id)
+        status = await run_blocking(data.toggle_status_compat, folder_id)
     except Exception:
         rollback = getattr(data, 'rollback', None)
         if callable(rollback):
@@ -902,7 +904,7 @@ async def _compat_update_status(request, _app, data, auth, **_):
     folder_id = first_form_value(form, 'folder_id')
     auth.session_data['active_tab'] = 'unmatched'
     try:
-        status = data.toggle_status_compat(folder_id) if folder_id else None
+        status = await run_blocking(data.toggle_status_compat, folder_id) if folder_id else None
     except Exception:
         rollback = getattr(data, 'rollback', None)
         if callable(rollback):
@@ -951,7 +953,7 @@ async def _batch_clear(request, _app, data, _auth, **_):
     ids, error = _parse_ids(await _json_dict(request))
     if error:
         return error
-    results = [data.clear_one(folder_id) for folder_id in ids]
+    results = [await run_blocking(data.clear_one, folder_id) for folder_id in ids]
     cleared = sum(bool(row.get('ok')) for row in results)
     return _ok({
         'cleared': cleared, 'failed': sum(not row.get('ok') for row in results),
@@ -979,7 +981,7 @@ async def _batch_mark_kind(request, app, data, _auth, **_):
     kind, error = _kind_value(payload.get('item_kind') or payload.get('content_kind') or payload.get('kind'))
     if error:
         return error
-    results = [data.mark_kind_one(app, folder_id, kind, payload.get('name') or None,
+    results = [await run_blocking(data.mark_kind_one, app, folder_id, kind, payload.get('name') or None,
                                   payload.get('summary') or None) for folder_id in ids]
     marked = sum(bool(row.get('ok')) for row in results)
     return _ok({
@@ -1003,17 +1005,17 @@ async def _batch_fix(request, _app, data, auth, **_):
     fixed = 0
     for folder_id in ids:
         try:
-            result = data.fix_one(folder_id, action, notes, getattr(auth.user, 'id', None))
+            result = await run_blocking(data.fix_one, folder_id, action, notes, getattr(auth.user, 'id', None))
             if result.get('error') == 'not_found':
                 results.append(result)
                 continue
-            data.commit()
+            await run_blocking(data.commit)
             results.append(result)
             fixed += int(bool(result.get('ok')))
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             results.append({'id': folder_id, 'ok': False, 'error': 'internal'})
-    data.audit_batch_fix(_app, action, getattr(auth.user, 'name', 'admin'), fixed, len(ids),
+    await run_blocking(data.audit_batch_fix, _app, action, getattr(auth.user, 'name', 'admin'), fixed, len(ids),
                          getattr(auth.user, 'id', None))
     return _ok({
         'action': action, 'fixed': fixed,
@@ -1039,7 +1041,7 @@ async def _batch_amend(request, _app, data, _auth, **_):
             if not folder_id:
                 results.append({'id': None, 'ok': False, 'error': 'id_required'})
                 continue
-            results.append(data.amend_one(folder_id, item))
+            results.append(await run_blocking(data.amend_one, folder_id, item))
     else:
         ids, error = _parse_ids(payload)
         if error:
@@ -1050,7 +1052,7 @@ async def _batch_amend(request, _app, data, _auth, **_):
                 'Provide search_name and/or display_name (or items[] with per-id fields)',
                 disk_rename=False,
             )
-        results = [data.amend_one(folder_id, payload) for folder_id in ids]
+        results = [await run_blocking(data.amend_one, folder_id, payload) for folder_id in ids]
     amended = sum(bool(row.get('ok')) for row in results)
     return _ok({
         'amended': amended, 'failed': sum(not row.get('ok') for row in results),
@@ -1066,21 +1068,21 @@ async def _fix_one(request, app, data, auth, *, folder_id, **_):
     raw_notes = payload.get('notes') or ''
     notes = (raw_notes[:512] if isinstance(raw_notes, str) else str(raw_notes)[:512]) or None
     try:
-        result = data.fix_one(folder_id, action, notes, getattr(auth.user, 'id', None))
+        result = await run_blocking(data.fix_one, folder_id, action, notes, getattr(auth.user, 'id', None))
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error(500, 'internal', 'An error occurred while processing your request')
     if not result:
         return _error(404, 'not_found', 'Unmatched folder not found')
     if not result.get('ok') and result.get('error') == 'not_found':
         return _error(404, 'not_found', 'Unmatched folder not found')
     try:
-        data.commit()
-        data.audit_single_fix(app, result.get('folder_path'), action,
+        await run_blocking(data.commit)
+        await run_blocking(data.audit_single_fix, app, result.get('folder_path'), action,
                               getattr(auth.user, 'name', 'admin'), getattr(auth.user, 'id', None))
-        fix_log_id = data.latest_fix_log_id(folder_id, action)
+        fix_log_id = await run_blocking(data.latest_fix_log_id, folder_id, action)
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error(500, 'internal', 'An error occurred while processing your request')
     return _ok({
         'action': action, 'folder_id': folder_id,
@@ -1103,7 +1105,7 @@ async def _mark_kind(request, app, data, auth, *, folder_id, **_):
     except (TypeError, ValueError, OverflowError):
         return _error(400, 'bad_request', 'steam_app_id must be an integer')
     try:
-        result = data.mark_kind(app, folder_id, kind, payload.get('name') or None,
+        result = await run_blocking(data.mark_kind, app, folder_id, kind, payload.get('name') or None,
                                 steam_id, payload.get('summary') or None,
                                 actor_id=getattr(auth.user, 'id', None))
     except MutationProblem as exc:
@@ -1194,19 +1196,3 @@ def _ok(payload=None, *, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

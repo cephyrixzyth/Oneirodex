@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 _FEATURE_DB_FIELDS = (
     'enable_arr_module', 'enable_ai_assist', 'enable_malware_scan',
@@ -135,7 +136,7 @@ def create_admin_features_router(
             auth = None
             if response is None:
                 from .csrf_compat import csrf_error_response
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -164,7 +165,7 @@ def create_admin_features_router(
                     for key in _FEATURE_DB_FIELDS
                 }
                 try:
-                    data.save_preferences(body)
+                    await run_blocking(data.save_preferences, body)
                     _flash(auth.session_data, 'success', 'Feature preferences saved. Env flags (docker/.env) still override process defaults until restart.')
                     response = flask_redirect_response('/admin/features', status_code=302)
                 except Exception:
@@ -221,7 +222,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
             csrf = csrf_error_response(request, session, flask_app.config)
         auth = None
         if csrf is None:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -249,7 +250,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                 response = JSONResponse(payload, status_code=status)
             else:
                 try:
-                    response = JSONResponse(api_ok_payload({'preferences': data.save_preferences(body)}))
+                    response = JSONResponse(api_ok_payload({'preferences': await run_blocking(data.save_preferences, body)}))
                 except Exception:
                     from oneirodex.runtime_native.db_session import native_db as db
                     db.session.rollback()
@@ -269,7 +270,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                 response = JSONResponse(payload, status_code=status)
             else:
                 try:
-                    config = data.save_challenge(body)
+                    config = await run_blocking(data.save_challenge, body)
                     public = {key: config.get(key) for key in (
                         'enabled', 'env_enabled', 'db_enabled', 'url', 'provider', 'max_tier',
                     )}
@@ -284,7 +285,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                     response = JSONResponse(payload, status_code=status)
         elif action == 'challenge_test':
             try:
-                status_data = data.test_challenge()
+                status_data = await run_blocking(data.test_challenge)
                 result = {
                     'enabled': bool(status_data.get('enabled')),
                     'reachable': bool(status_data.get('reachable')),
@@ -298,7 +299,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                 response = JSONResponse(payload, status_code=status)
         else:
             try:
-                response = JSONResponse(api_ok_payload(data.read(flask_app.config)))
+                response = JSONResponse(api_ok_payload(await run_blocking(data.read, flask_app.config)))
             except Exception:
                 logging.getLogger(__name__).warning('Could not load feature settings')
                 payload, status = api_error_payload('Could not load feature settings', code='internal')

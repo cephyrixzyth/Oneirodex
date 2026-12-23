@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal } from './Modal.js'
 import { getPreferences, putPreferences, type PreferencesPayload } from './preferencesApi.js'
@@ -269,7 +270,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
       return
     setError('')
     try {
-      const response = await fetch('/admin/themes/reset', {
+      const response = await apiFetch('/admin/themes/reset', {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders({ 'Content-Type': 'application/json' }),

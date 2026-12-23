@@ -14,6 +14,8 @@ from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _logger = logging.getLogger(__name__)
 
@@ -118,7 +120,7 @@ def create_update_scan_router(
     async def updates_scan(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -182,14 +184,6 @@ def _json_response(payload):
     from starlette.responses import JSONResponse
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, *, status=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    from starlette.responses import JSONResponse
-
-    payload, resolved_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=resolved_status)
 
 
 def _finish(response, flask_app, request, auth):

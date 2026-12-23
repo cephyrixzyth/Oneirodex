@@ -13,6 +13,7 @@ from .query_compat import first_query_value
 from .acquire_status import _companion_login_response as _login_redirect
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _MAX_LIFECYCLE_BODY_BYTES = 1024 * 1024
 _MAX_HEARTBEAT_BODY_BYTES = 16 * 1024
@@ -276,7 +277,7 @@ def create_client_reads_router(
     @router.post('/api/client/heartbeat')
     async def client_heartbeat(request: Request):
         with open_database_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user,
                 find_token=find_token,
@@ -389,7 +390,7 @@ def create_client_reads_router(
     @router.post('/api/client/commands')
     async def client_commands_post(request: Request):
         with open_database_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user,
                 find_token=find_token,
@@ -447,11 +448,11 @@ def create_client_reads_router(
                         normalize_role(getattr(auth.user, 'role', None) or '') == 'admin'
                         and (auth.token is None or auth.has_scope('admin'))
                     )
-                    game = data.find_game(game_uuid) if game_uuid else None
+                    game = await run_blocking(data.find_game, game_uuid) if game_uuid else None
                     if game_uuid and game is None:
                         flask_response, status = api_error('Game not found', code='not_found')
                         response = _from_flask_response(flask_response, status)
-                    elif game is not None and not data.can_access_game(auth.user, game):
+                    elif game is not None and not await run_blocking(data.can_access_game, auth.user, game):
                         flask_response, status = api_error('Forbidden', code='forbidden')
                         response = _from_flask_response(flask_response, status)
                     elif not game_uuid and not admin:
@@ -464,7 +465,7 @@ def create_client_reads_router(
                         response = _from_flask_response(flask_response, status)
                     else:
                         try:
-                            command = data.enqueue(
+                            command = await run_blocking(data.enqueue,
                                 auth.user.id, game_uuid, action, path=open_path,
                                 select=None if select_in_folder is None
                                 else bool(select_in_folder), **target,
@@ -476,17 +477,17 @@ def create_client_reads_router(
                             flask_response, status = api_ok({'command': command}, status=201)
                             response = _from_flask_response(flask_response, status)
                 else:
-                    game = data.find_game(game_uuid)
+                    game = await run_blocking(data.find_game, game_uuid)
                     if game is None:
                         flask_response, status = api_error('Game not found', code='not_found')
                         response = _from_flask_response(flask_response, status)
-                    elif not data.can_access_game(auth.user, game):
+                    elif not await run_blocking(data.can_access_game, auth.user, game):
                         flask_response, status = api_error('Forbidden', code='forbidden')
                         response = _from_flask_response(flask_response, status)
                     else:
                         pack_error = None
                         if kind in ('update', 'extra') and version_uuid:
-                            pack = data.find_version(game, kind, version_uuid)
+                            pack = await run_blocking(data.find_version, game, kind, version_uuid)
                             if not pack:
                                 pack_error = ('Version not found for game', 'not_found')
                             elif action == 'apply_patch' and getattr(
@@ -500,7 +501,7 @@ def create_client_reads_router(
                             response = _from_flask_response(flask_response, status)
                         else:
                             try:
-                                command = data.enqueue(
+                                command = await run_blocking(data.enqueue,
                                     auth.user.id, game_uuid, action, kind=kind,
                                     version_uuid=version_uuid, **target,
                                 )
@@ -609,7 +610,7 @@ def create_client_reads_router(
     @router.post('/api/client/lifecycle')
     async def client_lifecycle_update(request: Request):
         with open_database_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user,
                 find_token=find_token,
@@ -641,7 +642,7 @@ def create_client_reads_router(
                     from oneirodex.utils.client_lifecycle import clean_device_id
 
                     try:
-                        payload = data.save_lifecycle(
+                        payload = await run_blocking(data.save_lifecycle,
                             auth.user.id, body.records, replace=bool(body.replace),
                             device_id=clean_device_id(body.device_id),
                         )
@@ -726,7 +727,7 @@ async def _heartbeat_payload(request: Request, data, user_id: int, token, user):
     device_id = device_id.strip() if isinstance(device_id, str) else ''
     if not device_id:
         device_id = str(uuid.uuid4())
-    return data.heartbeat(
+    return await run_blocking(data.heartbeat,
         user_id,
         device_id,
         value.get('device_kind'),
@@ -778,7 +779,7 @@ async def _client_command_ack(
         lambda: database_scope(flask_app) if database_scope else nullcontext()
     )
     with open_database_scope():
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config,
             find_user=find_user,
             find_token=find_token,
@@ -832,9 +833,9 @@ async def _client_command_ack(
                     response, _ = api_ok({'removed' if action == 'ack' else 'released': count})
             else:
                 count = (
-                    data.acknowledge(auth.user.id, ids)
+                    await run_blocking(data.acknowledge, auth.user.id, ids)
                     if action == 'ack'
-                    else data.negative_acknowledge(auth.user.id, ids)
+                    else await run_blocking(data.negative_acknowledge, auth.user.id, ids)
                 )
                 field = 'removed' if action == 'ack' else 'released'
                 flask_response, status = api_ok({field: count})

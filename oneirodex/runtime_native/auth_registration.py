@@ -14,6 +14,8 @@ from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _REGISTRATION_ACK = 'If the details can be used to create an account, check your email for next steps.'
 _AUTH_JSON_MAX_BYTES = 64 * 1024
@@ -156,7 +158,7 @@ def create_auth_registration_router(
             response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -182,7 +184,7 @@ def create_auth_registration_router(
                         )
                     else:
                         try:
-                            result, failure = data.register(
+                            result, failure = await run_blocking(data.register,
                                 body, invite_token, request, flask_app.config,
                             )
                         except Exception:  # noqa: BLE001 — keep account and mail errors private
@@ -278,13 +280,6 @@ def _ok(payload, *, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _error(message, code, status, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=resolved)
 
 
 def _registration_confirmation_email(confirm_url):

@@ -50,7 +50,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 BASELINE_PATH = REPO_ROOT / "scripts" / "async_blocking_lint.baseline.json"
 SCAN_ROOT = REPO_ROOT / "oneirodex" / "runtime_native"
 
-BLOCKING_FUNCTIONS = {"request_auth_context"}
+BLOCKING_FUNCTIONS = {"request_auth_context", "resolve_auth", "_auth"}
 BLOCKING_RECEIVERS = {"data"}
 
 

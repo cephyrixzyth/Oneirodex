@@ -11,8 +11,9 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
-from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 
 class CoverSearchData:
@@ -46,8 +47,7 @@ def create_admin_cover_search_router(
 
     @router.post('/admin/api/covers/search')
     async def search_one(request: Request):
-        auth, denied, scope = _authorize(
-            request, flask_app, find_user, find_token, commit_token_touch,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token, commit_token_touch,
             load_user_id, login_manager, database_scope,
         )
         if denied is not None:
@@ -70,7 +70,7 @@ def create_admin_cover_search_router(
         game_uuid = (model.game_uuid or '').strip() or None
         query = (model.query or model.q or model.name or '').strip()
         if game_uuid and not query:
-            query = data.game_name(game_uuid) or ''
+            query = await run_blocking(data.game_name, game_uuid) or ''
             if not query:
                 response = _api_error('Game not found', 'not_found', game_uuid=game_uuid)
                 return _finish(response, flask_app, auth, scope)
@@ -92,14 +92,13 @@ def create_admin_cover_search_router(
             )
         result = {
             **result, 'game_uuid': game_uuid,
-            'image_save_path': data.image_path(flask_app.config),
+            'image_save_path': await run_blocking(data.image_path, flask_app.config),
         }
         return _finish(JSONResponse(result), flask_app, auth, scope)
 
     @router.post('/admin/api/covers/batch/search')
     async def search_batch(request: Request):
-        auth, denied, scope = _authorize(
-            request, flask_app, find_user, find_token, commit_token_touch,
+        auth, denied, scope = await _authorize(request, flask_app, find_user, find_token, commit_token_touch,
             load_user_id, login_manager, database_scope,
         )
         if denied is not None:
@@ -138,12 +137,13 @@ def create_admin_cover_search_router(
     return router
 
 
-def _authorize(request, app, find_user, find_token, commit_token_touch,
+async def _authorize(request, app, find_user, find_token, commit_token_touch,
                load_user_id, login_manager, database_scope):
     scope = database_scope(app) if database_scope else nullcontext()
     scope.__enter__()
     try:
-        auth = request_auth_context(
+        auth = await run_blocking(
+            request_auth_context,
             request, app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -213,12 +213,7 @@ def _api_error(message, code, **extra):
 
 def _finish(response, app, auth, scope):
     try:
-        if auth.should_set_session_cookie:
-            _set_session_cookie(response, app, auth)
-        from oneirodex.utils.security_headers import security_header_values
-        for key, value in security_header_values(app.config).items():
-            response.headers.setdefault(key, value)
-        return response
+        return finish_response(response, app, auth=auth)
     finally:
         scope.__exit__(None, None, None)
 

@@ -9,8 +9,9 @@ from pydantic import ValidationError
 from starlette.responses import JSONResponse, Response
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import finish_response, resolve_auth as _auth
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -160,7 +161,7 @@ def create_playtime_router(
     async def start_session(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf(request, auth, flask_app)
             if response is None:
@@ -211,7 +212,7 @@ def create_playtime_router(
                         )
                 if response is None:
                     try:
-                        session = data.start(auth.user, body)
+                        session = await run_blocking(data.start, auth.user, body)
                         response = _json_response(flask_app, session.to_dict(), status=201)
                     except PermissionError:
                         response = _api_error('Forbidden', 'forbidden')
@@ -329,14 +330,6 @@ def mount_playtime_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _csrf(request, auth, flask_app):
     if auth.token is not None:
         return None
@@ -367,9 +360,4 @@ def _json_response(flask_app, payload, *, status=200):
 
 
 def _finish(response, flask_app, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
+    return finish_response(response, flask_app, auth=auth)

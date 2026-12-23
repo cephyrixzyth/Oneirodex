@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Request
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class QualityProfilesData:
@@ -90,7 +91,7 @@ def create_quality_profiles_router(
                     fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
                 )
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -153,8 +154,8 @@ def create_quality_profiles_router(
                     # create/active/score routes retain their newer 422 validation.
                     try:
                         result = (
-                            data.update(profile_id, body)
-                            if profile_id is not None else data.save(body)
+                            await run_blocking(data.update, profile_id, body)
+                            if profile_id is not None else await run_blocking(data.save, body)
                         )
                         response = JSONResponse(result)
                     except KeyError as exc:
@@ -176,7 +177,7 @@ def create_quality_profiles_router(
 
                     try:
                         model = SetActiveQualityProfileBody.model_validate(body or {})
-                        result = data.set_active((model.id or model.active_id or model.profile_id or '').strip())
+                        result = await run_blocking(data.set_active, (model.id or model.active_id or model.profile_id or '').strip())
                     except ValidationError as exc:
                         payload, status = api_error_payload(
                             'Invalid request.', code='unprocessable',
@@ -207,12 +208,12 @@ def create_quality_profiles_router(
                         except (TypeError, ValueError, OverflowError):
                             size_bytes = None
                         profile = (model.profile_id or model.id or '').strip() or None
-                        response = JSONResponse(data.score(
+                        response = JSONResponse(await run_blocking(data.score,
                             title=model.title, size_bytes=size_bytes, profile_id=profile,
                         ))
                 elif profile_id is not None:
                     if request.method == 'GET':
-                        result = data.get_one(profile_id)
+                        result = await run_blocking(data.get_one, profile_id)
                         if result.get('id') != profile_id:
                             payload, status = api_error_payload(f'profile not found: {profile_id}', code='not_found')
                             response = JSONResponse(payload, status_code=status)
@@ -220,13 +221,13 @@ def create_quality_profiles_router(
                             response = JSONResponse(result)
                     elif request.method == 'DELETE':
                         try:
-                            response = JSONResponse(data.delete(profile_id))
+                            response = JSONResponse(await run_blocking(data.delete, profile_id))
                         except KeyError as exc:
                             payload, status = api_error_payload(str(exc), code='not_found')
                             response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            response = JSONResponse(data.update(profile_id, payload_body))
+                            response = JSONResponse(await run_blocking(data.update, profile_id, payload_body))
                         except KeyError as exc:
                             payload, status = api_error_payload(str(exc), code='not_found')
                             response = JSONResponse(payload, status_code=status)
@@ -234,16 +235,16 @@ def create_quality_profiles_router(
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)
                 elif request.method in ('GET', 'HEAD'):
-                    response = JSONResponse(data.list())
+                    response = JSONResponse(await run_blocking(data.list))
                 elif request.method == 'POST':
                     try:
-                        response = JSONResponse(data.create(payload_body), status_code=201)
+                        response = JSONResponse(await run_blocking(data.create, payload_body), status_code=201)
                     except (TypeError, ValueError) as exc:
                         payload, status = api_error_payload(str(exc), code='bad_request')
                         response = JSONResponse(payload, status_code=status)
                 else:
                     try:
-                        response = JSONResponse(data.save(payload_body))
+                        response = JSONResponse(await run_blocking(data.save, payload_body))
                     except KeyError as exc:
                         payload, status = api_error_payload(str(exc), code='not_found')
                         response = JSONResponse(payload, status_code=status)

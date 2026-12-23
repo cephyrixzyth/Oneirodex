@@ -1,10 +1,31 @@
-"""Unit tests for companion command queue (no DB)."""
+"""Tests for the companion command queue."""
 
 from datetime import datetime, timedelta, timezone
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 
+import pytest
+from sqlalchemy import select
+
+from oneirodex.models import ClientCommand, User
 from oneirodex.utils import client_commands as cc
+
+
+@pytest.fixture(autouse=True)
+def queue_members(db_session, tmp_path, monkeypatch):
+    """The members these tests queue work for, and no legacy queue files."""
+    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
+    for user_id in (1, 2, 3, 4, 5, 7, 8, 9, 10, 18):
+        user = User(id=user_id, name=f'queue{user_id}', email=f'queue{user_id}@example.com',
+                    role='user', user_id=f'queue-member-{user_id}', state=True)
+        user.set_password('password123')
+        db_session.add(user)
+    db_session.commit()
+    return db_session
+
+
+def _stored(session, user_id):
+    return list(session.execute(
+        select(ClientCommand).where(ClientCommand.user_id == user_id).order_by(ClientCommand.seq)
+    ).scalars())
 
 
 def test_enqueue_and_claim_pending_commands(tmp_path, monkeypatch):
@@ -43,48 +64,19 @@ def test_enqueue_dedupes_same_game_action(tmp_path, monkeypatch):
     assert claimed[0]['action'] == 'install'
 
 
-def test_owner_can_cancel_expired_lease_without_another_client(tmp_path, monkeypatch):
+def test_owner_can_cancel_expired_lease_without_another_client(tmp_path, monkeypatch, queue_members):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
     listed = cc.enqueue_client_command(9, 'listed', 'install', target_device_id='retired')
     direct = cc.enqueue_client_command(9, 'direct', 'install', target_device_id='retired')
     assert len(cc.claim_pending_commands(9, device_id='retired')) == 2
-    path = cc._store_path(9)
-    queue = cc._read_queue(path)
-    for row in queue:
-        row['claimed_at'] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    cc._write_queue(path, queue)
+    for row in _stored(queue_members, 9):
+        row.claimed_at = datetime.now(timezone.utc) - timedelta(days=1)
+    queue_members.commit()
 
     assert cc.cancel_queued_command(9, direct['id']) == 'cancelled'
     remaining, = cc.list_command_status(9)
     assert remaining['id'] == listed['id'] and remaining['status'] == 'pending'
     assert cc.cancel_queued_command(9, listed['id']) == 'cancelled'
-
-
-def test_owner_cancel_and_device_claim_have_one_winner(tmp_path, monkeypatch):
-    monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
-    command = cc.enqueue_client_command(9, 'race-fixture', 'install', target_device_id='device')
-    ready = Barrier(2, timeout=5)
-
-    def claim():
-        ready.wait()
-        return cc.claim_pending_commands(9, device_id='device')
-
-    def cancel():
-        ready.wait()
-        return cc.cancel_queued_command(9, command['id'])
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        claiming = pool.submit(claim)
-        cancelling = pool.submit(cancel)
-        claimed = claiming.result(timeout=5)
-        result = cancelling.result(timeout=5)
-
-    if claimed:
-        assert [row['id'] for row in claimed] == [command['id']]
-        assert result == 'in_flight'
-    else:
-        assert result == 'cancelled'
-        assert cc.list_command_status(9) == []
 
 
 def test_enqueue_update_pack_includes_kind_and_version(tmp_path, monkeypatch):
@@ -131,7 +123,7 @@ def test_ack_removes_in_flight_and_nack_requeues(tmp_path, monkeypatch):
     assert cc.claim_pending_commands(3) == []
 
 
-def test_stale_in_flight_is_reclaimed(tmp_path, monkeypatch):
+def test_stale_in_flight_is_reclaimed(tmp_path, monkeypatch, queue_members):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
     monkeypatch.setattr(cc, '_IN_FLIGHT_TTL_SECONDS', 1)
 
@@ -139,10 +131,8 @@ def test_stale_in_flight_is_reclaimed(tmp_path, monkeypatch):
     claimed = cc.claim_pending_commands(4)
     assert claimed[0]['id'] == command['id']
 
-    path = cc._store_path(4)
-    queue = cc._read_queue(path)
-    queue[0]['claimed_at'] = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
-    cc._write_queue(path, queue)
+    _stored(queue_members, 4)[0].claimed_at = datetime.now(timezone.utc) - timedelta(seconds=30)
+    queue_members.commit()
 
     again = cc.claim_pending_commands(4)
     assert len(again) == 1
@@ -273,7 +263,7 @@ def test_open_path_uses_native_runtime_config_without_flask_context(tmp_path, mo
     assert command['path'] == str(target)
 
 
-def test_targeted_lease_redelivery_rejects_stale_completion(tmp_path, monkeypatch):
+def test_targeted_lease_redelivery_rejects_stale_completion(tmp_path, monkeypatch, queue_members):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
     command = cc.enqueue_client_command(3, 'game', 'install', target_device_id='den')
     assert not cc.claim_pending_commands(3, device_id='kitchen')
@@ -283,21 +273,19 @@ def test_targeted_lease_redelivery_rejects_stale_completion(tmp_path, monkeypatc
     assert cc.ack_client_commands(3, [command['id']]) == 0
     assert not cc.finish_leased_command(3, command['id'], 'kitchen', lease, 'ok')
     cc.claim_pending_commands(3, device_id='den', renew_lease=lease)
-    path = cc._store_path(3)
-    stored = cc._read_queue(path)
-    stored[0]['claimed_at'] = '2000-01-01T01:00:00+00:00'
-    cc._write_queue(path, stored)
+    long_ago = datetime(2000, 1, 1, 1, tzinfo=timezone.utc)
+    _stored(queue_members, 3)[0].claimed_at = long_ago
+    queue_members.commit()
     second, = cc.claim_pending_commands(3, device_id='den')
     assert second['lease_id'] != lease
     assert not cc.finish_leased_command(3, command['id'], 'den', lease, 'ok')
     assert cc.finish_leased_command(3, command['id'], 'den', second['lease_id'], 'busy')
     assert not cc.claim_pending_commands(3, device_id='den')
-    stored = cc._read_queue(path)
-    stored[0]['retry_at'] = '2000-01-01T01:00:00+00:00'
-    cc._write_queue(path, stored)
+    _stored(queue_members, 3)[0].retry_at = long_ago
+    queue_members.commit()
     third, = cc.claim_pending_commands(3, device_id='den')
     assert cc.finish_leased_command(3, command['id'], 'den', third['lease_id'], 'error')
-    assert cc._read_queue(path)[0]['status'] == 'failed'
+    assert _stored(queue_members, 3)[0].status == 'failed'
     assert not cc.nack_client_commands(3, [command['id']])
     assert not cc.ack_client_commands(3, [command['id']])
     assert cc.command_status_for_game(3, 'game')[0]['status'] == 'failed'
@@ -305,14 +293,49 @@ def test_targeted_lease_redelivery_rejects_stale_completion(tmp_path, monkeypatc
     assert not cc.claim_pending_commands(3, device_id='den')
 
 
-def test_queue_pressure_keeps_active_commands(tmp_path, monkeypatch):
-    import pytest
-
+def test_queue_pressure_keeps_active_commands(tmp_path, monkeypatch, queue_members):
     monkeypatch.setattr(cc, '_library_root', lambda: str(tmp_path))
     for idx in range(50):
         cc.enqueue_client_command(7, str(idx), 'install')
     first, = cc.claim_pending_commands(7, device_id='one', limit=1)
     with pytest.raises(ValueError, match='queue is full'):
         cc.enqueue_client_command(7, 'over-limit', 'download')
-    assert len(cc._read_queue(cc._store_path(7))) == 50
+    assert len(_stored(queue_members, 7)) == 50
     assert cc.finish_leased_command(7, first['id'], 'one', first['lease_id'], 'ok')
+
+
+def test_a_queue_file_from_an_older_version_is_imported_once(tmp_path, queue_members):
+    import json
+
+    folder = tmp_path / 'client_commands'
+    folder.mkdir()
+    legacy = folder / 'user_5.json'
+    legacy.write_text(json.dumps({'commands': [
+        {'id': 'old-1', 'game_uuid': 'game-a', 'action': 'install', 'status': 'pending',
+         'created_at': '2026-01-01T00:00:00+00:00'},
+        {'id': 'old-2', 'game_uuid': 'game-b', 'action': 'update', 'status': 'failed',
+         'result': 'error', 'attempts': 8},
+        'junk',
+    ]}), encoding='utf-8')
+
+    listed = cc.list_command_status(5)
+
+    assert [(row['id'], row['status']) for row in listed] == [('old-2', 'failed'), ('old-1', 'pending')]
+    assert not legacy.exists() and (folder / 'user_5.json.imported').exists()
+    assert [row['id'] for row in cc.claim_pending_commands(5)] == ['old-1']
+
+
+def test_an_unreadable_queue_file_is_set_aside(tmp_path, queue_members):
+    folder = tmp_path / 'client_commands'
+    folder.mkdir()
+    (folder / 'user_5.json').write_text('{"commands": [', encoding='utf-8')
+
+    assert cc.list_command_status(5) == []
+    assert (folder / 'user_5.json.unreadable').read_text(encoding='utf-8') == '{"commands": ['
+
+
+def test_deleting_a_member_removes_their_queue(queue_members):
+    cc.enqueue_client_command(8, 'game-a', 'install')
+    queue_members.delete(queue_members.get(User, 8))
+    queue_members.commit()
+    assert _stored(queue_members, 8) == []

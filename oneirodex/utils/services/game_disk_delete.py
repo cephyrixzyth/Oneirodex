@@ -1,14 +1,24 @@
-"""Stage game files until the catalog commit decides their fate."""
-from contextlib import contextmanager
+"""Delete files from the games folder without losing them to a failed commit.
+
+Every disk delete works the same way: the entry is renamed into a hidden
+quarantine folder beside it (``.oneirodex-delete-<id>/entry``, which scans
+ignore), the database change is committed, then the quarantined entry is
+purged. If the database change fails the entry is renamed back.
+
+``stage_path`` / ``restore_staged_path`` / ``purge_staged_path`` are that
+mechanism on its own. ``delete_game_from_disk`` adds a journal row around it so
+a crash between the steps is finished or undone by the background worker.
+
+Only plain renames are used, so this behaves the same on local disks, NFS, SMB
+and Unraid user shares. Links are never followed.
+"""
 from datetime import datetime, timedelta, timezone
-import ctypes
 import errno
 import logging
 import os
 from pathlib import Path
 import shutil
 import stat
-import sys
 from uuid import uuid4
 
 from sqlalchemy import or_, select, text
@@ -36,53 +46,24 @@ class GameDeletionLinked(GameDeletionConflict):
     """The library entry is a symlink or junction; links are never followed."""
 
 
-class GameDeletionUnsupported(GameDeletionRecoveryPending):
-    """The games mount cannot stage a deletion safely (ownership or modes forced)."""
-
-
 # A journal row that still cannot finish after this long stops blocking its
 # game: the row is dropped, the files stay where they are and are logged.
 ABANDON_AFTER = timedelta(hours=24)
 #: How long a freshly prepared row is left to the request that created it.
 RECONCILE_GRACE = timedelta(seconds=30)
 
-# rename(2) flags are not universal: NFS, SMB/CIFS and FUSE filesystems
-# without rename2 support (Unraid's /mnt/user shares) answer EINVAL/ENOSYS.
-_NOREPLACE_UNSUPPORTED = {errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP}
 
-
-def _rename_without_replace(source, destination, *, source_fd, destination_fd):
+def _lstat(path):
     try:
-        _rename_noreplace_syscall(source, destination, source_fd=source_fd, destination_fd=destination_fd)
-    except OSError as exc:
-        if exc.errno not in _NOREPLACE_UNSUPPORTED:
-            raise
-        # The filesystem has no no-replace rename. Check, then rename: every
-        # destination here is either a fresh random quarantine name inside a
-        # private folder, or the original name being restored.
-        if _lstat(destination, destination_fd) is not None:
-            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(destination)) from exc
-        os.rename(source, destination, src_dir_fd=source_fd, dst_dir_fd=destination_fd)
-
-
-def _rename_noreplace_syscall(source, destination, *, source_fd, destination_fd):
-    libc = ctypes.CDLL(None, use_errno=True)
-    if sys.platform == 'darwin':
-        result = libc.renameatx_np(source_fd, os.fsencode(source), destination_fd, os.fsencode(destination), 4)
-    elif sys.platform.startswith('linux') and hasattr(libc, 'renameat2'):
-        result = libc.renameat2(source_fd, os.fsencode(source), destination_fd, os.fsencode(destination), 1)
-    else:
-        raise OSError(errno.ENOTSUP, 'Atomic rename without replacement is unavailable')
-    if result != 0:
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error))
-
-
-def _lstat(path, parent_fd=None):
-    try:
-        return os.stat(path, dir_fd=parent_fd, follow_symlinks=False)
-    except FileNotFoundError:
+        return os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
         return None
+
+
+def _is_link(entry):
+    return stat.S_ISLNK(entry.st_mode) or bool(
+        getattr(entry, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
 
 
 def _identity(entry):
@@ -93,145 +74,102 @@ def _identity(entry):
     return f'{entry.st_dev}:{entry.st_ino}:{stat.S_IFMT(entry.st_mode)}'
 
 
-@contextmanager
-def _pin_windows_path(path, *, access=0):
-    from ctypes import wintypes
+def _rename_without_replace(source, destination):
+    # Every destination is either a fresh random quarantine name inside a
+    # folder created for it, or the original name being restored.
+    if _lstat(destination) is not None:
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(destination))
+    os.rename(source, destination)
 
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-    open_dir = kernel.CreateFileW
-    open_dir.argtypes = [
-        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
-        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
-    ]
-    open_dir.restype = wintypes.HANDLE
-    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-    share_read_write = 0x3
-    open_existing = 3
-    directory_and_no_reparse = 0x02200000
-    invalid_handle = ctypes.c_void_p(-1).value
-    # Omit FILE_SHARE_DELETE so the opened entry stays at this name.
-    handle = open_dir(str(path), access, share_read_write, None, open_existing,
-                      directory_and_no_reparse, None)
-    if handle == invalid_handle:
-        raise ctypes.WinError(ctypes.get_last_error())
+
+def _move_entry(source, destination, *, identity):
+    if _identity(_lstat(source)) != identity:
+        raise GameDeletionRecoveryPending()
+    _rename_without_replace(source, destination)
+
+
+def _check_single_filesystem(path, device):
+    """Refuse to purge a folder that has another filesystem mounted inside."""
+    for directory, children, _files in os.walk(path):
+        for name in children:
+            child = os.lstat(os.path.join(directory, name))
+            if not _is_link(child) and child.st_dev != device:
+                raise GameDeletionRecoveryPending()
+
+
+def _purge_entry(path, entry, *, identity):
+    if _identity(_lstat(path)) != identity:
+        raise GameDeletionRecoveryPending()
+    if stat.S_ISDIR(entry.st_mode) and not _is_link(entry):
+        _check_single_filesystem(path, entry.st_dev)
+        shutil.rmtree(path)
+    else:
+        os.unlink(path)
+
+
+def _sync_directory(path):
+    """Make a rename inside ``path`` durable where the platform allows it."""
+    if os.name == 'nt':
+        return
     try:
-        if not _identity(path.lstat()):
-            raise GameDeletionRecoveryPending()
-        yield kernel, handle
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
     finally:
-        kernel.CloseHandle(handle)
+        os.close(fd)
 
 
-@contextmanager
-def _pin_windows_parent(parent):
-    from contextlib import ExitStack
-
-    with ExitStack() as stack:
-        for directory in (*reversed(parent.parents), parent):
-            if directory == Path(directory.anchor):
-                continue
-            stack.enter_context(_pin_windows_path(directory))
-        yield _identity(parent.stat())
+def _staged_path(original, operation_id):
+    return original.with_name(f'.oneirodex-delete-{operation_id}') / 'entry'
 
 
-def _change_windows_entry(kernel, handle, *, destination=None):
-    from ctypes import wintypes
-
-    if destination is None:
-        info_type = 4  # FileDispositionInfo
-        buffer = wintypes.BOOLEAN(True)
-    else:
-        info_type = 3  # FileRenameInfo
-        name = os.fsdecode(destination).encode('utf-16-le')
-
-        class RenameInfo(ctypes.Structure):
-            _fields_ = [('replace_existing', wintypes.DWORD), ('root', wintypes.HANDLE),
-                        ('name_length', wintypes.DWORD), ('name', ctypes.c_char * (len(name) + 2))]
-
-        buffer = RenameInfo(0, None, len(name))
-        ctypes.memmove(ctypes.addressof(buffer) + RenameInfo.name.offset, name, len(name))
-    change = kernel.SetFileInformationByHandle
-    change.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD]
-    change.restype = wintypes.BOOL
-    if not change(handle, info_type, ctypes.byref(buffer), ctypes.sizeof(buffer)):
-        raise ctypes.WinError(ctypes.get_last_error())
+def _remove_stage_directory(staged):
+    try:
+        os.rmdir(Path(staged).parent)
+    except OSError:
+        pass  # Only an empty quarantine directory is eligible for removal here.
 
 
-def _move_entry(source, destination, *, source_fd, destination_fd, identity):
-    if os.name == 'nt':
-        with _pin_windows_path(source, access=0x10000) as (kernel, handle):
-            if _identity(_lstat(source)) != identity:
-                raise GameDeletionRecoveryPending()
-            _change_windows_entry(kernel, handle, destination=destination)
-    else:
-        _rename_without_replace(source, destination, source_fd=source_fd, destination_fd=destination_fd)
+def stage_path(path):
+    """Move ``path`` into a new quarantine folder beside it and return where it went."""
+    original = Path(path)
+    staged = _staged_path(original, uuid4().hex)
+    identity = _identity(_lstat(original))
+    os.mkdir(staged.parent, mode=0o700)
+    try:
+        _move_entry(original, staged, identity=identity)
+    except BaseException:
+        _remove_stage_directory(staged)
+        raise
+    return str(staged)
 
 
-def _purge_entry(path, entry, *, parent_fd, identity):
-    is_directory = stat.S_ISDIR(entry.st_mode)
-    if os.name == 'nt':
-        with _pin_windows_path(path, access=0x10000) as (kernel, handle):
-            if _identity(_lstat(path)) != identity:
-                raise GameDeletionRecoveryPending()
-            if is_directory:
-                with os.scandir(path) as children:
-                    for child in children:
-                        child_entry = child.stat(follow_symlinks=False)
-                        child_identity = _identity(child_entry)
-                        if child_identity:
-                            _purge_entry(Path(child.path), child_entry, parent_fd=None, identity=child_identity)
-                        elif child.is_junction():
-                            raise GameDeletionRecoveryPending()
-                        else:
-                            os.unlink(child.path)
-            _change_windows_entry(kernel, handle)
-    elif is_directory:
-        _check_nested_mounts(path, parent_fd, entry.st_dev)
-        shutil.rmtree(path, dir_fd=parent_fd)
-    else:
-        os.unlink(path, dir_fd=parent_fd)
+def restore_staged_path(staged, path):
+    """Put a staged entry back under its original name."""
+    _rename_without_replace(staged, path)
+    _remove_stage_directory(staged)
 
 
-def _check_nested_mounts(path, parent_fd, device):
-    if sys.platform.startswith('linux'):
-        staged = os.fsencode(Path(os.readlink(f'/proc/self/fd/{parent_fd}')) / path)
-        with open('/proc/self/mountinfo', 'rb') as mounts:
-            for line in mounts:
-                mount = line.split()[4]
-                for escape, character in ((b'\\040', b' '), (b'\\011', b'\t'),
-                                          (b'\\012', b'\n'), (b'\\134', b'\\')):
-                    mount = mount.replace(escape, character)
-                if mount == staged or mount.startswith(staged + b'/'):
-                    raise GameDeletionRecoveryPending()
-    for _, _, _, directory_fd in os.fwalk(path, follow_symlinks=False, dir_fd=parent_fd):
-        if os.fstat(directory_fd).st_dev != device:
-            raise GameDeletionRecoveryPending()
+def purge_staged_path(staged):
+    """Delete a staged entry for good, together with its quarantine folder."""
+    entry = _lstat(staged)
+    if entry is not None:
+        _purge_entry(staged, entry, identity=_identity(entry))
+    _remove_stage_directory(staged)
 
 
-@contextmanager
-def _open_parent(original, allowed_bases):
+def _checked_parent(original, allowed_bases):
+    """Return the real parent folder of ``original`` and its identity."""
     if not is_safe_path_strict(str(original), allowed_bases)[0]:
         raise GameDeletionRecoveryPending()
     parent = original.parent.resolve(strict=True)
     if not is_safe_path_strict(str(parent / original.name), allowed_bases)[0]:
         raise GameDeletionRecoveryPending()
-    if os.name == 'nt':
-        with _pin_windows_parent(parent) as identity:
-            yield parent, None, identity
-        return
-
-    # Walk the canonical path without following a replacement symlink. Keep
-    # the directory open so rename, stat and removal use the same directory.
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    parent_fd = os.open(parent.anchor, flags)
-    try:
-        for part in parent.parts[1:]:
-            child_fd = os.open(part, flags, dir_fd=parent_fd)
-            os.close(parent_fd)
-            parent_fd = child_fd
-        yield Path(), parent_fd, _identity(os.fstat(parent_fd))
-    finally:
-        os.close(parent_fd)
+    return parent, _identity(parent.stat())
 
 
 def _exclude_active_scans(session):
@@ -242,75 +180,48 @@ def _exclude_active_scans(session):
         raise GameDeletionScanRunning()
 
 
-@contextmanager
-def _open_stage(directory, parent_fd):
-    if parent_fd is None:
-        with _pin_windows_path(directory):
-            yield directory, None
-        return
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
-    try:
-        info = os.fstat(fd)
-        if info.st_uid != os.geteuid() or info.st_mode & 0o777 != 0o700:
-            # Mounts that force owner or modes (SMB/CIFS uid=/file_mode=, NFS
-            # squash) cannot keep the quarantine folder private.
-            raise GameDeletionUnsupported()
-        yield Path(), fd
-    finally:
-        os.close(fd)
-
-
-def _staged_path(original, operation_id):
-    return original.with_name(f'.oneirodex-delete-{operation_id}') / 'entry'
-
-
 def _finish(session, job, allowed_bases):
     original = Path(job.original_path)
     staged = Path(job.staged_path)
     if staged != _staged_path(original, job.operation_id):
         raise GameDeletionRecoveryPending()
-    with _open_parent(original, allowed_bases) as (parent, parent_fd, identity):
-        if not job.entry_identity or not identity or identity != job.parent_identity:
+    parent, identity = _checked_parent(original, allowed_bases)
+    if not job.entry_identity or not identity or identity != job.parent_identity:
+        raise GameDeletionRecoveryPending()
+    original_entry = parent / original.name
+    stage_directory = parent / staged.parent.name
+    stage = _lstat(stage_directory)
+    if stage is not None:
+        if _is_link(stage) or not stat.S_ISDIR(stage.st_mode):
             raise GameDeletionRecoveryPending()
-        original_entry = parent / original.name
-        stage_directory = parent / staged.parent.name
-        stage_exists = _lstat(stage_directory, parent_fd) is not None
-        if stage_exists:
-            with _open_stage(stage_directory, parent_fd) as (stage, stage_fd):
-                staged_entry = stage / staged.name
-                entry = _lstat(staged_entry, stage_fd)
-                _recover_entry(session, job, original_entry, parent_fd, staged_entry, stage_fd, entry)
-                if stage_fd is not None:
-                    os.fsync(stage_fd)
-        elif job.phase != 'prepared' or _identity(_lstat(original_entry, parent_fd)) != job.entry_identity:
-            raise GameDeletionRecoveryPending()
-        if parent_fd is not None:
-            os.fsync(parent_fd)
-        session.delete(job)
-        session.commit()
-        if stage_exists:
-            try:
-                os.rmdir(stage_directory, dir_fd=parent_fd)
-            except OSError:
-                pass  # Only an empty quarantine directory is eligible for removal here.
+        staged_entry = stage_directory / staged.name
+        _recover_entry(session, job, original_entry, staged_entry, _lstat(staged_entry))
+        _sync_directory(stage_directory)
+    elif job.phase != 'prepared' or _identity(_lstat(original_entry)) != job.entry_identity:
+        raise GameDeletionRecoveryPending()
+    _sync_directory(parent)
+    session.delete(job)
+    session.commit()
+    if stage is not None:
+        _remove_stage_directory(staged_entry)
 
 
-def _recover_entry(session, job, original, parent_fd, staged, stage_fd, entry):
+def _recover_entry(session, job, original, staged, entry):
     expected = job.entry_identity
     if entry is not None and _identity(entry) != expected:
         raise GameDeletionRecoveryPending()
-    original_matches = _identity(_lstat(original, parent_fd)) == expected
+    original_matches = _identity(_lstat(original)) == expected
     if job.phase == 'prepared':
         if entry is not None:
             _exclude_active_scans(session)
-            _move_entry(staged, original, source_fd=stage_fd, destination_fd=parent_fd, identity=expected)
+            _move_entry(staged, original, identity=expected)
         elif not original_matches:
             raise GameDeletionRecoveryPending()
     elif job.phase == 'committed':
         if original_matches:
             raise GameDeletionRecoveryPending()
         if entry is not None:
-            _purge_entry(staged, entry, parent_fd=stage_fd, identity=expected)
+            _purge_entry(staged, entry, identity=expected)
     else:
         raise GameDeletionRecoveryPending()
 
@@ -319,8 +230,8 @@ def _discard_empty_stage(original, staged, allowed_bases):
     """Remove a quarantine folder nothing was moved into. rmdir refuses a
     non-empty folder, so a move that did land is never lost here."""
     try:
-        with _open_parent(original, allowed_bases) as (parent, parent_fd, _identity_now):
-            os.rmdir(parent / staged.parent.name, dir_fd=parent_fd)
+        parent, _parent_identity = _checked_parent(original, allowed_bases)
+        os.rmdir(parent / staged.parent.name)
     except FileNotFoundError:
         return True
     except (OSError, GameDeletionRecoveryPending):
@@ -342,19 +253,16 @@ def delete_game_from_disk(session, game_uuid, path, *, allowed_bases, delete_cat
     original = Path(path)
     operation_id = uuid4().hex
     staged = _staged_path(original, operation_id)
-    with _open_parent(original, allowed_bases) as (parent, parent_fd, parent_identity):
-        entry = _lstat(parent / original.name, parent_fd)
-        entry_identity = _identity(entry)
-        if entry is not None and (
-            stat.S_ISLNK(entry.st_mode)
-            or getattr(entry, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-        ):
-            raise GameDeletionLinked()
-        if (
-            not parent_identity or not entry_identity
-            or not (stat.S_ISREG(entry.st_mode) or stat.S_ISDIR(entry.st_mode))
-        ):
-            raise GameDeletionConflict()
+    parent, parent_identity = _checked_parent(original, allowed_bases)
+    entry = _lstat(parent / original.name)
+    entry_identity = _identity(entry)
+    if entry is not None and _is_link(entry):
+        raise GameDeletionLinked()
+    if (
+        not parent_identity or not entry_identity
+        or not (stat.S_ISREG(entry.st_mode) or stat.S_ISDIR(entry.st_mode))
+    ):
+        raise GameDeletionConflict()
     job = GameDiskDeletion(
         game_uuid=game_uuid, operation_id=operation_id, original_path=str(original),
         staged_path=str(staged), phase='prepared', created_at=datetime.now(timezone.utc),
@@ -379,26 +287,23 @@ def delete_game_from_disk(session, game_uuid, path, *, allowed_bases, delete_cat
         )
         if job is None or game is None or game.full_disk_path != path:
             raise GameDeletionConflict()
-        with _open_parent(original, allowed_bases) as (parent, parent_fd, identity):
-            source = parent / original.name
-            entry = _lstat(source, parent_fd)
-            if identity != job.parent_identity or _identity(entry) != job.entry_identity:
-                raise GameDeletionConflict()
-            if parent_fd is not None and stat.S_ISDIR(entry.st_mode):
-                _check_nested_mounts(source, parent_fd, entry.st_dev)
-            stage_directory = parent / staged.parent.name
-            os.mkdir(stage_directory, mode=0o700, dir_fd=parent_fd)
-            stage_created = True
-            with _open_stage(stage_directory, parent_fd) as (stage, stage_fd):
-                target = stage / staged.name
-                _move_entry(source, target, source_fd=parent_fd, destination_fd=stage_fd, identity=job.entry_identity)
-                staged_on_disk = True
-                if _identity(_lstat(target, stage_fd)) != job.entry_identity:
-                    raise GameDeletionRecoveryPending()
-                if stage_fd is not None:
-                    os.fsync(stage_fd)
-            if parent_fd is not None:
-                os.fsync(parent_fd)
+        parent, identity = _checked_parent(original, allowed_bases)
+        source = parent / original.name
+        entry = _lstat(source)
+        if identity != job.parent_identity or _identity(entry) != job.entry_identity:
+            raise GameDeletionConflict()
+        if stat.S_ISDIR(entry.st_mode):
+            _check_single_filesystem(source, entry.st_dev)
+        stage_directory = parent / staged.parent.name
+        os.mkdir(stage_directory, mode=0o700)
+        stage_created = True
+        target = stage_directory / staged.name
+        _move_entry(source, target, identity=job.entry_identity)
+        staged_on_disk = True
+        if _identity(_lstat(target)) != job.entry_identity:
+            raise GameDeletionRecoveryPending()
+        _sync_directory(stage_directory)
+        _sync_directory(parent)
         delete_catalog(game.uuid, job)
     except Exception:
         session.rollback()

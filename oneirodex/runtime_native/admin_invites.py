@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminInvitesData:
@@ -83,7 +85,7 @@ def create_admin_invites_router(
             form_error = None
             if legacy_form:
                 form_data, form_error = await _legacy_form(request)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -119,14 +121,14 @@ def create_admin_invites_router(
             else:
                 try:
                     if request.method in ('GET', 'HEAD'):
-                        response = JSONResponse(data.list())
+                        response = JSONResponse(await run_blocking(data.list))
                     elif legacy_form:
                         response = await _adjust_form(request, form_data, data, auth)
                     else:
                         result = await _adjust(request, data)
                         response = result
                 except Exception:  # noqa: BLE001 — do not expose SQL diagnostics
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     response = _error('Internal server error', 'internal')
             if auth.should_set_session_cookie or auth.session_data.get('_flashes'):
                 _set_session_cookie(response, flask_app, auth)
@@ -158,7 +160,7 @@ async def _adjust(request, data):
     except (TypeError, ValueError, UnicodeDecodeError, RecursionError, ValidationError) as exc:
         detail = format_validation_errors(exc) if isinstance(exc, ValidationError) else 'Invalid JSON body.'
         return _error('Invalid request.', 'unprocessable', 422, detail=detail)
-    result = data.adjust_quota(body)
+    result = await run_blocking(data.adjust_quota, body)
     if result is None:
         return _error('User not found.', 'not_found')
     from oneirodex.utils.api_contract import api_ok_payload
@@ -213,7 +215,7 @@ async def _adjust_form(request, form, data, auth):
                             f"{result['invite_quota']} invite quota."
                         )
                 except Exception:
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     _flash(auth.session_data, 'error', 'Error updating invites.')
                     return _manage_invites_redirect()
 
@@ -272,12 +274,6 @@ def _valid_uuid(value):
         return True
     except (ValueError, TypeError):
         return False
-
-
-def _error(message, code, status=None, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=status)
 
 
 def mount_admin_invites_routes(app: FastAPI, flask_app, **kwargs):

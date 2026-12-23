@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class MetadataProvidersData:
@@ -59,7 +60,7 @@ def create_metadata_providers_read_router(
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request,
                     flask_app.config,
                     find_user=find_user,
@@ -108,7 +109,7 @@ def create_metadata_providers_read_router(
                         payload, config=flask_app.config, status=status,
                     )
                 elif request.method == 'GET':
-                    response = JSONResponse(api_ok_payload(data.read()))
+                    response = JSONResponse(api_ok_payload(await run_blocking(data.read)))
                 else:
                     try:
                         body = await request.json()
@@ -122,7 +123,7 @@ def create_metadata_providers_read_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            saved = data.save(payload_body)
+                            saved = await run_blocking(data.save, payload_body)
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)

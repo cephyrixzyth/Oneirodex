@@ -9,8 +9,9 @@ from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
 
 _SAVED_FILTER_BODY_MAX_BYTES = 64 * 1024
 
@@ -150,7 +151,7 @@ def create_saved_filter_router(
     async def create_saved_filter(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf(request, auth, flask_app)
             if response is None:
@@ -175,19 +176,19 @@ def create_saved_filter_router(
                         tree = parse_filter_tree(body.tree)
                     except FilterTreeError as exc:
                         response = _bad_tree(exc)
-                    if response is None and data.name_exists(auth.user, body.name):
+                    if response is None and await run_blocking(data.name_exists, auth.user, body.name):
                         response = _error(
                             f'You already have a filter called "{body.name}".', 'conflict',
                         )
                     if response is None:
                         try:
-                            row = data.create(
+                            row = await run_blocking(data.create,
                                 auth.user, name=body.name, tree=tree,
                                 is_collection=body.is_collection,
                             )
                             response = _success({'filter': row.to_dict()}, status=201)
                         except Exception:  # noqa: BLE001 — retain generic persistence error
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             flask_app.logger.warning('saved filter create failed')
                             response = _error("Couldn't save that filter.", 'internal')
             return _finish(response, flask_app, request, auth)
@@ -196,7 +197,7 @@ def create_saved_filter_router(
     async def update_saved_filter(filter_id: int, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf(request, auth, flask_app)
             if response is None:
@@ -215,7 +216,7 @@ def create_saved_filter_router(
                 except ValidationError as exc:
                     response = _validation_error(exc)
                 if response is None:
-                    row = data.get(auth.user, filter_id)
+                    row = await run_blocking(data.get, auth.user, filter_id)
                     if row is None:
                         response = _error('Filter not found', 'not_found')
                     else:
@@ -227,7 +228,7 @@ def create_saved_filter_router(
                             except FilterTreeError as exc:
                                 response = _bad_tree(exc)
                         if response is None and body.name is not None and body.name != row.name:
-                            if data.name_exists(auth.user, body.name, excluding=filter_id):
+                            if await run_blocking(data.name_exists, auth.user, body.name, excluding=filter_id):
                                 response = _error(
                                     f'You already have a filter called "{body.name}".', 'conflict',
                                 )
@@ -237,10 +238,10 @@ def create_saved_filter_router(
                             if body.is_collection is not None:
                                 row.is_collection = body.is_collection
                             try:
-                                data.save(row)
+                                await run_blocking(data.save, row)
                                 response = _success({'filter': row.to_dict()})
                             except Exception:  # noqa: BLE001 — retain generic persistence error
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 flask_app.logger.warning(
                                     'saved filter update failed for id %s', filter_id,
                                 )
@@ -278,7 +279,7 @@ def create_saved_filter_router(
     async def preview_filter(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf(request, auth, flask_app)
             if response is None and auth.user is None:
@@ -298,7 +299,7 @@ def create_saved_filter_router(
                     from oneirodex.utils.filter_tree import FilterTreeError
 
                     try:
-                        payload = data.preview(auth.user, body.tree, body.limit)
+                        payload = await run_blocking(data.preview, auth.user, body.tree, body.limit)
                     except FilterTreeError as exc:
                         response = _bad_tree(exc)
                     else:
@@ -311,14 +312,6 @@ def create_saved_filter_router(
 def mount_saved_filter_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_saved_filter_router(flask_app, **kwargs))
     return app
-
-
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
 
 
 def _csrf(request, auth, flask_app):
@@ -366,28 +359,7 @@ def _bad_tree(exc):
     return _error(str(exc), 'bad_request', detail={'path': exc.path})
 
 
-def _error(message, code, *, detail=None, status=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(
-        message, code=code, detail=detail, status=status,
-    )
-    return JSONResponse(payload, status_code=response_status)
-
-
 def _success(payload, *, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
-    return response

@@ -11,7 +11,9 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import resolve_auth as _auth, status_error as _error
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -173,7 +175,7 @@ def create_wishlist_router(
     async def create_request(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             if auth.token is not None and not auth.has_scope('write:library'):
                 response = _error(403, 'forbidden', 'Missing scope: write:library')
@@ -191,7 +193,7 @@ def create_wishlist_router(
                 else:
                     body, response = await _validated(request, 'create')
                     if response is None:
-                        payload, status, refusal = data.create(auth.user, body.title, body.notes)
+                        payload, status, refusal = await run_blocking(data.create, auth.user, body.title, body.notes)
                         response = _error(*refusal) if refusal else JSONResponse(payload, status_code=status)
             _finish(response, flask_app, request, auth)
             return response
@@ -228,7 +230,7 @@ def create_wishlist_router(
     async def resolve_request(request_id: int, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = csrf_error_response(request, auth.session_data, flask_app.config)
             if response is None and auth.user is None:
@@ -239,7 +241,7 @@ def create_wishlist_router(
                 else:
                     body, response = await _validated(request, 'resolve')
                     if response is None:
-                        payload, refusal = data.resolve(auth.user, request_id, body)
+                        payload, refusal = await run_blocking(data.resolve, auth.user, request_id, body)
                         response = _error(*refusal) if refusal else JSONResponse(payload)
             _finish(response, flask_app, request, auth)
             return response
@@ -259,14 +261,6 @@ def _librarian(user, token):
         bool(getattr(user, 'is_authenticated', True))
         and role_at_least(getattr(user, 'role', None), 'librarian')
         and (token is None or token.has_scope('admin'))
-    )
-
-
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
     )
 
 
@@ -297,13 +291,6 @@ async def _validated(request, operation):
         )
         return None, JSONResponse(payload, status_code=status)
     return body, None
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)
 
 
 def _finish(response, flask_app, request, auth):

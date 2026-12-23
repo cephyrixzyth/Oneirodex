@@ -10,6 +10,7 @@ from starlette.responses import Response
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 
 class ScanJobMutationData:
@@ -184,7 +185,7 @@ async def _handle(
 
     scope = database_scope(app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -222,10 +223,10 @@ async def _handle(
             else:
                 try:
                     if action == 'cancel':
-                        message, category = data.cancel(job_id)
+                        message, category = await run_blocking(data.cancel, job_id)
                         auth.session_data.setdefault('_flashes', []).append((category, message))
                     elif action == 'delete':
-                        deleted = data.delete(job_id)
+                        deleted = await run_blocking(data.delete, job_id)
                         if not deleted:
                             from .response_compat import flask_http_exception_response
 
@@ -250,7 +251,7 @@ async def _handle(
                         queue_policy = parse_queue_policy(
                             first_form_value(form, 'queue_policy'), first_form_value(form, 'force_parallel'),
                         )
-                        result = data.restart(
+                        result = await run_blocking(data.restart,
                             job_id,
                             queue_policy=queue_policy,
                             app=app,
@@ -285,7 +286,7 @@ async def _handle(
                                     flask_redirect_response('/scan_management?active_tab=jobs', status_code=302),
                                     app, auth, request,
                                 )
-                        count, label = data.clear(status)
+                        count, label = await run_blocking(data.clear, status)
                         message = f'Cleared {count} {label}.'
                         auth.session_data.setdefault('_flashes', []).append(('success', message))
                     # Keep legacy form actions in the scan-jobs context. The

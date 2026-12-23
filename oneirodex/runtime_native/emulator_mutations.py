@@ -18,6 +18,8 @@ from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import status_error as _error
 
 _MULTIPART_OVERHEAD_BYTES = 64 * 1024
 _CHEAT_JSON_BODY_BYTES = 1024 * 1024 + _MULTIPART_OVERHEAD_BYTES
@@ -194,7 +196,7 @@ def create_emulator_mutations_router(
     async def run(request: Request, game_uuid: str, operation: str, filename: str | None = None):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -245,7 +247,7 @@ def create_emulator_mutations_router(
     async def run_bios(request: Request, operation: str):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -275,14 +277,14 @@ def create_emulator_mutations_router(
                 else:
                     try:
                         if operation == 'overview' and request.method in {'GET', 'HEAD'}:
-                            response = JSONResponse(data.bios_overview(flask_app))
+                            response = JSONResponse(await run_blocking(data.bios_overview, flask_app))
                         elif operation == 'scan':
                             source, error = await _firmware_source(data, flask_app, request)
                             if error:
                                 response = error
                             else:
                                 try:
-                                    response = _ok(data.scan_firmware(source))
+                                    response = _ok(await run_blocking(data.scan_firmware, source))
                                 except OSError:
                                     response = _error(500, 'internal', 'Could not read that firmware collection.')
                         elif operation == 'install':
@@ -299,7 +301,7 @@ def create_emulator_mutations_router(
                                     response = _error(400, 'bad_request', 'skipped must be a list of filenames.')
                                 else:
                                     try:
-                                        result = data.install_firmware(
+                                        result = await run_blocking(data.install_firmware,
                                             source,
                                             selections={str(key): str(value) for key, value in selections.items()},
                                             skipped=[str(name) for name in skipped],
@@ -318,7 +320,7 @@ def create_emulator_mutations_router(
                                     else:
                                         payload = await upload.read()
                                         try:
-                                            response = _ok(data.upload_bios(upload.filename, payload), status=201)
+                                            response = _ok(await run_blocking(data.upload_bios, upload.filename, payload), status=201)
                                         except ValueError as exc:
                                             response = _error(422, 'unprocessable', str(exc))
                                         except OSError:
@@ -437,22 +439,22 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             cheat_id = int(filename)
         except (TypeError, ValueError):
             return _error(400, 'bad_request', 'Invalid cheat id')
-        if not data.delete_pc_cheat(game_uuid, cheat_id):
+        if not await run_blocking(data.delete_pc_cheat, game_uuid, cheat_id):
             return _error(404, 'not_found', 'Cheat not found')
         return _ok({'removed': cheat_id})
 
-    game = data.game(game_uuid)
+    game = await run_blocking(data.game, game_uuid)
     if game is None:
         return _error(404, 'not_found', 'Game not found')
     pc_mutation = operation == 'pc_cheat' or (operation == 'pc_cheats' and method == 'POST')
-    if not pc_mutation and not data.can_access(user, game):
+    if not pc_mutation and not await run_blocking(data.can_access, user, game):
         return _error(403, 'forbidden', 'You do not have access to that game')
 
     if operation.startswith('cheat'):
-        surface = data.cheat_surface(game)
+        surface = await run_blocking(data.cheat_surface, game)
         if operation == 'cheats' and method == 'GET':
             return JSONResponse({'game_uuid': game_uuid, 'cheat_surface': surface,
-                                 'cheats': data.list_cheats(game_uuid) if surface == 'retroarch' else []})
+                                 'cheats': await run_blocking(data.list_cheats, game_uuid) if surface == 'retroarch' else []})
         if surface != 'retroarch':
             return _error(403, 'forbidden', 'RetroArch cheats are not available for this platform',
                           cheat_surface=surface)
@@ -462,13 +464,13 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             return _error(403, 'forbidden', 'Children cannot modify cheats')
         if operation == 'cheat_file' and method == 'GET':
             try:
-                payload = data.read_cheat(game_uuid, filename)
+                payload = await run_blocking(data.read_cheat, game_uuid, filename)
             except (ValueError, FileNotFoundError):
                 return _error(404, 'not_found', 'Cheat file not found')
             return _download(payload, filename, 'text/plain')
         if operation == 'cheat_file' and method == 'DELETE':
             try:
-                data.delete_cheat(game_uuid, filename)
+                await run_blocking(data.delete_cheat, game_uuid, filename)
             except ValueError as exc:
                 return _error(400, 'bad_request', str(exc))
             return _ok()
@@ -488,7 +490,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                     if upload is not None and getattr(upload, 'filename', '').strip():
                         try:
                             payload = await upload.read()
-                            row = data.store_cheat(game_uuid, upload.filename, payload)
+                            row = await run_blocking(data.store_cheat, game_uuid, upload.filename, payload)
                         except ValueError as exc:
                             return _cheat_refusal(exc)
                         return JSONResponse(row, status_code=201)
@@ -503,7 +505,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                 if error is not None:
                     return error
                 try:
-                    row = data.create_cheat(game_uuid, name=body.get('name'),
+                    row = await run_blocking(data.create_cheat, game_uuid, name=body.get('name'),
                                             codes=body.get('codes'), dialect=body.get('dialect'))
                 except ValueError as exc:
                     return _cheat_refusal(exc)
@@ -525,7 +527,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
         if operation == 'save_restore':
             from oneirodex.utils.emulator_saves import SaveQuotaExceeded, SaveRevisionConflict, restore_save_generation
 
-            if not data.save_sync_enabled():
+            if not await run_blocking(data.save_sync_enabled):
                 return _error(403, 'forbidden', 'Emulator save sync is disabled')
             try:
                 revision = int(first_query_value(request.query_params, 'expected_revision', ''))
@@ -541,7 +543,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                 return _error(400, 'bad_request', str(exc))
             return JSONResponse(row.to_dict(), status_code=201)
         if operation == 'saves' and method == 'GET':
-            rows = data.list_saves(user.id, game_uuid)
+            rows = await run_blocking(data.list_saves, user.id, game_uuid)
             from oneirodex.utils.role_catalog import normalize_role
 
             role = normalize_role(getattr(user, 'role', None))
@@ -549,15 +551,15 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                 role != 'child' and auth.has_scope('write:library')
             )
             return JSONResponse({
-                'enabled': data.save_sync_enabled(), 'game_uuid': game_uuid,
+                'enabled': await run_blocking(data.save_sync_enabled), 'game_uuid': game_uuid,
                 'member_id': member_id,
                 'csrf_token': _csrf_token(auth.session_data, flask_app.config),
                 'can_write_own_save': can_write,
                 'can_delete_own_save': can_write,
-                'saves': [{**row.to_dict(), 'is_state': data.is_state_slot(row)} for row in rows],
+                'saves': [{**row.to_dict(), 'is_state': await run_blocking(data.is_state_slot, row)} for row in rows],
             })
         if operation == 'saves' and method == 'POST':
-            if not data.save_sync_enabled():
+            if not await run_blocking(data.save_sync_enabled):
                 return _error(403, 'forbidden', 'Emulator save sync is disabled')
             from oneirodex.utils.emulator_saves import MAX_SAVE_BYTES
 
@@ -579,7 +581,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                     payload = await upload.read()
                     revision_value = first_form_value(form, 'expected_revision')
                     expected_revision = int(revision_value) if revision_value not in (None, '') else None
-                    row = data.store_save(
+                    row = await run_blocking(data.store_save,
                         user.id, game_uuid, slot, getattr(upload, 'filename', None), payload,
                         expected_revision=expected_revision,
                     )
@@ -599,12 +601,12 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             finally:
                 await form.close()
         if operation == 'save_file' and method == 'GET':
-            row = next((item for item in data.list_saves(user.id, game_uuid)
-                        if item.slot_name == filename), None)
+            saves = await run_blocking(data.list_saves, user.id, game_uuid)
+            row = next((item for item in saves if item.slot_name == filename), None)
             if row is None:
                 return _error(404, 'not_found', 'Save not found')
             try:
-                payload = data.read_save(row)
+                payload = await run_blocking(data.read_save, row)
             except FileNotFoundError:
                 return _error(404, 'not_found', 'Save not found')
             except Exception:
@@ -618,7 +620,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             try:
                 revision = first_query_value(request.query_params, 'expected_revision')
                 kwargs = {'expected_revision': int(revision)} if revision is not None else {}
-                deleted = data.delete_save(user.id, game_uuid, filename, **kwargs)
+                deleted = await run_blocking(data.delete_save, user.id, game_uuid, filename, **kwargs)
             except SaveRevisionConflict as exc:
                 return _error(409, 'conflict', str(exc), detail={'current_revision': exc.current_revision})
             except ValueError:
@@ -630,8 +632,8 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
     if operation.startswith('pc_cheat'):
         from oneirodex.utils.role_catalog import normalize_role, role_at_least
 
-        if data.cheat_surface(game) != 'pc_wand':
-            surface = data.cheat_surface(game)
+        if await run_blocking(data.cheat_surface, game) != 'pc_wand':
+            surface = await run_blocking(data.cheat_surface, game)
             return _error(400, 'bad_request',
                           'PC cheats apply to PC titles. This platform uses the RetroArch cheat surface.',
                           cheat_surface=surface)
@@ -641,7 +643,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             'note': 'Note',
         }
         if operation == 'pc_cheats' and method == 'GET':
-            rows = data.pc_cheats(game_uuid)
+            rows = await run_blocking(data.pc_cheats, game_uuid)
             return _ok({
                 'game_uuid': game_uuid,
                 'methods': [{'id': key, 'label': label} for key, label in methods.items()],
@@ -658,7 +660,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
             method = (body.method or 'note').strip().lower()
             if method not in methods:
                 return _error(400, 'bad_request', f"method must be one of: {', '.join(sorted(methods))}")
-            row = data.create_pc_cheat(
+            row = await run_blocking(data.create_pc_cheat,
                 game_uuid=game_uuid, method=method, label=label[:160],
                 payload=(body.payload or '').strip() or None,
                 notes=(body.notes or '').strip()[:1000] or None,
@@ -707,9 +709,9 @@ async def _firmware_source(data, flask_app, request):
         raw = configured.strip() if isinstance(configured, str) else ''
     if not raw:
         return None, _error(400, 'bad_request', 'Set a firmware collection folder, or configure BIOS_IMPORT_SOURCE.')
-    if not data.firmware_source_isdir(raw):
+    if not await run_blocking(data.firmware_source_isdir, raw):
         return None, _error(404, 'not_found', 'That folder does not exist on the server.')
-    if not data.firmware_source_allowed(raw, flask_app):
+    if not await run_blocking(data.firmware_source_allowed, raw, flask_app):
         return None, _error(403, 'forbidden',
                             'That folder is outside the allowed directories. Point BIOS_IMPORT_SOURCE at it, or use a path under a library root.')
     return raw, None
@@ -839,13 +841,6 @@ def _ok(payload=None, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _error(status, code, message, **extra):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(message, code=code, status=status, **extra)
-    return JSONResponse(payload, status_code=status)
 
 
 def _download(payload, name, mime):

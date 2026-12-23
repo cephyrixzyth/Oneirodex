@@ -11,7 +11,8 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import resolve_auth as _auth, status_error as _error
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -144,7 +145,7 @@ def create_social_writes_router(
     async def request_friend(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf_for_browser(request, auth, flask_app)
             if response is None and auth.user is None:
@@ -165,7 +166,7 @@ def create_social_writes_router(
                                 'Something went wrong on our end. The error has been logged.',
                             )
                         else:
-                            result, status, refusal = data.request(auth.user, payload)
+                            result, status, refusal = await run_blocking(data.request, auth.user, payload)
                             response = _error(*refusal) if refusal else _success(result, status=status)
             _finish(response, flask_app, request, auth)
             return response
@@ -237,14 +238,6 @@ def _csrf_for_browser(request, auth, flask_app):
     return csrf_error_response(request, auth.session_data, flask_app.config)
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _json_object(raw_body: bytes) -> dict | None:
     import json
 
@@ -258,13 +251,6 @@ def _json_object(raw_body: bytes) -> dict | None:
     # error for truthy non-object bodies without allowing its attribute error
     # to escape the native route.
     return None if payload else {}
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)
 
 
 def _success(payload, *, status=200):

@@ -12,6 +12,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class _RequestBodyTooLarge(Exception):
@@ -43,7 +44,7 @@ def create_admin_cover_apply_router(
     async def apply_cover(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -92,7 +93,7 @@ def create_admin_cover_apply_router(
                         )
                         response = JSONResponse(payload, status_code=status)
                     else:
-                        path_status = data.path_status(flask_app.config)
+                        path_status = await run_blocking(data.path_status, flask_app.config)
                         if not path_status.get('writable'):
                             payload, status = api_error_payload(
                                 path_status.get('error') or 'IMAGE_SAVE_PATH is not writable',
@@ -103,7 +104,7 @@ def create_admin_cover_apply_router(
                             game_uuid = model.game_uuid
                             provider_id = (model.provider or 'steamgriddb').strip().lower() or 'steamgriddb'
                             try:
-                                result = data.apply(
+                                result = await run_blocking(data.apply,
                                     flask_app, game_uuid, model.url, provider_id,
                                 )
                                 response = JSONResponse({**result, 'image_save_path': path_status})

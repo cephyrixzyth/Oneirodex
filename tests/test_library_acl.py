@@ -174,9 +174,7 @@ def test_search_and_details_blocked(client, app, db_session, child, libs):
         details = client.get(f'/game_details/{blocked.uuid}')
         assert details.status_code == 403
 
-        download = client.get(f'/download_game/{blocked.uuid}')
-        assert download.status_code == 405
-        blocked_download = client.post(f'/download_game/{blocked.uuid}')
+        blocked_download = client.post(f'/api/downloads/games/{blocked.uuid}')
         assert blocked_download.status_code == 403
 
 

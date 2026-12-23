@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class ChatEmojiData:
@@ -290,7 +291,7 @@ def create_chat_emoji_router(
             response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -415,7 +416,7 @@ def create_chat_emoji_router(
                     ),
                     fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
                 )
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -484,7 +485,7 @@ def create_chat_emoji_router(
                     if action == 'delete':
                         slug = str(first_form_value(form, 'slug') or '')
                         try:
-                            deleted = data.delete(
+                            deleted = await run_blocking(data.delete,
                                 slug, upload_folder=flask_app.config.get('UPLOAD_FOLDER'),
                             )
                             message = f'Deleted :{slug}:' if deleted else 'Emoji not found'

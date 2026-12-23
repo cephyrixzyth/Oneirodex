@@ -9,12 +9,17 @@ def _basename_label(path: str, fallback: str) -> str:
     return name or fallback
 
 
+def version_download_url(kind: str, game_uuid: str, version_uuid: str) -> str:
+    """Where a client POSTs to start downloading one update or extra."""
+    return f'/api/downloads/games/{game_uuid}?kind={kind}&version_uuid={version_uuid}'
+
+
 def _pack_row(kind: str, game_uuid: str, version_uuid: str, label: str) -> dict:
     return {
         'kind': kind,
         'uuid': version_uuid,
         'label': label,
-        'download_url': f'/download_other/{kind}/{game_uuid}/{version_uuid}',
+        'download_url': version_download_url(kind, game_uuid, version_uuid),
     }
 
 

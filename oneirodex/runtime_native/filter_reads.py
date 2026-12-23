@@ -9,8 +9,9 @@ from starlette.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, resolve_auth as _auth
 
 
 class FilterReadData:
@@ -126,12 +127,12 @@ def create_filter_reads_router(
         async def taxonomy(request: Request, _catalogue=catalogue):
             scope = database_scope(flask_app) if database_scope else nullcontext()
             with scope:
-                auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+                auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                              load_user_id, login_manager)
                 response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
                 if response is None:
                     try:
-                        response = JSONResponse(data.taxonomy(_catalogue))
+                        response = JSONResponse(await run_blocking(data.taxonomy, _catalogue))
                     except SQLAlchemyError as exc:
                         from oneirodex.utils.event_logging import log_system_event
 
@@ -170,14 +171,6 @@ def mount_filter_reads_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _api_error(message: str, code: str):
     from oneirodex.utils.api_contract import api_error_payload
     from starlette.responses import JSONResponse
@@ -189,14 +182,3 @@ def _api_error(message: str, code: str):
 def _first_query_value(request: Request, name: str) -> str | None:
     values = request.query_params.getlist(name)
     return values[0] if values else None
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

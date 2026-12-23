@@ -12,6 +12,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response as _csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 16 * 1024
 
@@ -67,7 +68,7 @@ def create_account_stock_avatar_router(
     async def account_stock_avatar(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -109,17 +110,17 @@ def create_account_stock_avatar_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         previous_path = getattr(auth.user, 'avatarpath', None)
-                        path, error = data.set_stock(parsed.id, auth.user, flask_app)
+                        path, error = await run_blocking(data.set_stock, parsed.id, auth.user, flask_app)
                         if error:
                             payload, status = api_error_payload(error, code='bad_request')
                             response = JSONResponse(payload, status_code=status)
                         else:
                             try:
                                 if hasattr(data, 'prepare_cleanup'):
-                                    data.prepare_cleanup(auth.user, previous_path, path, flask_app)
-                                data.commit()
+                                    await run_blocking(data.prepare_cleanup, auth.user, previous_path, path, flask_app)
+                                await run_blocking(data.commit)
                             except Exception as exc:
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 from oneirodex.utils.avatar import finalize_avatar_change
 
                                 finalize_avatar_change(
@@ -139,7 +140,7 @@ def create_account_stock_avatar_router(
                                 )
                                 response = JSONResponse(api_ok_payload({
                                     'avatar_path': path,
-                                    'avatar_url': data.avatar_url(path),
+                                    'avatar_url': await run_blocking(data.avatar_url, path),
                                 }))
 
             if auth.should_set_session_cookie:

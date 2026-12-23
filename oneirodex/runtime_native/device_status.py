@@ -10,6 +10,7 @@ from werkzeug.datastructures import MultiDict
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class ChallengeSolverStatusData:
@@ -131,7 +132,7 @@ def create_device_status_router(
     async def action_response(request: Request, data, action: str):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -179,7 +180,7 @@ def create_device_status_router(
                         payload, config=flask_app.config, status=status,
                     )
                 elif action == 'config' and request.method == 'GET':
-                    response = JSONResponse(data.read_config(config=flask_app.config))
+                    response = JSONResponse(await run_blocking(data.read_config, config=flask_app.config))
                 elif action == 'config':
                     try:
                         payload = await request.json()
@@ -190,13 +191,13 @@ def create_device_status_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            saved = data.save_config(payload, config=flask_app.config)
+                            saved = await run_blocking(data.save_config, payload, config=flask_app.config)
                             response = JSONResponse(api_ok_payload({'status': 'saved', **saved}))
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)
                 else:
-                    response = JSONResponse(data.status(probe=True, config=flask_app.config))
+                    response = JSONResponse(await run_blocking(data.status, probe=True, config=flask_app.config))
 
             if auth.should_set_session_cookie:
                 from .oidc_status import _set_session_cookie

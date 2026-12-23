@@ -1,3 +1,4 @@
+import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { notifyAuthBoundary } from './authBoundary.js'
@@ -8,7 +9,7 @@ export interface LoginResult {
 
 /** End the current browser session using the server's CSRF-protected logout route. */
 export async function signOut(): Promise<void> {
-  const response = await fetch('/logout', {
+  const response = await apiFetch('/logout', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders(),
@@ -52,7 +53,7 @@ export interface SetupState {
 }
 
 export async function loadSetupState(): Promise<SetupState> {
-  const response = await fetch('/api/setup/state', { credentials: 'same-origin' })
+  const response = await apiFetch('/api/setup/state', { credentials: 'same-origin' })
   if (!response.ok) throw await errorFromResponse(response, 'Load setup')
   return response.json() as Promise<SetupState>
 }
@@ -63,7 +64,7 @@ export async function submitSetupStep(payload: Record<string, unknown>): Promise
   next_url?: string
   message?: string
 }> {
-  const response = await fetch('/api/setup/step', {
+  const response = await apiFetch('/api/setup/step', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -79,7 +80,7 @@ export async function signIn(
   { next, signal }: { next?: string; signal?: AbortSignal } = {},
 ): Promise<LoginResult> {
   const query = next ? `?next=${encodeURIComponent(next)}` : ''
-  const response = await fetch(`/api/auth/login${query}`, {
+  const response = await apiFetch(`/api/auth/login${query}`, {
     method: 'POST',
     credentials: 'same-origin',
     signal,
@@ -98,7 +99,7 @@ export async function registerAccount(
   { inviteToken, signal }: { inviteToken?: string; signal?: AbortSignal } = {},
 ): Promise<RegistrationResult> {
   const query = inviteToken ? `?token=${encodeURIComponent(inviteToken)}` : ''
-  const response = await fetch(`/api/auth/register${query}`, {
+  const response = await apiFetch(`/api/auth/register${query}`, {
     method: 'POST',
     credentials: 'same-origin',
     signal,
@@ -111,7 +112,7 @@ export async function registerAccount(
 
 /** Request instructions; the response is identical for known and unknown email addresses. */
 export async function requestPasswordReset(email: string): Promise<PasswordResetResult> {
-  const response = await fetch('/api/auth/password-reset/request', {
+  const response = await apiFetch('/api/auth/password-reset/request', {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -126,7 +127,7 @@ export async function resetPassword(
   token: string,
   credentials: { password: string; confirm_password: string },
 ): Promise<PasswordResetResult> {
-  const response = await fetch(`/api/auth/password-reset/${encodeURIComponent(token)}`, {
+  const response = await apiFetch(`/api/auth/password-reset/${encodeURIComponent(token)}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -141,7 +142,7 @@ export async function confirmEmail(
   token: string,
   credentials: { password: string; confirm_password: string },
 ): Promise<EmailConfirmationResult> {
-  const response = await fetch(`/api/auth/confirm/${encodeURIComponent(token)}`, {
+  const response = await apiFetch(`/api/auth/confirm/${encodeURIComponent(token)}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),

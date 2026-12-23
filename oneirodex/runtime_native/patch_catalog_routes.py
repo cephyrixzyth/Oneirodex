@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class PatchCatalogData:
@@ -72,7 +73,7 @@ def create_patch_catalog_router(
                 csrf_response = csrf_error_response(request, session, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -92,7 +93,7 @@ def create_patch_catalog_router(
                 elif auth.token is not None and not auth.has_scope('admin'):
                     payload, status = api_error_payload('This token does not have the admin scope', code='forbidden')
                     response = JSONResponse(payload, status_code=status)
-                elif not data.enabled(flask_app):
+                elif not await run_blocking(data.enabled, flask_app):
                     extra = {'hits': []} if is_search else {}
                     payload, status = api_error_payload('Patch catalog is disabled. Set ENABLE_PATCH_CATALOG=true.', code='forbidden', **extra)
                     response = JSONResponse(payload, status_code=status)

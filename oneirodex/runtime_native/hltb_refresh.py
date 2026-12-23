@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class HltbRefreshData:
@@ -205,7 +206,7 @@ def create_hltb_refresh_router(
                 fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
             )
             csrf_response = csrf_error_response(request, session_data, flask_app.config)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -246,7 +247,7 @@ def create_hltb_refresh_router(
                         limit = min(max(int(limit), 1), 200)
                     except (TypeError, ValueError):
                         limit = 50
-                    outcome, payload = data.bulk_refresh(limit)
+                    outcome, payload = await run_blocking(data.bulk_refresh, limit)
                     if outcome == 'disabled':
                         error, status = api_error_payload('HLTB integration is not enabled', code='bad_request')
                         response = JSONResponse(error, status_code=status)

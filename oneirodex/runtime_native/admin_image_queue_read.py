@@ -116,7 +116,7 @@ def create_admin_image_queue_read_router(
     data = data_access or ImageQueueData()
 
     @router.api_route('/admin/api/image_queue_list', methods=['GET', 'HEAD'])
-    async def image_queue(request: Request):
+    def image_queue(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
