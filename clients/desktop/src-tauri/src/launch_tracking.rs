@@ -417,7 +417,11 @@ mod tests {
             &base.path().join(&stale).join("binding.json"),
             UNVERIFIED_GRACE + Duration::from_secs(1),
         );
-        let unverified = || list(base.path(), A, true, |_, _| Err(io::Error::other("unverified")));
+        let unverified = || {
+            list(base.path(), A, true, |_, _| {
+                Err(io::Error::other("unverified"))
+            })
+        };
         assert_eq!(unverified().unwrap().unverified, 1);
         assert_eq!(unverified().unwrap().unverified, 0);
         assert!(base.path().join(&stale).exists());
