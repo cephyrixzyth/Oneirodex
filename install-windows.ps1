@@ -143,7 +143,8 @@ function Test-Prerequisites {
         # The installer does not add psql to PATH; look where it actually lands
         # before telling the operator to go and install something they have.
         $candidate = Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory -ErrorAction SilentlyContinue |
-            Sort-Object Name -Descending |
+            # By number: as text, 9.6 sorts above 17.
+            Sort-Object { if ($_.Name -match '^\d+(\.\d+)?') { [double]$Matches[0] } else { 0 } } -Descending |
             ForEach-Object { Join-Path $_.FullName 'bin\psql.exe' } |
             Where-Object { Test-Path $_ } |
             Select-Object -First 1

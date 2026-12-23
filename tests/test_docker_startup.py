@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -152,3 +153,25 @@ def test_docker_build_inputs_are_digest_pinned_and_emit_image_evidence():
     assert 'provenance: mode=max' in workflow
     assert 'steps.image.outputs.digest' in workflow
     assert 'scripts/check_release_license_files.py' in workflow
+
+
+@pytest.mark.parametrize('url, expected', [
+    ('postgresql://od%40home:p%40ss%2Fword@pg.lan:6432/games', ['pg.lan', '6432', 'od@home', 'p@ss/word', 'games']),
+    ('postgresql://od:plain@pg.lan/games', ['pg.lan', '5432', 'od', 'plain', 'games']),
+])
+def test_entrypoint_connects_with_the_decoded_url_credentials(tmp_path, url, expected):
+    entrypoint = (ROOT / 'entrypoint.sh').read_text(encoding='utf-8')
+    start = entrypoint.index('python3 -c "', entrypoint.index('wait_for_postgres() {')) + len('python3 -c "')
+    probe = entrypoint[start:entrypoint.index('\n"; do', start)]
+    (tmp_path / 'psycopg2.py').write_text(
+        'class _Conn:\n    def close(self): pass\n'
+        'def connect(host, port, user, password, database, connect_timeout):\n'
+        "    print('ARGS', '|'.join(map(str, (host, port, user, password, database))))\n"
+        '    return _Conn()\n', encoding='utf-8')
+    env = {key: value for key, value in os.environ.items()
+           if key not in ('DATABASE_HOST', 'DATABASE_PORT', 'DB_HOST', 'DB_PORT', 'POSTGRES_USER', 'POSTGRES_PASSWORD')}
+    env.update(DATABASE_URL=url, PYTHONPATH=str(tmp_path), PYTHONIOENCODING='utf-8')
+    run = subprocess.run([sys.executable, '-c', probe], env=env, capture_output=True, text=True,
+                         encoding='utf-8', timeout=15)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines()[0] == 'ARGS ' + '|'.join(expected)

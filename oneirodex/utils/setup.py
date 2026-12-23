@@ -73,15 +73,6 @@ def mark_setup_complete():
     settings.last_updated = datetime.now(timezone.utc)
     db.session.commit()
 
-def reset_setup_state():
-    """Reset setup state (used for --force-setup)"""
-    settings = get_or_create_global_settings()
-    settings.setup_in_progress = True
-    settings.setup_current_step = 1
-    settings.setup_completed = False
-    settings.last_updated = datetime.now(timezone.utc)
-    db.session.commit()
-
 def should_redirect_to_setup():
     """Check if requests should be redirected to setup"""
     return is_setup_required() or is_setup_in_progress()
