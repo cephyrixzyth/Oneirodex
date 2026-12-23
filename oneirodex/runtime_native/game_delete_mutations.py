@@ -262,11 +262,6 @@ class GameDeleteMutationData:
                 )
         return image
 
-    def rollback(self):
-        from oneirodex.runtime_native.db_session import native_db as db
-
-        db.session.rollback()
-
 
 def create_game_delete_mutation_router(
     app, *, find_user: Callable[[int], Any | None],
@@ -647,10 +642,18 @@ def _delete_folder(app, data, body, *, is_json):
                         'Could not complete the deletion. Administrator recovery may be required.',
                         'internal', 500, body_status='error',
                     )
+                # Cleanup stopped part-way: some files may already be gone, so
+                # this is not the folder as it was.
                 if entry is None:
-                    message = 'Could not delete the item. The original folder was restored.'
+                    message = (
+                        'Could not finish deleting the item. Some files may already be removed; '
+                        'what is left of the folder was put back.'
+                    )
                 else:
-                    message = 'Could not delete the item. The folder and database entry were restored.'
+                    message = (
+                        'Could not finish deleting the item. Some files may already be removed; '
+                        'what is left of the folder and its database entry were put back.'
+                    )
                 return _error(message, 'internal', 500, body_status='error')
         from oneirodex.utils.api_contract import api_ok_payload
 

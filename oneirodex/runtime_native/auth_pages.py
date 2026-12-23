@@ -38,9 +38,9 @@ class AuthPageData:
         from oneirodex.utils.tokens import password_reset_token_digest
 
         user = db.session.execute(
-            select(User).where(User.password_reset_token.in_(
-                (password_reset_token_digest(token), token),
-            ))
+            select(User).where(
+                User.password_reset_token == password_reset_token_digest(token),
+            )
         ).scalar_one_or_none()
         issued = user.token_creation_time if user else None
         if issued is None:

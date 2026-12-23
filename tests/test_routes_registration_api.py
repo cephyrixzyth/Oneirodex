@@ -31,6 +31,7 @@ def inviter(db_session):
 def test_invite_registration_claims_link_and_sends_confirmation(client, db_session, monkeypatch):
     sent = []
     monkeypatch.setattr('oneirodex.utils.smtp.send_email_quiet', lambda *args, **_kw: sent.append(args) or True)
+    monkeypatch.setattr('oneirodex.utils.account_invites.smtp_ready', lambda: True)
     owner = inviter(db_session)
     invite = InviteToken(token=f'inv-{uuid4().hex}', creator_user_id=owner.user_id)
     db_session.add(invite)
@@ -66,6 +67,7 @@ def test_native_registration_persists_only_confirmation_token_digest(app, db_ses
 
     sent = []
     monkeypatch.setattr(smtp, 'send_email_quiet', lambda *args, **kwargs: sent.append(args) or True)
+    monkeypatch.setattr('oneirodex.utils.account_invites.smtp_ready', lambda: True)
     owner = inviter(db_session)
     invite = InviteToken(token=f'inv-{uuid4().hex}', creator_user_id=owner.user_id)
     db_session.add(invite)
@@ -194,3 +196,24 @@ def test_registration_requires_valid_invite(client, db_session):
 
     assert response.status_code == 400
     assert db_session.query(User).filter_by(name=payload['username']).one_or_none() is None
+
+
+def test_invite_registration_without_mail_server_creates_a_usable_account(client, db_session, monkeypatch):
+    sent = []
+    monkeypatch.setattr('oneirodex.utils.smtp.send_email_quiet', lambda *args, **_kw: sent.append(args) or True)
+    monkeypatch.setattr('oneirodex.utils.account_invites.smtp_ready', lambda: False)
+    owner = inviter(db_session)
+    invite = InviteToken(token=f'inv-{uuid4().hex}', creator_user_id=owner.user_id)
+    db_session.add(invite)
+    db_session.commit()
+    payload = registration_payload()
+
+    response = client.post(f'/api/auth/register?token={invite.token}', json=payload)
+
+    assert response.status_code == 202
+    assert response.get_json()['message'] == 'Your account is ready. You can sign in now.'
+    created = db_session.query(User).filter_by(name=payload['username']).one()
+    assert created.is_email_verified is True
+    assert created.email_verification_token is None
+    assert sent == []
+

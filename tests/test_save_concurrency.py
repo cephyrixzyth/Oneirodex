@@ -178,7 +178,8 @@ def test_sustained_concurrent_replacements_preserve_every_committed_generation(
     user_id, game_uuid = _seed_owner_game(no_savepoint_db)
 
     writer_count = 4
-    writes_per_writer = 8
+    # Kept within the per-slot history cap, so no generation is pruned here.
+    writes_per_writer = 5
     barrier = Barrier(writer_count)
     expected_payloads = {
         f'writer-{writer}-write-{write}'.encode()

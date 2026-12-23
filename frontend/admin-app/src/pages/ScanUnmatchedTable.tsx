@@ -3,7 +3,7 @@ import { QuickMatchDialog } from '../components/QuickMatchDialog'
 import { UnmatchedRowMenu, canQuickMatch, identifyHref, quickMatchQuery } from './UnmatchedRowMenu'
 import { parseLookupId } from './lookupId'
 import { useState } from 'react'
-import { Button, Modal, PageStatus } from '@oneirodex/ui'
+import { Button, Modal, PageStatus, confirmAction } from '@oneirodex/ui'
 import { postJson } from '../api/adminApi'
 import {
   detectLeafType,
@@ -374,8 +374,14 @@ export function ScanUnmatchedTable({
                   onToggleIgnore={() => void toggleIgnore(row, null)}
                   onDuplicate={(action) => void runRowAction(row, action)}
                   onResolveDuplicate={() => onResolveDuplicate(row)}
-                  onClear={() => {
-                    if (!window.confirm('Remove this entry from the unmatched list?')) return
+                  onClear={async () => {
+                    if (
+                      !(await confirmAction({
+                        title: 'Remove this entry from the unmatched list?',
+                        confirmLabel: 'Remove',
+                      }))
+                    )
+                      return
                     void postJson('/api/unmatched_folders/batch/clear', {
                       ids: [String(row.id)],
                     })

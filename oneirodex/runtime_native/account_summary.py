@@ -101,6 +101,15 @@ class AccountInvitesData:
             unused_invite_count,
         )
 
+        # Hold this member's row while counting and inserting, so two requests
+        # at once cannot both pass the quota check.
+        from sqlalchemy import select
+
+        from oneirodex.models import User
+
+        db.session.execute(
+            select(User.id).where(User.id == user.id).with_for_update()
+        )
         unused = unused_invite_count(user)
         unlimited = invites_unlimited(user)
         if not unlimited and (user.invite_quota or 0) <= unused:

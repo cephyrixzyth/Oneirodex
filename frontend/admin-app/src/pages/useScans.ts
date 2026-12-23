@@ -36,10 +36,15 @@ export function useScans() {
 
   const hasSnapshotRef = useRef(false)
   const jobsSnapshotKeyRef = useRef('')
+  // Bumped by cancel / clear: a poll that started before one of them finished
+  // carries the old list and is dropped.
+  const actionSeqRef = useRef(0)
 
   useVisibilityPoll(async ({ signal }) => {
     try {
+      const seq = actionSeqRef.current
       const data = await getJson('/api/scan_jobs_status', { signal })
+      if (seq !== actionSeqRef.current) return
       const jobs = normalizeScanJobsList(data)
       const busy = jobs.some((job) => isScanBusyStatus(job?.status))
       // scanJobsProgressSignature folds processed / percentage / elapsed / eta —
@@ -153,6 +158,7 @@ export function useScans() {
     setBusyJobKey(id)
     setActionError('')
     setActionMessage('')
+    actionSeqRef.current += 1
     try {
       const response = await fetch(`/cancel_scan_job/${encodeURIComponent(id)}`, {
         method: 'POST',
@@ -170,6 +176,7 @@ export function useScans() {
       )
       try {
         const fresh = await getJson('/api/scan_jobs_status')
+        actionSeqRef.current += 1
         setStatus(fresh)
         setUpdatedAt(new Date())
         jobsSnapshotKeyRef.current = ''
@@ -202,6 +209,7 @@ export function useScans() {
     setActionBusy(true)
     setActionError('')
     setActionMessage('')
+    actionSeqRef.current += 1
     try {
       const url = allTerminal
         ? '/clear_all_scan_jobs'
@@ -228,6 +236,7 @@ export function useScans() {
       )
       try {
         const fresh = await getJson('/api/scan_jobs_status')
+        actionSeqRef.current += 1
         setStatus(fresh)
         setUpdatedAt(new Date())
         jobsSnapshotKeyRef.current = ''

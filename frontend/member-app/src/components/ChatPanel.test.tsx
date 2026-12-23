@@ -79,16 +79,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('composer shows attach button and soft-disables when upload 404', async () => {
+test('composer shows attach button and soft-disables when an upload 404s', async () => {
+  const user = userEvent.setup()
   stubFetch(baseFetch({ attachStatus: 404 }))
-  render(<ChatPanel />)
+  const { container } = render(<ChatPanel />)
 
   expect(await screen.findByRole('button', { name: /household/i })).toBeInTheDocument()
   const attach = await screen.findByRole('button', { name: /attach file/i })
+  // No probe request: the control is offered until an upload says otherwise.
+  expect(attach).toBeEnabled()
+
+  const input = container.querySelector('input[type="file"]') as HTMLInputElement
+  await user.upload(input, new File(['x'], 'shot.png', { type: 'image/png' }))
+
   await waitFor(() => {
     expect(attach).toBeDisabled()
   })
-  expect(await screen.findByText(/file attach isn’t available yet/i)).toBeInTheDocument()
+  expect((await screen.findAllByText(/file attach isn’t available yet/i)).length).toBeGreaterThan(0)
 })
 
 test('renders image attachment thumb and file download link', async () => {
@@ -136,18 +143,14 @@ test('renders image attachment thumb and file download link', async () => {
   )
 })
 
-test('room header exposes Voice and Screenshare entry without Discord branding', async () => {
-  const user = userEvent.setup()
+test('room header hides Voice and Screenshare until a voice client ships', async () => {
   stubFetch(baseFetch({ attachStatus: 404 }))
   const { container } = render(<ChatPanel />)
 
-  expect(await screen.findByRole('button', { name: /^voice$/i })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^screenshare$/i })).toBeInTheDocument()
+  expect(await screen.findByPlaceholderText(/message household/i)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^voice$/i })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^screenshare$/i })).not.toBeInTheDocument()
   expect(container.textContent).not.toMatch(/discord/i)
-
-  await user.click(screen.getByRole('button', { name: /^screenshare$/i }))
-  expect(await screen.findByText(/screenshare entry/i)).toBeInTheDocument()
-  expect(screen.getByLabelText(/request screenshare/i)).toBeChecked()
 })
 
 test('emoji picker inserts into composer', async () => {

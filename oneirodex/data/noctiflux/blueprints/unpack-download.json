@@ -1,23 +1,23 @@
 {
-  "format": "hellfiles.blueprint",
+  "format": "noctiflux.blueprint",
   "name": "Oneirodex: Unpack download into library",
   "kind": "process",
   "enabled": true,
   "summary": "Unpacks or copies a finished download into the library folder Oneirodex names.",
   "steps": [
     {
-      "id": "source",
+      "id": "8e470511-dbc1-54b9-a8c0-2c6fa95ba298",
       "element": "file.input",
       "at": [
         96,
         96
       ],
       "routes": {
-        "Done": "work"
+        "Done": "b050a548-56ce-501d-ad19-f8fa5cef4094"
       }
     },
     {
-      "id": "work",
+      "id": "b050a548-56ce-501d-ad19-f8fa5cef4094",
       "element": "oneirodex.unpack_download",
       "at": [
         360,

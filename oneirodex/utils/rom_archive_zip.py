@@ -447,6 +447,28 @@ def _rewrite_cue_file_paths(cue_text: str) -> str:
     return _CUE_FILE_LINE_RE.sub(_replace, cue_text)
 
 
+def _cue_track_names(cue_text: str) -> set[str]:
+    """Casefolded basenames of the tracks a .cue sheet's FILE lines name."""
+    names = set()
+    for match in _CUE_FILE_LINE_RE.finditer(cue_text):
+        original = match.group(2) if match.group(2) is not None else match.group(3)
+        basename = Path(original.replace('\\', '/')).name
+        if basename:
+            names.add(basename.casefold())
+    return names
+
+
+def _gdi_track_names(text: str) -> set[str]:
+    """Casefolded basenames of the tracks a .gdi descriptor names."""
+    names = set()
+    for line in text.splitlines()[1:]:
+        fields = re.fullmatch(r'(\d+\s+\d+\s+\d+\s+\d+)\s+(.+?)\s+(\d+)', line.strip())
+        if fields is not None:
+            location = fields[2].strip('"').replace('\\', '/')
+            names.add(location.rsplit('/', 1)[-1].casefold())
+    return names
+
+
 def _write_vetted_member(
     archive: zipfile.ZipFile,
     real_root: str,
@@ -545,6 +567,47 @@ def bundle_playable_rom_zip(
         if is_plain_file_within(real_root, candidate, base_is_resolved=True) and candidate.resolve() != resolved_cue
     ]
 
+    if not companions:
+        if extension == '.ccd':
+            raise ArchiveRomError('CloneCD disc image is missing', code='invalid_member')
+        if extension == '.gdi':
+            raise ArchiveRomError('Dreamcast disc tracks are missing', code='invalid_member')
+        return rom_path, path.name
+
+    try:
+        with open_plain_file_within(real_root, path, base_is_resolved=True) as cue_file:
+            cue_bytes = cue_file.read(_MAX_CUE_SHEET_BYTES + 1)
+    except OSError as exc:
+        raise ArchiveRomError(
+            'Failed to read .cue sheet for ROM bundling',
+            code='extract_failed',
+        ) from exc
+
+    if len(cue_bytes) > _MAX_CUE_SHEET_BYTES:
+        raise ArchiveRomError(
+            'CUE sheet exceeds the maximum supported size.',
+            status_code=413,
+            code='archive_too_large',
+        )
+
+    cue_text = io.TextIOWrapper(
+        io.BytesIO(cue_bytes),
+        encoding='utf-8',
+        errors='replace',
+    ).read()
+    # Only the tracks this disc names. The folder can hold other discs, or in a
+    # flat platform folder every other game, and none of that belongs in the
+    # bundle for this one.
+    if extension == '.ccd':
+        wanted = None
+        companions = [file for file in companions if file.stem.casefold() == path.stem.casefold()]
+    elif extension == '.gdi':
+        wanted = _gdi_track_names(cue_text)
+    else:
+        wanted = _cue_track_names(cue_text)
+    if wanted is not None:
+        companions = [file for file in companions if file.name.casefold() in wanted]
+
     if extension == '.ccd' and not any(
         file.suffix.lower() == '.img' and file.stem.casefold() == path.stem.casefold()
         for file in companions
@@ -578,27 +641,6 @@ def bundle_playable_rom_zip(
         if fresh:
             return zip_path, 'play.zip'
 
-    try:
-        with open_plain_file_within(real_root, path, base_is_resolved=True) as cue_file:
-            cue_bytes = cue_file.read(_MAX_CUE_SHEET_BYTES + 1)
-    except OSError as exc:
-        raise ArchiveRomError(
-            'Failed to read .cue sheet for ROM bundling',
-            code='extract_failed',
-        ) from exc
-
-    if len(cue_bytes) > _MAX_CUE_SHEET_BYTES:
-        raise ArchiveRomError(
-            'CUE sheet exceeds the maximum supported size.',
-            status_code=413,
-            code='archive_too_large',
-        )
-
-    cue_text = io.TextIOWrapper(
-        io.BytesIO(cue_bytes),
-        encoding='utf-8',
-        errors='replace',
-    ).read()
     if extension == '.cue':
         cue_bytes = _rewrite_cue_file_paths(cue_text).encode('utf-8')
     elif extension == '.gdi':

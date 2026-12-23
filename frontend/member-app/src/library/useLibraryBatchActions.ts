@@ -92,7 +92,7 @@ export function useLibraryBatchActions({
     }
     setSelectionBusy(true)
     try {
-      const outcome = await batchSetFavorite(uuids, favorite, { favoriteByUuid })
+      const outcome = await batchSetFavorite(uuids, favorite)
       applyFavoriteResults(batchItemUuids(outcome.updated), favorite)
       const summary = summarizeBatchOutcome(outcome, {
         actionLabel: favorite ? t('Favorites') : t('Unfavorite'),

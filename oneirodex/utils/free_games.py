@@ -627,17 +627,14 @@ _cover_cache: dict[str, tuple[str | None, float]] = {}
 
 def _cover_lookup_enabled() -> bool:
     """Read the active native config or legacy Flask config, if available."""
-    from oneirodex.runtime_native.runtime_context import get_runtime_config
+    from oneirodex.utils.runtime_config import get_runtime_config
 
     config = get_runtime_config()
     if config is not None:
         return bool(config.get('ENABLE_FREE_GAMES_COVER_LOOKUP', True))
-    try:
-        from flask import current_app
+    import os
 
-        return bool(current_app.config.get('ENABLE_FREE_GAMES_COVER_LOOKUP', True))
-    except (ImportError, RuntimeError):
-        return False
+    return os.getenv('ENABLE_FREE_GAMES_COVER_LOOKUP', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 def clear_cover_cache() -> None:

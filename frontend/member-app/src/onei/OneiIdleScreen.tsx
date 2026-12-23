@@ -136,9 +136,16 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
 
 function OneiIdleView() {
   const night = useOneiNight()
+  // The idle screen can stay up for hours; re-read the clock so dusk becomes night.
+  const [clock, setClock] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock((count) => count + 1), 10 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   const { scene, light, weather } = useMemo(
     () => currentScene(new Date(), undefined, night),
-    [night],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock` is the reason to recompute
+    [night, clock],
   )
   return (
     <div className="od-onei-idle" data-testid="onei-idle">
