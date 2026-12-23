@@ -21,6 +21,7 @@ from .acquire_status import _login_redirect
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .route_plumbing import json_error as _error
 
 
 class GameDeleteMutationData:
@@ -459,15 +460,6 @@ def _delete(app, data, game_uuid):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload({'message': 'Game removed from library successfully.'}))
-
-
-def _error(message, code, status, *, body_status=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(
-        message, code=code, status=status, body_status=body_status,
-    )
-    return JSONResponse(payload, status_code=status)
 
 
 def _comparable_path(path):

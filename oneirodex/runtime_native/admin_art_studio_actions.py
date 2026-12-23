@@ -15,8 +15,9 @@ from starlette.responses import JSONResponse, Response
 from .acquire_status import _login_redirect
 from .bounded_request_body import BODY_TOO_LARGE
 from .csrf_compat import csrf_error_response
-from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 
 class ArtStudioActions:
@@ -151,7 +152,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/generate')
     async def generate(request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -187,7 +188,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/stock/generate')
     async def generate_stock(request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -222,7 +223,7 @@ def create_admin_art_studio_action_router(
     @router.api_route(
         '/admin/api/art-studio/download/{pack_id}', methods=['GET', 'HEAD'],
     )
-    async def download(pack_id: str, request: Request):
+    def download(pack_id: str, request: Request):
         auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
@@ -244,7 +245,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/system-marks/generate')
     async def generate_system_marks(request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -296,7 +297,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/apply')
     async def apply_pack(request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -353,7 +354,7 @@ def create_admin_art_studio_action_router(
     @router.post('/admin/api/art-studio/batch-generate')
     @router.post('/admin/api/art-studio/apply-batch')
     async def batch_generate(request: Request):
-        auth, denied, scope = _authorize(request, flask_app, find_user, find_token,
+        auth, denied, scope = await run_blocking(_authorize, request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
                                          database_scope)
         if denied is not None:
@@ -473,12 +474,7 @@ def _api_error(message, code, *, status=None):
 
 def _finish(response, app, auth, scope):
     try:
-        if auth.should_set_session_cookie:
-            _set_session_cookie(response, app, auth)
-        from oneirodex.utils.security_headers import security_header_values
-        for key, value in security_header_values(app.config).items():
-            response.headers.setdefault(key, value)
-        return response
+        return finish_response(response, app, auth=auth)
     finally:
         scope.__exit__(None, None, None)
 

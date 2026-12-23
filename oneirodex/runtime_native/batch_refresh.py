@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .batch_favorite import _finish, _normalize_uuids
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 BATCH_FRESHNESS_MAX = 50
 BATCH_FRESHNESS_JSON_MAX_BYTES = 64 * 1024
@@ -101,7 +102,7 @@ def create_batch_refresh_router(
     async def check_batch_freshness(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -142,7 +143,7 @@ def create_batch_refresh_router(
                 }))
             if response is None:
                 try:
-                    games = data.state(uuids)
+                    games = await run_blocking(data.state, uuids)
                     updated, skipped, errors = [], [], []
                     now = datetime.now(timezone.utc)
                     for uuid in uuids:
@@ -150,7 +151,7 @@ def create_batch_refresh_router(
                         if game is None:
                             skipped.append({'uuid': uuid, 'reason': 'not_found'})
                             continue
-                        if not data.can_access(auth.user, game):
+                        if not await run_blocking(data.can_access, auth.user, game):
                             skipped.append({'uuid': uuid, 'reason': 'forbidden'})
                             continue
                         if only_stale and game.freshness_checked_at and game.freshness_status:
@@ -177,9 +178,9 @@ def create_batch_refresh_router(
                                 'error': 'Could not check this title',
                             })
                     try:
-                        data.commit()
+                        await run_blocking(data.commit)
                     except Exception:  # noqa: BLE001 — do not expose DB exception text
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         flask_app.logger.warning('batch freshness commit failed')
                         response = _api_error(
                             'Could not save the change', 'internal', updated=[],
@@ -194,7 +195,7 @@ def create_batch_refresh_router(
                             'count': len(updated),
                         })
                 except Exception:  # noqa: BLE001 — safe batch-level failure
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     flask_app.logger.warning('batch freshness processing failed')
                     response = _api_error('Could not save the change', 'internal')
             _finish(response, flask_app, auth)
@@ -204,7 +205,7 @@ def create_batch_refresh_router(
     async def refresh_all_freshness(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -238,7 +239,7 @@ def create_batch_refresh_router(
             if response is None:
                 fetch_n = limit * 5 if only_stale else limit
                 try:
-                    games = data.admin_games(limit, library_uuid, fetch_n=fetch_n)
+                    games = await run_blocking(data.admin_games, limit, library_uuid, fetch_n=fetch_n)
                     updated, errors = [], []
                     skipped = 0
                     now = datetime.now(timezone.utc)
@@ -268,9 +269,9 @@ def create_batch_refresh_router(
                                 'error': 'Could not check this title',
                             })
                     try:
-                        data.commit()
+                        await run_blocking(data.commit)
                     except Exception:  # noqa: BLE001 — don't expose database details
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         flask_app.logger.warning('admin freshness commit failed')
                         response = _api_error('Freshness check failed', 'internal')
                     if response is None:
@@ -280,7 +281,7 @@ def create_batch_refresh_router(
                             'library_uuid': library_uuid, 'limit': limit,
                         })
                 except Exception:  # noqa: BLE001 — safe bulk-level failure
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     flask_app.logger.warning('admin freshness processing failed')
                     response = _api_error('Freshness check failed', 'internal')
             _finish(response, flask_app, auth)
@@ -290,7 +291,7 @@ def create_batch_refresh_router(
     async def refresh_batch_images(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -323,14 +324,14 @@ def create_batch_refresh_router(
                 }))
             if response is None:
                 try:
-                    games = data.state(uuids)
+                    games = await run_blocking(data.state, uuids)
                     queued, skipped, errors = [], [], []
                     for uuid in uuids:
                         game = games.get(uuid)
                         if game is None:
                             skipped.append({'uuid': uuid, 'reason': 'not_found'})
                             continue
-                        if not data.can_access(auth.user, game):
+                        if not await run_blocking(data.can_access, auth.user, game):
                             skipped.append({'uuid': uuid, 'reason': 'forbidden'})
                             continue
                         if not getattr(game, 'igdb_id', None):
@@ -339,7 +340,7 @@ def create_batch_refresh_router(
                             })
                             continue
                         try:
-                            data.enqueue_images(flask_app, uuid)
+                            await run_blocking(data.enqueue_images, flask_app, uuid)
                             queued.append({'uuid': uuid, 'name': game.name, 'status': 'queued'})
                         except Exception as exc:  # noqa: BLE001 — keep database details private
                             flask_app.logger.warning(
@@ -371,7 +372,7 @@ def create_batch_refresh_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -408,11 +409,11 @@ def create_batch_refresh_router(
                 # XHR header; it needs the JSON reply, not a redirect to /library.
                 wants_json = wants_json_error(request)
                 try:
-                    game = data.game(game_uuid)
+                    game = await run_blocking(data.game, game_uuid)
                     game_name = getattr(game, 'name', None)
                     message = f'Game images refresh process started for {game_name}.'
                     if game is not None or not wants_json:
-                        data.enqueue_images(flask_app, game_uuid)
+                        await run_blocking(data.enqueue_images, flask_app, game_uuid)
                     if game is None and wants_json:
                         response = _api_error('Game not found', 'not_found')
                     elif wants_json:

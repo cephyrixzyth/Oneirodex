@@ -10,6 +10,7 @@ from werkzeug.datastructures import MultiDict
 
 from .acquire_status import _login_redirect
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -290,7 +291,7 @@ def create_discover_reads_router(
     @router.api_route('/api/discover/pins', methods=['GET', 'HEAD', 'PUT'])
     async def discover_pins(request: Request):
         with request_scope():
-            auth = authenticate(request)
+            auth = await run_blocking(authenticate, request)
             if (
                 request.method == 'PUT'
                 and auth.token is not None
@@ -339,7 +340,7 @@ def create_discover_reads_router(
                         payload = {}
                     if not isinstance(payload, dict):
                         payload = {}
-                    result = data.save_pins(auth.user, payload)
+                    result = await run_blocking(data.save_pins, auth.user, payload)
                     error = result.get('error')
                     if error:
                         response = _api_error_response(
@@ -349,7 +350,7 @@ def create_discover_reads_router(
                     else:
                         response = _api_ok_response(flask_app, result)
             else:
-                response = _api_ok_response(flask_app, data.pins(auth.user))
+                response = _api_ok_response(flask_app, await run_blocking(data.pins, auth.user))
             return secure(response, request, auth)
 
     return router

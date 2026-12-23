@@ -321,7 +321,16 @@ def test_migrations_alone_build_every_table_and_column_the_models_declare(schema
     assert case.manager._phase2_database_structure() is True
     with case.engine.connect() as connection:
         diffs = compare_metadata(MigrationContext.configure(connection), ModelBase.metadata)
-    missing = [diff for diff in diffs if not str(diff[0]).startswith('remove_')]
+    # Other test modules register throwaway tables on the same metadata.
+    test_tables = {
+        mapper.local_table.name for mapper in ModelBase.registry.mappers
+        if not mapper.class_.__module__.startswith('oneirodex.')
+    }
+    missing = [
+        diff for diff in diffs
+        if not str(diff[0]).startswith('remove_')
+        and not (diff[0] == 'add_table' and diff[1].name in test_tables)
+    ]
     assert missing == [], 'Add an Alembic revision for these model changes'
 
 

@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class AdminPolicySettingsData:
@@ -60,7 +61,7 @@ def create_admin_policy_settings_router(
                 csrf_response = csrf_error_response(request, session, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -97,10 +98,10 @@ def create_admin_policy_settings_router(
                     else:
                         try:
                             if remote:
-                                saved = data.remote_save(body)
+                                saved = await run_blocking(data.remote_save, body)
                                 result = api_ok_payload({'status': 'saved', **saved})
                             else:
-                                result = data.scan_match_save(body)
+                                result = await run_blocking(data.scan_match_save, body)
                             response = JSONResponse(result)
                             if auth.should_set_session_cookie:
                                 _set_session_cookie(response, flask_app, auth)
@@ -115,7 +116,7 @@ def create_admin_policy_settings_router(
                             response = JSONResponse(payload, status_code=status)
                 else:
                     try:
-                        result = data.remote_read() if remote else data.scan_match_read()
+                        result = await run_blocking(data.remote_read) if remote else await run_blocking(data.scan_match_read)
                         response = JSONResponse(result)
                     except Exception:
                         logging.getLogger(__name__).warning('Admin policy settings read failed')

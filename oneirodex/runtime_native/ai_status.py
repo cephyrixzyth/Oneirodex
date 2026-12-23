@@ -8,6 +8,8 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 
 class AiStatusData:
@@ -157,7 +159,7 @@ def create_ai_status_router(
     async def ai_config(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -205,7 +207,7 @@ def create_ai_status_router(
                         payload, config=flask_app.config, status=status,
                     )
                 elif request.method == 'GET':
-                    response = JSONResponse(data.read_config(config=flask_app.config))
+                    response = JSONResponse(await run_blocking(data.read_config, config=flask_app.config))
                 else:
                     try:
                         payload = await request.json()
@@ -222,7 +224,7 @@ def create_ai_status_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            saved = data.save_config(payload, config=flask_app.config)
+                            saved = await run_blocking(data.save_config, payload, config=flask_app.config)
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)
@@ -245,7 +247,7 @@ def create_ai_status_router(
     async def ai_triage(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -254,7 +256,7 @@ def create_ai_status_router(
                 request, auth, flask_app, login_manager,
             )
             if response is None:
-                if not data.enabled(config=flask_app.config):
+                if not await run_blocking(data.enabled, config=flask_app.config):
                     response = _api_error('AI assist is disabled', 'forbidden')
                 else:
                     payload = await _json_object(request)
@@ -262,7 +264,7 @@ def create_ai_status_router(
                     platform = payload.get('platform')
                     folder_id = payload.get('unmatched_folder_id') or payload.get('folder_id')
                     if folder_id and not name:
-                        row = data.unmatched_folder(folder_id)
+                        row = await run_blocking(data.unmatched_folder, folder_id)
                         if row is None:
                             response = _api_error('Unmatched folder not found', 'not_found')
                         else:
@@ -272,14 +274,14 @@ def create_ai_status_router(
 
                                 name = os.path.basename((getattr(row, 'folder_path', None) or '').rstrip('/\\'))
                             if not platform:
-                                platform = data.folder_platform(getattr(row, 'library_uuid', None))
+                                platform = await run_blocking(data.folder_platform, getattr(row, 'library_uuid', None))
                     if not name and payload.get('folder_path'):
                         import os
 
                         name = os.path.basename(str(payload['folder_path']).rstrip('/\\'))
                     if response is None:
                         try:
-                            response = JSONResponse(data.triage(name, platform, config=flask_app.config))
+                            response = JSONResponse(await run_blocking(data.triage, name, platform, config=flask_app.config))
                         except ValueError as exc:
                             response = _api_error(str(exc), 'bad_request')
                         except PermissionError as exc:
@@ -293,7 +295,7 @@ def create_ai_status_router(
     async def ai_doctor_notes(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -302,7 +304,7 @@ def create_ai_status_router(
                 request, auth, flask_app, login_manager,
             )
             if response is None:
-                if not data.enabled(config=flask_app.config):
+                if not await run_blocking(data.enabled, config=flask_app.config):
                     response = _api_error('AI assist is disabled', 'forbidden')
                 else:
                     payload = await _json_object(request)
@@ -313,7 +315,7 @@ def create_ai_status_router(
                     }
                     game_uuid = str(payload.get('game_uuid') or '').strip()
                     if game_uuid:
-                        game = data.game_name_and_summary(game_uuid)
+                        game = await run_blocking(data.game_name_and_summary, game_uuid)
                         if game is None:
                             response = _api_error('Game not found', 'not_found')
                         else:
@@ -321,7 +323,7 @@ def create_ai_status_router(
                             context['summary'] = context.get('summary') or (game[1] or '')[:500]
                     if response is None:
                         try:
-                            response = JSONResponse(data.notes(context, config=flask_app.config))
+                            response = JSONResponse(await run_blocking(data.notes, context, config=flask_app.config))
                         except ValueError as exc:
                             response = _api_error(str(exc), 'bad_request')
                         except PermissionError as exc:
@@ -335,7 +337,7 @@ def create_ai_status_router(
     async def ai_apply_triage(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -358,14 +360,14 @@ def create_ai_status_router(
                     )
                     response = JSONResponse(error_payload, status_code=status)
                 else:
-                    if not data.auto_apply_enabled(config=flask_app.config):
+                    if not await run_blocking(data.auto_apply_enabled, config=flask_app.config):
                         response = _api_error(
                             'AI auto-apply is disabled. Set ENABLE_AI_AUTO_APPLY=true.',
                             'forbidden', auto_apply_enabled=False,
                         )
                     else:
                         try:
-                            result = data.apply(
+                            result = await run_blocking(data.apply,
                                 body.game_uuid, body.title or body.name or '',
                                 config=flask_app.config,
                             )
@@ -436,16 +438,7 @@ def _api_error(message: str, code: str, **fields):
 
 
 def _finish(response, request, flask_app, auth):
-    if auth.should_set_session_cookie:
-        from .oidc_status import _set_session_cookie
-
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
+    return finish_response(response, flask_app, request, auth)
 
 
 def mount_ai_status_routes(app: FastAPI, flask_app, **kwargs):

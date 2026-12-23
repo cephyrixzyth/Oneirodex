@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class ArrConfigData:
@@ -59,7 +60,7 @@ def create_arr_config_router(
                     fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
                 )
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -115,10 +116,10 @@ def create_arr_config_router(
                 except Exception:
                     payload = {}
                 try:
-                    data.save(payload if isinstance(payload, dict) else {}, config=flask_app.config)
+                    await run_blocking(data.save, payload if isinstance(payload, dict) else {}, config=flask_app.config)
                     response = JSONResponse(api_ok_payload({
                         'status': 'saved',
-                        'config': data.read(config=flask_app.config),
+                        'config': await run_blocking(data.read, config=flask_app.config),
                     }))
                 except ValueError as exc:
                     result, status = api_error_payload(str(exc), code='bad_request')
@@ -131,7 +132,7 @@ def create_arr_config_router(
                     result, status = api_error_payload('Could not save Arr configuration', code='internal')
                     response = JSONResponse(result, status_code=status)
             else:
-                response = JSONResponse(data.read(config=flask_app.config))
+                response = JSONResponse(await run_blocking(data.read, config=flask_app.config))
 
         from oneirodex.utils.security_headers import security_header_values
 

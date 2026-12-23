@@ -23,7 +23,7 @@ def create_manual_identify_session_preview_router(
     router = APIRouter()
 
     @router.get('/api/admin/scan/manual-identify/session-preview')
-    async def manual_identify_session_preview(request: Request):
+    def manual_identify_session_preview(request: Request):
         """Return the candidate list the last manual-identify listing left
         in the signed session, so the scan page can restore it after a reload.
         """

@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 from .acquire_status import _companion_login_response as _login_redirect
 from .request_auth import request_auth_context, require_bearer_scope
 from .csrf_compat import csrf_error_response
+from .off_loop import run_blocking
+from .route_plumbing import resolve_auth as _auth
 
 COLLECTION_REORDER_BODY_MAX_BYTES = 64 * 1024
 _BODY_TOO_LARGE = object()
@@ -285,7 +287,7 @@ def create_collection_reads_router(
     async def create_collection(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                           load_user_id, login_manager)
             scope_response = _write_scope_error(auth)
             csrf_response = _csrf_error(request, auth, flask_app)
@@ -298,7 +300,7 @@ def create_collection_reads_router(
             else:
                 body, response = await _parse_body(request, 'create_collection')
                 if response is None:
-                    response = JSONResponse(data.create(auth.user, body), status_code=201)
+                    response = JSONResponse(await run_blocking(data.create, auth.user, body), status_code=201)
             _finish_auth(response, flask_app, request, auth)
             return response
 
@@ -306,7 +308,7 @@ def create_collection_reads_router(
     async def update_collection(collection_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                           load_user_id, login_manager)
             scope_response = _write_scope_error(auth)
             csrf_response = _csrf_error(request, auth, flask_app)
@@ -327,7 +329,7 @@ def create_collection_reads_router(
                     response = JSONResponse(payload, status_code=status)
                 else:
                     payload = _json_object(raw_body)
-                    result, refusal = data.update(
+                    result, refusal = await run_blocking(data.update,
                         auth.user, collection_uuid, payload,
                         admin_access=_admin_access(auth.user, auth.token),
                     )
@@ -336,7 +338,7 @@ def create_collection_reads_router(
             return response
 
     @router.delete('/api/collections/{collection_uuid}')
-    async def delete_collection(collection_uuid: str, request: Request):
+    def delete_collection(collection_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
@@ -367,7 +369,7 @@ def create_collection_reads_router(
     async def add_collection_item(collection_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                           load_user_id, login_manager)
             scope_response = _write_scope_error(auth)
             csrf_response = _csrf_error(request, auth, flask_app)
@@ -380,7 +382,7 @@ def create_collection_reads_router(
             else:
                 body, response = await _parse_body(request, 'add_collection_item')
                 if response is None:
-                    item, refusal, status = data.add_item(
+                    item, refusal, status = await run_blocking(data.add_item,
                         auth.user, collection_uuid, body.game_uuid,
                         admin_access=_admin_access(auth.user, auth.token),
                     )
@@ -389,7 +391,7 @@ def create_collection_reads_router(
             return response
 
     @router.delete('/api/collections/{collection_uuid}/items/{game_uuid}')
-    async def remove_collection_item(collection_uuid: str, game_uuid: str, request: Request):
+    def remove_collection_item(collection_uuid: str, game_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
@@ -420,7 +422,7 @@ def create_collection_reads_router(
     async def reorder_collection_items(collection_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                           load_user_id, login_manager)
             scope_response = _write_scope_error(auth)
             csrf_response = _csrf_error(request, auth, flask_app)
@@ -433,7 +435,7 @@ def create_collection_reads_router(
             else:
                 body, response = await _parse_body(request, 'reorder_collection_items')
                 if response is None:
-                    result, refusal = data.reorder(
+                    result, refusal = await run_blocking(data.reorder,
                         auth.user, collection_uuid, body.game_uuids,
                         admin_access=_admin_access(auth.user, auth.token),
                     )
@@ -532,14 +534,6 @@ def _editable_refusal(collection, user, admin_access):
     if collection.owner_user_id != user.id and not admin_access:
         return (403, 'forbidden', 'That collection belongs to someone else')
     return None
-
-
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
 
 
 async def _parse_body(request, operation):

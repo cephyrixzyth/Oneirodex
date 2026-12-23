@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, FastAPI, Request
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 
 class SetupPagesData:
@@ -62,7 +63,7 @@ def create_setup_pages_router(
 
     for page in expected_steps:
         async def handler(request: Request, _page=page):
-            return _serve(request, _page)
+            return await run_blocking(_serve, request, _page)
 
         router.add_api_route(page, handler, methods=['GET', 'HEAD'])
 

@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class StorageHardlinksData:
@@ -65,7 +66,7 @@ def create_storage_hardlinks_router(
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             from .csrf_compat import csrf_error_response
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -146,7 +147,7 @@ async def _handle_hardlink_request(request: Request, flask_app, data, actor) -> 
     if not is_apply and not enabled:
         return _api_error('Hardlink helpers are disabled', 'forbidden', 403)
     try:
-        allowed, error = data.paths_allowed(body.source, body.dest, app=flask_app)
+        allowed, error = await run_blocking(data.paths_allowed, body.source, body.dest, app=flask_app)
     except Exception:
         logging.getLogger(__name__).exception('Hardlink path policy evaluation failed')
         return _api_error('Could not validate hardlink paths', 'internal', 500)
@@ -154,17 +155,17 @@ async def _handle_hardlink_request(request: Request, flask_app, data, actor) -> 
         return _api_error(error or 'Unsafe path', 'forbidden', 403)
     if not is_apply:
         try:
-            return JSONResponse(data.preview(body.source, body.dest))
+            return JSONResponse(await run_blocking(data.preview, body.source, body.dest))
         except Exception:
             return _api_error('Could not preview hardlink', 'internal', 500)
     try:
-        result = data.apply(body.source, body.dest)
+        result = await run_blocking(data.apply, body.source, body.dest)
     except ValueError as exc:
         return _api_error(str(exc), 'bad_request', 400)
     except OSError:
         return _api_error('Hardlink failed', 'internal', 500)
     try:
-        data.audit(
+        await run_blocking(data.audit,
             result.get('source', body.source), result.get('dest', body.dest),
             audit_user=getattr(actor, 'id', None),
         )

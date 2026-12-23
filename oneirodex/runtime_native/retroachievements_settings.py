@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class RetroAchievementsSettingsBody(BaseModel, extra='forbid'):
@@ -111,7 +112,7 @@ def create_retroachievements_settings_router(
     @router.api_route('/api/games/{game_uuid}/achievements', methods=['GET', 'HEAD'])
     async def retroachievements(request: Request, game_uuid: str | None = None):
         if game_uuid is not None:
-            return _game_achievements(request, flask_app, data, find_user,
+            return await run_blocking(_game_achievements, request, flask_app, data, find_user,
                                       find_token, commit_token_touch,
                                       load_user_id, login_manager, database_scope,
                                       game_uuid)
@@ -132,7 +133,7 @@ def create_retroachievements_settings_router(
                 csrf_response = csrf_error_response(request, session, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -171,7 +172,7 @@ def create_retroachievements_settings_router(
                             if username and not all(ch.isalnum() or ch in '_-.' for ch in username):
                                 raise ValueError('Username may only contain letters, digits, _ - .')
                             api_key = model.api_key.strip() if model.api_key is not None else None
-                            result = data.save_settings(username=username, api_key=api_key,
+                            result = await run_blocking(data.save_settings, username=username, api_key=api_key,
                                                         clear_api_key=model.clear_api_key)
                         else:
                             # The legacy validated-body decorator treats missing/malformed JSON as {}.
@@ -179,7 +180,7 @@ def create_retroachievements_settings_router(
                             name = model.ra_username.strip()
                             if name and not all(ch.isalnum() or ch in '_-.' for ch in name):
                                 raise ValueError('Username may only contain letters, digits, _ - .')
-                            result = data.save_member(user, name)
+                            result = await run_blocking(data.save_member, user, name)
                         response = JSONResponse(api_ok_payload(result))
                         if auth.should_set_session_cookie:
                             _set_session_cookie(response, flask_app, auth)
@@ -227,7 +228,7 @@ def create_retroachievements_settings_router(
                         model = RetroAchievementsMatchBody.model_validate(
                             body if body is not None else {}
                         )
-                        if not data.configured():
+                        if not await run_blocking(data.configured):
                             payload, status = api_error_payload(
                                 'RetroAchievements is not configured — save the household username and web API key under Admin → Integrations.',
                                 code='forbidden',
@@ -235,7 +236,7 @@ def create_retroachievements_settings_router(
                             response = JSONResponse(payload, status_code=status)
                         else:
                             platform = model.platform.strip().upper()
-                            supported = data.supported_platforms()
+                            supported = await run_blocking(data.supported_platforms)
                             if platform not in supported:
                                 payload, status = api_error_payload(
                                     f'{platform} is not a system this build can hash for RetroAchievements',
@@ -244,7 +245,7 @@ def create_retroachievements_settings_router(
                                 response = JSONResponse(payload, status_code=status)
                             else:
                                 response = JSONResponse(api_ok_payload(
-                                    data.match_platform(platform, rehash=model.rehash)
+                                    await run_blocking(data.match_platform, platform, rehash=model.rehash)
                                 ))
                     except ValidationError as exc:
                         from oneirodex.utils.validation import format_validation_errors
@@ -277,7 +278,7 @@ def create_retroachievements_settings_router(
                         _set_session_cookie(response, flask_app, auth)
                 else:
                     try:
-                        result = data.settings() if operation == 'settings' else data.status() if operation == 'status' else data.member(user)
+                        result = await run_blocking(data.settings) if operation == 'settings' else await run_blocking(data.status) if operation == 'status' else await run_blocking(data.member, user)
                         response = JSONResponse(api_ok_payload(result))
                         if auth.should_set_session_cookie:
                             _set_session_cookie(response, flask_app, auth)

@@ -10,6 +10,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 class GameServersData:
@@ -146,7 +148,7 @@ async def _dispatch(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -175,7 +177,7 @@ async def _dispatch(
         elif response is None and acl:
             response = JSONResponse(_acl_payload(auth.user, auth))
         elif response is None:
-            server = data.get_server(server_uuid) if server_uuid is not None else None
+            server = await run_blocking(data.get_server, server_uuid) if server_uuid is not None else None
             if server_uuid is not None and server is None:
                 response = _error(404, 'not_found', 'Not found')
             elif method in ('GET', 'HEAD') and status:
@@ -193,7 +195,7 @@ async def _dispatch(
             elif method in ('GET', 'HEAD'):
                 admin_view = _is_admin(auth.user, auth)
                 response = JSONResponse({
-                    'servers': [row.to_dict(admin=admin_view) for row in data.list_servers()],
+                    'servers': [row.to_dict(admin=admin_view) for row in await run_blocking(data.list_servers)],
                 })
             else:
                 response = _error(404, 'not_found', 'Not found')
@@ -218,10 +220,10 @@ async def _write_request(request, flask_app, data, method, server_uuid):
         except ValidationError as exc:
             return _error(422, 'unprocessable', 'Invalid request.', detail=format_validation_errors(exc))
         game_uuid = (parsed.game_uuid or '').strip() or None
-        if game_uuid and not data.game_exists(game_uuid):
+        if game_uuid and not await run_blocking(data.game_exists, game_uuid):
             return _error(400, 'bad_request', 'Game not found')
         try:
-            server = data.create_server(
+            server = await run_blocking(data.create_server,
                 display_name=parsed.display_name,
                 connect_string=parsed.connect_string,
                 game_uuid=game_uuid,
@@ -231,18 +233,18 @@ async def _write_request(request, flask_app, data, method, server_uuid):
                 invite_note=(parsed.invite_note or '').strip() or None,
             )
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             return _error(500, 'internal', 'An error occurred while processing your request')
         return JSONResponse(server.to_dict(admin=True), status_code=201)
 
-    server = data.get_server(server_uuid)
+    server = await run_blocking(data.get_server, server_uuid)
     if server is None:
         return _error(404, 'not_found', 'Not found')
     if method == 'DELETE':
         try:
-            data.delete_server(server)
+            await run_blocking(data.delete_server, server)
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             return _error(500, 'internal', 'An error occurred while processing your request')
         from oneirodex.utils.api_contract import api_ok_payload
 
@@ -263,16 +265,16 @@ async def _write_request(request, flask_app, data, method, server_uuid):
         server.connect_string = value
     if 'game_uuid' in body:
         game_uuid = _trimmed_string(body.get('game_uuid')) or None
-        if game_uuid and not data.game_exists(game_uuid):
+        if game_uuid and not await run_blocking(data.game_exists, game_uuid):
             return _error(400, 'bad_request', 'Game not found')
         server.game_uuid = game_uuid
     for field in ('health_url', 'compose_project', 'container_id', 'invite_note'):
         if field in body:
             setattr(server, field, _trimmed_string(body.get(field)) or None)
     try:
-        data.save_server(server)
+        await run_blocking(data.save_server, server)
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error(500, 'internal', 'An error occurred while processing your request')
     return JSONResponse(server.to_dict(admin=True))
 
@@ -317,23 +319,7 @@ def _is_admin(user, auth=None):
     )
 
 
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)
-
-
 def _login_redirect(flask_app, request, login_manager, auth):
     from .acquire_status import _login_redirect as login_redirect
 
     return login_redirect(flask_app, request, login_manager, auth)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

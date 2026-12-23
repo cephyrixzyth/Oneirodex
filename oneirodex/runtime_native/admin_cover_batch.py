@@ -10,8 +10,9 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .bounded_request_body import BODY_TOO_LARGE
 from .csrf_compat import csrf_error_response
-from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 
 class CoverBatchData:
@@ -49,7 +50,7 @@ def create_admin_cover_batch_router(
 
     @router.post('/admin/api/covers/batch/apply')
     async def batch_apply(request: Request):
-        auth, scope, denied = _auth(request, flask_app, find_user, find_token,
+        auth, scope, denied = await run_blocking(_auth, request, flask_app, find_user, find_token,
                                     commit_token_touch, load_user_id, login_manager,
                                     database_scope)
         if denied is not None:
@@ -67,12 +68,12 @@ def create_admin_cover_batch_router(
             limit = 25
         kwargs = _filters(body, default_policy='sgdb_then_igdb_then_generate')
         kwargs['limit_games'] = limit
-        result = data.apply(flask_app, **kwargs)
+        result = await run_blocking(data.apply, flask_app, **kwargs)
         return _finish(JSONResponse(result), flask_app, auth, scope)
 
     @router.post('/admin/api/artwork/auto-pick')
     async def auto_pick(request: Request):
-        auth, scope, denied = _auth(request, flask_app, find_user, find_token,
+        auth, scope, denied = await run_blocking(_auth, request, flask_app, find_user, find_token,
                                     commit_token_touch, load_user_id, login_manager,
                                     database_scope)
         if denied is not None:
@@ -95,7 +96,7 @@ def create_admin_cover_batch_router(
         missing_cover = bool(body.get('missing_cover', True))
         if status == 'downloaded':
             missing_cover = False
-        path_status = data.path_status(flask_app.config)
+        path_status = await run_blocking(data.path_status, flask_app.config)
         if not path_status.get('writable'):
             message = path_status.get('error') or 'IMAGE_SAVE_PATH is not writable'
             payload, code = api_error_payload(
@@ -106,7 +107,7 @@ def create_admin_cover_batch_router(
         kwargs = _filters(body, default_policy=policy)
         kwargs['missing_cover'] = missing_cover
         kwargs['limit_games'] = limit
-        result = data.apply(flask_app, **kwargs)
+        result = await run_blocking(data.apply, flask_app, **kwargs)
         payload = api_ok_payload({
             'message': (
                 f"Auto-pick finished: applied={result.get('applied', 0)} "
@@ -190,12 +191,7 @@ def _auth(request, app, find_user, find_token, commit_token_touch,
 
 def _finish(response, app, auth, scope):
     try:
-        if auth.should_set_session_cookie:
-            _set_session_cookie(response, app, auth)
-        from oneirodex.utils.security_headers import security_header_values
-        for key, value in security_header_values(app.config).items():
-            response.headers.setdefault(key, value)
-        return response
+        return finish_response(response, app, auth=auth)
     finally:
         scope.__exit__(None, None, None)
 

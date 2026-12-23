@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
 
 
 class LibraryReadData:
@@ -498,7 +499,7 @@ def create_library_reads_router(
     async def update_library_watch(library_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -510,7 +511,7 @@ def create_library_reads_router(
                 response = csrf_error_response(request, auth.session_data, flask_app.config)
             if response is None and auth.user is None:
                 response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None and not data.can_access(auth.user, library_uuid):
+            if response is None and not await run_blocking(data.can_access, auth.user, library_uuid):
                 from oneirodex.utils.api_contract import api_error_payload
 
                 payload, status = api_error_payload('Forbidden', code='forbidden')
@@ -524,7 +525,7 @@ def create_library_reads_router(
                 ):
                     response = _api_error('Librarian or admin required', 'forbidden')
             if response is None:
-                library = data.library(library_uuid)
+                library = await run_blocking(data.library, library_uuid)
                 if library is None:
                     response = _api_error('Library not found', 'not_found')
                 else:
@@ -554,8 +555,8 @@ def create_library_reads_router(
                         except (TypeError, ValueError):
                             response = _api_error('Invalid watch_enabled', 'bad_request')
                         if response is None:
-                            data.update_watch(library, value)
-                            response = JSONResponse(data.watch_fields(library))
+                            await run_blocking(data.update_watch, library, value)
+                            response = JSONResponse(await run_blocking(data.watch_fields, library))
             if auth.should_set_session_cookie:
                 from .oidc_status import _set_session_cookie
 
@@ -570,7 +571,7 @@ def create_library_reads_router(
     async def reorder_libraries(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -600,12 +601,12 @@ def create_library_reads_router(
                 else:
                     order = payload.get('order') if isinstance(payload.get('order'), list) else []
                     try:
-                        data.reorder(order)
+                        await run_blocking(data.reorder, order)
                         from oneirodex.utils.api_contract import api_ok_payload
 
                         response = JSONResponse(api_ok_payload({'status': 'success'}))
                     except Exception:  # noqa: BLE001 — preserve the legacy safe failure
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         flask_app.logger.warning('library reorder failed')
                         from oneirodex.utils.api_contract import api_error_payload
 
@@ -628,7 +629,7 @@ def create_library_reads_router(
     async def batch_edit_libraries(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -649,7 +650,7 @@ def create_library_reads_router(
                 ):
                     response = _api_error('Admin required', 'forbidden')
             if response is None:
-                body, status = data.batch_edit(await _json_object(request), auth.user)
+                body, status = await run_blocking(data.batch_edit, await _json_object(request), auth.user)
                 response = JSONResponse(body, status_code=status)
             if auth.should_set_session_cookie:
                 from .oidc_status import _set_session_cookie

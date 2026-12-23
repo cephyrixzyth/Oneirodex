@@ -16,6 +16,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _DOWNLOAD_IMAGES_BODY_MAX_BYTES = 64 * 1024
 _DOWNLOAD_IMAGES_MAX_IDS = 500
@@ -299,7 +300,7 @@ def create_admin_image_mutation_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -397,7 +398,7 @@ def create_admin_image_mutation_router(
                                     payload, status = _error(str(exc), 'bad_request')
                                     response = JSONResponse(payload, status_code=status)
                                 except Exception:
-                                    data.rollback()
+                                    await run_blocking(data.rollback)
                                     flask_app.logger.warning('Single game image upload failed')
                                     payload, status = _error('Could not upload the image', 'internal')
                                     response = JSONResponse(payload, status_code=status)
@@ -412,7 +413,7 @@ def create_admin_image_mutation_router(
                     await form.close()
 
     @router.delete('/admin/api/delete_image/{image_id:int}')
-    async def delete_image(image_id: int, request: Request):
+    def delete_image(image_id: int, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
@@ -458,7 +459,7 @@ def create_admin_image_mutation_router(
     async def download_images(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -501,7 +502,7 @@ def create_admin_image_mutation_router(
                             )
                             response = JSONResponse(payload, status_code=status)
                         else:
-                            path_status = data.path_status(flask_app.config)
+                            path_status = await run_blocking(data.path_status, flask_app.config)
                             if not path_status.get('writable') and (
                                 'image_ids' in body or body.get('retry_failed') or 'batch_size' in body
                             ):
@@ -513,13 +514,13 @@ def create_admin_image_mutation_router(
                                 response = JSONResponse(payload, status_code=status)
                             else:
                                 try:
-                                    result = data.download_images(flask_app, body, path_status)
+                                    result = await run_blocking(data.download_images, flask_app, body, path_status)
                                     response = JSONResponse(api_ok_payload(result))
                                 except ValueError as exc:
                                     payload, status = api_error_payload(str(exc), code='bad_request')
                                     response = JSONResponse(payload, status_code=status)
                                 except Exception:
-                                    data.rollback()
+                                    await run_blocking(data.rollback)
                                     payload, status = api_error_payload(
                                         'Could not download the images', code='internal',
                                         image_save_path=path_status,
@@ -536,7 +537,7 @@ def create_admin_image_mutation_router(
     async def batch_upload(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -572,13 +573,13 @@ def create_admin_image_mutation_router(
                         else:
                             default_kind = first_form_value(form, 'image_type') or first_form_value(form, 'kind') or 'cover'
                             explicit_uuid = (first_form_value(form, 'game_uuid') or '').strip()
-                            result = data.upload_files(
+                            result = await run_blocking(data.upload_files,
                                 flask_app, files, default_kind, explicit_uuid,
                             )
                             from oneirodex.utils.api_contract import api_ok_payload
                             response = JSONResponse(api_ok_payload(result))
                 except Exception:
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     payload, status = _error('Could not upload the images', 'internal')
                     response = JSONResponse(payload, status_code=status)
                 finally:

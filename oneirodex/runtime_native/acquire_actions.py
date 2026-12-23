@@ -8,9 +8,10 @@ from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
-from .acquire_status import _login_redirect, _set_session_cookie
+from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
-from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
 
 
 class AcquireActionData:
@@ -122,7 +123,7 @@ def create_acquire_actions_router(
     async def acquire_download(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = csrf_error_response(request, auth.session_data, flask_app.config)
             if response is None and auth.user is None:
@@ -137,17 +138,17 @@ def create_acquire_actions_router(
                     if response is None:
                         url = (body.url or body.magnet or '').strip()
                         provider = (body.provider or 'qbittorrent').strip().lower()
-                        ok, checked = data.validate_url(url)
+                        ok, checked = await run_blocking(data.validate_url, url)
                         if not ok:
                             response = _error(checked, 'bad_request')
                         else:
                             url = checked
                         if response is None:
                             if provider in ('qbittorrent', 'transmission', 'sabnzbd', 'nzbget', 'deluge'):
-                                enabled = data.arr_enabled(config=flask_app.config)
+                                enabled = await run_blocking(data.arr_enabled, config=flask_app.config)
                                 unavailable_message = 'Arr module disabled'
                             elif provider in ('real_debrid', 'alldebrid', 'premiumize', 'torbox'):
-                                enabled = data.debrid_enabled()
+                                enabled = await run_blocking(data.debrid_enabled)
                                 unavailable_message = 'Debrid disabled'
                             else:
                                 enabled = False
@@ -158,9 +159,9 @@ def create_acquire_actions_router(
                                 response = _error(unavailable_message, 'forbidden')
                             else:
                                 try:
-                                    result = data.send(url, provider)
+                                    result = await run_blocking(data.send, url, provider)
                                 except Exception as exc:
-                                    response = _error(data.safe_error(exc), 'bad_gateway')
+                                    response = _error(await run_blocking(data.safe_error, exc), 'bad_gateway')
                                 else:
                                     response = _success({'provider': provider, 'result': result})
             _finish(response, flask_app, request, auth)
@@ -204,38 +205,12 @@ def _librarian(user, token, role_at_least):
     )
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _first(request, key):
     values = request.query_params.getlist(key)
     return values[0] if values else None
-
-
-def _error(message, code, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(message, code=code, detail=detail)
-    return JSONResponse(payload, status_code=status)
 
 
 def _success(payload):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

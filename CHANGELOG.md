@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The server stays responsive while it handles requests that send data. Sign-in checks and database work in those requests now run off the main loop, so one slow request no longer holds up chat, the library and everyone else.
+- Delete from server and deleting an unmatched folder work the same way: files move to a hidden `.oneirodex-delete-*` folder, the library is updated, then the files are purged, and they are put back if the update fails. Delete from server now also works on mounts that force ownership or permissions (SMB/CIFS options, squashed NFS) instead of refusing.
+- The companion command queue is kept in the database. Queue files from earlier versions are imported the first time each member's queue is used.
+- Startup upgrades the database with migrations alone. Databases from before migrations existed are still adopted on first start.
+
+### Removed
+
+- The old `/download_game/<uuid>` and `/download_other/<kind>/<uuid>/<file id>` addresses. Downloads start from `/api/downloads/games/<uuid>`, with `kind` and `version_uuid` for an update or extra, as the `download_url` fields in the API now show; scripts that called the old addresses need the new one.
+
 ## [1.7.9] - 2026-12-22
 
 ### Changed

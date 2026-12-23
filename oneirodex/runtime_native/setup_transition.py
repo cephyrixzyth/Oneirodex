@@ -15,6 +15,8 @@ from starlette.responses import JSONResponse, PlainTextResponse
 
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _SETUP_FORM_MAX_FIELDS = 64
 _SETUP_FORM_MAX_FIELD_BYTES = 16 * 1024
@@ -351,7 +353,7 @@ def create_setup_transition_router(
                     _setup_form_headers(response, flask_app)
                     return response
 
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -366,7 +368,7 @@ def create_setup_transition_router(
                 return response
 
             step = body['step']
-            current_step = data.current_step()
+            current_step = await run_blocking(data.current_step)
             if current_step != step:
                 if step == 1:
                     # A competing first-admin submission may have completed
@@ -410,7 +412,7 @@ def create_setup_transition_router(
                 )
             else:
                 try:
-                    result, failure, new_admin = data.transition(
+                    result, failure, new_admin = await run_blocking(data.transition,
                         body, flask_app, database_scope=database_scope,
                     )
                 except Exception as exc:  # noqa: BLE001 — do not expose transition details
@@ -497,7 +499,7 @@ def create_setup_transition_router(
             response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -507,7 +509,7 @@ def create_setup_transition_router(
                 if error:
                     response = error
                 else:
-                    current_step = data.current_step()
+                    current_step = await run_blocking(data.current_step)
                     if body['step'] != current_step:
                         response = _error(
                             'This setup step is no longer current. Reload setup to continue.',
@@ -522,7 +524,7 @@ def create_setup_transition_router(
                         )
                     else:
                         try:
-                            result, failure, new_admin = data.transition(
+                            result, failure, new_admin = await run_blocking(data.transition,
                                 body, flask_app, database_scope=database_scope,
                             )
                         except Exception as exc:  # noqa: BLE001
@@ -806,10 +808,3 @@ def _ok(payload):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=resolved)

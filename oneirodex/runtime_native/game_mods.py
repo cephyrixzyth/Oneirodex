@@ -12,6 +12,8 @@ from starlette.responses import JSONResponse
 from .request_auth import request_auth_context, require_bearer_scope
 from .query_compat import first_query_value
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 GAME_MODS_BODY_MAX_BYTES = 512 * 1024
@@ -254,7 +256,7 @@ async def _run(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -289,19 +291,19 @@ async def _run(
 
 
 async def _summary(request, app, data, auth, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return JSONResponse({'enabled': False, 'games': []})
-    games = data.accessible_games(app, auth.user)
-    rows = data.mods_summary(app, [game.uuid for game in games])
+    games = await run_blocking(data.accessible_games, app, auth.user)
+    rows = await run_blocking(data.mods_summary, app, [game.uuid for game in games])
     names = {game.uuid: game.name for game in games}
     return JSONResponse({'enabled': True, 'games': [{**row, 'game_name': names.get(row['game_uuid'])} for row in rows]})
 
 
 async def _game_read(app, data, auth, game_uuid):
-    game = data.game(app, game_uuid)
+    game = await run_blocking(data.game, app, game_uuid)
     if game is None:
         return None, _error(404, 'not_found', 'Game not found')
-    if not data.can_access_game(app, auth.user, game):
+    if not await run_blocking(data.can_access_game, app, auth.user, game):
         return None, _error(403, 'forbidden', 'Forbidden')
     return game, None
 
@@ -320,7 +322,7 @@ def _librarian_denial(auth):
 
 
 async def _catalog(request, app, data, auth, *, game_uuid, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return _mods_disabled()
     denied = _librarian_denial(auth)
     if denied:
@@ -328,12 +330,12 @@ async def _catalog(request, app, data, auth, *, game_uuid, **_):
     game, denied = await _game_read(app, data, auth, game_uuid)
     if denied:
         return denied
-    sources = data.catalog_sources()
+    sources = await run_blocking(data.catalog_sources)
     source = (first_query_value(request.query_params, 'source') or '').strip().lower()
     if source not in sources:
         return _error(400, 'bad_request', 'Unknown catalogue source', sources=sources)
     try:
-        pack = data.load_mods(app, game_uuid)
+        pack = await run_blocking(data.load_mods, app, game_uuid)
         try:
             limit = int(first_query_value(request.query_params, 'limit')) if first_query_value(request.query_params, 'limit') is not None else None
         except (TypeError, ValueError):
@@ -351,7 +353,7 @@ async def _catalog(request, app, data, auth, *, game_uuid, **_):
 
 
 async def _game_mods(request, app, data, auth, *, game_uuid, body, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return JSONResponse({'enabled': False, 'mods': []}) if request.method in ('GET', 'HEAD') else _mods_disabled()
     if request.method in ('POST', 'PUT'):
         denied = _librarian_denial(auth)
@@ -362,15 +364,15 @@ async def _game_mods(request, app, data, auth, *, game_uuid, body, **_):
         return denied
     if request.method in ('GET', 'HEAD'):
         try:
-            pack = data.load_mods(app, game_uuid)
-            return JSONResponse({'enabled': True, **pack, 'loader_conflicts': data.loader_conflicts(app, pack)})
+            pack = await run_blocking(data.load_mods, app, game_uuid)
+            return JSONResponse({'enabled': True, **pack, 'loader_conflicts': await run_blocking(data.loader_conflicts, app, pack)})
         except Exception:
             return _internal_error()
     try:
         if request.method == 'POST':
-            created = data.create_mod(app, game_uuid, body.payload())
+            created = await run_blocking(data.create_mod, app, game_uuid, body.payload())
             return _ok({'mod': created}, status=201)
-        return _ok(data.save_mods(app, game_uuid, body.mods, body.default_loader))
+        return _ok(await run_blocking(data.save_mods, app, game_uuid, body.mods, body.default_loader))
     except ValueError as exc:
         return _error(400, 'bad_request', str(exc))
     except Exception:
@@ -378,7 +380,7 @@ async def _game_mods(request, app, data, auth, *, game_uuid, body, **_):
 
 
 async def _mod_detail(request, app, data, auth, *, game_uuid, mod_id, body, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return _mods_disabled()
     denied = _librarian_denial(auth)
     if denied:
@@ -388,10 +390,10 @@ async def _mod_detail(request, app, data, auth, *, game_uuid, mod_id, body, **_)
         return denied
     try:
         if request.method == 'DELETE':
-            if not data.delete_mod(app, game_uuid, mod_id):
+            if not await run_blocking(data.delete_mod, app, game_uuid, mod_id):
                 return _error(404, 'not_found', 'Mod not found')
             return _ok({'id': mod_id})
-        updated = data.update_mod(app, game_uuid, mod_id, body.payload())
+        updated = await run_blocking(data.update_mod, app, game_uuid, mod_id, body.payload())
         return _ok({'mod': updated})
     except LookupError:
         return _error(404, 'not_found', 'Mod not found')
@@ -402,7 +404,7 @@ async def _mod_detail(request, app, data, auth, *, game_uuid, mod_id, body, **_)
 
 
 async def _profiles(request, app, data, auth, *, game_uuid, body, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return _mods_disabled()
     denied = _librarian_denial(auth) if request.method == 'POST' else None
     if denied:
@@ -412,9 +414,9 @@ async def _profiles(request, app, data, auth, *, game_uuid, body, **_):
         return denied
     try:
         if request.method in ('GET', 'HEAD'):
-            return _ok({'game_uuid': game_uuid, **data.list_profiles(app, game_uuid)})
-        profile = data.create_profile(app, game_uuid, body.name, body.mod_ids)
-        return _ok({'profile': profile, **data.list_profiles(app, game_uuid)}, status=201)
+            return _ok({'game_uuid': game_uuid, **await run_blocking(data.list_profiles, app, game_uuid)})
+        profile = await run_blocking(data.create_profile, app, game_uuid, body.name, body.mod_ids)
+        return _ok({'profile': profile, **await run_blocking(data.list_profiles, app, game_uuid)}, status=201)
     except ValueError as exc:
         return _error(400, 'bad_request', str(exc))
     except Exception:
@@ -422,7 +424,7 @@ async def _profiles(request, app, data, auth, *, game_uuid, body, **_):
 
 
 async def _librarian_profile_preamble(app, data, auth, game_uuid):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return None, _mods_disabled()
     denied = _librarian_denial(auth)
     if denied:
@@ -435,9 +437,9 @@ async def _delete_profile(request, app, data, auth, *, game_uuid, profile_id, **
     if denied:
         return denied
     try:
-        if not data.delete_profile(app, game_uuid, profile_id):
+        if not await run_blocking(data.delete_profile, app, game_uuid, profile_id):
             return _error(404, 'not_found', 'Profile not found')
-        return _ok({'id': profile_id, **data.list_profiles(app, game_uuid)})
+        return _ok({'id': profile_id, **await run_blocking(data.list_profiles, app, game_uuid)})
     except Exception:
         return _internal_error()
 
@@ -447,7 +449,7 @@ async def _activate_profile(request, app, data, auth, *, game_uuid, profile_id, 
     if denied:
         return denied
     try:
-        return _ok(data.activate_profile(app, game_uuid, profile_id))
+        return _ok(await run_blocking(data.activate_profile, app, game_uuid, profile_id))
     except LookupError:
         return _error(404, 'not_found', 'Profile not found')
     except ValueError as exc:
@@ -459,13 +461,13 @@ async def _activate_profile(request, app, data, auth, *, game_uuid, profile_id, 
 async def _export_profile(request, app, data, auth, *, game_uuid, profile_id, **_):
     from oneirodex.utils.game_mod_profiles import ProfileConflict
 
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return _mods_disabled()
     _game, denied = await _game_read(app, data, auth, game_uuid)
     if denied:
         return denied
     try:
-        code = data.export_profile(app, game_uuid, profile_id)
+        code = await run_blocking(data.export_profile, app, game_uuid, profile_id)
     except LookupError:
         return _error(404, 'not_found', 'Profile not found')
     except ProfileConflict as exc:
@@ -482,8 +484,8 @@ async def _import_profile(request, app, data, auth, *, game_uuid, body, **_):
     if denied:
         return denied
     try:
-        result = data.import_profile(app, game_uuid, body.code, body.name)
-        return _ok({**result, **data.list_profiles(app, game_uuid)}, status=201)
+        result = await run_blocking(data.import_profile, app, game_uuid, body.code, body.name)
+        return _ok({**result, **await run_blocking(data.list_profiles, app, game_uuid)}, status=201)
     except ValueError as exc:
         return _error(400, 'bad_request', str(exc))
     except Exception:
@@ -491,7 +493,7 @@ async def _import_profile(request, app, data, auth, *, game_uuid, body, **_):
 
 
 async def _patch_pack(request, app, data, auth, *, game_uuid, body, **_):
-    if not data.enabled(app):
+    if not await run_blocking(data.enabled, app):
         return _mods_disabled()
     denied = _librarian_denial(auth)
     if denied:
@@ -500,7 +502,7 @@ async def _patch_pack(request, app, data, auth, *, game_uuid, body, **_):
     if denied:
         return denied
     try:
-        return _ok(data.set_default_loader(app, game_uuid, body.default_loader))
+        return _ok(await run_blocking(data.set_default_loader, app, game_uuid, body.default_loader))
     except Exception:
         return _internal_error()
 
@@ -550,23 +552,7 @@ def _ok(payload=None, *, status=200):
     return JSONResponse(api_ok_payload(payload), status_code=status)
 
 
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)
-
-
 def _login_redirect(flask_app, request, login_manager, auth):
     from .acquire_status import _login_redirect as login_redirect
 
     return login_redirect(flask_app, request, login_manager, auth)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

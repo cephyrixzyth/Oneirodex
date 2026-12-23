@@ -15,6 +15,7 @@ from .csrf_compat import csrf_error_response, csrf_html_error_response
 from .form_compat import first_form_value, first_form_values
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context, touch_resolved_bearer
+from .off_loop import run_blocking
 
 _logger = logging.getLogger(__name__)
 _PASSWORD_JSON_MAX_BYTES = 64 * 1024
@@ -58,7 +59,7 @@ def create_account_password_router(
     async def account_password(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -81,7 +82,7 @@ def create_account_password_router(
                 if validation_error:
                     response = validation_error
                 else:
-                    user = data.get_user(auth.user.id)
+                    user = await run_blocking(data.get_user, auth.user.id)
                     if user is None:
                         response = _api_error('Account not found.', code='not_found')
                     elif not user.check_password(body.current_password):
@@ -107,9 +108,9 @@ def create_account_password_router(
                         else:
                             try:
                                 user.set_password(body.new_password)
-                                data.commit()
+                                await run_blocking(data.commit)
                             except Exception as exc:
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 _logger.warning(
                                     'password change failed for user %s: %s',
                                     auth.user.id,
@@ -137,7 +138,7 @@ def create_account_password_router(
     async def legacy_password_change(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager, touch_bearer=False,
@@ -160,7 +161,7 @@ def create_account_password_router(
                 from .account_avatar_upload import _flash
                 from oneirodex.schemas.account import password_exceeds_byte_limit
 
-                user = data.get_user(auth.user.id)
+                user = await run_blocking(data.get_user, auth.user.id)
                 current_password = first_form_value(form, 'current_password')
                 new_password = first_form_value(form, 'password') or ''
                 confirm_password = first_form_value(form, 'confirm_password') or ''
@@ -194,12 +195,12 @@ def create_account_password_router(
                 else:
                     try:
                         user.set_password(new_password)
-                        data.commit()
+                        await run_blocking(data.commit)
                         _refresh_password_session(auth.session_data, user, request, flask_app.config)
                         remember_cookie = True
                         _flash(auth.session_data, 'success', 'Password changed successfully!')
                     except Exception:
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         _flash(auth.session_data, 'error', 'An error occurred. Please try again.')
                 response = RedirectResponse('/library?account=password', status_code=302)
                 if remember_cookie:

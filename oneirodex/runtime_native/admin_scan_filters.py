@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 
 def filter_projection(group):
@@ -125,7 +126,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
             )
         auth = None
         if csrf is None:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -154,10 +155,10 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                 message, category = 'Not a valid choice.', 'danger'
             else:
                 try:
-                    data.add(pattern, case_value == 'yes')
+                    await run_blocking(data.add, pattern, case_value == 'yes')
                     message = 'New scanning filter added.'
                 except Exception:
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     logging.getLogger(__name__).warning('Could not add admin scan filter')
                     message, category = 'Could not add scanning filter.', 'danger'
             flashes = list(auth.session_data.get('_flashes') or [])
@@ -167,9 +168,9 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
             _set_session_cookie(response, flask_app, auth)
         elif filter_id is not None and legacy_form:
             try:
-                deleted = data.delete(filter_id)
+                deleted = await run_blocking(data.delete, filter_id)
             except Exception:
-                data.rollback()
+                await run_blocking(data.rollback)
                 logging.getLogger(__name__).warning('Could not delete admin scan filter')
                 payload, status = api_error_payload(
                     'Could not remove scanning filter.', code='internal',
@@ -187,7 +188,7 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                     auth.session_data['_flashes'] = flashes
                     response = flask_redirect_response('/admin/edit_filters', status_code=302)
         elif request.method == 'GET' or request.method == 'HEAD':
-            rows = data.list()
+            rows = await run_blocking(data.list)
             response = JSONResponse(api_ok_payload({'filters': [filter_projection(row) for row in rows]}))
         elif request.method == 'POST':
             body = await _read_json(request)
@@ -225,20 +226,20 @@ async def _handle(request, *, flask_app, data, find_user, find_token,
                 else:
                     stored = f'dir:{pattern}' if kind == 'dir' else f're:{pattern}' if kind == 'regex' else pattern
                     try:
-                        row = data.add(stored, case_sensitive)
+                        row = await run_blocking(data.add, stored, case_sensitive)
                         response = JSONResponse(api_ok_payload({
                             'filter': filter_projection(row), 'message': 'Scanning filter added.',
                         }), status_code=201)
                     except Exception:
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         logging.getLogger(__name__).warning('Could not add admin scan filter')
                         payload, status = api_error_payload('Could not add scanning filter.', code='internal')
                         response = JSONResponse(payload, status_code=status)
         elif filter_id is not None:
             try:
-                deleted = data.delete(filter_id)
+                deleted = await run_blocking(data.delete, filter_id)
             except Exception:
-                data.rollback()
+                await run_blocking(data.rollback)
                 logging.getLogger(__name__).warning('Could not delete admin scan filter')
                 payload, status = api_error_payload('Could not remove scanning filter.', code='internal')
                 response = JSONResponse(payload, status_code=status)

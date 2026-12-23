@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class ArtworkApplyData:
@@ -61,7 +62,7 @@ def create_artwork_apply_router(
             response = csrf_error_response(request, session, flask_app.config)
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -124,7 +125,7 @@ def create_artwork_apply_router(
                             response = JSONResponse(payload, status_code=status)
 
                 if response is None:
-                    if not data.game_exists(game_uuid):
+                    if not await run_blocking(data.game_exists, game_uuid):
                         payload, status = api_error_payload('Game not found', code='not_found', game_uuid=game_uuid)
                         response = JSONResponse(payload, status_code=status)
                     else:
@@ -143,7 +144,7 @@ def create_artwork_apply_router(
                             response = JSONResponse(payload, status_code=status)
                         if response is None:
                             try:
-                                result = data.apply(game_uuid, model.url, provider_id=provider_id, image_type=image_type)
+                                result = await run_blocking(data.apply, game_uuid, model.url, provider_id=provider_id, image_type=image_type)
                                 response = JSONResponse(result, status_code=200)
                             except ValueError as exc:
                                 payload, status = api_error_payload(str(exc), code='bad_request', game_uuid=game_uuid)

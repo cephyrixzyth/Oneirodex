@@ -96,7 +96,7 @@ def create_scan_job_reads_router(
     data = data_access or ScanJobReadData()
 
     @router.api_route('/api/scan_jobs_status', methods=['GET', 'HEAD'])
-    async def scan_jobs_status(request: Request):
+    def scan_jobs_status(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
@@ -207,7 +207,7 @@ def create_scan_job_reads_router(
             return response
 
     @router.api_route('/api/path/open', methods=['GET', 'HEAD'])
-    async def open_path_info(request: Request):
+    def open_path_info(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(

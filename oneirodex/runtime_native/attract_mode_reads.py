@@ -13,6 +13,7 @@ from .acquire_status import _set_session_cookie
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -166,7 +167,7 @@ def create_attract_mode_router(
             if response is not None:
                 return finish(response, request)
 
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -200,7 +201,7 @@ def create_attract_mode_router(
                 return finish(JSONResponse(payload, status_code=status), request, auth)
 
             try:
-                data.save_override(auth.user, body)
+                await run_blocking(data.save_override, auth.user, body)
             except Exception:  # noqa: BLE001 — don't expose settings or DB details
                 rollback = getattr(data, 'rollback', None)
                 if callable(rollback):

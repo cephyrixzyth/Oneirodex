@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
 
 
 class AdminThemesData:
@@ -104,7 +105,7 @@ def create_admin_themes_read_router(
     async def admin_themes(request: Request, theme_name: str | None = None):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -199,7 +200,7 @@ def create_admin_themes_read_router(
                     message, category = f'Upload failed: {reason}', 'error'
                 response = _theme_form_redirect(auth, message, category)
             elif request.url.path.startswith('/admin/themes/delete/') and request.method == 'POST':
-                result, error = data.delete(flask_app, user, theme_name or '')
+                result, error = await run_blocking(data.delete, flask_app, user, theme_name or '')
                 if error is None:
                     message = f"Theme '{(result or {}).get('theme_name', theme_name)}' deleted successfully!"
                     category = 'success'
@@ -207,7 +208,7 @@ def create_admin_themes_read_router(
                     message, category = f'Deletion failed: {error[0]}', 'error'
                 response = _theme_form_redirect(auth, message, category)
             elif request.url.path == '/admin/themes/reset' and request.method == 'POST':
-                ok, message = data.reset(flask_app, user)
+                ok, message = await run_blocking(data.reset, flask_app, user)
                 is_json = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
                 if is_json == 'application/json' or (
                     is_json.startswith('application/') and is_json.endswith('+json')
@@ -228,7 +229,7 @@ def create_admin_themes_read_router(
                     request, flask_app, data, user, theme_name, api_ok_payload, api_error_payload,
                 )
             else:
-                response = JSONResponse(api_ok_payload(data.payload(flask_app, user)))
+                response = JSONResponse(api_ok_payload(await run_blocking(data.payload, flask_app, user)))
 
             if compat_form is not None:
                 await compat_form.close()
@@ -279,19 +280,19 @@ def create_admin_themes_read_router(
                 try:
                     upload = first_form_upload(form, 'theme_zip')
                     if upload is None:
-                        result, error = data.upload(app, user, '', b'')
+                        result, error = await run_blocking(data.upload, app, user, '', b'')
                     else:
                         content = await upload.read(max_bytes + 1)
                         if len(content) > max_bytes:
                             result, error = None, ('Theme upload exceeds the maximum request size.', 'bad_request')
                         else:
-                            result, error = data.upload(app, user, upload.filename or '', content)
+                            result, error = await run_blocking(data.upload, app, user, upload.filename or '', content)
                 finally:
                     await form.close()
             except Exception:
                 result, error = None, ('Theme upload failed. Please try again.', 'internal')
         else:
-            result, error = data.delete(app, user, theme_name or '')
+            result, error = await run_blocking(data.delete, app, user, theme_name or '')
         if error is not None:
             payload, status = api_error(error[0], code=error[1])
             return JSONResponse(payload, status_code=status)
@@ -324,7 +325,7 @@ async def _admin_theme_form_upload(request, form, app, data, user):
         content = await upload.read(max_bytes + 1)
         if len(content) > max_bytes:
             return None, ('Theme upload exceeds the maximum request size.', 'bad_request')
-        return data.upload(app, user, upload.filename or '', content)
+        return await run_blocking(data.upload, app, user, upload.filename or '', content)
     except Exception:
         app.logger.exception('Theme form upload failed')
         return None, ('Theme upload failed. Please try again.', 'internal')

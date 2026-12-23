@@ -8,8 +8,9 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .csrf_compat import csrf_error_response
-from .oidc_status import _login_redirect, _set_session_cookie
-from .request_auth import request_auth_context
+from .oidc_status import _login_redirect
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, resolve_auth as _auth
 
 _PREFERENCE_FIELDS = (
     'notify_friend_requests', 'notify_activity', 'notify_mentions',
@@ -127,7 +128,7 @@ def create_notifications_router(
     async def mark_notifications_read(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf_for_browser(request, auth, flask_app)
             if response is None and auth.user is None:
@@ -170,7 +171,7 @@ def create_notifications_router(
                                         continue
                                 from oneirodex.utils.api_contract import api_ok_payload
 
-                                response = JSONResponse(api_ok_payload(data.mark_read(
+                                response = JSONResponse(api_ok_payload(await run_blocking(data.mark_read,
                                     auth.user.id, cleaned, all_read=all_read
                                 )))
             _finish(response, flask_app, request, auth)
@@ -180,7 +181,7 @@ def create_notifications_router(
     async def notification_preferences(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             if request.method == 'POST':
                 response = _csrf_for_browser(request, auth, flask_app)
@@ -219,7 +220,7 @@ def create_notifications_router(
                                 'internal',
                             )
                         else:
-                            data.update_preferences(auth.user, payload)
+                            await run_blocking(data.update_preferences, auth.user, payload)
                             from oneirodex.utils.api_contract import api_ok_payload
 
                             response = JSONResponse(api_ok_payload())
@@ -232,7 +233,7 @@ def create_notifications_router(
 
                     response = JSONResponse(api_ok_payload())
                 else:
-                    prefs = data.preferences(auth.user)
+                    prefs = await run_blocking(data.preferences, auth.user)
                     response = JSONResponse({
                         key: bool(getattr(prefs, key, True if key != 'email_digest_daily' else False))
                         for key in _PREFERENCE_FIELDS
@@ -241,7 +242,7 @@ def create_notifications_router(
             return response
 
     @router.post('/api/admin/notify-bus/test')
-    async def notify_bus_test(request: Request):
+    def notify_bus_test(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
@@ -278,7 +279,7 @@ def create_notifications_router(
             return response
 
     @router.post('/api/events/publish_test')
-    async def publish_test_event(request: Request):
+    def publish_test_event(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
@@ -334,14 +335,6 @@ def _csrf_for_browser(request, auth, flask_app):
     return csrf_error_response(request, auth.session_data, flask_app.config)
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _json_object(raw_body: bytes) -> dict:
     import json
 
@@ -395,14 +388,3 @@ def _notification_write_json_object(
             return None
         return {}
     return None
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

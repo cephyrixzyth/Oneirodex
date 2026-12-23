@@ -9,6 +9,8 @@ from starlette.responses import JSONResponse, Response
 
 from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminNewsletterData:
@@ -133,7 +135,7 @@ def create_admin_newsletters_router(
                 response = None
                 auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -151,11 +153,11 @@ def create_admin_newsletters_router(
                 if request.method in ('GET', 'HEAD'):
                     try:
                         if newsletter_id is None:
-                            response = _ok(data.list_state())
+                            response = _ok(await run_blocking(data.list_state))
                         elif newsletter_id < 1 or newsletter_id > 2147483647:
                             response = _error('Newsletter not found.', 'not_found', 404)
                         else:
-                            detail = data.detail(newsletter_id)
+                            detail = await run_blocking(data.detail, newsletter_id)
                             response = (_ok({'newsletter': detail}) if detail is not None
                                         else _error('Newsletter not found.', 'not_found', 404))
                         response.headers['Cache-Control'] = 'no-store'
@@ -278,10 +280,3 @@ def _ok(payload):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=status)

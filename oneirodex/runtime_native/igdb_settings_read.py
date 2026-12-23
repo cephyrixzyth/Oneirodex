@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 KEYRING_MISSING_MESSAGE = (
@@ -177,7 +178,7 @@ def create_igdb_settings_router(
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config,
                     find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch,
@@ -233,7 +234,7 @@ def create_igdb_settings_router(
                             try:
                                 legacy_save = getattr(data, 'save_legacy', None)
                                 if legacy_save is None:
-                                    data.save(body)
+                                    await run_blocking(data.save, body)
                                 else:
                                     legacy_save(body)
                                 response = JSONResponse(api_ok_payload({
@@ -261,7 +262,7 @@ def create_igdb_settings_router(
 
                     try:
                         payload = validate_igdb_data(body)
-                        settings_state = data.read().get('settings') or {}
+                        settings_state = (await run_blocking(data.read)).get('settings') or {}
                         client_id = payload['igdb_client_id'].strip()
                         client_secret = payload['igdb_client_secret'].strip()
                         secret_length = getattr(data, 'existing_secret_length', None)
@@ -278,7 +279,7 @@ def create_igdb_settings_router(
                             'igdb_client_id': client_id,
                             'igdb_client_secret': client_secret,
                         }
-                        data.save(payload)
+                        await run_blocking(data.save, payload)
                         response = JSONResponse(api_ok_payload({
                             'message': 'IGDB settings saved successfully',
                         }))
@@ -368,7 +369,7 @@ def create_igdb_settings_router(
                         response = JSONResponse(error, status_code=status)
                     else:
                         try:
-                            response = JSONResponse(api_ok_payload(data.save(payload)))
+                            response = JSONResponse(api_ok_payload(await run_blocking(data.save, payload)))
                         except Exception as exc:
                             from oneirodex.runtime_native.db_session import native_db as db
                             import logging
@@ -388,7 +389,7 @@ def create_igdb_settings_router(
                                 _set_session_cookie(response, flask_app, auth)
                 else:
                     try:
-                        response = JSONResponse(api_ok_payload(data.read()))
+                        response = JSONResponse(api_ok_payload(await run_blocking(data.read)))
                     except Exception:
                         import logging
 

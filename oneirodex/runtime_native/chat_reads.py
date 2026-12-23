@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse, Response
 from .acquire_status import _login_redirect
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 _CHAT_MESSAGE_JSON_MAX_BYTES = 64 * 1024
 _CHAT_MESSAGE_MAX_ATTACHMENT_IDS = 5
@@ -526,7 +527,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -552,7 +553,7 @@ def create_chat_reads_router(
                 if not isinstance(payload, dict):
                     payload = {}
                 try:
-                    created = data.create_channel(auth.user, payload)
+                    created = await run_blocking(data.create_channel, auth.user, payload)
                     from oneirodex.utils.api_contract import api_ok_payload
 
                     response = JSONResponse(api_ok_payload({
@@ -591,7 +592,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -632,7 +633,7 @@ def create_chat_reads_router(
                     response = JSONResponse(result, status_code=status)
                 else:
                     try:
-                        muted = data.mute_channel(auth.user, channel_id, body.muted)
+                        muted = await run_blocking(data.mute_channel, auth.user, channel_id, body.muted)
                     except PermissionError:
                         muted = None
                     if muted is None:
@@ -733,7 +734,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -759,7 +760,7 @@ def create_chat_reads_router(
                 if not isinstance(payload, dict):
                     payload = {}
                 try:
-                    channel = data.open_dm(auth.user, payload)
+                    channel = await run_blocking(data.open_dm, auth.user, payload)
                     if channel is None:
                         from oneirodex.utils.api_contract import api_error_payload
 
@@ -797,7 +798,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -846,7 +847,7 @@ def create_chat_reads_router(
                     finally:
                         await form.close()
                     try:
-                        emoji = data.upload_emoji(
+                        emoji = await run_blocking(data.upload_emoji,
                             auth.user, slug=slug, label=label, file=file,
                             upload_folder=flask_app.config.get('UPLOAD_FOLDER'),
                         )
@@ -892,7 +893,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -939,7 +940,7 @@ def create_chat_reads_router(
                     finally:
                         await form.close()
                     try:
-                        result = data.upload_attachment(
+                        result = await run_blocking(data.upload_attachment,
                             auth.user, channel_id, file=file, config=flask_app.config,
                         )
                         if result is None:
@@ -1276,7 +1277,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -1316,7 +1317,7 @@ def create_chat_reads_router(
                 else:
                     payload['visibility'] = visibility.strip().lower()
                     try:
-                        space = data.create_space(auth.user, payload)
+                        space = await run_blocking(data.create_space, auth.user, payload)
                         from oneirodex.utils.api_contract import api_ok_payload
 
                         response = JSONResponse(
@@ -1350,7 +1351,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -1378,7 +1379,7 @@ def create_chat_reads_router(
                 if not isinstance(payload, dict):
                     payload = {}
                 try:
-                    channel = data.create_space_channel(auth.user, space_id, payload)
+                    channel = await run_blocking(data.create_space_channel, auth.user, space_id, payload)
                     if channel is None:
                         from oneirodex.utils.api_contract import api_error_payload
 
@@ -1468,7 +1469,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -1510,7 +1511,7 @@ def create_chat_reads_router(
                     )
                     response = JSONResponse(result, status_code=status)
                 else:
-                    member = data.add_space_member(space_id, body.user_id, body.role)
+                    member = await run_blocking(data.add_space_member, space_id, body.user_id, body.role)
                     if member is None:
                         from oneirodex.utils.api_contract import api_error_payload
 
@@ -1641,7 +1642,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -1696,7 +1697,7 @@ def create_chat_reads_router(
                         expires_at = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=hours)
                 if response is None:
                     try:
-                        invite = data.create_space_invite(
+                        invite = await run_blocking(data.create_space_invite,
                             space_id, auth.user.id, expires_at, payload.get('max_uses'),
                         )
                         if invite is None:
@@ -1782,7 +1783,7 @@ def create_chat_reads_router(
 
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -1808,7 +1809,7 @@ def create_chat_reads_router(
                 if not isinstance(payload, dict):
                     payload = {}
                 try:
-                    space, error = data.join_space(auth.user, payload.get('token') or '')
+                    space, error = await run_blocking(data.join_space, auth.user, payload.get('token') or '')
                     if error:
                         from oneirodex.utils.api_contract import api_error_payload
 

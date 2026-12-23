@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 _UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
 
@@ -240,7 +241,7 @@ async def _run_download(request, *, flask_app, data, find_user, find_token,
                         database_scope, game_uuid):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth, csrf = _auth_and_csrf(request, flask_app, find_user, find_token,
+        auth, csrf = await run_blocking(_auth_and_csrf, request, flask_app, find_user, find_token,
                                      commit_token_touch, load_user_id, login_manager)
         if csrf is not None:
             response = csrf
@@ -257,21 +258,21 @@ async def _run_download(request, *, flask_app, data, find_user, find_token,
                 payload, status = api_error_payload('Invalid game UUID', code='bad_request')
                 response = JSONResponse(payload, status_code=status)
             else:
-                game = data.game(game_uuid)
+                game = await run_blocking(data.game, game_uuid)
                 if game is None:
                     payload, status = api_error_payload('Game not found', code='not_found')
                     response = JSONResponse(payload, status_code=status)
-                elif not data.can_access(auth.user, game):
+                elif not await run_blocking(data.can_access, auth.user, game):
                     payload, status = api_error_payload('Access denied', code='forbidden')
                     response = JSONResponse(payload, status_code=status)
                 else:
-                    data.log_download_started(game, auth.user)
+                    await run_blocking(data.log_download_started, game, auth.user)
                     body = await _read_json(request)
                     kind = (body.get('kind') or first_query_value(request.query_params, 'kind') or 'base') if body else (first_query_value(request.query_params, 'kind') or 'base')
                     kind = kind.strip().lower() if isinstance(kind, str) else 'base'
                     version_uuid = ((body.get('version_uuid') or body.get('version_id')) if body else None) or first_query_value(request.query_params, 'version_uuid') or first_query_value(request.query_params, 'version_id')
                     try:
-                        file_location, zip_hint, resolved = data.resolve_version(game, kind=kind, version_uuid=version_uuid)
+                        file_location, zip_hint, resolved = await run_blocking(data.resolve_version, game, kind=kind, version_uuid=version_uuid)
                     except ValueError as exc:
                         payload, status = api_error_payload(str(exc), code='bad_request')
                         response = JSONResponse(payload, status_code=status)
@@ -279,7 +280,7 @@ async def _run_download(request, *, flask_app, data, find_user, find_token,
                         payload, status = api_error_payload(str(exc), code='not_found')
                         response = JSONResponse(payload, status_code=status)
                     else:
-                        if file_location is None or not str(file_location).strip() or not data.exists(file_location):
+                        if file_location is None or not str(file_location).strip() or not await run_blocking(data.exists, file_location):
                             payload, status = api_error_payload(
                                 'Version file is missing on disk', code='not_found', status=410,
                                 body_code='path_missing', hint=('This install path is gone. Use game details → Remove missing versions (librarian+) or re-scan after restoring files.'),
@@ -287,19 +288,19 @@ async def _run_download(request, *, flask_app, data, find_user, find_token,
                             )
                             response = JSONResponse(payload, status_code=status)
                         else:
-                            bases = data.allowed_bases(flask_app)
+                            bases = await run_blocking(data.allowed_bases, flask_app)
                             if not bases:
                                 payload, status = api_error_payload('Server configuration error', code='internal')
                                 response = JSONResponse(payload, status_code=status)
-                            elif not data.safe_path(file_location, bases)[0]:
+                            elif not (await run_blocking(data.safe_path, file_location, bases))[0]:
                                 payload, status = api_error_payload('Access denied', code='forbidden')
                                 response = JSONResponse(payload, status_code=status)
                             else:
                                 zip_target = file_location if kind == 'base' else zip_hint
-                                zip_path = data.zip_path(game, zip_target, kind=kind,
+                                zip_path = await run_blocking(data.zip_path, game, zip_target, kind=kind,
                                                          zip_hint=zip_target)
                                 try:
-                                    row = data.create_request(game, auth.user,
+                                    row = await run_blocking(data.create_request, game, auth.user,
                                         file_location=file_location, zip_file_path=zip_path,
                                         kind=kind, version_uuid=resolved)
                                     stream_url = f'/download_zip/{row.id}'

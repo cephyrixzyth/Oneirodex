@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _AUTH_JSON_MAX_BYTES = 64 * 1024
 
@@ -144,7 +146,7 @@ def create_auth_login_router(
             response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -158,7 +160,7 @@ def create_auth_login_router(
                     response = validation_error
                 else:
                     try:
-                        user, failure = data.authenticate(
+                        user, failure = await run_blocking(data.authenticate,
                             body['username'], body['password'], _client_ip(request, flask_app.config),
                         )
                     except Exception:  # noqa: BLE001 — never expose credential/database details
@@ -289,10 +291,3 @@ def _ok(payload):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status=None, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=resolved)

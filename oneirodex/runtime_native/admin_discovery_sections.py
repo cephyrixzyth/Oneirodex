@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse, Response
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 # Manual shelves persist at most 60 distinct game UUIDs. Allow some duplicate
 # cleanup for older/client payloads, but bound both parsing and normalization.
@@ -269,7 +271,7 @@ def create_admin_discovery_sections_router(
     async def discovery_sections(request: Request, section_id: int | None = None):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -303,7 +305,7 @@ def create_admin_discovery_sections_router(
                 try:
                     response = await _dispatch_action(request, data, user, section_id)
                 except Exception:  # noqa: BLE001 — don't expose database/SQL diagnostics
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     # Keep an audit trail for failed privileged writes without
                     # persisting request bodies or database exception details.
                     _audit('Discovery sections admin API action failed', user.id)
@@ -330,45 +332,45 @@ async def _dispatch_action(request, data, user, section_id):
 
     method, path = request.method, request.url.path
     if path == '/admin/api/discovery_sections' and method in ('GET', 'HEAD'):
-        return _ok(data.state())
+        return _ok(await run_blocking(data.state))
     if path == '/admin/api/discovery_sections' and method == 'POST':
         body = await _shelf_model_body(request, DiscoveryShelfBody)
         if isinstance(body, Response):
             return body
-        payload, error = data.create(body, user.id)
+        payload, error = await run_blocking(data.create, body, user.id)
         return _result(payload, error, create=True)
     if section_id is not None and method == 'PUT' and path.endswith('/schedule'):
         body = await _json_body(request)
         if isinstance(body, Response):
             return body
-        payload, error = data.schedule(section_id, body, user.id)
+        payload, error = await run_blocking(data.schedule, section_id, body, user.id)
         return _result(payload, error)
     if section_id is not None and method == 'PUT' and path.endswith('/pin'):
         body = await _json_body(request)
         if isinstance(body, Response):
             return body
-        payload, error = data.pin(section_id, body, user.id)
+        payload, error = await run_blocking(data.pin, section_id, body, user.id)
         return _result(payload, error)
     if section_id is not None and method == 'PUT':
         body = await _shelf_model_body(request, DiscoveryShelfBody)
         if isinstance(body, Response):
             return body
-        payload, error = data.update(section_id, body, user.id)
+        payload, error = await run_blocking(data.update, section_id, body, user.id)
         return _result(payload, error)
     if section_id is not None and method == 'DELETE':
-        payload, error = data.delete(section_id, user.id)
+        payload, error = await run_blocking(data.delete, section_id, user.id)
         return _result(payload, error)
     if path == '/admin/api/discovery_sections/order' and method == 'POST':
         body = await _model_body(request, UpdateSectionOrderBody)
         if isinstance(body, Response):
             return body
-        payload, error = data.reorder(body, user.id)
+        payload, error = await run_blocking(data.reorder, body, user.id)
         return _result(payload, error)
     if path == '/admin/api/discovery_sections/visibility' and method == 'POST':
         body = await _model_body(request, UpdateSectionVisibilityBody)
         if isinstance(body, Response):
             return body
-        payload, error = data.visibility(body, user.id)
+        payload, error = await run_blocking(data.visibility, body, user.id)
         return _result(payload, error)
     return Response(status_code=405)
 
@@ -470,12 +472,6 @@ def _result(payload, error, *, create=False):
 def _ok(payload, *, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _error(message, code, status=None, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=status)
 
 
 def _audit(message, actor_id):

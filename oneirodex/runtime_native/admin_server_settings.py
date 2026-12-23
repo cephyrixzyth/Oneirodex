@@ -7,6 +7,8 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse, Response
 
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminServerSettingsData:
@@ -93,7 +95,7 @@ def create_admin_server_settings_router(
                 response = None
                 auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -118,7 +120,7 @@ def create_admin_server_settings_router(
                     ) and payload == {}:
                         response = _error('No settings data provided', 'bad_request', 400)
                     else:
-                        result, message, code = data.save(payload)
+                        result, message, code = await run_blocking(data.save, payload)
                         if message:
                             response = _error(message, code, 500 if code == 'internal' else 400)
                         else:
@@ -127,7 +129,7 @@ def create_admin_server_settings_router(
                                             'text_limits': result['text_limits']})
                 else:
                     try:
-                        response = _ok(data.state())
+                        response = _ok(await run_blocking(data.state))
                     except Exception:  # noqa: BLE001 — safe settings read failure
                         response = _error('Could not load server settings', 'internal', 500)
                 response.headers['Cache-Control'] = 'no-store'
@@ -171,10 +173,3 @@ def _ok(payload):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)

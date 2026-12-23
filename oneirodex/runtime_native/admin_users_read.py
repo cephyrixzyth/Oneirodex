@@ -62,7 +62,7 @@ def create_admin_users_read_router(
 
     @router.api_route('/admin/api/users', methods=['GET', 'HEAD'])
     @router.api_route('/admin/api/user/{user_id:int}', methods=['GET', 'HEAD'])
-    async def admin_users(request: Request, user_id: int | None = None):
+    def admin_users(request: Request, user_id: int | None = None):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(

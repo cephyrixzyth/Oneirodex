@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 
 class ArtworkProviderSearchData:
@@ -125,7 +126,7 @@ def create_artwork_provider_search_router(
                                 )
                         if response is None:
                             try:
-                                provider = data.provider(provider_id)
+                                provider = await run_blocking(data.provider, provider_id)
                                 if not provider.is_enabled():
                                     if meta_quest:
                                         response = error(

@@ -12,6 +12,7 @@ from .csrf_compat import csrf_error_response
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .response_compat import flask_route_not_found_response
+from .off_loop import run_blocking
 
 _LAYOUT_JSON_MAX_BYTES = 64 * 1024
 
@@ -198,7 +199,7 @@ def create_layout_router(
     @router.put('/api/layouts/detail')
     async def put_admin_layout(request: Request):
         with auth_scope(request):
-            auth = make_auth(request)
+            auth = await run_blocking(make_auth, request)
             response = csrf_first(request, auth)
             if response is None:
                 response = auth_error(request, auth, write=False, admin=True)
@@ -214,7 +215,7 @@ def create_layout_router(
                     payload = {}
                 if response is None:
                     try:
-                        response = JSONResponse(data.save_admin(payload))
+                        response = JSONResponse(await run_blocking(data.save_admin, payload))
                     except ValueError as exc:
                         response = error(str(exc), 'bad_request')
                     except Exception:  # noqa: BLE001 — keep persistence detail private
@@ -236,7 +237,7 @@ def create_layout_router(
     @router.put('/api/layouts/detail/mine')
     async def put_my_layout(request: Request):
         with auth_scope(request):
-            auth = make_auth(request)
+            auth = await run_blocking(make_auth, request)
             response = write_scope_error(auth)
             if response is None:
                 response = csrf_first(request, auth)
@@ -254,7 +255,7 @@ def create_layout_router(
                     payload = {}
                 if response is None:
                     try:
-                        response = JSONResponse(data.save_mine(auth.user.id, payload))
+                        response = JSONResponse(await run_blocking(data.save_mine, auth.user.id, payload))
                     except ValueError as exc:
                         response = error(str(exc), 'bad_request')
                     except Exception:  # noqa: BLE001 — keep persistence detail private
@@ -297,7 +298,7 @@ def create_layout_router(
         from oneirodex.utils.validation import format_validation_errors
 
         with auth_scope(request):
-            auth = make_auth(request)
+            auth = await run_blocking(make_auth, request)
             response = write_scope_error(auth)
             if response is None:
                 response = csrf_first(request, auth)
@@ -328,7 +329,7 @@ def create_layout_router(
                 else:
                     try:
                         response = JSONResponse(
-                            data.create_preset(auth.user.id, body.name, body.layout),
+                            await run_blocking(data.create_preset, auth.user.id, body.name, body.layout),
                             status_code=201,
                         )
                     except ValueError as exc:
