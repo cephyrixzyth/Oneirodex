@@ -13,6 +13,7 @@ EXPECTED_USER_FKS = {
     'announcements.author_user_id': 'SET NULL',
     'api_tokens.user_id': 'CASCADE',
     'chat_spaces.created_by_user_id': 'SET NULL',
+    'client_commands.user_id': 'CASCADE',
     'client_devices.user_id': 'CASCADE',
     'custom_emoji.uploaded_by_user_id': 'SET NULL',
     'detail_layout_presets.user_id': 'CASCADE',
