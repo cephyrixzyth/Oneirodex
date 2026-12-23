@@ -15,7 +15,9 @@ from typing import Any
 from sqlalchemy import or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import Game, Library, ReferenceSet, ReferenceSetEntry, ReferenceSetSerial
+from oneirodex.models import (
+    Game, Library, ReferenceSet, ReferenceSetEntry, ReferenceSetHash, ReferenceSetSerial,
+)
 from oneirodex.platform import LibraryPlatform, NATIVE_PC_PLATFORMS
 from oneirodex.utils.library_acl import apply_game_access_filters
 
@@ -162,7 +164,14 @@ def _rom_attrs_from_xml_game(node: ET.Element) -> dict[str, Any]:
     }
 
 
-def parse_dat_xml(text: str, *, source: str | None = None) -> tuple[str, list[dict[str, Any]]]:
+def parse_dat_xml(
+    text: str, *, source: str | None = None, alternates: list[dict[str, Any]] | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Entries of an XML DAT, one per title.
+
+    ``alternates``, when given, receives the dumps folded away by the
+    one-row-per-title rule, so their hashes can still identify a file.
+    """
     try:
         root = safe_xml.fromstring(text)
     except DefusedXmlException as exc:
@@ -231,6 +240,9 @@ def parse_dat_xml(text: str, *, source: str | None = None) -> tuple[str, list[di
             kept = entries[by_norm[norm]]
             if _region_rank(name) < _region_rank(kept['name']):
                 entries[by_norm[norm]] = row
+                row = kept
+            if alternates is not None:
+                alternates.append(row)
             continue
         by_norm[norm] = len(entries)
         entries.append(row)
@@ -252,7 +264,9 @@ def _region_rank(dat_name: str) -> int:
         return len(REGION_PREF_ORDER)
 
 
-def parse_dat_clrmame(text: str) -> tuple[str, list[dict[str, Any]]]:
+def parse_dat_clrmame(
+    text: str, *, alternates: list[dict[str, Any]] | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
     header_m = _CLRMAME_HEADER_NAME.search(text)
     header_name = header_m.group(1).strip() if header_m else ''
     entries: list[dict[str, Any]] = []
@@ -261,14 +275,17 @@ def parse_dat_clrmame(text: str) -> tuple[str, list[dict[str, Any]]]:
         name = match.group(1).strip()
         body = match.group(2) or ''
         norm = normalize_set_title(name)
-        if not norm or norm in seen:
+        if not norm:
+            continue
+        duplicate = norm in seen
+        if duplicate and alternates is None:
             continue
         seen.add(norm)
         crc_m = _CLRMAME_ROM_CRC.search(body)
         md5_m = _CLRMAME_ROM_MD5.search(body)
         sha1_m = _CLRMAME_ROM_SHA1.search(body)
         size_m = _CLRMAME_ROM_SIZE.search(body)
-        entries.append({
+        (alternates if duplicate else entries).append({
             'name': name,
             'normalized_name': norm,
             'crc': crc_m.group(1).lower() if crc_m else None,
@@ -330,15 +347,17 @@ def parse_dat_serials(raw: bytes | str) -> list[dict[str, str]]:
     return rows
 
 
-def parse_dat_bytes(raw: bytes | str, *, source: str | None = None) -> tuple[str, list[dict[str, Any]]]:
+def parse_dat_bytes(
+    raw: bytes | str, *, source: str | None = None, alternates: list[dict[str, Any]] | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
     if isinstance(raw, bytes):
         text = raw.decode('utf-8', errors='replace')
     else:
         text = raw
     stripped = text.lstrip()
     if stripped.startswith('<'):
-        return parse_dat_xml(text, source=source)
-    header, entries = parse_dat_clrmame(text)
+        return parse_dat_xml(text, source=source, alternates=alternates)
+    header, entries = parse_dat_clrmame(text, alternates=alternates)
     if entries:
         return header, entries
     raise ValueError('Unrecognized DAT format (expected XML datafile or ClrMamePro text)')
@@ -386,7 +405,8 @@ def upsert_reference_set(
     platform = validate_library_platform(library_platform)
     region_n = normalize_region(region)
     source_n = normalize_source(source)
-    header_name, entries = parse_dat_bytes(dat_bytes, source=source_n)
+    alternates: list[dict[str, Any]] = []
+    header_name, entries = parse_dat_bytes(dat_bytes, source=source_n, alternates=alternates)
     if not entries:
         raise ValueError('DAT contained no game entries')
 
@@ -421,6 +441,19 @@ def upsert_reference_set(
                 sha1=entry.get('sha1'),
                 size=entry.get('size'),
                 serial=(entry.get('serial') or None),
+            )
+        )
+    for dump in alternates:
+        if not (dump.get('crc') or dump.get('md5') or dump.get('sha1')):
+            continue
+        db.session.add(
+            ReferenceSetHash(
+                set_id=ref.id,
+                name=dump['name'][:512],
+                normalized_name=dump['normalized_name'][:512],
+                crc=dump.get('crc'),
+                md5=dump.get('md5'),
+                sha1=dump.get('sha1'),
             )
         )
     for row in parse_dat_serials(dat_bytes):
@@ -707,7 +740,7 @@ def is_dat_hash_identify_platform(library_platform: str | None) -> bool:
 
 
 def _entry_match_method(
-    entry: ReferenceSetEntry,
+    entry: ReferenceSetEntry | ReferenceSetHash,
     *,
     crc: str | None,
     md5: str | None,
@@ -773,10 +806,26 @@ def lookup_unique_dat_hash_hit(
             .filter(or_(*clauses))
         ).all()
     )
+    # Dumps the entries folded away (other regions and revisions of a title).
+    alt_clauses = []
+    if crc_n:
+        alt_clauses.append(ReferenceSetHash.crc == crc_n)
+    if md5_n:
+        alt_clauses.append(ReferenceSetHash.md5 == md5_n)
+    if sha1_n:
+        alt_clauses.append(ReferenceSetHash.sha1 == sha1_n)
+    rows += list(
+        db.session.execute(
+            select(ReferenceSetHash, ReferenceSet)
+            .join(ReferenceSet, ReferenceSetHash.set_id == ReferenceSet.id)
+            .filter(ReferenceSetHash.set_id.in_(set_ids))
+            .filter(or_(*alt_clauses))
+        ).all()
+    )
     if not rows:
         return None
 
-    by_norm: dict[str, tuple[ReferenceSetEntry, ReferenceSet, str]] = {}
+    by_norm: dict[str, tuple[Any, ReferenceSet, str]] = {}
     for entry, ref in rows:
         method = _entry_match_method(entry, crc=crc_n, md5=md5_n, sha1=sha1_n)
         if not method:

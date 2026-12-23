@@ -114,6 +114,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'reference_sets',
         'reference_set_entries',
         'reference_set_serials',
+        'reference_set_hashes',
         # Cached IGDB release_dates per platform + region, behind the Systems
         # "Licensed catalog" counts. Catalog scope: it is derived from IGDB and
         # rebuilt on demand, and leaving it behind meant a wiped catalog still

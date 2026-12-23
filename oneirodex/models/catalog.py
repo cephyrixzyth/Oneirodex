@@ -502,6 +502,12 @@ class ReferenceSet(db.Model):
         cascade='all, delete-orphan',
         lazy='dynamic',
     )
+    alternate_hashes = db.relationship(
+        'ReferenceSetHash',
+        back_populates='reference_set',
+        cascade='all, delete-orphan',
+        lazy='dynamic',
+    )
 
     def to_dict(self) -> dict:
         return {
@@ -656,6 +662,36 @@ class ReferenceSetSerial(db.Model):
     reference_set = db.relationship('ReferenceSet', back_populates='serials')
 
 
+class ReferenceSetHash(db.Model):
+    """Hashes of a dump that a reference DAT lists but its entries do not keep.
+
+    Entries keep one row per title (the preferred region), so the other
+    regions and revisions of that title would not be recognised by hash.
+    Each of those dumps gets a row here; completion still counts entries only.
+    """
+
+    __tablename__ = 'reference_set_hashes'
+    __table_args__ = (
+        db.Index('ix_reference_set_hashes_crc', 'crc'),
+        db.Index('ix_reference_set_hashes_md5', 'md5'),
+        db.Index('ix_reference_set_hashes_sha1', 'sha1'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    set_id = db.Column(
+        db.Integer,
+        db.ForeignKey('reference_sets.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    name = db.Column(db.String(512), nullable=False)
+    normalized_name = db.Column(db.String(512), nullable=False)
+    crc = db.Column(db.String(16), nullable=True)
+    md5 = db.Column(db.String(32), nullable=True)
+    sha1 = db.Column(db.String(40), nullable=True)
+
+    reference_set = db.relationship('ReferenceSet', back_populates='alternate_hashes')
+
+
 class IgdbPlatformRelease(db.Model):
     """Cached IGDB release_dates row for a library platform + region."""
 
@@ -787,6 +823,7 @@ __all__ = [
     "ReferenceSet",
     "ReferenceSetEntry",
     "ReferenceSetSerial",
+    "ReferenceSetHash",
     "GameVrProfile",
     "RetroAchievementsIndexEntry",
     "IgdbPlatformRelease",
