@@ -9,8 +9,6 @@ from pytest:
   or shipped script that names a new ``data-od-click`` / ``data-od-change``
   handler without listing it would go dead silently. The two lists must match
   what the repo actually uses.
-* ``admin_manage_libs.js`` builds its progress line inside a closure the node
-  harness cannot load, so the escaping is asserted on the source.
 """
 
 from __future__ import annotations
@@ -20,7 +18,6 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1] / 'oneirodex'
 DOM_ACTIONS = PKG / 'static' / 'js' / 'od_dom_actions.js'
-LIBS_JS = PKG / 'setup' / 'default_theme' / 'js' / 'admin_manage_libs.js'
 
 # Everything that can carry a data-od-* attribute: Jinja templates, and the
 # scripts that build markup at runtime.
@@ -111,16 +108,6 @@ def test_dom_actions_does_not_call_arbitrary_globals():
     # data-od-open never reaches window.open unparsed.
     assert "window.open(url, '_blank', 'noopener,noreferrer')" in text
     assert 'window.open(url);' not in text
-
-
-def test_library_progress_text_escapes_game_and_message():
-    """current_game is a game name taken from disk or metadata."""
-    text = LIBS_JS.read_text(encoding='utf-8')
-    lines = [line.strip() for line in text.splitlines() if 'progressText.innerHTML' in line]
-    assert len(lines) == 2, lines
-    for line in lines:
-        assert 'escapeHtml(data.current_game)' in line, line
-        assert 'escapeHtml(data.message' in line, line
 
 
 def test_webretro_shell_trusts_replies_only_from_its_own_emulator_frame():

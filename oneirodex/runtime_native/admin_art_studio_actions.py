@@ -105,6 +105,7 @@ class ArtStudioActions:
             )
         applied, errors = [], []
         for game in games:
+            game_uuid, game_name = game.uuid, game.name
             current_system = system or (
                 game.library.platform.value if game.library and game.library.platform else None
             )
@@ -113,19 +114,23 @@ class ArtStudioActions:
                     save_pack, game.name or 'Untitled', system=current_system, package_root=app.root_path,
                     composition=body.get('composition', 'auto'),
                 ), limiter=self.pack_slots)
-                result = apply_pack_to_game(
-                    manifest['pack_id'], game.uuid, package_root=app.root_path,
+                result = await to_thread.run_sync(partial(
+                    apply_pack_to_game,
+                    manifest['pack_id'], game_uuid, package_root=app.root_path,
                     image_save_path=app.config['IMAGE_SAVE_PATH'],
                     static_url_path=app.config.get('STATIC_URL_PATH') or '/static',
-                )
+                ))
                 applied.append({
-                    'game_uuid': game.uuid, 'name': game.name,
+                    'game_uuid': game_uuid, 'name': game_name,
                     'system': current_system, 'pack_id': manifest['pack_id'], **result,
                 })
-            except Exception as exc:  # noqa: BLE001 — item failures remain isolated
+            except Exception:  # noqa: BLE001 — item failures remain isolated
+                # A failed write leaves the session unusable until it is rolled
+                # back; without this every later title in the batch failed too.
+                db.session.rollback()
                 errors.append({
-                    'game_uuid': game.uuid,
-                    'name': game.name,
+                    'game_uuid': game_uuid,
+                    'name': game_name,
                     'error': 'Failed to generate or apply art pack',
                 })
         return {
@@ -211,7 +216,8 @@ def create_admin_art_studio_action_router(
             ids = None
         fmt = _format(body.get('format'))
         try:
-            result = service.generate_stock(ids, fmt, flask_app.root_path)
+            # Pillow renders a whole pack: keep it off the event loop.
+            result = await to_thread.run_sync(service.generate_stock, ids, fmt, flask_app.root_path)
             (event_logger or _event_logger)(f"Art studio stock generate count={result['count']}")
             response = JSONResponse(result, status_code=201)
         except ValueError as exc:
@@ -272,10 +278,13 @@ def create_admin_art_studio_action_router(
                 'prompt override requires exactly one theme and one platform', 'bad_request',
             ), flask_app, auth, scope)
         try:
-            result = service.generate_system_marks(
+            # One image-generator call per theme and platform: on the event
+            # loop this would stall every other request until it finished.
+            result = await to_thread.run_sync(partial(
+                service.generate_system_marks,
                 themes=themes, platforms=platforms, package_root=flask_app.root_path,
                 force=bool(body.get('force')), limit=limit, prompt=prompt,
-            )
+            ))
             (event_logger or _event_logger)(
                 f"Art studio system-marks generate generated={result['generated']} "
                 f"skipped={result['skipped']} errors={len(result['errors'])}"

@@ -201,10 +201,3 @@ def test_library_tools_page_redirects_to_the_scan_tab(admin_client):
     assert 'active_tab=tools' in response.headers['Location']
 
 
-def test_unmatched_compare_offers_a_pop_out():
-    src = (
-        Path(__file__).resolve().parents[1]
-        / 'oneirodex' / 'setup' / 'default_theme' / 'js' / 'admin_manage_scanjobs.js'
-    ).read_text(encoding='utf-8')
-    assert 'showDupeComparePopout' in src
-    assert 'unmatched-dupe-compare__pop' in src

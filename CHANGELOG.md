@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Disc games are identified by their serial number. A PlayStation, PlayStation 2, PSP, GameCube or Wii disc image carries its product code (`SLUS-00594`, `GALE01`), and a compressed or converted image (RVZ, WBFS, a re-ripped ISO) keeps it even though its checksums no longer match the reference dump. A scan reads the code from the image, or from the file or folder name (`Game [SLUS-00594].chd`, also for PlayStation 3 and PS Vita), and looks it up in the uploaded reference DATs for that system, then on ScreenScraper when its app credentials are set. Reference DATs that list serials (the libretro Redump sets do) are read for them on upload; upload a set again to add its serials. A serial two titles share is not an answer.
+- Console ROMs can be matched through Playmatch, a keyless community index from ROM checksums to IGDB ids. A ROM whose title search missed and that the reference DATs and the hash service don't know is asked of Playmatch by checksum, and takes the IGDB entry it names; games added earlier without IGDB move onto IGDB the same way. Only a checksum match counts, never a file-name match. The request carries the checksums, file name and size. Off by default; `ENABLE_PLAYMATCH=true` turns it on and `PLAYMATCH_API_URL` points at another instance.
+
 ### Changed
 
 - Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.
@@ -20,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The old `/download_game/<uuid>` and `/download_other/<kind>/<uuid>/<file id>` addresses. Downloads start from `/api/downloads/games/<uuid>`, with `kind` and `version_uuid` for an update or extra, as the `download_url` fields in the API now show; scripts that called the old addresses need the new one.
+
+### Fixed
+
+- PlayStation sync works in the Docker image: the `psnawp` client it needs is now installed, so setting `ENABLE_UNOFFICIAL_STORE_SYNC=psn` is the only server step.
+- The PlayStation token field accepts the whole `{"npsso":"..."}` answer from Sony's cookie page as well as the bare value, and the form links to the sign-in and token pages. The Xbox form links to xbl.io. An expired PlayStation token now says how to get a new one.
 
 ## [1.7.9] - 2026-12-22
 

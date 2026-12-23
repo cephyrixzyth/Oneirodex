@@ -496,6 +496,12 @@ class ReferenceSet(db.Model):
         cascade='all, delete-orphan',
         lazy='dynamic',
     )
+    serials = db.relationship(
+        'ReferenceSetSerial',
+        back_populates='reference_set',
+        cascade='all, delete-orphan',
+        lazy='dynamic',
+    )
 
     def to_dict(self) -> dict:
         return {
@@ -623,6 +629,32 @@ class ReferenceSetEntry(db.Model):
             'size': self.size,
             'serial': self.serial,
         }
+
+class ReferenceSetSerial(db.Model):
+    """One disc serial a reference DAT lists, and the title it names.
+
+    Entries keep one row per title; a title has a serial per region and per
+    disc, so every serial gets its own row here.
+    """
+
+    __tablename__ = 'reference_set_serials'
+    __table_args__ = (
+        db.Index('ix_reference_set_serials_set_serial', 'set_id', 'serial'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    set_id = db.Column(
+        db.Integer,
+        db.ForeignKey('reference_sets.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    # Normalized: upper case, letters and digits only (SLUS00594, GALE01).
+    serial = db.Column(db.String(32), nullable=False)
+    name = db.Column(db.String(512), nullable=False)
+    normalized_name = db.Column(db.String(512), nullable=False)
+
+    reference_set = db.relationship('ReferenceSet', back_populates='serials')
+
 
 class IgdbPlatformRelease(db.Model):
     """Cached IGDB release_dates row for a library platform + region."""
@@ -754,6 +786,7 @@ __all__ = [
     "publisher_choices",
     "ReferenceSet",
     "ReferenceSetEntry",
+    "ReferenceSetSerial",
     "GameVrProfile",
     "RetroAchievementsIndexEntry",
     "IgdbPlatformRelease",

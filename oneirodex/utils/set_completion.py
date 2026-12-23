@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import Game, Library, ReferenceSet, ReferenceSetEntry
+from oneirodex.models import Game, Library, ReferenceSet, ReferenceSetEntry, ReferenceSetSerial
 from oneirodex.platform import LibraryPlatform, NATIVE_PC_PLATFORMS
 from oneirodex.utils.library_acl import apply_game_access_filters
 
@@ -280,6 +280,56 @@ def parse_dat_clrmame(text: str) -> tuple[str, list[dict[str, Any]]]:
     return header_name, entries
 
 
+_CLRMAME_SERIAL = re.compile(r'\bserial\s+"([^"]+)"', re.IGNORECASE)
+_SERIAL_SPLIT = re.compile(r'[,;/&]')
+
+
+def parse_dat_serials(raw: bytes | str) -> list[dict[str, str]]:
+    """Every disc serial a DAT lists, as ``{serial, name, normalized_name}`` rows.
+
+    Entries are folded to one row per title, which drops the serials of the
+    other regions and discs. This keeps them all, normalized
+    (``SLUS-00594`` -> ``SLUS00594``), one row per serial and title.
+    """
+    from oneirodex.utils.disc_serial import normalize_serial
+
+    text = raw.decode('utf-8', errors='replace') if isinstance(raw, bytes) else raw
+    listed: list[tuple[str, str]] = []
+    if text.lstrip().startswith('<'):
+        try:
+            root = safe_xml.fromstring(text)
+        except (DefusedXmlException, ET.ParseError):
+            return []
+        for node in root.iter():
+            if node.tag.rsplit('}', 1)[-1] not in ('game', 'machine', 'software'):
+                continue
+            name = (node.attrib.get('name') or '').strip()
+            for child in node.iter():
+                tag = child.tag.rsplit('}', 1)[-1]
+                if tag == 'rom' and child.attrib.get('serial'):
+                    listed.append((name, child.attrib['serial']))
+                elif tag == 'serial' and child.text:
+                    listed.append((name, child.text))
+    else:
+        for match in _CLRMAME_GAME.finditer(text):
+            for serial in _CLRMAME_SERIAL.findall(match.group(2) or ''):
+                listed.append((match.group(1).strip(), serial))
+
+    rows: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for name, value in listed:
+        norm = normalize_set_title(name)
+        if not norm:
+            continue
+        for part in _SERIAL_SPLIT.split(value):
+            serial = normalize_serial(part)
+            if not 4 <= len(serial) <= 32 or (serial, norm) in seen:
+                continue
+            seen.add((serial, norm))
+            rows.append({'serial': serial, 'name': name, 'normalized_name': norm})
+    return rows
+
+
 def parse_dat_bytes(raw: bytes | str, *, source: str | None = None) -> tuple[str, list[dict[str, Any]]]:
     if isinstance(raw, bytes):
         text = raw.decode('utf-8', errors='replace')
@@ -371,6 +421,15 @@ def upsert_reference_set(
                 sha1=entry.get('sha1'),
                 size=entry.get('size'),
                 serial=(entry.get('serial') or None),
+            )
+        )
+    for row in parse_dat_serials(dat_bytes):
+        db.session.add(
+            ReferenceSetSerial(
+                set_id=ref.id,
+                serial=row['serial'],
+                name=row['name'][:512],
+                normalized_name=row['normalized_name'][:512],
             )
         )
     db.session.commit()
@@ -617,6 +676,10 @@ def rehash_library_platform(library_platform: str, *, limit: int = 5000) -> dict
             .join(Library, Game.library_uuid == Library.uuid)
             .filter(Library.platform == enum_plat)
             .filter(Game.full_disk_path.isnot(None))
+            # Files with no hash yet go first, in a stable order. Without an
+            # order the same rows came back every run and a platform with
+            # more files than the limit never had the rest hashed.
+            .order_by(Game.file_sha1.isnot(None), Game.id)
             .limit(limit)
         ).scalars().all()
     )
@@ -751,6 +814,46 @@ def lookup_unique_dat_hash_hit(
     }
 
 
+def lookup_unique_dat_serial_hit(*, library_platform: str, serial: str | None) -> dict[str, Any] | None:
+    """The one title the uploaded reference sets list under a disc serial.
+
+    Same contract as :func:`lookup_unique_dat_hash_hit`: all sets for
+    ``library_platform``, uniqueness by ``normalized_name`` (a title's regions
+    and discs are one title), and a serial two titles share is no answer.
+    """
+    from oneirodex.utils.disc_serial import normalize_serial
+
+    wanted = normalize_serial(serial)
+    if not wanted or not is_dat_hash_identify_platform(library_platform):
+        return None
+    platform = validate_library_platform(library_platform)
+    rows = list(
+        db.session.execute(
+            select(ReferenceSetSerial, ReferenceSet)
+            .join(ReferenceSet, ReferenceSetSerial.set_id == ReferenceSet.id)
+            .filter(ReferenceSet.library_platform == platform, ReferenceSetSerial.serial == wanted)
+        ).all()
+    )
+    titles = {(row.normalized_name or '').strip() for row, _ref in rows}
+    titles.discard('')
+    if len(titles) != 1:
+        return None
+    row, ref = rows[0]
+    return {
+        'name': row.name,
+        'normalized_name': row.normalized_name,
+        'serial': wanted,
+        'match_method': 'serial',
+        'set_id': ref.id,
+        'set_name': ref.name,
+        'source': ref.source,
+        'region': ref.region,
+        'library_platform': platform,
+        'identify_path': 'dat_serial',
+        'match_reason': 'dat_unique_serial',
+    }
+
+
 def _unique_hit_from_inner_digests(
     *,
     library_platform: str,
@@ -847,6 +950,18 @@ def try_dat_hash_identify(
                 hit, digest = resolved
                 identify_via = 'inner_archive'
 
+    serial = None
+    if not hit:
+        # A disc image that was compressed or re-ripped no longer hashes to the
+        # reference dump, but it still carries its serial.
+        from oneirodex.utils.disc_serial import disc_serial_for
+
+        serial = disc_serial_for(full_disk_path, platform_key)
+        if serial:
+            hit = lookup_unique_dat_serial_hit(library_platform=platform_key, serial=serial)
+            if hit:
+                identify_via = 'disc_serial'
+
     if not hit:
         # INSP-31 (v11 H1a): no local DAT knows this file -- ask the keyless
         # community hash service, outer digest first, then the inner dumps.
@@ -860,12 +975,29 @@ def try_dat_hash_identify(
                 identify_via = 'hash_service'
                 break
 
+    rom_name = os.path.basename((full_disk_path or '').rstrip('\\/')) or None
+    if not hit:
+        # Playmatch (keyless): the same checksums against its index. It answers
+        # with catalogue ids, so the title comes from the IGDB entry it names.
+        from oneirodex.utils.playmatch import playmatch_identify_hit
+
+        for index, candidate in enumerate(([digest] if digest else []) + list(inner_digests)):
+            outer = index == 0 and digest is not None
+            hit = playmatch_identify_hit(
+                candidate,
+                file_name=rom_name,
+                size=_file_size(full_disk_path) if outer else None,
+            )
+            if hit:
+                digest = candidate
+                identify_via = 'hash_service'
+                break
+
     if not hit:
         # ScreenScraper (credentials required): the same checksums, answered
         # only when one of the dumps it lists carries ours.
         from oneirodex.utils.providers.screenscraper import lookup_by_hashes as screenscraper_lookup
 
-        rom_name = os.path.basename((full_disk_path or '').rstrip('\\/')) or None
         for index, candidate in enumerate(([digest] if digest else []) + list(inner_digests)):
             outer = index == 0 and digest is not None
             ss_hit = screenscraper_lookup(
@@ -880,7 +1012,15 @@ def try_dat_hash_identify(
                 identify_via = 'screenscraper'
                 break
 
-    if not hit or not digest:
+    if not hit and serial:
+        from oneirodex.utils.providers.screenscraper import lookup_by_serial as screenscraper_serial_lookup
+
+        ss_hit = screenscraper_serial_lookup(serial, platform=platform_key)
+        if ss_hit:
+            hit = {**ss_hit, 'match_method': 'serial', 'set_name': 'ScreenScraper'}
+            identify_via = 'screenscraper'
+
+    if not hit or not (digest or hit.get('match_method') == 'serial'):
         return None
 
     name = (hit.get('name') or '').strip() or 'Untitled'
@@ -897,6 +1037,11 @@ def try_dat_hash_identify(
             f'Identified via the community hash service ({hit.get("set_name") or "unknown"}, '
             f'unique {method}).{igdb_note}'
         )
+    elif identify_via == 'disc_serial':
+        summary = (
+            f'Identified via reference DAT ({source}, disc serial {serial}). '
+            f'Set: {hit.get("set_name") or "unknown"}.'
+        )
     else:
         summary = (
             f'Identified via reference DAT ({source}, {via_note}unique {method}). '
@@ -904,6 +1049,8 @@ def try_dat_hash_identify(
         )
 
     def _stamp_hashes(game: Game) -> None:
+        if not digest:
+            return
         game.file_crc = digest.get('crc')
         game.file_md5 = digest.get('md5')
         game.file_sha1 = digest.get('sha1')

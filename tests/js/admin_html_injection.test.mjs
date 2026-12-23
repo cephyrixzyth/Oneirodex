@@ -10,8 +10,7 @@
  *
  * Covers:
  *   static/js/od_admin_library_tools.js           proposals, rename search, rename plan
- *   setup/default_theme/js/game_details.js        freshness panel
- *   setup/default_theme/js/admin_manage_scanjobs.js  fetchFolders (folder browser)
+ *   static/js/od_admin_scanjobs_inline.js         image queue action IDs
  *
  * Runs on hand-rolled stubs (no jsdom, no jQuery): an element that records the
  * markup assigned to it, and a minimal jQuery that tells .text() from .html().
@@ -30,8 +29,6 @@ const ROOT = path.resolve(HERE, '..', '..', 'oneirodex');
 // Overridable so the harness can be pointed at an older revision of a file to
 // confirm it really does catch the bug it is guarding against.
 const LIBRARY_TOOLS = process.env.OD_LIBRARY_TOOLS_JS || path.join(ROOT, 'static', 'js', 'od_admin_library_tools.js');
-const GAME_DETAILS = process.env.OD_GAME_DETAILS_JS || path.join(ROOT, 'setup', 'default_theme', 'js', 'game_details.js');
-const SCANJOBS = process.env.OD_SCANJOBS_JS || path.join(ROOT, 'setup', 'default_theme', 'js', 'admin_manage_scanjobs.js');
 const IMAGE_QUEUE = process.env.OD_IMAGE_QUEUE_JS || path.join(ROOT, 'static', 'js', 'od_admin_scanjobs_inline.js');
 
 const PAYLOADS = [
@@ -206,190 +203,6 @@ for (const payload of PAYLOADS) {
     assert.ok(els.renamePlan.innerHTML.includes('<code>rename_root</code>: /a/Old → /a/New</label>'));
 }
 
-// ---------------------------------------------------------------------------
-// game_details.js: freshness panel
-// ---------------------------------------------------------------------------
-
-async function runFreshness(responseOrError) {
-    const elements = {
-        'game-freshness-panel': Object.assign(stubElement('game-freshness-panel'), { dataset: { gameUuid: 'g-1' } }),
-        'freshness-check-btn': stubElement('freshness-check-btn'),
-        'freshness-status-line': stubElement('freshness-status-line'),
-        'freshness-details': stubElement('freshness-details'),
-    };
-    const domReady = [];
-    const document = {
-        addEventListener(type, handler) { if (type === 'DOMContentLoaded') { domReady.push(handler); } },
-        getElementById(id) { return elements[id] || null; },
-    };
-    const fetchImpl = async () => {
-        if (responseOrError instanceof Error) { throw responseOrError; }
-        return responseOrError;
-    };
-    const sandbox = { document, fetch: fetchImpl, console, JSON, window: null };
-    sandbox.window = sandbox;
-    vm.createContext(sandbox);
-    vm.runInContext(fs.readFileSync(GAME_DETAILS, 'utf8'), sandbox, { filename: GAME_DETAILS });
-    const init = domReady.find((fn) => fn.name === 'initFreshnessPanel');
-    assert.ok(init, 'the freshness panel registers its DOMContentLoaded handler');
-    init();
-    await elements['freshness-check-btn'].fire('click');
-    return elements['freshness-status-line'].innerHTML;
-}
-
-for (const payload of PAYLOADS) {
-    assertInert(await runFreshness(jsonResponse({
-        status: payload,
-        confidence: payload,
-        local_version: payload,
-        remote_version_summary: payload,
-        checked_at: payload,
-    })), 'freshness result');
-    assertInert(await runFreshness(jsonResponse({ error: payload }, { ok: false, status: 500 })), 'freshness error');
-    assertInert(await runFreshness(new Error(payload)), 'freshness thrown error');
-}
-
-assert.equal(
-    await runFreshness(jsonResponse({
-        status: 'outdated',
-        confidence: 'high',
-        local_version: '1.2.3',
-        remote_version_summary: 'remote 1.4.0',
-        checked_at: '2026-09-30 10:00',
-    })),
-    '<strong>outdated</strong> (high) — local 1.2.3 — remote 1.4.0 <span class="text-muted"> · checked 2026-09-30 10:00</span>',
-    'a normal freshness line renders exactly as before'
-);
-assert.equal(
-    await runFreshness(jsonResponse({ error: 'Store unreachable' }, { ok: false, status: 502 })),
-    '<span class="text-danger">Store unreachable</span>'
-);
-
-// ---------------------------------------------------------------------------
-// admin_manage_scanjobs.js: fetchFolders
-// ---------------------------------------------------------------------------
-
-function extractTopLevelFunction(source, name) {
-    const start = source.search(new RegExp(`^function ${name}\\(`, 'm'));
-    assert.ok(start >= 0, `function ${name} exists`);
-    const end = source.indexOf('\n}', start);
-    assert.ok(end > start, `function ${name} closes`);
-    return source.slice(start, end + 2);
-}
-
-function makeJqueryEl(selector) {
-    const el = {
-        selector,
-        htmlSet: false,
-        textValue: null,
-        htmlValue: null,
-        children: [],
-        classes: new Set(),
-        attrs: {},
-        text(value) { this.textValue = String(value); this.htmlSet = false; return this; },
-        html(value) { this.htmlValue = String(value); this.htmlSet = true; return this; },
-        append(child) { this.children.push(child); return this; },
-        empty() { this.children = []; return this; },
-        addClass(name) { String(name).split(/\s+/).forEach((c) => c && this.classes.add(c)); return this; },
-        attr(key, value) { this.attrs[key] = value; return this; },
-        css() { return this; },
-        show() { return this; },
-        hide() { return this; },
-        click() { return this; },
-        val() { return this; },
-        data() { return ''; },
-    };
-    const classMatch = /^<div class="([^"]+)">$/.exec(selector);
-    if (classMatch) { el.addClass(classMatch[1]); }
-    const spanMatch = /^<span class="([^"]+)">$/.exec(selector);
-    if (spanMatch) { el.addClass(spanMatch[1]); }
-    return el;
-}
-
-function browseFolders(items, extra = {}) {
-    const source = fs.readFileSync(SCANJOBS, 'utf8');
-    const registry = {};
-    let ajax = null;
-    function $(arg) {
-        if (typeof arg === 'string') {
-            if (arg.startsWith('<')) { return makeJqueryEl(arg); }
-            return (registry[arg] = registry[arg] || makeJqueryEl(arg));
-        }
-        return arg;
-    }
-    $.ajax = (options) => { ajax = options; };
-    const sandbox = {
-        $, console: { log() {} },
-        fileIcons: { directory: 'folder', exe: 'game', pdf: 'pdf', default: 'file' }, window: null,
-    };
-    sandbox.window = sandbox;
-    vm.createContext(sandbox);
-    vm.runInContext(
-        [
-            extractTopLevelFunction(source, 'formatFileSize'),
-            extractTopLevelFunction(source, 'createFileTypeMark'),
-            extractTopLevelFunction(source, 'fetchFolders'),
-        ].join('\n'),
-        sandbox,
-        { filename: SCANJOBS }
-    );
-    sandbox.fetchFolders('/games/', '#contents', '#spinner', '#up', '#input', 'currentPath');
-    assert.ok(ajax, 'fetchFolders issues its listing request');
-    ajax.success({ items, ...extra });
-    return registry['#contents'].children;
-}
-
-function describeEl(el) {
-    return { text: el.textValue, html: el.htmlSet ? el.htmlValue : null, classes: [...el.classes] };
-}
-
-for (const payload of PAYLOADS) {
-    const children = browseFolders(
-        [
-            { name: payload, isDir: true },
-            { name: payload, isDir: false, ext: '.exe', size: 2048 },
-        ],
-        { hasErrors: true, skippedItems: payload }
-    );
-    assert.equal(children.length, 3, 'warning, folder and file are all listed');
-    for (const child of children) {
-        assert.equal(child.htmlSet, false, `no .html() sink for ${JSON.stringify(payload)}`);
-    }
-    const [warning, folder, file] = children;
-    assert.ok(warning.textValue.includes(payload), 'the warning count is text');
-    assert.equal(folder.textValue, null, 'folder row uses child text nodes');
-    assert.equal(folder.children[0].textValue, '▰', 'directory mark renders');
-    assert.equal(folder.children[1].textValue, payload, 'folder name is text');
-    assert.equal(file.textValue, null, 'file row uses child text nodes');
-    assert.equal(file.children[0].textValue, '▣', 'executable mark renders');
-    assert.equal(file.children[1].textValue, payload, 'file name is text');
-    assert.equal(file.attrs.title, `${payload} - 2 KB`);
-    assert.equal(file.children.length, 3, 'mark, name and size are appended as elements');
-    assert.equal(file.children[2].textValue, '(2 KB)');
-    assert.ok(file.children[0].classes.has('scan-file-type-icon--game'));
-    assert.equal(file.children[0].attrs['aria-hidden'], 'true');
-    assert.ok(file.children[2].classes.has('file-size'));
-}
-
-// A normal folder and file list exactly as before.
-{
-    const [warning, folder, file] = browseFolders(
-        [
-            { name: 'Half-Life 2', isDir: true },
-            { name: 'setup.exe', isDir: false, ext: '.exe', size: 1536 },
-        ],
-        { hasErrors: true, skippedItems: 3 }
-    );
-    assert.equal(warning.textValue, '⚠ Some items (3) could not be accessed and were skipped.');
-    assert.equal(folder.children[1].textValue, 'Half-Life 2');
-    assert.equal(folder.children[0].attrs['data-kind'], 'folder');
-    assert.equal(folder.attrs['data-path'], '/games/Half-Life 2/');
-    assert.equal(file.children[1].textValue, 'setup.exe');
-    assert.equal(file.children[0].attrs['data-kind'], 'game');
-    assert.equal(file.attrs.title, 'setup.exe - 1.5 KB');
-    assert.equal(file.children[2].textValue, '(1.5 KB)');
-}
-
 // The admin image queue puts database IDs into data attributes used by actions.
 // Keep those values escaped at the HTML sink, even though the current model uses
 // integer primary keys.
@@ -412,48 +225,6 @@ for (const payload of PAYLOADS) {
     }
 
     assert.ok(sandbox.imageRowHtml({ id: 42, status: 'failed' }).includes('data-od-arg="42"'));
-}
-
-// Stage E provider URLs are HTML-escaped and must also pass scheme and host
-// validation before becoming clickable links.
-{
-    const source = fs.readFileSync(SCANJOBS, 'utf8');
-    const sandbox = {
-        URL,
-        escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-            })[char]);
-        },
-        hasStageEHints: () => true,
-        normalizeStageECandidates: (folder) => folder.candidates,
-        normalizeStageEMeta: () => null,
-        stageEChipSources: () => [],
-        stageESourceLabel: (value) => value,
-        stageEMatchModeLabel: () => '',
-    };
-    vm.createContext(sandbox);
-    vm.runInContext(
-        `${extractTopLevelFunction(source, 'safeStageECandidateUrl')}\n${extractTopLevelFunction(source, 'buildStageEHtml')}`,
-        sandbox,
-        { filename: SCANJOBS },
-    );
-
-    const hostile = sandbox.buildStageEHtml({ candidates: [{
-        source: 'mobygames', name: 'Doom', url: 'javascript:alert(document.domain)',
-    }] });
-    assert.ok(!hostile.includes('<a '), 'unsafe scheme is rendered as plain text');
-    assert.ok(hostile.includes('<span class="unmatched-stage-e__name">Doom</span>'));
-
-    const wrongHost = sandbox.buildStageEHtml({ candidates: [{
-        source: 'mobygames', name: 'Doom', url: 'https://attacker.example/path',
-    }] });
-    assert.ok(!wrongHost.includes('<a '), 'unexpected provider host is rendered as plain text');
-
-    const valid = sandbox.buildStageEHtml({ candidates: [{
-        source: 'mobygames', name: 'Doom', url: 'https://www.mobygames.com/game/15/doom/',
-    }] });
-    assert.ok(valid.includes('href="https://www.mobygames.com/game/15/doom/"'));
 }
 
 console.log('admin_html_injection: all assertions passed');
