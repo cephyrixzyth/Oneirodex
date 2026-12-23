@@ -91,10 +91,12 @@ class XboxConnectBody(BaseModel):
 
 class PsnConnectBody(BaseModel):
     """``POST /api/ownership/psn`` (INSP-42). ``npsso`` is the member's own
-    session token; stored on their account, never logged. Register-only."""
+    session token; stored on their account, never logged. Register-only.
+    The whole ``{"npsso": "..."}`` answer from Sony's cookie page is accepted,
+    as pasted text or as the object itself."""
 
     model_config = ConfigDict(extra='forbid')
 
     online_id: str | None = Field(default=None, max_length=64)
     note: str | None = Field(default=None, max_length=120)
-    npsso: str | None = Field(default=None, max_length=256)
+    npsso: str | dict[str, str] | None = Field(default=None, max_length=256)

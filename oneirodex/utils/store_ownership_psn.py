@@ -9,8 +9,9 @@ touches a console.
 
 * **Opt-in.** Live sync runs only when ``ENABLE_UNOFFICIAL_STORE_SYNC`` names
   ``psn``; otherwise the store is a CSV snapshot. Default off (gate G5).
-* **Optional extra.** ``psnawp`` is imported lazily; missing -> plugin
-  *available*, sync says which package to install. CSV needs nothing.
+* **Lazy client.** ``psnawp`` ships in the Docker image and is imported
+  lazily; on a source install without it the plugin reads *available* and
+  the sync says which package to install. CSV needs nothing.
 * **The token is the member's.** Stored on their ``StoreAccount``, never
   logged; a rejected token fails closed with one sentence.
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -37,7 +39,39 @@ from oneirodex.utils.store_sync_errors import StoreSyncError, StoreSyncPermissio
 
 STORE = 'psn'
 PACKAGE = 'psnawp'
-INSTALL_HINT = f'PlayStation live sync needs the optional {PACKAGE} package (pip install {PACKAGE}). CSV import works without it.'
+INSTALL_HINT = f'PlayStation live sync needs the {PACKAGE} package, which this install is missing (pip install {PACKAGE}). CSV import works without it.'
+NPSSO_URL = 'https://ca.account.sony.com/api/v1/ssocookie'
+
+
+def normalize_npsso(value: Any) -> str:
+    """The bare npsso from whatever the member pasted.
+
+    Sony's cookie page answers ``{"npsso":"<64 characters>"}``, so the whole
+    answer is what people copy. Accept that JSON (a dict too), an
+    ``npsso=<value>`` cookie pair, or the bare value with stray quotes.
+    """
+    if isinstance(value, dict):
+        value = value.get('npsso') or value.get('token') or ''
+    text = str(value or '').strip()
+    if text.startswith('{'):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            text = str(data.get('npsso') or data.get('token') or '').strip()
+        else:
+            found = re.search(r'"npsso"\s*:\s*"([^"]+)"', text)
+            text = found.group(1) if found else ''
+    elif text.lower().startswith('npsso='):
+        text = text[6:].split(';', 1)[0]
+    return text.strip().strip('"\'').strip()
+
+
+# psnawp's own names for a token Sony will not accept.
+_REJECTED_ERRORS = frozenset({
+    'PSNAWPAuthenticationError', 'PSNAWPInvalidTokenError', 'PSNAWPUnauthorizedError',
+})
 
 
 def client_available() -> bool:
@@ -50,7 +84,7 @@ def client_available() -> bool:
 
 def get_psn_api_token() -> str | None:
     """Household npsso from env -- fallback when a member saved none."""
-    return (os.getenv('PSN_NPSSO') or '').strip() or None
+    return normalize_npsso(os.getenv('PSN_NPSSO')) or None
 
 
 def psn_live_ready() -> bool:
@@ -66,7 +100,8 @@ def connect_psn_account(
     npsso: str | None = None,
 ) -> StoreAccount:
     external_id = (online_id or note or '').strip() or None
-    payload = {'npsso': npsso.strip()} if (npsso or '').strip() else {}
+    token = normalize_npsso(npsso)
+    payload = {'npsso': token} if token else {}
     cred_json = json.dumps(payload) if payload else None
     return connect_store_account(user_id, STORE, external_id, credential=cred_json)
 
@@ -80,7 +115,7 @@ def _npsso_source(account: StoreAccount) -> tuple[str, str | None]:
     from oneirodex.utils.store_credentials import read_store_credential
 
     data = _parse_credential_json(read_store_credential(account))
-    token = str(data.get('npsso') or data.get('token') or '').strip()
+    token = normalize_npsso(data)
     if token:
         return token, None
     household = get_psn_api_token() or ''
@@ -180,13 +215,23 @@ def sync_psn_owned_games(user_id: int) -> dict[str, Any]:
         raise StoreSyncError('PlayStation account not connected', 'not_connected')
     npsso, origin = _npsso_source(account)
     if not npsso:
-        raise StoreSyncError('PlayStation live sync needs an npsso token. CSV import works without it.', 'credential_missing')
+        raise StoreSyncError(f'PlayStation live sync needs an npsso token: sign in at playstation.com, then open {NPSSO_URL} and paste what it shows. CSV import works without it.', 'credential_missing')
     try:
         rows, online_id = _psn_titles(npsso)
     except Exception as exc:  # noqa: BLE001
         text = str(exc)
-        if '401' in text or 'Unauthorized' in text or 'npsso' in text.lower():
-            raise StoreSyncError('PlayStation rejected the saved npsso (unofficial psnawp client). Paste a fresh token; CSV import still works.', rejected_reason(origin)) from exc
+        kind = type(exc).__name__
+        if (
+            kind in _REJECTED_ERRORS
+            or '401' in text or 'Unauthorized' in text or 'npsso' in text.lower()
+        ):
+            raise StoreSyncError(
+                'PlayStation rejected the saved npsso token; they expire after about two months. '
+                f'Sign in at playstation.com, open {NPSSO_URL} and paste the new value. CSV import still works.',
+                rejected_reason(origin),
+            ) from exc
+        if kind == 'PSNAWPTooManyRequestsError':
+            raise StoreSyncError('PlayStation is rate limiting this account. Try again in a few minutes.', 'upstream_unavailable') from exc
         raise StoreSyncError(f'PlayStation sync failed: {type(exc).__name__}', 'upstream_unavailable') from exc
     # Never label a member's link with the household account's online ID.
     if online_id and not account.external_account_id and origin != 'household':

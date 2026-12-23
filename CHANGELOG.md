@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- PlayStation sync works in the Docker image: the `psnawp` client it needs is now installed, so setting `ENABLE_UNOFFICIAL_STORE_SYNC=psn` is the only server step.
+- The PlayStation token field accepts the whole `{"npsso":"..."}` answer from Sony's cookie page as well as the bare value, and the form links to the sign-in and token pages. The Xbox form links to xbl.io. An expired PlayStation token now says how to get a new one.
+
 ## [1.7.9] - 2026-12-22
 
 ### Changed

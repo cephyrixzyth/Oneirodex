@@ -45,3 +45,8 @@ watchdog==7.1.1
 
 # RSS, Torznab and DAT documents can originate outside the household.
 defusedxml==0.7.1
+
+# PlayStation ownership sync (unofficial client). Shipped in the image so the
+# sync works once ENABLE_UNOFFICIAL_STORE_SYNC names psn; imported lazily and
+# never used otherwise.
+psnawp==3.1.0
