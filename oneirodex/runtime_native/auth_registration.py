@@ -35,8 +35,10 @@ class AuthRegistrationData:
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import InviteToken, User, Whitelist
         from oneirodex.utils.event_logging import log_system_event
-        from oneirodex.utils.smtp import send_email_quiet
-        from oneirodex.runtime_native.password_reset_confirm import _trusted_public_origin
+        from oneirodex.utils.account_invites import smtp_ready
+        from oneirodex.runtime_native.password_reset_confirm import (
+            _trusted_public_origin, send_account_mail_after_response,
+        )
         from oneirodex.utils.tokens import email_verification_token_digest
 
         if invite_token:
@@ -70,6 +72,10 @@ class AuthRegistrationData:
 
         now = datetime.now(timezone.utc)
         user_uuid = str(uuid4())
+        # With no mail server the confirmation link can never arrive, and an
+        # unverified account cannot sign in. The invite is the proof that this
+        # person was let in, so such an account starts out verified.
+        verified_by_invite = invite is not None and not smtp_ready()
         verification_token = URLSafeTimedSerializer(config['SECRET_KEY']).dumps(
             email, salt='email-confirm',
         )
@@ -78,8 +84,11 @@ class AuthRegistrationData:
             name=payload['username'],
             email=email,
             role='user',
-            is_email_verified=False,
-            email_verification_token=email_verification_token_digest(verification_token),
+            is_email_verified=verified_by_invite,
+            email_verification_token=(
+                None if verified_by_invite
+                else email_verification_token_digest(verification_token)
+            ),
             token_creation_time=now,
             created=now,
         )
@@ -111,11 +120,14 @@ class AuthRegistrationData:
             f'New user registered: {user.name}',
             event_type='audit', event_level='information', audit_user='system',
         )
+        if verified_by_invite:
+            result = _registration_ack(account_created=True, confirmation_sent=False)
+            result['message'] = 'Your account is ready. You can sign in now.'
+            return result, None
         origin = _trusted_public_origin(request, config)
         confirm_url = f'{origin}/confirm/{verification_token}'
-        confirmation_sent = send_email_quiet(
+        confirmation_sent = send_account_mail_after_response(
             user.email, 'Please confirm your email', _registration_confirmation_email(confirm_url),
-            preflight=True, audit_user='system',
         )
         return _registration_ack(account_created=True, confirmation_sent=confirmation_sent), None
 

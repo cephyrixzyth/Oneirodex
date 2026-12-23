@@ -325,9 +325,9 @@ def initialize_emulator_bios(*, config=None):
     missing and leaves anything already installed alone.
     """
     if config is None:
-        from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-        config = current_app.config
+        config = get_runtime_config() or {}
     source = config.get('BIOS_IMPORT_SOURCE') or os.environ.get('BIOS_IMPORT_SOURCE')
     if not source:
         return

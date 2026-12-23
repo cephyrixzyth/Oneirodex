@@ -50,4 +50,21 @@ describe('useVisibilityPoll', () => {
       resolveFirst()
     })
   })
+
+  test('aborts a hung poll and starts a new one', async () => {
+    const signals: AbortSignal[] = []
+    const cb = vi.fn(({ signal }: { signal: AbortSignal }) => {
+      signals.push(signal)
+      return new Promise(() => {})
+    })
+    renderHook(() => useVisibilityPoll(cb, 4000))
+    expect(cb).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      vi.advanceTimersByTime(32000)
+    })
+    expect(signals[0].aborted).toBe(true)
+    expect(cb).toHaveBeenCalledTimes(2)
+    expect(signals[1].aborted).toBe(false)
+  })
 })

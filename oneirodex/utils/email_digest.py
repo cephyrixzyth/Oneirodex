@@ -35,16 +35,21 @@ def _absolute_link(path: str | None) -> str:
         return ''
     if path.startswith('http://') or path.startswith('https://'):
         return path
+    root = ''
     try:
-        from flask import has_request_context, request
+        from oneirodex.utils.public_origin import configured_site_url, is_local_site_url
+        from oneirodex.utils.trusted_host import trusted_origin_from_request
 
-        request_root = request.url_root if has_request_context() else None
-    except ImportError:
-        request_root = None
-    if request_root:
-        root = request_root.rstrip('/')
-        if root:
-            return f'{root}{path if path.startswith("/") else "/" + path}'
+        configured = configured_site_url()
+        if configured and not is_local_site_url(configured):
+            root = configured
+        else:
+            root = trusted_origin_from_request() or configured
+    except Exception:  # noqa: BLE001 -- a link never breaks the digest
+        root = ''
+    root = (root or '').rstrip('/')
+    if root:
+        return f'{root}{path if path.startswith("/") else "/" + path}'
     return path
 
 

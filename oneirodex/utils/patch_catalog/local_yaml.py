@@ -94,35 +94,27 @@ class LocalYamlPatchCatalogProvider(PatchCatalogProvider):
     name = 'Local catalog (YAML/JSON)'
     description = 'Operator-owned patch guide catalog from PATCH_CATALOG_PATH (metadata only).'
 
-    def is_enabled(self) -> bool:
-        try:
-            from flask import current_app
+    @staticmethod
+    def _settings() -> tuple[bool, str]:
+        """(enabled, catalog path) from the running config, else the environment."""
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-            enabled = str(current_app.config.get('ENABLE_PATCH_CATALOG', '')).lower() in (
-                '1',
-                'true',
-                'yes',
-                'on',
-            )
-            path = (current_app.config.get('PATCH_CATALOG_PATH') or '').strip()
-            return enabled and bool(path) and os.path.isfile(path)
-        except (ImportError, RuntimeError):
-            enabled = os.getenv('ENABLE_PATCH_CATALOG', 'true').lower() in (
-                '1',
-                'true',
-                'yes',
-                'on',
-            )
-            path = (os.getenv('PATCH_CATALOG_PATH') or '').strip()
-            return enabled and bool(path) and os.path.isfile(path)
+        config = get_runtime_config()
+        if config is not None:
+            raw_enabled = config.get('ENABLE_PATCH_CATALOG', True)
+            raw_path = config.get('PATCH_CATALOG_PATH')
+        else:
+            raw_enabled = os.getenv('ENABLE_PATCH_CATALOG', 'true')
+            raw_path = os.getenv('PATCH_CATALOG_PATH')
+        enabled = str(raw_enabled).lower() in ('1', 'true', 'yes', 'on')
+        return enabled, (raw_path or '').strip()
+
+    def is_enabled(self) -> bool:
+        enabled, path = self._settings()
+        return enabled and bool(path) and os.path.isfile(path)
 
     def _catalog_path(self) -> str:
-        try:
-            from flask import current_app
-
-            return (current_app.config.get('PATCH_CATALOG_PATH') or '').strip()
-        except (ImportError, RuntimeError):
-            return (os.getenv('PATCH_CATALOG_PATH') or '').strip()
+        return self._settings()[1]
 
     def search(
         self,

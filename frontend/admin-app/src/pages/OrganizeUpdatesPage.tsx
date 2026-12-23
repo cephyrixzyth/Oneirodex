@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import { Page } from '../components/Page'
 
@@ -190,9 +190,11 @@ export function OrganizeUpdatesPage() {
     if (items.length === 0) return
     const noun = items.length === 1 ? 'update folder' : 'update folders'
     if (
-      !window.confirm(
-        `Move ${items.length} ${noun} in ${plan.library_name}? Each move is a rename inside the library and can be undone.`,
-      )
+      !(await confirmAction({
+        title: `Move ${items.length} ${noun} in ${plan.library_name}?`,
+        body: 'Each move is a rename inside the library and can be undone.',
+        confirmLabel: 'Move',
+      }))
     )
       return
     setBusy(true)
@@ -223,7 +225,13 @@ export function OrganizeUpdatesPage() {
   }
 
   async function undo(row: UpdateMoveRow) {
-    if (!window.confirm(`Move ${row.folder_name} back to ${row.source_relative}?`)) return
+    if (
+      !(await confirmAction({
+        title: `Move ${row.folder_name} back to ${row.source_relative}?`,
+        confirmLabel: 'Move back',
+      }))
+    )
+      return
     setBusy(true)
     try {
       await postJson(`/api/unmatched_folders/update_moves/${encodeURIComponent(row.id)}/undo`)

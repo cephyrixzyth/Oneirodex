@@ -1,8 +1,4 @@
-export {
-  chatAttachmentUploadUrl,
-  probeChatAttachmentUpload,
-  uploadChatAttachment,
-} from '../api/chat'
+export { chatAttachmentUploadUrl, uploadChatAttachment } from '../api/chat'
 
 const STORAGE_OPEN = 'od-chat-panel-open'
 /** CustomEvent — TopNav / CommandPalette / deep-link open chat without a full-page takeover. */

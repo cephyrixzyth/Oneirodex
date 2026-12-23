@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -165,8 +165,14 @@ def test_worker_recovers_prepared_deletion_without_overwriting_replacement(
         original.mkdir()
         media.write_bytes(b'new fixture bytes')
 
-    pending = game_disk_delete.reconcile_game_disk_deletions(
+    # The request that prepared this row is long gone; a fresh one is left alone.
+    assert game_disk_delete.reconcile_game_disk_deletions(
         db_session, allowed_bases=GameDeleteMutationData().allowed_bases(app),
+    ) == 0
+    assert db_session.get(GameDiskDeletion, game_uuid).phase == 'prepared'
+
+    pending = game_disk_delete.reconcile_game_disk_deletions(
+        db_session, allowed_bases=GameDeleteMutationData().allowed_bases(app), grace=timedelta(0),
     )
 
     assert should_skip_scan_dir(staged.parent.name, [], [])

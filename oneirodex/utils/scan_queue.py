@@ -54,10 +54,18 @@ PROCESS_TOKEN = f'{uuid.uuid4().hex}:{os.getpid()}'
 
 
 def _application_or_current(app):
+    """The application a scan worker runs under.
+
+    Server routes, the scheduler and scan workers pass theirs. The lookup below
+    serves callers inside an application context that did not; with neither it
+    raises ``RuntimeError`` and nothing is started.
+    """
     if app is not None:
         return app
-    from flask import current_app
-
+    try:
+        from flask import current_app
+    except ImportError as exc:
+        raise RuntimeError('Starting a scan worker needs the running application') from exc
     return current_app._get_current_object()
 
 
@@ -825,6 +833,14 @@ def promote_next_queued_scan(app=None, *, database_scope=None) -> ScanJob | None
     if is_scan_busy():
         return None
 
+    # Resolve the application before claiming anything: a job marked Running
+    # with no worker behind it would block the queue until it is reclaimed. A
+    # caller with no application leaves the job Queued for the scheduler.
+    try:
+        flask_app = _application_or_current(app)
+    except RuntimeError:
+        return None
+
     next_job = db.session.execute(
         select(ScanJob)
         .where(ScanJob.status == 'Queued')
@@ -880,7 +896,6 @@ def promote_next_queued_scan(app=None, *, database_scope=None) -> ScanJob | None
     except Exception:
         pass
 
-    flask_app = _application_or_current(app)
     print(f'[SCAN QUEUE] Promoting queued job {promoted.id} for {promoted.scan_folder}')
     _start_job_thread(
         promoted, flask_app, force_parallel=False, database_scope=database_scope,

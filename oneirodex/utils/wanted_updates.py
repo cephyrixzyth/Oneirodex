@@ -17,14 +17,11 @@ def _library_root(app=None) -> str:
         upload = app.config.get('UPLOAD_FOLDER')
         if upload:
             return upload
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        upload = current_app.config.get('UPLOAD_FOLDER')
-        if upload:
-            return upload
-    except (ImportError, RuntimeError):
-        pass
+    upload = (get_runtime_config() or {}).get('UPLOAD_FOLDER')
+    if upload:
+        return upload
     return library_dir(os.path.dirname(os.path.dirname(__file__)))
 
 

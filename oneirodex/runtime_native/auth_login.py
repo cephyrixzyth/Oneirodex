@@ -33,23 +33,30 @@ class AuthLoginData:
         from oneirodex.utils.password_checks import burn_password_check
         from oneirodex.utils.event_logging import log_system_event
         from oneirodex.utils.login_rate_limit import (
-            ADDRESS_GUARD_SCALE, account_rate_key, attempts_left, clear_failures,
+            ACCOUNT_GUARD_SCALE, ADDRESS_GUARD_SCALE, account_rate_key, attempts_left, clear_failures,
             describe_wait, is_rate_limited, lockout_seconds, login_rate_key,
             record_failure, retry_after_seconds,
         )
 
-        # Lockouts are per account: one member's failed tries never pause
-        # anyone else. The address-wide guard only trips at several times the
-        # per-account limit (spraying many accounts from one place).
-        key = account_rate_key(username)
+        # A pause covers one account from one address, so wrong guesses made
+        # elsewhere never lock the owner out. Two wider guards back it up: an
+        # address spraying many accounts, and one account being guessed from
+        # many addresses; both trip at several times the ordinary limit.
+        key = login_rate_key(ip, username)
+        account_key = account_rate_key(username)
         ip_key = login_rate_key(ip, None)
         guard = ADDRESS_GUARD_SCALE
-        if is_rate_limited(key) or is_rate_limited(ip_key, scale=guard):
+        account_guard = ACCOUNT_GUARD_SCALE
+        if (is_rate_limited(key) or is_rate_limited(ip_key, scale=guard)
+                or is_rate_limited(account_key, scale=account_guard)):
             log_system_event(
                 f'Login rate-limited for IP {ip}', event_type='login',
                 event_level='warning', audit_user='system',
             )
-            wait = max(retry_after_seconds(key), retry_after_seconds(ip_key, scale=guard))
+            wait = max(
+                retry_after_seconds(key), retry_after_seconds(ip_key, scale=guard),
+                retry_after_seconds(account_key, scale=account_guard),
+            )
             return None, ('rate_limited', _paused_message(wait))
 
         user = db.session.execute(select(User).filter_by(name=username)).scalar_one_or_none()
@@ -70,6 +77,7 @@ class AuthLoginData:
                 )
             record_failure(key)
             record_failure(ip_key, scale=guard)
+            record_failure(account_key, scale=account_guard)
             message = 'Invalid username or password. USERNAMES ARE CASE SENSITIVE!'
             left = attempts_left(key)
             if left is not None:
@@ -101,6 +109,7 @@ class AuthLoginData:
             return None, ('forbidden', 'Your account has been banned.')
 
         clear_failures(key)
+        clear_failures(account_key)
         log_system_event(
             f'User {username} logged in successfully.',
             event_type='login', event_level='information',

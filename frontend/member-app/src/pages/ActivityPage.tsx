@@ -61,14 +61,34 @@ export function ActivityPage() {
     let source: EventSource | null | undefined
     let sseLive = false
     let timer = 0
+    // Once the filter changes, an answer for the old filter must not land.
+    let active = true
+    let activityTimer = 0
+    let presenceTimer = 0
 
-    function pollFallback() {
+    function refreshActivity() {
       fetchActivity({ friendsOnly })
-        .then(setData)
+        .then((next) => active && setData(next))
         .catch(() => {})
       fetchSocial()
-        .then(setSocial)
+        .then((next) => active && setSocial(next))
         .catch(() => {})
+    }
+
+    function refreshPresence() {
+      fetchSocial()
+        .then((next) => active && setSocial(next))
+        .catch(() => {})
+      fetchFriends()
+        .then((friendData) => {
+          if (active) setFriends(Array.isArray(friendData?.friends) ? friendData.friends : [])
+        })
+        .catch(() => {})
+    }
+
+    function pollFallback() {
+      if (document.visibilityState === 'hidden') return
+      refreshActivity()
     }
 
     function startSlowPoll() {
@@ -87,25 +107,16 @@ export function ActivityPage() {
           sseLive = true
           startSlowPoll()
         })
+        // A burst of events becomes one refresh of each kind.
         source.addEventListener('activity', () => {
           sseLive = true
-          fetchActivity({ friendsOnly })
-            .then(setData)
-            .catch(() => {})
-          fetchSocial()
-            .then(setSocial)
-            .catch(() => {})
+          window.clearTimeout(activityTimer)
+          activityTimer = window.setTimeout(refreshActivity, 400)
         })
         source.addEventListener('presence', () => {
           sseLive = true
-          fetchSocial()
-            .then(setSocial)
-            .catch(() => {})
-          fetchFriends()
-            .then((friendData) => {
-              setFriends(Array.isArray(friendData?.friends) ? friendData.friends : [])
-            })
-            .catch(() => {})
+          window.clearTimeout(presenceTimer)
+          presenceTimer = window.setTimeout(refreshPresence, 400)
         })
         source.onerror = () => {
           sseLive = false
@@ -121,9 +132,12 @@ export function ActivityPage() {
     startSlowPoll()
     sseTimer = window.setTimeout(connectSse, 500)
     return () => {
+      active = false
       cleanup?.()
       window.clearInterval(timer)
       window.clearTimeout(sseTimer)
+      window.clearTimeout(activityTimer)
+      window.clearTimeout(presenceTimer)
       source?.close()
     }
   }, [friendsOnly, reload])

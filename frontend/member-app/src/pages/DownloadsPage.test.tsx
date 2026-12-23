@@ -109,6 +109,7 @@ test('deletes a download row', async () => {
 
   expect(await screen.findByText('Removable Game')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await user.click(await screen.findByRole('button', { name: 'Remove download' }))
 
   await waitFor(() => {
     expect(downloadsApi.deleteDownload).toHaveBeenCalledWith(3)

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@oneirodex/ui'
 import { requestOpenChatPanel } from '../hooks/chatPanelApi'
 import { acceptFriend, requestFriend } from '../api/social'
+import { VOICE_CLIENT_AVAILABLE } from '../api/rtc'
 import {
   mintPartyToken,
   OPEN_SOCIAL_EVENT,
@@ -57,15 +58,17 @@ function FriendRow({ row, gameUuid, onMessage, onInvite, onShare, busyKey }: Loo
         >
           DM
         </button>
-        <button
-          type="button"
-          className="od-social-dock__mini"
-          disabled={busyKey === `invite-${key}`}
-          onClick={() => onInvite(user)}
-          title="Invite to party voice"
-        >
-          Party
-        </button>
+        {VOICE_CLIENT_AVAILABLE ? (
+          <button
+            type="button"
+            className="od-social-dock__mini"
+            disabled={busyKey === `invite-${key}`}
+            onClick={() => onInvite(user)}
+            title="Invite to party voice"
+          >
+            Party
+          </button>
+        ) : null}
         {gameUuid ? (
           <button
             type="button"
@@ -145,6 +148,7 @@ export function SocialCompanionDock({
   useEffect(() => {
     if (!bigPicture) return undefined
     function onKey(event: any) {
+      if (event.defaultPrevented) return
       if (event.key === 'y' || event.key === 'Y') {
         if (event.target?.closest?.('input, textarea, select, [contenteditable]')) return
         event.preventDefault()

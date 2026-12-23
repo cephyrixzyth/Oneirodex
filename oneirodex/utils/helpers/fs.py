@@ -27,14 +27,23 @@ __all__ = [
 _DEFAULT_FOLDER_SIZE_TIMEOUT_SEC = 60
 
 
-def _current_app_or_none():
-    """Resolve Flask's current app only for legacy context-aware callers."""
-    try:
-        from flask import current_app
+class _ConfigHolder:
+    """The one attribute the path allowlist reads from an application."""
 
-        return current_app._get_current_object()
-    except (ImportError, RuntimeError):
-        return None
+    def __init__(self, config):
+        self.config = config
+
+
+def _current_app_or_none():
+    """The running configuration in the shape the path allowlist expects.
+
+    ``None`` outside any request, worker or application scope (plain tools and
+    unit tests), where there are no library bases to check against.
+    """
+    from oneirodex.utils.runtime_config import get_runtime_config
+
+    config = get_runtime_config()
+    return _ConfigHolder(config) if config is not None else None
 
 #: Most bytes of an NFO that are read and stored. Real ones are tens of KB of
 #: ASCII art; the details page shows the first 10,000 characters anyway.

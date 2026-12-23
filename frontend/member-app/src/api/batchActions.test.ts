@@ -42,24 +42,12 @@ test('batchSetFavorite prefers bulk route', async () => {
   expect(result.updated).toEqual(['a', 'b'])
 })
 
-test('batchSetFavorite falls back to toggle when bulk missing', async () => {
-  const fetchMock = vi.fn(() => jsonResponse({}, 404))
-  vi.stubGlobal('fetch', fetchMock)
-  const toggleFavorite = vi
-    .fn()
-    .mockResolvedValueOnce({ is_favorite: true })
-    .mockResolvedValueOnce({ is_favorite: true })
-
-  const result = await batchSetFavorite(['a', 'b'], true, {
-    favoriteByUuid: { a: false, b: true },
-    toggleFavorite,
-  })
-
-  expect(result.mode).toBe('fallback')
-  expect(result.updated).toEqual(['a'])
-  expect(result.skipped).toEqual(['b'])
-  expect(toggleFavorite).toHaveBeenCalledTimes(1)
-  expect(toggleFavorite).toHaveBeenCalledWith('a')
+test('batchSetFavorite reports a failed bulk request', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => jsonResponse({}, 404)),
+  )
+  await expect(batchSetFavorite(['a', 'b'], true)).rejects.toMatchObject({ status: 404 })
 })
 
 test('batchCheckFreshness marks missing route unavailable', async () => {

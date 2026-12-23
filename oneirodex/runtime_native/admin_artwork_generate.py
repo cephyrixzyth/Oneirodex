@@ -94,7 +94,10 @@ def create_admin_artwork_generation_router(
                                 response = JSONResponse(payload, status_code=status)
                             else:
                                 try:
-                                    result = data.generate(
+                                    from starlette.concurrency import run_in_threadpool
+
+                                    result = await run_in_threadpool(
+                                        data.generate,
                                         model.game_uuid, model.image_type or 'cover',
                                         config=flask_app.config,
                                     )
