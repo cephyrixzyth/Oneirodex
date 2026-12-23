@@ -56,11 +56,18 @@ class BrowseLocationsData:
         for name in names:
             item_path = os.path.join(path, name)
             is_dir = os.path.isdir(item_path)
+            size = None
+            if not is_dir:
+                try:
+                    size = os.path.getsize(item_path)
+                except OSError:
+                    # A dangling link or a file removed since the listing.
+                    size = None
             contents.append({
                 'name': name,
                 'isDir': is_dir,
                 'ext': None if is_dir else os.path.splitext(name)[1][1:].lower(),
-                'size': None if is_dir else os.path.getsize(item_path),
+                'size': size,
             })
         return sorted(contents, key=lambda item: (not item['isDir'], item['name'].lower()))
 

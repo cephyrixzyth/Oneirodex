@@ -121,12 +121,10 @@ def fonts_dir(configured_root: str | None = None) -> str:
     if configured_root is not None:
         root = configured_root
     else:
-        try:
-            from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-            root = current_app.config.get('FONT_PATH')
-        except (ImportError, RuntimeError):
-            root = os.environ.get('FONT_PATH')
+        config = get_runtime_config()
+        root = config.get('FONT_PATH') if config is not None else os.environ.get('FONT_PATH')
     if root:
         return root
     return os.path.join(library_dir(), 'fonts')
@@ -258,12 +256,12 @@ _FONT_MAGIC = (
 
 def _max_font_bytes(configured_limit: int | None = None) -> int:
     if configured_limit is None:
-        try:
-            from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-            configured_limit = current_app.config.get('FONT_MAX_BYTES')
-        except (ImportError, RuntimeError):
-            configured_limit = None
+        config = get_runtime_config()
+        configured_limit = (
+            config.get('FONT_MAX_BYTES') if config is not None else os.environ.get('FONT_MAX_BYTES')
+        )
     try:
         value = int(configured_limit or 0)
     except (TypeError, ValueError):

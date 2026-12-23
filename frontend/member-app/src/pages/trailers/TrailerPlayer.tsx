@@ -3,6 +3,8 @@ import { buildEmbedSrc, loadYouTubeApi } from './trailersHelpers'
 
 /* TrailerPlayer moved out of TrailersPage (v11 cycle, H-D.2) — unchanged. */
 
+const NO_PLAY_TIMEOUT_MS = 20_000
+
 export function TrailerPlayer({
   videoId,
   skipFirst,
@@ -25,6 +27,19 @@ export function TrailerPlayer({
     let timer: any = null
     let playedSeconds = 0
     let isPlaying = false
+    // A removed or embed-blocked video never plays and never ends, which would
+    // park an unattended loop on it. Move on if nothing starts.
+    let stalled: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      stalled = null
+      if (!cancelled && settingsRef.current.enabled) advanceRef.current?.()
+    }, NO_PLAY_TIMEOUT_MS)
+
+    function clearStalled() {
+      if (stalled) {
+        clearTimeout(stalled)
+        stalled = null
+      }
+    }
 
     function stopTimer() {
       if (timer) {
@@ -61,6 +76,7 @@ export function TrailerPlayer({
         events: {
           onStateChange: (event: any) => {
             if (event.data === YT.PlayerState.PLAYING) {
+              clearStalled()
               isPlaying = true
               startTimer()
             } else if (event.data === YT.PlayerState.PAUSED) {
@@ -72,12 +88,20 @@ export function TrailerPlayer({
               }
             }
           },
+          onError: () => {
+            clearStalled()
+            stopTimer()
+            if (settingsRef.current.enabled) {
+              advanceRef.current?.()
+            }
+          },
         },
       })
     })
 
     return () => {
       cancelled = true
+      clearStalled()
       stopTimer()
       try {
         player?.destroy?.()

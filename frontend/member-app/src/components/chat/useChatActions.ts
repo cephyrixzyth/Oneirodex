@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { confirmAction } from '@oneirodex/ui'
 import {
   archiveChatChannel,
@@ -158,6 +158,8 @@ export function useAttachmentUpload({
 }) {
   const [attachAvailable, setAttachAvailable] = useState<boolean | null>(null)
   const [attachBusy, setAttachBusy] = useState(false)
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
 
   async function handleAttachFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files || [])
@@ -179,9 +181,12 @@ export function useAttachmentUpload({
     }
     setAttachBusy(true)
     showStatus(null)
+    const channelId = activeId
     try {
       for (const file of files.slice(0, roomLeft)) {
-        const result = await uploadChatAttachment(activeId, file)
+        const result = await uploadChatAttachment(channelId, file)
+        // An upload belongs to the room it was sent to; drop it after a switch.
+        if (activeIdRef.current !== channelId) return
         if (result.unavailable) {
           setAttachAvailable(false)
           showStatus(ATTACH_HINT_UNAVAILABLE, { isError: true })

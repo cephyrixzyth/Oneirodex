@@ -3,6 +3,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { getJson, postJson } from '../api/adminApi'
 import { OrganizeUpdatesPage } from './OrganizeUpdatesPage'
+import { confirmAction } from '@oneirodex/ui'
+vi.mock('@oneirodex/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@oneirodex/ui')>()
+  return { ...actual, confirmAction: vi.fn(actual.confirmAction) }
+})
 
 vi.mock('../api/adminApi', () => ({
   getJson: vi.fn(),
@@ -87,7 +92,7 @@ test('shows the plan grouped by class', async () => {
 
 test('moves the selected ready updates after confirming', async () => {
   mockApi()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   vi.mocked(postJson).mockResolvedValue({ moved: [{ id: 'u1' }], failed: [], skipped: [] })
   render(
     <MemoryRouter>
@@ -119,7 +124,7 @@ test('undoes a completed move', async () => {
       state: 'moved',
     },
   ])
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   vi.mocked(postJson).mockResolvedValue({ move_id: 'm1', state: 'undone' })
   render(
     <MemoryRouter>

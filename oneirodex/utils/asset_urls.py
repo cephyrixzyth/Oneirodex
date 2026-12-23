@@ -62,6 +62,10 @@ def theme_asset_url(
 ) -> str:
     """Resolve an asset in the selected theme, falling back to the default."""
     if theme is None:
+        from oneirodex.utils.request_theme import request_theme
+
+        theme = request_theme() or None
+    if theme is None:
         if 'flask' in sys.modules:
             from flask import has_request_context
             from flask_login import current_user

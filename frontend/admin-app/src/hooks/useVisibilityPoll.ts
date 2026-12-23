@@ -3,9 +3,13 @@ import { useEffect, useRef } from 'react'
 /** Runs each tick; receives an `AbortSignal` cancelled on the next tick / unmount. */
 export type VisibilityPollCallback = (ctx: { signal: AbortSignal }) => unknown
 
+/** A tick still running after this long is aborted so polling can resume. */
+const STUCK_TICK_MS = 30_000
+
 /**
- * Poll while the tab is visible. Skip overlapping in-flight work and abort
- * on unmount / next tick so a background tab cannot pile requests.
+ * Poll while the tab is visible. Skip overlapping in-flight work, abort on
+ * unmount, and abort a tick that hangs so one stuck request cannot stop
+ * polling for good.
  */
 export function useVisibilityPoll(callback: VisibilityPollCallback, intervalMs: number) {
   const cbRef = useRef(callback)
@@ -13,19 +17,23 @@ export function useVisibilityPoll(callback: VisibilityPollCallback, intervalMs: 
 
   useEffect(() => {
     let cancelled = false
-    let inFlight = false
-    let controller: AbortController | null = null
+    let inFlight: AbortController | null = null
+    let startedAt = 0
+    const stuckAfter = Math.max(STUCK_TICK_MS, intervalMs * 3)
 
     const tick = () => {
-      if (cancelled || document.hidden || inFlight) return
-      inFlight = true
-      controller?.abort()
-      controller = new AbortController()
-      const { signal } = controller
-      Promise.resolve(cbRef.current({ signal }))
+      if (cancelled || document.hidden) return
+      if (inFlight) {
+        if (Date.now() - startedAt < stuckAfter) return
+        inFlight.abort()
+      }
+      const controller = new AbortController()
+      inFlight = controller
+      startedAt = Date.now()
+      Promise.resolve(cbRef.current({ signal: controller.signal }))
         .catch(() => {})
         .finally(() => {
-          inFlight = false
+          if (inFlight === controller) inFlight = null
         })
     }
 
@@ -39,7 +47,7 @@ export function useVisibilityPoll(callback: VisibilityPollCallback, intervalMs: 
       cancelled = true
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVis)
-      controller?.abort()
+      inFlight?.abort()
     }
   }, [intervalMs])
 }

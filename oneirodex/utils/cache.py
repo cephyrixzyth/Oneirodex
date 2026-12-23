@@ -84,7 +84,8 @@ class ProcessCache:
         for key in expired:
             self._entries.pop(key, None)
         if len(self._entries) > self.threshold:
-            ordered = sorted(self._entries.items(), key=lambda item: item[1][0])
+            # Soonest to expire goes first; entries that never expire go last.
+            ordered = sorted(self._entries.items(), key=lambda item: item[1][0] or float('inf'))
             for key, _entry in ordered[:len(self._entries) - self.threshold]:
                 self._entries.pop(key, None)
 

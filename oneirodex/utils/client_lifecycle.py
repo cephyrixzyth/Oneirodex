@@ -14,14 +14,12 @@ _VALID_STATES = frozenset({'not_downloaded', 'downloaded', 'installed', 'update_
 
 
 def _library_root() -> str:
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        upload = current_app.config.get('UPLOAD_FOLDER')
-        if upload:
-            return upload
-    except (ImportError, RuntimeError):
-        pass
+    config = get_runtime_config()
+    upload = config.get('UPLOAD_FOLDER') if config is not None else None
+    if upload:
+        return upload
     return library_dir(os.path.dirname(os.path.dirname(__file__)))
 
 

@@ -11,11 +11,12 @@ from pathlib import Path
 import stat
 import sys
 import types
-from uuid import uuid4
+from uuid import UUID, uuid4
 import zipfile
 
 import pytest
 
+from oneirodex.platform import LibraryPlatform
 from oneirodex.utils import noctiflux_bridge as bridge
 from oneirodex.utils.noctiflux_client import sign
 
@@ -108,6 +109,10 @@ def test_recipe_platform_rules():
     assert not bridge.recipe_applies('chd', 'NGC')
     assert bridge.recipe_applies('rvz', 'WII') and not bridge.recipe_applies('rvz', 'PSX')
     assert not bridge.recipe_applies('download', 'PSX')
+    # Every platform a recipe names has to exist, or the rule silently does nothing.
+    for recipe in bridge.RECIPES.values():
+        for name in (*recipe.get('platforms_only', ()), *recipe.get('platforms_excluded', ())):
+            assert name in LibraryPlatform.__members__
     assert bridge.media_for('PS2') == 'dvd' and bridge.media_for('PSX') == 'cd'
 
 
@@ -117,14 +122,18 @@ def test_starter_pack_files_are_complete():
     module = _plugin()
     for key, recipe in bridge.RECIPES.items():
         doc = bridge.starter_blueprint(key)
-        assert doc['format'] == 'hellfiles.blueprint'
+        assert doc['format'] == 'noctiflux.blueprint'
         assert [s['element'] for s in doc['steps']] == ['file.input', recipe['element']]
+        # Noctiflux refuses a blueprint whose step ids are not UUIDs.
+        first, second = (str(UUID(s['id'])) for s in doc['steps'])
+        assert first != second and doc['steps'][0]['routes'] == {'Done': second}
         assert recipe['element'] in elements
         assert callable(getattr(module, recipe['element'].split('.', 1)[1]))
     with zipfile.ZipFile(__import__('io').BytesIO(bridge.plugin_archive())) as archive:
         names = set(archive.namelist())
     assert 'oneirodex-noctiflux/plugin/oneirodex/plugin.py' in names
     assert 'oneirodex-noctiflux/docker-mods/oneirodex-tools.sh' in names
+    assert 'oneirodex-noctiflux/docker-mods/oneirodex-dolphin.sh' in names
 
 
 # -- the element plugin ----------------------------------------------------------------
@@ -150,6 +159,12 @@ def test_disc_to_chd_writes_ready_file_and_receipt(tmp_path):
     assert (games / 'Game.chd.oneirodex-ready').read_bytes().startswith(b'MComprHDcreatecd')
     assert cue.exists() and not (games / 'Game.chd').exists()
 
+    # A result left by a cancelled job is made again; a finished file is not.
+    leftover = games / 'Game.chd.oneirodex-ready'
+    leftover.write_bytes(b'stale')
+    assert plugin.disc_to_chd(Step('oneirodex.disc_to_chd', cue, {'chdman': chdman})) == 'Converted'
+    assert leftover.read_bytes().startswith(b'MComprHD')
+    leftover.rename(games / 'Game.chd')
     again = Step('oneirodex.disc_to_chd', cue, {'chdman': chdman})
     assert plugin.disc_to_chd(again) == 'Skipped'
     assert 'already exists' in again.receipt()['skipped']
@@ -167,6 +182,32 @@ def test_disc_to_chd_uses_dvd_for_ps2_and_skips_other_files(tmp_path):
     rom.write_bytes(b'NES')
     skipped = Step('oneirodex.disc_to_chd', rom, {'chdman': chdman})
     assert plugin.disc_to_chd(skipped) == 'Skipped'
+
+
+def test_elements_use_the_original_not_the_working_copy(tmp_path):
+    """Noctiflux hands a step a private copy with no extension, and only takes a
+    new working file from that copy's own folder."""
+    plugin = _plugin()
+    chdman = _tool(tmp_path, 'chdman', FAKE_CHDMAN)
+    games, work = tmp_path / 'games', tmp_path / 'work'
+    games.mkdir()
+    work.mkdir()
+    iso = games / 'Disc.iso'
+    iso.write_bytes(b'\0' * 2048)
+    copy = work / 'step-1'
+    copy.write_bytes(iso.read_bytes())
+    variables = {'file.original.path': str(iso), 'oneirodex.media': 'cd'}
+    step = Step('oneirodex.disc_to_chd', copy, {'chdman': chdman}, variables)
+    assert plugin.disc_to_chd(step) == 'Converted'
+    assert (games / 'Disc.chd.oneirodex-ready').is_file()
+    assert Path(step.new_file).parent == work
+    assert step.receipt()['source'] == str(iso)
+    assert sorted(p.name for p in games.iterdir()) == ['Disc.chd.oneirodex-ready', 'Disc.iso']
+
+    gone = Step('oneirodex.disc_to_chd', copy, {'chdman': chdman},
+                {'file.original.path': str(games / 'Missing.iso')})
+    with pytest.raises(plugin.ToolFailed, match='can see'):
+        plugin.disc_to_chd(gone)
 
 
 def test_missing_tool_fails_without_leaving_a_part_file(tmp_path):

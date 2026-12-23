@@ -67,11 +67,9 @@ __all__ = [
     "download_images_for_game_turbo",
     "process_and_save_image",
     "download_pending_images",
-    "start_background_image_downloader",
     "download_images_for_game",
     "download_single_image_worker",
     "turbo_download_images",
-    "start_turbo_background_downloader",
     "find_missing_images_for_library",
     "queue_missing_images_for_download",
     "process_missing_images_for_scan",
@@ -399,33 +397,6 @@ def download_pending_images(
         return 0
 
 
-def start_background_image_downloader(interval_seconds=60):
-    """Start a background thread that periodically downloads pending images."""
-    # Capture the current app instance
-    app = _current_app()._get_current_object()
-    
-    def background_worker():
-        from oneirodex.utils.shutdown import should_continue_processing, sleep_interruptible
-        while should_continue_processing():
-            try:
-                download_pending_images(batch_size=20, delay_between_downloads=0.5, app=app)
-                # Use interruptible sleep to allow quick shutdown
-                if not sleep_interruptible(interval_seconds):
-                    break  # Shutdown requested during sleep
-            except Exception as e:
-                logger.error(f"Background image downloader error: {e}")
-                if not sleep_interruptible(interval_seconds):
-                    break  # Shutdown requested during error sleep
-        logger.warning("🛑 Background image downloader stopped due to shutdown request")
-    
-    from oneirodex.utils.shutdown import bind_shutdown_owner
-
-    thread = threading.Thread(target=bind_shutdown_owner(background_worker), daemon=True)
-    thread.start()
-    logger.info(f"Background image downloader started (interval: {interval_seconds}s)")
-    return thread
-
-
 def download_images_for_game(game_uuid, app=None, database_scope=None):
     """Download all pending images for a specific game immediately."""
     if app is None:
@@ -603,37 +574,6 @@ def turbo_download_images(batch_size=100, max_workers=5, app=None):
         except:
             pass
         return {'downloaded': 0, 'failed': 0, 'message': f'Error: {str(e)}'}
-
-
-def start_turbo_background_downloader(interval_seconds=30, max_workers=4, batch_size=50):
-    """Start a HIGH SPEED background downloader with parallel processing."""
-    app = _current_app()._get_current_object()
-    max_workers = clamp_image_download_threads(max_workers)
-    batch_size = clamp_image_download_batch(batch_size)
-
-    def turbo_background_worker():
-        from oneirodex.utils.shutdown import should_continue_processing, sleep_interruptible
-        logger.info(f"🔥 TURBO BACKGROUND DOWNLOADER STARTED - {max_workers} workers, {batch_size} batch, {interval_seconds}s interval")
-        while should_continue_processing():
-            try:
-                result = turbo_download_images(batch_size=batch_size, max_workers=max_workers, app=app)
-                if result['downloaded'] > 0:
-                    logger.info(f"🚀 Background turbo download: {result['message']}")
-                # Use interruptible sleep to allow quick shutdown
-                if not sleep_interruptible(interval_seconds):
-                    break  # Shutdown requested during sleep
-            except Exception as e:
-                logger.error(f"Turbo background downloader error: {e}")
-                if not sleep_interruptible(interval_seconds):
-                    break  # Shutdown requested during error sleep
-        logger.warning("🛑 Turbo background downloader stopped due to shutdown request")
-    
-    from oneirodex.utils.shutdown import bind_shutdown_owner
-
-    thread = threading.Thread(target=bind_shutdown_owner(turbo_background_worker), daemon=True)
-    thread.start()
-    logger.info("🔥 TURBO BACKGROUND DOWNLOADER LAUNCHED!")
-    return thread
 
 
 def find_missing_images_for_library(library_uuid=None, app=None):

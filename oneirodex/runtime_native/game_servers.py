@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context, require_bearer_scope
@@ -178,7 +179,10 @@ async def _dispatch(
             if server_uuid is not None and server is None:
                 response = _error(404, 'not_found', 'Not found')
             elif method in ('GET', 'HEAD') and status:
-                health = data.probe(server.connect_string, server.health_url)
+                # A probe waits on the game server's network reply.
+                health = await run_in_threadpool(
+                    data.probe, server.connect_string, server.health_url,
+                )
                 response = JSONResponse({
                     'uuid': server.uuid,
                     'display_name': server.display_name,

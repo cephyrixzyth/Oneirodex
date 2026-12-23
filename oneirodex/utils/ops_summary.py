@@ -160,15 +160,8 @@ def _scan_snapshot(app=None, database_scope=None):
     """Return active + queued + recent scan jobs (with live counters) and failure count."""
     # Safety drain only when idle+Queued. Skip while Running so a 15s Ops poll
     # does not contend with the live worker (same gate as scan_jobs_status).
-    if app is None:
-        # Preserve the Flask route's historical queue-drain behavior while
-        # keeping native FastAPI callers independent of a current_app proxy.
-        try:
-            from flask import current_app
-
-            app = current_app._get_current_object()
-        except (ImportError, RuntimeError):
-            app = None
+    # Only a caller that brings the application can start a worker; without
+    # one the scheduler's own drain picks the queue up.
     if app is not None:
         try:
             maybe_drain_scan_queue(app, database_scope=database_scope)

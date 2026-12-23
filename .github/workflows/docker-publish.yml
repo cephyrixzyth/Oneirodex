@@ -256,6 +256,9 @@ jobs:
           ref: main
           path: template-repo
           # The catalog is public. Read-only comparison needs no external write token.
+          # Do not keep the job token: git would send it instead of the template token
+          # on the push below, and GitHub refuses it for another repository.
+          persist-credentials: false
 
       - name: Publish the release-matched CA template
         env:

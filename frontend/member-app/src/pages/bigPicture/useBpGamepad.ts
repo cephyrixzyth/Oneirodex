@@ -53,9 +53,14 @@ export function useBpGamepad(onAction: (action: BpAction) => void) {
     const repeats = new Map<BpAction, number>()
 
     const poll = () => {
-      const pad = Array.from(navigator.getGamepads() || []).find(
-        (candidate) => candidate && candidate.connected !== false,
-      )
+      // A pad is shared with whatever game is running in another window: only
+      // act on it while this page has the keyboard too.
+      const focused = typeof document.hasFocus !== 'function' || document.hasFocus()
+      const pad = focused
+        ? Array.from(navigator.getGamepads() || []).find(
+            (candidate) => candidate && candidate.connected !== false,
+          )
+        : undefined
       const padIndex = pad?.index ?? -1
       if (!pad || padIndex !== previousPad) {
         held.clear()

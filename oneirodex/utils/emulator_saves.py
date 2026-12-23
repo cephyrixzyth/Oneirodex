@@ -20,6 +20,8 @@ from oneirodex.utils.library_paths import library_dir
 
 MAX_SAVE_BYTES = 2 * 1024 * 1024  # 2 MiB
 MAX_SLOTS_PER_GAME = 10
+#: Earlier versions of a slot kept for rollback; older ones go when a write passes this.
+MAX_GENERATIONS_PER_SLOT = 20
 DEFAULT_USER_SAVE_QUOTA_MB = 1024
 DEFAULT_SAVE_AUDIT_ENTRY_LIMIT = 100_000
 
@@ -315,8 +317,18 @@ def store_save(
         .where(EmulatorSave.user_id == user_id),
     ).scalar_one()
     # Replaced bytes are retained as a generation, so replacement does not
-    # free quota; only an explicit delete releases retained storage.
+    # free quota. History is capped per slot: the generations this write pushes
+    # past the cap are dropped with it and stop counting.
     replacement_bytes = 0
+    expired = []
+    if current is not None:
+        expired = list(db.session.execute(
+            select(EmulatorSaveGeneration)
+            .where(EmulatorSaveGeneration.save_id == current.id)
+            .order_by(EmulatorSaveGeneration.id.desc())
+            .offset(MAX_GENERATIONS_PER_SLOT - 1),
+        ).scalars())
+    history_bytes = (history_bytes or 0) - sum(int(item.size_bytes or 0) for item in expired)
     if save_quota_would_be_exceeded(
         (total_bytes or 0) + (history_bytes or 0), replacement_bytes, len(raw), quota_bytes,
     ):
@@ -375,6 +387,8 @@ def store_save(
             storage_path=current.storage_path,
             encrypted=current.encrypted,
         ))
+        for item in expired:
+            db.session.delete(item)
         current.filename = original
         current.size_bytes = len(raw)
         current.storage_path = dest_path
@@ -389,7 +403,24 @@ def store_save(
         # server commits. Preserve the unique unreferenced blob for a later,
         # reference-aware recovery/cleanup pass; never risk deleting a live row.
         raise
+    _remove_unreferenced_blobs({item.storage_path for item in expired})
     return current
+
+
+def _remove_unreferenced_blobs(paths) -> None:
+    """Delete save bytes whose rows are gone, unless another row still points there."""
+    for path in paths:
+        if path and not db.session.execute(
+            select(EmulatorSave.id).where(EmulatorSave.storage_path == path).limit(1),
+        ).first() and not db.session.execute(
+            select(EmulatorSaveGeneration.id).where(
+                EmulatorSaveGeneration.storage_path == path,
+            ).limit(1),
+        ).first():
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def delete_save(user_id: int, game_uuid: str, slot_name: str, *, expected_revision: int | None = None) -> bool:
@@ -420,18 +451,7 @@ def delete_save(user_id: int, game_uuid: str, slot_name: str, *, expected_revisi
     db.session.commit()
     # Delete bytes only after metadata commits, and only when no legacy/shared
     # slot path still references them.
-    for path in set(paths):
-        if path and not db.session.execute(
-            select(EmulatorSave.id).where(EmulatorSave.storage_path == path).limit(1),
-        ).first() and not db.session.execute(
-            select(EmulatorSaveGeneration.id).where(
-                EmulatorSaveGeneration.storage_path == path,
-            ).limit(1),
-        ).first():
-            try:
-                os.remove(path)
-            except OSError:
-                pass
+    _remove_unreferenced_blobs(set(paths))
     return True
 
 

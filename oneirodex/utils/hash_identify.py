@@ -52,12 +52,10 @@ def base_url() -> str:
 
 
 def _testing() -> bool:
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return bool(has_app_context() and current_app.config.get('TESTING'))
-    except Exception:  # noqa: BLE001
-        return False
+    config = get_runtime_config()
+    return bool(config is not None and config.get('TESTING'))
 
 
 def is_enabled() -> bool:

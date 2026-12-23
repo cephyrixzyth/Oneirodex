@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchFriendsList, fetchSocialStatus } from './socialCompanionApi'
 
 /**
@@ -10,14 +10,19 @@ export function useSocialCompanion({ enabled = true, sseEnabled = false }: Loose
   const [error, setError] = useState<any>(null)
   const [loading, setLoading] = useState(Boolean(enabled))
 
+  // Reloads overlap (poll, stream events, manual); only the newest may land.
+  const reloadSeq = useRef(0)
+
   const reload = useCallback(
     async ({ signal }: LooseProps = {}) => {
       if (!enabled) return
+      const seq = ++reloadSeq.current
       try {
         const [friendData, socialStatus] = await Promise.all([
           fetchFriendsList({ signal }),
           fetchSocialStatus({ signal }),
         ])
+        if (seq !== reloadSeq.current) return
         setFriends(Array.isArray(friendData?.friends) ? friendData.friends : [])
         setStatus(socialStatus)
         setError(null)
@@ -43,9 +48,24 @@ export function useSocialCompanion({ enabled = true, sseEnabled = false }: Loose
     let timer = 0
     let sseTimer = 0
 
+    let eventTimer = 0
+
     function poll() {
+      // Every tab runs this dock; a hidden one has nobody to show it to.
+      if (document.visibilityState === 'hidden') return
       void reload()
     }
+
+    // A burst of stream events (several friends at once) becomes one reload.
+    function reloadSoon() {
+      window.clearTimeout(eventTimer)
+      eventTimer = window.setTimeout(poll, 400)
+    }
+
+    function onVisible() {
+      if (document.visibilityState === 'visible') reloadSoon()
+    }
+    document.addEventListener('visibilitychange', onVisible)
 
     function startPoll() {
       window.clearInterval(timer)
@@ -61,11 +81,11 @@ export function useSocialCompanion({ enabled = true, sseEnabled = false }: Loose
         })
         source.addEventListener('presence', () => {
           sseLive = true
-          void reload()
+          reloadSoon()
         })
         source.addEventListener('activity', () => {
           sseLive = true
-          void reload()
+          reloadSoon()
         })
         source.onerror = () => {
           sseLive = false
@@ -88,6 +108,8 @@ export function useSocialCompanion({ enabled = true, sseEnabled = false }: Loose
       controller.abort()
       window.clearInterval(timer)
       window.clearTimeout(sseTimer)
+      window.clearTimeout(eventTimer)
+      document.removeEventListener('visibilitychange', onVisible)
       source?.close()
     }
   }, [enabled, reload, sseEnabled])

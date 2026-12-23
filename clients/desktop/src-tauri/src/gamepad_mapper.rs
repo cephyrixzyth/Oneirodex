@@ -135,6 +135,12 @@ pub fn gamepad_profile_apply(
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
+        .map(|mut child| {
+            // Reap the mapper when it exits so it does not linger as a zombie.
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+        })
         .map_err(|e| format!("Could not start AntiMicroX: {e}"))?;
     Ok(MapperResult {
         mapper: Some(program.to_string_lossy().into_owned()),

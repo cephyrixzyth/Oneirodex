@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const { roots } = vi.hoisted(() => ({ roots: [] as Array<{ unmount(): void }> }))
@@ -170,7 +170,7 @@ test('an unrelated pending optional worker install does not block a valid member
   expect(hasPrivateView()).toBe(true)
 })
 
-test('hung identity verification offers fresh sign-in after its bound', async () => {
+test('hung identity verification offers a retry, not a sign-out, after its bound', async () => {
   vi.useFakeTimers()
   try {
     vi.stubGlobal(
@@ -181,8 +181,30 @@ test('hung identity verification offers fresh sign-in after its bound', async ()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000)
     })
-    expect(screen.getByRole('link', { name: /^Sign in$/ })).toHaveAttribute('href', '/login')
+    expect(hasPrivateView()).toBe(false)
+    expect(screen.queryByRole('link', { name: /^Sign in$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('a server error on the identity check offers a retry that can succeed', async () => {
+  const lookup = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(identity())
+  vi.stubGlobal('fetch', lookup)
+  await mount()
+  expect(hasPrivateView()).toBe(false)
+  await act(async () => {
+    screen.getByRole('button', { name: 'Try again' }).click()
+  })
+  await waitFor(() => expect(hasPrivateView()).toBe(true))
+})
+
+test('a signed-out identity check ends the session', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
+  await mount()
+  expect(screen.getByRole('link', { name: /^Sign in$/ })).toHaveAttribute('href', '/login')
 })

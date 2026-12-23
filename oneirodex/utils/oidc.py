@@ -68,6 +68,19 @@ class OidcConfig:
     display_name: str
 
 
+def _config_flag(config, name: str, default: bool) -> bool:
+    """One boolean setting from the running config, else from the environment."""
+    if config is not None:
+        raw = config.get(name, default)
+    else:
+        raw = os.getenv(name)
+        if raw is None or raw == '':
+            return default
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 def get_env_oidc_enabled() -> bool:
     return os.getenv('OIDC_ENABLED', 'false').lower() in ('1', 'true', 'yes')
 
@@ -446,13 +459,9 @@ def provision_or_update_user(
         # Sec-B: lock roles after first provision so IdP group churn cannot escalate/demote.
         locked = True if roles_locked is None else bool(roles_locked)
         if roles_locked is None:
-            try:
-                from flask import current_app, has_app_context
+            from oneirodex.utils.runtime_config import get_runtime_config
 
-                if has_app_context():
-                    locked = bool(current_app.config.get('OIDC_LOCK_ROLES', True))
-            except Exception:
-                locked = True
+            locked = _config_flag(get_runtime_config(), 'OIDC_LOCK_ROLES', True)
         if not locked:
             new_role = normalize_role(role)
             if user.role != new_role:
@@ -504,9 +513,6 @@ def _email_verified(claims: dict[str, Any], *, trust_provider_email: bool | None
         return True
     if trust_provider_email is not None:
         return bool(trust_provider_email)
-    try:
-        from flask import current_app, has_app_context
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        return bool(has_app_context() and current_app.config.get('OIDC_TRUST_PROVIDER_EMAIL'))
-    except Exception:  # noqa: BLE001
-        return False
+    return _config_flag(get_runtime_config(), 'OIDC_TRUST_PROVIDER_EMAIL', False)
