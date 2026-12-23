@@ -24,6 +24,7 @@ from oneirodex.utils.play_url import browse_play_fields, library_platform_key
 from oneirodex.utils.role_catalog import normalize_role, role_at_least
 from oneirodex.utils.runtime_config import get_runtime_config
 from oneirodex.utils.static_urls import static_asset_url
+from oneirodex.utils.update_projections import version_download_url
 from oneirodex.utils.rom_language import preferred_locale_matches
 from oneirodex.utils.multi_disc import disc_browse_fields
 from oneirodex.utils.secondary_scrapers import game_card_flags
@@ -336,7 +337,7 @@ def build_game_details_payload(game, user) -> dict:
                 'patch_format': getattr(extra, 'patch_format', None),
                 'target_language': getattr(extra, 'target_language', None),
                 'source_url': getattr(extra, 'source_url', None),
-                'download_url': f'/download_other/extra/{game.uuid}/{extra.uuid}',
+                'download_url': version_download_url('extra', game.uuid, extra.uuid),
             }
         )
 
@@ -491,7 +492,7 @@ def build_game_details_payload(game, user) -> dict:
             'on_server': _extra_on_server(extra),
             'extra_kind': getattr(extra, 'extra_kind', None),
             'disc_index': getattr(extra, 'disc_index', None),
-            'download_url': f'/download_other/extra/{game.uuid}/{extra.uuid}',
+            'download_url': version_download_url('extra', game.uuid, extra.uuid),
         })
 
     disc_fields = disc_browse_fields(game, extras=extras)

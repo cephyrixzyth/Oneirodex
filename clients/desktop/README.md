@@ -97,7 +97,7 @@ Example (Windows):
 
 ### Server flow
 
-1. **Initiate:** `POST /api/downloads/games/<uuid>` (Bearer token) returns `{ download_id, stream_url }`. Browser sessions use the same write endpoint with CSRF protection. The legacy `/download_game/<uuid>` and `/download_other/...` paths are POST-only; GET and HEAD return 405 without changing download state.
+1. **Initiate:** `POST /api/downloads/games/<uuid>` (Bearer token) returns `{ download_id, stream_url }`. Browser sessions use the same write endpoint with CSRF protection.
 2. **Stream:** `GET /download_zip/<download_id>` with the same Bearer token — same path the web UI uses after adding a game to the download basket.
 3. **Install:** extracts the local ZIP into `installs/<uuid>/` via a Rust `zip` command, shallow-searches for a likely `.exe`, and stores paths in `installs.json`.
 4. **Uninstall:** deletes the extract folder (and archive by default) and transitions lifecycle state.

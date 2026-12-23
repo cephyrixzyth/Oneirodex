@@ -3899,7 +3899,9 @@ class LazyASGIApp:
                     return
                 if os.path.isdir(base_path):
                     from oneirodex.runtime_native.download_mutations import DownloadMutationData
-                    file_path = DownloadMutationData().legacy_zip_path(game)
+                    file_path = DownloadMutationData().zip_path(
+                        game, game.full_disk_path, kind='base', zip_hint=None,
+                    )
             if not file_path:
                 await self._send_error(send, 404, "File not found")
                 return
