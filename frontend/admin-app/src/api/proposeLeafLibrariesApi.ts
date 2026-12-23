@@ -1,5 +1,6 @@
 /** Propose / import leaf libraries API helpers (preview-only; never auto-create). */
 
+import { apiFetch } from '@oneirodex/ui'
 import { csrfHeaders, postForm, postJsonResult } from './adminApi'
 
 export const PROPOSE_LEAF_URL = '/api/library_tools/propose_leaf_libraries'
@@ -144,7 +145,7 @@ export async function fetchProposeLeafLibraries(
     return { error: 'Enter a root path under an allowed base.' }
   }
 
-  const response = await fetch(PROPOSE_LEAF_URL, {
+  const response = await apiFetch(PROPOSE_LEAF_URL, {
     method: 'POST',
     credentials: 'same-origin',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
@@ -210,7 +211,7 @@ export async function fetchImportLeafLibrariesPreview(
     if (name.endsWith('.csv')) {
       form.append('format', 'csv')
     }
-    response = await fetch(IMPORT_LEAF_PREVIEW_URL, {
+    response = await apiFetch(IMPORT_LEAF_PREVIEW_URL, {
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfHeaders(),
@@ -223,7 +224,7 @@ export async function fetchImportLeafLibrariesPreview(
     }
     const form = new FormData()
     form.append('csv', text)
-    response = await fetch(IMPORT_LEAF_PREVIEW_URL, {
+    response = await apiFetch(IMPORT_LEAF_PREVIEW_URL, {
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfHeaders(),
@@ -240,7 +241,7 @@ export async function fetchImportLeafLibrariesPreview(
     } catch {
       return { error: 'Paste valid JSON (array or object with candidates/items/libraries/rows).' }
     }
-    response = await fetch(IMPORT_LEAF_PREVIEW_URL, {
+    response = await apiFetch(IMPORT_LEAF_PREVIEW_URL, {
       method: 'POST',
       credentials: 'same-origin',
       headers: csrfHeaders({ 'Content-Type': 'application/json' }),

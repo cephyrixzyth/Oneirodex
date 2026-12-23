@@ -15,6 +15,7 @@ from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+from .off_loop import run_blocking
 
 
 ANNOUNCEMENT_BODY_MAX_BYTES = 128 * 1024
@@ -96,7 +97,7 @@ def create_announcements_router(
     async def create_announcement(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user,
                 find_token=find_token,
@@ -128,7 +129,7 @@ def create_announcements_router(
                         from starlette.responses import JSONResponse
 
                         try:
-                            payload = data.create(
+                            payload = await run_blocking(data.create,
                                 title=body.title,
                                 body=body.body,
                                 published=body.published,

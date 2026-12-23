@@ -15,6 +15,7 @@ from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response, csrf_html_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 _AVATAR_MAX_BODY_BYTES = 5 * 1024 * 1024 + 64 * 1024
@@ -101,7 +102,7 @@ def create_account_avatar_upload_router(
     async def account_avatar(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -143,10 +144,10 @@ def create_account_avatar_upload_router(
                     else:
                         try:
                             if hasattr(data, 'prepare_cleanup'):
-                                data.prepare_cleanup(auth.user, previous_path, path, flask_app)
-                            data.commit()
+                                await run_blocking(data.prepare_cleanup, auth.user, previous_path, path, flask_app)
+                            await run_blocking(data.commit)
                         except Exception as exc:
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             from oneirodex.utils.avatar import finalize_avatar_change
 
                             finalize_avatar_change(
@@ -166,7 +167,7 @@ def create_account_avatar_upload_router(
                             )
                             response = JSONResponse(api_ok_payload({
                                 'avatar_path': path,
-                                'avatar_url': data.avatar_url(path),
+                                'avatar_url': await run_blocking(data.avatar_url, path),
                             }))
 
             if auth.should_set_session_cookie:
@@ -181,7 +182,7 @@ def create_account_avatar_upload_router(
     async def legacy_profile_edit(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request,
                 flask_app.config,
                 find_user=find_user,
@@ -215,10 +216,10 @@ def create_account_avatar_upload_router(
                             from oneirodex.utils.avatar import DEFAULT_AVATAR
                             auth.user.avatarpath = DEFAULT_AVATAR
                         try:
-                            data.commit()
+                            await run_blocking(data.commit)
                             _flash(auth.session_data, 'success', 'Profile updated successfully!')
                         except Exception:
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             _flash(auth.session_data, 'error', 'Failed to update profile. Please try again.')
                     else:
                         previous_path = getattr(auth.user, 'avatarpath', None)
@@ -230,8 +231,8 @@ def create_account_avatar_upload_router(
                         else:
                             try:
                                 if hasattr(data, 'prepare_cleanup'):
-                                    data.prepare_cleanup(auth.user, previous_path, path, flask_app)
-                                data.commit()
+                                    await run_blocking(data.prepare_cleanup, auth.user, previous_path, path, flask_app)
+                                await run_blocking(data.commit)
                                 from oneirodex.utils.avatar import finalize_avatar_change
 
                                 finalize_avatar_change(
@@ -239,7 +240,7 @@ def create_account_avatar_upload_router(
                                 )
                                 _flash(auth.session_data, 'success', 'Profile updated successfully!')
                             except Exception:
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 from oneirodex.utils.avatar import finalize_avatar_change
 
                                 finalize_avatar_change(

@@ -9,6 +9,7 @@ from starlette.responses import Response
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class StorageStatusData:
@@ -169,7 +170,7 @@ def create_status_reads_router(
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             from .csrf_compat import csrf_error_response
-            auth = auth_context(request)
+            auth = await run_blocking(auth_context, request)
             response = (
                 None if auth.token is not None
                 else csrf_error_response(request, auth.session_data, flask_app.config)
@@ -216,7 +217,7 @@ async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=No
 
     if not livekit_enabled(config=flask_app.config):
         return _status_error('LiveKit is disabled', 'forbidden', 403)
-    config = data.token_config()
+    config = await run_blocking(data.token_config)
     if not (config['url'] and config['api_key'] and config['api_secret']):
         return _status_error('LiveKit is not configured', 'unavailable', 503)
     raw_body = await read_bounded_body(request, 8 * 1024)
@@ -232,8 +233,8 @@ async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=No
     if not isinstance(body, dict):
         payload, status = api_error_payload('Expected a JSON object', code='bad_request')
         return JSONResponse(payload, status_code=status)
-    room = data.normalize_room(body.get('room') or 'household:lobby')
-    if not data.may_join(user, room):
+    room = await run_blocking(data.normalize_room, body.get('room') or 'household:lobby')
+    if not await run_blocking(data.may_join, user, room):
         return _status_error('Forbidden for this room', 'forbidden', 403)
     role = normalize_role(getattr(user, 'role', None))
     spectator = bool(body.get('spectator'))
@@ -248,7 +249,7 @@ async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=No
     if role == 'child' and bool(body.get('video') or body.get('screenshare')):
         return _status_error('Camera/screenshare disabled for child accounts', 'forbidden', 403)
     try:
-        token = data.mint(
+        token = await run_blocking(data.mint,
             identity=f'user-{user.id}',
             name=getattr(user, 'name', None) or f'user-{user.id}',
             room=room,

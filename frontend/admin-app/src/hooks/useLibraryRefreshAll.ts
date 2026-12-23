@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useCallback, useState } from 'react'
 import { confirmAction } from '@oneirodex/ui'
 import { postJsonResult } from '../api/adminApi'
@@ -58,7 +59,7 @@ export function useLibraryRefreshAll() {
       return
     }
     try {
-      const response = await fetch(SCAN_STATUS_URL, {
+      const response = await apiFetch(SCAN_STATUS_URL, {
         credentials: 'same-origin',
         cache: 'no-store',
       })

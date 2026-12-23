@@ -10,6 +10,7 @@ from fastapi import APIRouter, FastAPI, Request
 from .acquire_status import _login_redirect
 from .batch_favorite import _finish
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
 
 _UNSUPPORTED_JSON_CONTENT_TYPE = object()
 _INVALID_JSON_PAYLOAD = object()
@@ -113,7 +114,7 @@ def create_member_game_state_router(
         return database_scope(flask_app) if database_scope else nullcontext()
 
     async def authorize(request: Request, *, write: bool):
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user,
             find_token=find_token, commit_token_touch=commit_token_touch,
             load_user_id=load_user_id, login_manager=login_manager,
@@ -137,15 +138,15 @@ def create_member_game_state_router(
         with open_database_scope():
             auth, response = await authorize(request, write=False)
             if response is None:
-                game = data.game(game_uuid)
+                game = await run_blocking(data.game, game_uuid)
                 if game is None:
                     response = _api_error('Game not found', 'not_found')
-                elif not data.can_access(auth.user, game):
+                elif not await run_blocking(data.can_access, auth.user, game):
                     response = _api_error('Game not found', 'not_found')
                 else:
                     from starlette.responses import JSONResponse
 
-                    response = JSONResponse({'is_favorite': data.is_favorite(auth.user, game)})
+                    response = JSONResponse({'is_favorite': await run_blocking(data.is_favorite, auth.user, game)})
             _finish(response, flask_app, auth)
             if request.method == 'HEAD':
                 response.body = b''
@@ -156,17 +157,17 @@ def create_member_game_state_router(
         with open_database_scope():
             auth, response = await authorize(request, write=True)
             if response is None:
-                game = data.game(game_uuid)
+                game = await run_blocking(data.game, game_uuid)
                 if game is None:
                     response = _api_error('Game not found', 'not_found')
-                elif not data.can_access(auth.user, game):
+                elif not await run_blocking(data.can_access, auth.user, game):
                     response = _api_error('Game not found', 'not_found')
                 else:
                     from starlette.responses import JSONResponse
 
-                    favorite = not data.is_favorite(auth.user, game)
-                    data.set_favorite(auth.user, game, favorite)
-                    data.commit()
+                    favorite = not await run_blocking(data.is_favorite, auth.user, game)
+                    await run_blocking(data.set_favorite, auth.user, game, favorite)
+                    await run_blocking(data.commit)
                     from oneirodex.utils.api_contract import api_ok_payload
                     from starlette.responses import JSONResponse
 
@@ -179,15 +180,15 @@ def create_member_game_state_router(
         with open_database_scope():
             auth, response = await authorize(request, write=False)
             if response is None:
-                game = data.game(game_uuid)
-                if game is None or not data.can_access(auth.user, game):
+                game = await run_blocking(data.game, game_uuid)
+                if game is None or not await run_blocking(data.can_access, auth.user, game):
                     response = _api_error('Game not found', 'not_found')
                 else:
                     from oneirodex.models import get_status_info
                     from oneirodex.utils.api_contract import api_ok_payload
                     from starlette.responses import JSONResponse
 
-                    status = data.status(auth.user.id, game_uuid)
+                    status = await run_blocking(data.status, auth.user.id, game_uuid)
                     response = JSONResponse(api_ok_payload({
                         'status': status, 'status_info': get_status_info(status),
                     }))
@@ -201,8 +202,8 @@ def create_member_game_state_router(
         with open_database_scope():
             auth, response = await authorize(request, write=True)
             if response is None:
-                game = data.game(game_uuid)
-                if game is None or not data.can_access(auth.user, game):
+                game = await run_blocking(data.game, game_uuid)
+                if game is None or not await run_blocking(data.can_access, auth.user, game):
                     response = _api_error('Game not found', 'not_found')
                 else:
                     payload = await _json_payload(request)
@@ -235,8 +236,8 @@ def create_member_game_state_router(
                             if status not in sorted(PLAY_STATUS_VALUES):
                                 response = _api_error('Invalid status value', 'bad_request')
                             else:
-                                data.write_status(auth.user.id, game_uuid, status)
-                                data.commit()
+                                await run_blocking(data.write_status, auth.user.id, game_uuid, status)
+                                await run_blocking(data.commit)
                                 status_out = status or None
                                 info = get_status_info(status_out)
                                 message = (

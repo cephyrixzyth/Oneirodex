@@ -319,7 +319,7 @@ def create_member_shell_router(flask_app, *, database_scope):
     login_manager = getattr(flask_app, 'login_manager', None)
 
     @router.api_route('/{member_path:path}', methods=['GET', 'HEAD'])
-    async def member_shell(request: Request, member_path: str):
+    def member_shell(request: Request, member_path: str):
         path = '/' + member_path
         if not member_shell_route(path):
             return Response(status_code=404)

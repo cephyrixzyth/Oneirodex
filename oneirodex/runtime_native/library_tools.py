@@ -15,6 +15,8 @@ from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 LIBRARY_TOOLS_JSON_MAX_BYTES = 64 * 1024
 
@@ -188,7 +190,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
                commit_token_touch, load_user_id, login_manager, database_scope, handler):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -221,27 +223,27 @@ async def _run(request, *, flask_app, data, find_user, find_token,
 async def _manual_preview(request, app, data):
     import os
     library_uuid = (first_query_value(request.query_params, 'library_uuid') or '').strip()
-    library = data.library(app, library_uuid) if library_uuid else None
+    library = await run_blocking(data.library, app, library_uuid) if library_uuid else None
     if not library:
         return _error(400, 'bad_request', 'Choose a valid library')
-    folder, error = data.resolve_scan_path(
+    folder, error = await run_blocking(data.resolve_scan_path,
         app, first_query_value(request.query_params, 'folder') or '', first_query_value(request.query_params, 'root') or '',
     )
     if error:
         return _error(400, 'bad_request', 'The selected scan location is unavailable')
-    safe, path_error = data.safe_path(app, folder)
+    safe, path_error = await run_blocking(data.safe_path, app, folder)
     if not safe:
         return _error(403, 'forbidden', path_error or 'Unsafe path')
-    if not data.readable_directory(folder):
+    if not await run_blocking(data.readable_directory, folder):
         return _error(400, 'bad_request', 'The selected folder does not exist or cannot be read')
-    mode = data.scan_mode(app, folder, first_query_value(request.query_params, 'scan_mode') or 'auto')
+    mode = await run_blocking(data.scan_mode, app, folder, first_query_value(request.query_params, 'scan_mode') or 'auto')
     if mode == 'folders':
-        games = data.games_in_folder(app, folder, library)
+        games = await run_blocking(data.games_in_folder, app, folder, library)
     else:
-        extensions = data.allowed_extensions(app)
+        extensions = await run_blocking(data.allowed_extensions, app)
         if not extensions:
             return _error(422, 'unprocessable', 'No supported game file types are configured')
-        games = data.games_in_files(app, folder, extensions)
+        games = await run_blocking(data.games_in_files, app, folder, extensions)
     return _ok({
         'library_uuid': library.uuid, 'library_name': library.name,
         'folder': os.path.normpath(folder), 'scan_mode': mode,
@@ -276,19 +278,19 @@ async def _propose_leaf(request, app, data):
                or first_query_value(request.query_params, 'path') or '').strip() if isinstance(body, dict) else ''
     if not root:
         return _error(400, 'bad_request', 'root path required')
-    safe, error = data.safe_path(app, root)
+    safe, error = await run_blocking(data.safe_path, app, root)
     if not safe:
         return _error(403, 'forbidden', error or 'Unsafe path')
-    if not data.readable_directory(root):
+    if not await run_blocking(data.readable_directory, root):
         return _error(400, 'bad_request', 'root is not a directory')
-    candidates = data.propose_leaf_libraries(root)
+    candidates = await run_blocking(data.propose_leaf_libraries, root)
     return _ok({'root': os.path.normpath(root), 'candidates': candidates,
                 'count': len(candidates), 'auto_create': False})
 
 
 async def _import_preview(request, app, data):
     from starlette.datastructures import UploadFile
-    bases = data.allowed_bases(app)
+    bases = await run_blocking(data.allowed_bases, app)
     content_type = request.headers.get('content-type', '')
     if 'multipart/form-data' in content_type:
         from .bounded_multipart import (
@@ -319,7 +321,7 @@ async def _import_preview(request, app, data):
                 await form.close()
                 return _error(400, 'bad_request', 'File must be UTF-8 text', auto_create=False)
             try:
-                result = data.import_preview(
+                result = await run_blocking(data.import_preview,
                     text, csv_format=filename.endswith('.csv') or str(first_form_value(form, 'format') or '').lower() == 'csv',
                     allowed_bases=bases,
                 )
@@ -329,7 +331,7 @@ async def _import_preview(request, app, data):
         csv_text = first_form_value(form, 'csv') or first_form_value(form, 'text')
         if csv_text:
             try:
-                result = data.import_preview(csv_text, csv_format=True, allowed_bases=bases)
+                result = await run_blocking(data.import_preview, csv_text, csv_format=True, allowed_bases=bases)
             finally:
                 await form.close()
             return JSONResponse(result)
@@ -344,22 +346,22 @@ async def _import_preview(request, app, data):
         payload = json.loads(raw_body or b'{}')
     except Exception:
         return _error(400, 'bad_request', 'JSON body or file upload required', auto_create=False)
-    return JSONResponse(data.import_preview(payload, csv_format=False, allowed_bases=bases))
+    return JSONResponse(await run_blocking(data.import_preview, payload, csv_format=False, allowed_bases=bases))
 
 
 async def _proposals(_request, app, data):
     found = []
-    for library, games in data.libraries_and_games(app):
+    for library, games in await run_blocking(data.libraries_and_games, app):
         for game in games:
             path = getattr(game, 'full_disk_path', None) or ''
-            safe, _ = data.safe_path(app, path)
+            safe, _ = await run_blocking(data.safe_path, app, path)
             if not safe:
                 continue
-            proposal_path = data.proposal_path(path)
+            proposal_path = await run_blocking(data.proposal_path, path)
             if proposal_path:
                 found.append({
                     'game_uuid': game.uuid, 'game_name': game.name, 'path': path,
-                    'proposal': data.read_proposal(proposal_path),
+                    'proposal': await run_blocking(data.read_proposal, proposal_path),
                     'library_uuid': library.uuid, 'library_name': library.name,
                 })
     return _ok({'proposals': found})
@@ -386,15 +388,15 @@ async def _scan_proposals(request, app, data):
     roots = body.roots
     found = []
     for root in roots:
-        if not isinstance(root, str) or not data.safe_path(app, root)[0]:
+        if not isinstance(root, str) or not (await run_blocking(data.safe_path, app, root))[0]:
             continue
-        for folder in data.iter_game_folders(root):
-            safe, _ = data.safe_path(app, folder)
+        for folder in await run_blocking(data.iter_game_folders, root):
+            safe, _ = await run_blocking(data.safe_path, app, folder)
             if not safe:
                 continue
-            proposal_path = data.proposal_path(folder)
+            proposal_path = await run_blocking(data.proposal_path, folder)
             if proposal_path:
-                found.append({'path': folder, 'proposal': data.read_proposal(proposal_path)})
+                found.append({'path': folder, 'proposal': await run_blocking(data.read_proposal, proposal_path)})
     return _ok({'proposals': found})
 
 
@@ -417,10 +419,10 @@ async def _doctor_dry_run(request, app, data):
         return _error(422, 'unprocessable', 'Invalid request.',
                       detail=format_validation_errors(exc))
     roots = [root for root in body.roots
-             if isinstance(root, str) and data.safe_path(app, root)[0]]
+             if isinstance(root, str) and (await run_blocking(data.safe_path, app, root))[0]]
     if not roots:
         return _error(403, 'forbidden', 'No safe roots')
-    rows = data.doctor_dry_run(roots, template=body.template or '{title}',
+    rows = await run_blocking(data.doctor_dry_run, roots, template=body.template or '{title}',
                                limit=body.limit)
     return _ok({'rows': rows, 'count': len(rows)})
 
@@ -428,12 +430,6 @@ async def _doctor_dry_run(request, app, data):
 def _ok(payload=None, *, headers=None):
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload(payload or {}), headers=headers)
-
-
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)
 
 
 def _login_redirect(app, request, login_manager, auth):
@@ -445,11 +441,3 @@ def _admin_redirect(app, request, login_manager, auth):
     from .oidc_status import _login_redirect as redirect
     return redirect(app, request, login_manager, auth, message='You must be an admin to access this page.',
                     category='danger', include_next=False)
-
-
-def _finish(response, app, request):
-    from oneirodex.utils.security_headers import security_header_values
-    for key, value in security_header_values(app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

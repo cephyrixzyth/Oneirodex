@@ -12,6 +12,8 @@ from starlette.responses import JSONResponse
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .query_compat import first_query_value
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import status_error as _error
 
 
 BAD_MATCH_REASONS = {
@@ -176,7 +178,7 @@ async def _run(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -218,12 +220,12 @@ async def _run(
 
 async def _reclassify(_request, data, _auth, **_):
     # Legacy contract is a plain JSON object (not the standard api_ok envelope).
-    return JSONResponse(data.reclassify_duplicates())
+    return JSONResponse(await run_blocking(data.reclassify_duplicates))
 
 
 async def _backfill(request, data, _auth, **_):
     body = await _json_dict(request)
-    result = data.backfill_suggested_kind(
+    result = await run_blocking(data.backfill_suggested_kind,
         limit=body.get('limit'), dry_run=bool(body.get('dry_run', False)),
     )
     if result.get('ok', True):
@@ -250,7 +252,7 @@ async def _candidates(request, data, auth, *, folder_id):
     from oneirodex.utils.library_acl import apply_game_access_filters, user_can_access_library
     if auth.token is not None and not auth.has_scope('admin'):
         return _error(403, 'forbidden', 'A token with admin scope is required')
-    row = data.unmatched_folder(folder_id)
+    row = await run_blocking(data.unmatched_folder, folder_id)
     if row is None or not user_can_access_library(auth.user, row.library_uuid):
         return _error(404, 'not_found', 'Scan result unavailable')
     query = first_query_value(request.query_params, 'q', '').strip()
@@ -323,12 +325,12 @@ async def _review(request, data, auth, *, folder_id):
     db.session.execute(update(UnmatchedFolder).where(
         UnmatchedFolder.library_uuid == row.library_uuid, UnmatchedFolder.folder_path == row.folder_path,
     ).values(review_decision=record.decision))
-    data.commit()
+    await run_blocking(data.commit)
     return _ok({'revision': revision + 1, 'current': decision, 'can_undo': bool(history)})
 
 
 async def _flag_bad_match(request, data, auth, *, folder_id, **_):
-    row = data.unmatched_folder(folder_id)
+    row = await run_blocking(data.unmatched_folder, folder_id)
     if row is None:
         return _error(404, 'not_found', 'Folder not found')
     body = await _json_dict(request)
@@ -338,7 +340,7 @@ async def _flag_bad_match(request, data, auth, *, folder_id, **_):
         row.bad_match_note = None
         row.bad_match_at = None
         row.bad_match_by_user_id = None
-        data.commit()
+        await run_blocking(data.commit)
         return _ok({'cleared': True})
     reason = str(raw_reason).strip().lower()
     if reason not in BAD_MATCH_REASONS:
@@ -351,8 +353,8 @@ async def _flag_bad_match(request, data, auth, *, folder_id, **_):
     row.bad_match_note = note or None
     row.bad_match_at = datetime.now(timezone.utc)
     row.bad_match_by_user_id = getattr(auth.user, 'id', None)
-    data.commit()
-    data.log_bad_match(row.folder_path, reason, getattr(auth.user, 'id', None))
+    await run_blocking(data.commit)
+    await run_blocking(data.log_bad_match, row.folder_path, reason, getattr(auth.user, 'id', None))
     return _ok({
         'folder_id': folder_id, 'reason': reason,
         'label': BAD_MATCH_REASONS[reason], 'note': row.bad_match_note,
@@ -409,10 +411,3 @@ def _ok(payload=None):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)

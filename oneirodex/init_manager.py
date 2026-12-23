@@ -133,37 +133,23 @@ class InitializationManager:
             return False
 
     def _phase2_database_structure(self):
-        """Create database tables and run migrations."""
+        """Bring the database schema to the current Alembic head.
+
+        Alembic is the one schema mechanism. A new database is built by
+        running every revision, and an existing one gets the revisions it is
+        missing. The only other path is a database from before Alembic
+        (tables present, no ``alembic_version``): it is first carried to the
+        baseline by the frozen ``updateschema`` pass, once.
+        """
         _safe_print("Phase 2: Database structure setup")
 
         try:
             # Import config after environment is loaded
             from config import Config
 
-            # Create tables using pure SQLAlchemy
             engine = create_engine(Config.SQLALCHEMY_DATABASE_URI)
-
             try:
-                # Import models to register them with SQLAlchemy
-
-                # Create all tables (idempotent operation)
-                from oneirodex.models.orm import ModelBase
-                ModelBase.metadata.create_all(engine)
-                _safe_print("[OK] Database tables created")
-
-                # Run schema migrations
-                from oneirodex.updateschema import DatabaseManager
-                db_manager = DatabaseManager()
-                db_manager.add_column_if_not_exists()
-                _safe_print("[OK] Database migrations completed")
-
-                # Alembic owns forward schema change (wave A3.1). Pre-Alembic
-                # DBs are stamped at the baseline revision (schema already
-                # present via create_all + updateschema); every boot then runs
-                # `alembic upgrade head` so post-baseline revisions (e.g.
-                # schedule columns) land without a manual operator step.
                 self._ensure_alembic_current(engine)
-
             finally:
                 engine.dispose()
 
@@ -173,17 +159,26 @@ class InitializationManager:
             _safe_print("[ERR] Database structure setup failed; check schema and migration configuration")
             return False
 
+    def _adopt_pre_alembic_schema(self, engine, alembic_cfg):
+        """Carry a database that predates Alembic up to the baseline revision."""
+        from alembic import command
+        from oneirodex.models.orm import ModelBase
+        from oneirodex.updateschema import DatabaseManager
+
+        ModelBase.metadata.create_all(engine)
+        DatabaseManager().add_column_if_not_exists()
+        # Never stamp head here: that would skip post-baseline DDL.
+        command.stamp(alembic_cfg, self._ALEMBIC_BASELINE_REVISION)
+        _safe_print(
+            "[OK] Brought the pre-Alembic schema to the baseline "
+            f"({self._ALEMBIC_BASELINE_REVISION})"
+        )
+
     # First squashed Alembic revision (create_all + frozen updateschema).
     _ALEMBIC_BASELINE_REVISION = 'b9ab856b09ff'
 
     def _ensure_alembic_current(self, engine):
-        """Adopt pre-Alembic DBs at baseline, then upgrade to head.
-
-        - No ``alembic_version`` + existing schema -> stamp baseline only
-          (never ``head``: that would skip post-baseline DDL).
-        - Always ``upgrade head`` afterward so new revisions apply on boot.
-        - If stamped at/ past a revision that adds columns create_all already
-          created, migrations are idempotent (see schedule-fields revision).
+        """Adopt a pre-Alembic database at the baseline, then upgrade to head.
 
         Failures block initialization: readiness must not hide a failed upgrade.
         """
@@ -191,8 +186,6 @@ class InitializationManager:
             from sqlalchemy import inspect as sa_inspect
 
             inspector = sa_inspect(engine)
-            # Nothing to adopt yet — empty DB; upgrade head builds from scratch
-            # only when an alembic path is used alone. App boot uses create_all.
             has_schema = inspector.has_table('games')
             has_alembic = inspector.has_table('alembic_version')
 
@@ -207,13 +200,8 @@ class InitializationManager:
             alembic_cfg = AlembicConfig(ini_path)
 
             if has_schema and not has_alembic:
-                # Never stamp head here — that skips post-baseline DDL.
-                command.stamp(alembic_cfg, self._ALEMBIC_BASELINE_REVISION)
-                _safe_print(
-                    "[OK] Stamped existing schema at Alembic baseline "
-                    f"({self._ALEMBIC_BASELINE_REVISION})"
-                )
-            elif has_schema and has_alembic and inspector.has_table('scan_jobs'):
+                self._adopt_pre_alembic_schema(engine, alembic_cfg)
+            elif has_schema and inspector.has_table('scan_jobs'):
                 # Repair installs that were stamped at head before schedule_*
                 # landed: alembic thinks it is current but columns are missing.
                 scan_cols = {
@@ -226,9 +214,8 @@ class InitializationManager:
                         "missing schedule columns"
                     )
 
-            if has_schema or has_alembic:
-                command.upgrade(alembic_cfg, 'head')
-                _safe_print("[OK] Alembic upgrade head complete")
+            command.upgrade(alembic_cfg, 'head')
+            _safe_print("[OK] Database schema is at the current revision")
         except Exception as e:
             # Driver exceptions can contain URLs, SQL values and local paths.
             # Keep the cause for internal callers, never interpolate it in CLI output.
@@ -253,6 +240,7 @@ class InitializationManager:
                 self._init_scanning_filters(session)
                 self._init_allowed_file_types(session)
                 self._init_discovery_sections(session)
+                self._init_household_chat_space(session)
 
                 # Commit all changes
                 session.commit()
@@ -464,6 +452,23 @@ class InitializationManager:
             _safe_print(f"[OK] Added {added_count} default file types")
         else:
             _safe_print("File types already exist")
+
+    def _init_household_chat_space(self, session):
+        """Keep the default chat space, and put spaceless rooms in it."""
+        from sqlalchemy import text
+
+        session.execute(text(
+            "INSERT INTO chat_spaces "
+            "(name, slug, description, visibility, is_child_safe, display_order, created_at) "
+            "SELECT 'Household', 'household', 'Default space for household channels.', "
+            "'household', TRUE, 0, CURRENT_TIMESTAMP "
+            "WHERE NOT EXISTS (SELECT 1 FROM chat_spaces WHERE slug = 'household')"
+        ))
+        session.execute(text(
+            "UPDATE chat_channels "
+            "SET space_id = (SELECT id FROM chat_spaces WHERE slug = 'household') "
+            "WHERE space_id IS NULL AND kind <> 'dm'"
+        ))
 
     def _init_discovery_sections(self, session):
         """Initialize default discovery sections."""

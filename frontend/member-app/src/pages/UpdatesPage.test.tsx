@@ -69,7 +69,7 @@ beforeEach(() => {
           kind: 'update',
           uuid: 'upd-1',
           label: 'Update: patch.zip',
-          download_url: '/download_other/update/game-1/upd-1',
+          download_url: '/api/downloads/games/game-1?kind=update&version_uuid=upd-1',
         },
       },
     ],

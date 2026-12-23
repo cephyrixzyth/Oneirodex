@@ -32,10 +32,12 @@ Adopt Alembic. Specifically:
 2. **`updateschema.py` is frozen.** No new DDL. It stays only to carry
    pre-Alembic installs up to the baseline. New schema change = a new Alembic
    revision.
-3. **Existing installs** — `init_manager` Phase 2, after the `create_all` +
-   `updateschema.py` pass, runs a one-time `alembic stamp head` when the DB has
-   a schema but no `alembic_version` table. It never re-runs the baseline;
-   failures are logged and swallowed so boot cannot break on it.
+3. **Startup runs Alembic only.** `init_manager` Phase 2 runs
+   `alembic upgrade head`: a new database is built from the revisions, an
+   existing one gets the revisions it is missing. A database with a schema but
+   no `alembic_version` table (an install from before Alembic) first gets the
+   one-time `create_all` + `updateschema.py` pass and is stamped at the
+   baseline. A failed upgrade stops startup.
 4. **`env.py`** resolves the DB URL the same way the app does
    (`DATABASE_URL` → `TEST_DATABASE_URL` → `config.Config`, or `-x db_url=`),
    targets `oneirodex.models` `db.metadata`, and runs with `compare_type` /

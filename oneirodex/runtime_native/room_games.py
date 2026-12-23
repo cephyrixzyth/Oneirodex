@@ -11,17 +11,13 @@ from starlette.responses import JSONResponse
 from oneirodex.schemas.room_games import (
     IMPLEMENTED_ROOM_GAMES, MAX_PROGRESS_BODY, RoomGameDeleteBody, RoomGameSaveBody,
 )
-from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
+from oneirodex.utils.api_contract import api_ok_payload
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context, require_bearer_scope
 from .room_game_store import RoomGameProgressData, RoomProgressConflict, RoomProgressUnavailable
-
-
-def _error(message, code):
-    body, status = api_error_payload(message, code=code)
-    return JSONResponse(body, status_code=status)
+from .route_plumbing import json_error as _error
 
 
 def create_room_games_router(

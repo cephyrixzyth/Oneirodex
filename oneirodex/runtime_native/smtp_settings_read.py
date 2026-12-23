@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class SmtpSettingsData:
@@ -172,7 +173,7 @@ def create_smtp_settings_router(
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config,
                     find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch,
@@ -229,7 +230,7 @@ def create_smtp_settings_router(
                                 try:
                                     legacy_save = getattr(data, 'save_legacy', None)
                                     if legacy_save is None:
-                                        data.save(body)
+                                        await run_blocking(data.save, body)
                                     else:
                                         legacy_save(body)
                                 except ValueError as exc:
@@ -310,7 +311,7 @@ def create_smtp_settings_router(
                     except Exception:
                         body = None
                     try:
-                        saved = data.save(body)
+                        saved = await run_blocking(data.save, body)
                     except ValueError as exc:
                         payload, status = api_error_payload(str(exc), code='bad_request')
                         response = JSONResponse(payload, status_code=status)
@@ -331,7 +332,7 @@ def create_smtp_settings_router(
 
                             _set_session_cookie(response, flask_app, auth)
                 else:
-                    response = JSONResponse(api_ok_payload(data.read()))
+                    response = JSONResponse(api_ok_payload(await run_blocking(data.read)))
 
         from oneirodex.utils.security_headers import security_header_values
 

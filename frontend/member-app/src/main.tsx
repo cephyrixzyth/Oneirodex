@@ -6,13 +6,12 @@ import { App } from './App'
 import {
   AppErrorBoundary,
   AuthSessionBoundary,
-  installCsrfRecovery,
+  configureApiFetch,
   installStaleBuildRecovery,
   installThemeFavicon,
 } from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import { VerifiedMemberBootstrap } from './VerifiedMemberBootstrap'
-import { installUnauthorizedRedirect } from './api/http'
 import { GameDetailsApp, parseGameDetailsRootConfig } from './GameDetailsApp'
 import { OneiErrorSlide, errorKindOf } from './components/OneiErrorSlide'
 
@@ -173,11 +172,15 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
   }
 }
 
-// Session expiry -> /login for every member `/api/...` call, in one place
-// (mirrors admin-app's adminApi.js). Safe to call unconditionally: it is a
-// no-op outside the browser and idempotent.
-installUnauthorizedRedirect()
-installCsrfRecovery()
+// Session expiry -> /login for every member `/api/...` call, in one place.
+let redirectingToLogin = false
+configureApiFetch({
+  onUnauthorized: () => {
+    if (redirectingToLogin) return
+    redirectingToLogin = true
+    window.location.href = '/login'
+  },
+})
 installThemeFavicon()
 installStaleBuildRecovery()
 

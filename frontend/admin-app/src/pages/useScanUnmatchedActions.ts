@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import {
   type RematchSkipReasons,
   addRematchSkips,
@@ -127,7 +128,7 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
         // would be restored by one call, so a reply that is not "Ignore" is
         // toggled once more.
         const toggle = async (row: UnmatchedRow): Promise<string | null> => {
-          const response = await fetch(
+          const response = await apiFetch(
             `/toggle_ignore_status/${encodeURIComponent(String(row.id))}`,
             {
               method: 'POST',
@@ -246,15 +247,18 @@ export function useScanUnmatchedActions(data: ReturnType<typeof useScanUnmatched
     setBusyId(row.id)
     setError(null)
     try {
-      const response = await fetch(`/toggle_ignore_status/${encodeURIComponent(String(row.id))}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: csrfHeaders({
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        }),
-        body: JSON.stringify({}),
-      })
+      const response = await apiFetch(
+        `/toggle_ignore_status/${encodeURIComponent(String(row.id))}`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: csrfHeaders({
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          }),
+          body: JSON.stringify({}),
+        },
+      )
       if (!response.ok) throw new Error('Unable to change the folder status.')
       const payload = await response.json()
       // Reflect the new row state, then close the disclosure so its changed

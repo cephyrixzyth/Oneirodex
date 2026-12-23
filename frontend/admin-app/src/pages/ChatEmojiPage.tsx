@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, PageStatus, confirmAction, errorFromBody } from '@oneirodex/ui'
@@ -71,7 +72,7 @@ export function ChatEmojiPage() {
       body.set('slug', slug)
       body.set('label', label)
       body.set('file', file)
-      const response = await fetch(API, {
+      const response = await apiFetch(API, {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(),

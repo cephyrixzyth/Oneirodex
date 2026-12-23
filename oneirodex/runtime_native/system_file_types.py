@@ -11,6 +11,8 @@ from starlette.responses import JSONResponse, Response
 from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import status_error as _error
 
 
 class FileTypeConflict(Exception):
@@ -123,7 +125,7 @@ def create_system_file_types_router(
             return response
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch,
@@ -168,9 +170,9 @@ async def _handle_file_type_request(request, category, data):
     method = 'GET' if request.method == 'HEAD' else request.method
     if method == 'GET':
         try:
-            return JSONResponse(data.list(category))
+            return JSONResponse(await run_blocking(data.list, category))
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             return _error(500, 'internal', 'An error occurred while processing your request')
 
     content_type = (
@@ -205,11 +207,11 @@ async def _handle_file_type_request(request, category, data):
         if value is None:
             return _error(400, 'bad_request', 'Invalid file type format')
         try:
-            return JSONResponse(data.create(category, value), status_code=201)
+            return JSONResponse(await run_blocking(data.create, category, value), status_code=201)
         except FileTypeConflict:
             return _error(409, 'conflict', 'File type already exists')
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             return _error(500, 'internal', 'An error occurred while processing your request')
     try:
         record_id = int(body['id'])
@@ -220,36 +222,29 @@ async def _handle_file_type_request(request, category, data):
         if value is None:
             return _error(400, 'bad_request', 'Invalid file type format')
         try:
-            return JSONResponse(data.update(category, record_id, value))
+            return JSONResponse(await run_blocking(data.update, category, record_id, value))
         except FileTypeMissing:
             return _error(404, 'not_found', 'File type not found')
         except FileTypeConflict:
             return _error(409, 'conflict', 'File type already exists')
         except Exception:
-            data.rollback()
+            await run_blocking(data.rollback)
             return _error(500, 'internal', 'An error occurred while processing your request')
     try:
-        data.delete(category, record_id)
+        await run_blocking(data.delete, category, record_id)
         from oneirodex.utils.api_contract import api_ok_payload
 
         return JSONResponse(api_ok_payload())
     except FileTypeMissing:
         return _error(404, 'not_found', 'File type not found')
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error(500, 'internal', 'An error occurred while processing your request')
 
 
 def mount_system_file_type_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_system_file_types_router(flask_app, **kwargs))
     return app
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=resolved)
 
 
 def _is_admin(user):

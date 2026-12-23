@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 
 class ManualIdentifyMutationData:
@@ -350,7 +351,7 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
                  load_user_id, login_manager, database_scope, game_uuid=None):
     scope = database_scope(app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -393,12 +394,12 @@ async def _write(request, app, data, action, find_user, find_token, commit_token
 
                     result = await run_in_threadpool(data.quick, app, game_uuid, body, auth.user)
                 elif action == 'create':
-                    result = data.create(
+                    result = await run_blocking(data.create,
                         app, body, auth.user,
                         from_unmatched=first_query_value(request.query_params, 'from_unmatched') == 'true',
                     )
                 else:
-                    result = data.update(app, game_uuid, body, auth.user)
+                    result = await run_blocking(data.update, app, game_uuid, body, auth.user)
                 if 'error' in result:
                     payload, status = api_error_payload(
                         result['error'], code=result['code'], status=result.get('status'),

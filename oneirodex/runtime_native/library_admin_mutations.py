@@ -28,6 +28,8 @@ from oneirodex.utils.image_upload_limits import (
     normalize_library_image,
     validate_library_image_header,
 )
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 logger = logging.getLogger(__name__)
 
@@ -426,7 +428,7 @@ async def _legacy_library_form(request, app, data, *, action, library_uuid,
             )
             auth = None
             if response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -514,7 +516,7 @@ async def _legacy_library_form(request, app, data, *, action, library_uuid,
                                             root_path=request.scope.get('root_path', ''),
                                         )
                                     else:
-                                        library = data.library(str(library_uuid))
+                                        library = await run_blocking(data.library, str(library_uuid))
                                         if library is None:
                                             response = HTMLResponse(
                                                 '<!doctype html>\n<html lang=en>\n'
@@ -599,7 +601,7 @@ async def _handle(request, flask_app, data, *, action, find_user, find_token,
                   library_uuid=None):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -816,7 +818,7 @@ async def _create(request, app, data, user):
 async def _update(request, app, data, user, library_uuid):
     from oneirodex.platform import LibraryPlatform
 
-    library = data.library(library_uuid)
+    library = await run_blocking(data.library, library_uuid)
     if library is None:
         return _error('Library not found.', 'not_found', 404)
     payload, image, too_large = await _create_payload(request, app.config)
@@ -882,7 +884,7 @@ async def _single_scan(request, app, data, user, *, database_scope=None):
     if not library_uuid:
         return _error('library_uuid is required', 'bad_request', 400,
                       body_status='rejected', job_id=None, position=None)
-    library = data.library(str(library_uuid))
+    library = await run_blocking(data.library, str(library_uuid))
     if library is None:
         return _error('Library not found', 'not_found', 404,
                       body_status='rejected', job_id=None, position=None)
@@ -911,15 +913,15 @@ async def _single_scan(request, app, data, user, *, database_scope=None):
     if library_root is not None and not isinstance(library_root, str):
         return _error('library_root must be a string', 'bad_request', 400,
                       body_status='rejected', job_id=None, position=None)
-    resolved, root_error = data.resolve_scan_path(app, folder, library_root)
+    resolved, root_error = await run_blocking(data.resolve_scan_path, app, folder, library_root)
     if root_error:
         return _error('Unknown scan location', 'bad_request', 400,
                       body_status='rejected', job_id=None, position=None)
-    allowed = data.allowed_bases(app)
+    allowed = await run_blocking(data.allowed_bases, app)
     if not allowed:
         return _error('Scan locations are not configured', 'unavailable', 503,
                       body_status='rejected', job_id=None, position=None)
-    safe, _path_error = data.safe_path(resolved, allowed)
+    safe, _path_error = await run_blocking(data.safe_path, resolved, allowed)
     if not safe:
         return _error('Access denied for this scan location', 'forbidden', 403,
                       body_status='rejected', job_id=None, position=None)
@@ -930,7 +932,7 @@ async def _single_scan(request, app, data, user, *, database_scope=None):
         return _error('scan_mode must be auto, folders, or files.', 'bad_request', 400,
                       body_status='rejected', job_id=None, position=None)
     if scan_mode == 'auto':
-        scan_mode = data.scan_mode_for_path(resolved, scan_mode)
+        scan_mode = await run_blocking(data.scan_mode_for_path, resolved, scan_mode)
     force_raw = payload.get('force_parallel') if 'force_parallel' in payload else (first_form_value(form, 'force_parallel') or first_query_value(request.query_params, 'force_parallel'))
     policy_raw = payload.get('queue_policy') if 'queue_policy' in payload else (first_form_value(form, 'queue_policy') or first_query_value(request.query_params, 'queue_policy'))
     schedule = payload.get('schedule')
@@ -981,12 +983,12 @@ async def _single_scan(request, app, data, user, *, database_scope=None):
         'schedule_fields': schedule_fields,
     }
     try:
-        result = data.start_scan(
+        result = await run_blocking(data.start_scan,
             library=library, folder=resolved, options=options, app=app,
             database_scope=database_scope,
         )
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error('Scan request could not be queued.', 'internal', 500,
                       body_status='rejected', job_id=None, position=None)
     http = 200 if result.get('status') in ('started', 'queued') else 409
@@ -1017,7 +1019,7 @@ async def _refresh_all(request, app, data, *, database_scope=None):
     )
     force = parse_queue_policy(policy_raw, force_parallel=force_raw) == 'force'
     try:
-        queue = data.refresh_queue()
+        queue = await run_blocking(data.refresh_queue)
         if not queue:
             return _error(
                 'No libraries have a remembered scan folder yet.', 'bad_request', 400,
@@ -1029,7 +1031,7 @@ async def _refresh_all(request, app, data, *, database_scope=None):
                 queued=[],
             )
         if force:
-            data.force_refresh(queue, app, database_scope=database_scope)
+            await run_blocking(data.force_refresh, queue, app, database_scope=database_scope)
             return _ok({
                 'status': 'started', 'queued': queue, 'count': len(queue),
                 'message': (
@@ -1039,10 +1041,10 @@ async def _refresh_all(request, app, data, *, database_scope=None):
                 'risk': FORCE_PARALLEL_RISK,
             })
 
-        busy = data.refresh_busy()
-        result = data.enqueue_refresh(queue)
+        busy = await run_blocking(data.refresh_busy)
+        result = await run_blocking(data.enqueue_refresh, queue)
         if not busy:
-            promoted = data.promote_refresh(app, database_scope=database_scope)
+            promoted = await run_blocking(data.promote_refresh, app, database_scope=database_scope)
             if promoted:
                 result['status'] = 'started'
                 result['job_id'] = promoted.id
@@ -1096,7 +1098,7 @@ async def _scan(request, app, data, user, *, database_scope=None):
     started = queued = skipped = failed = 0
     results = []
     for uuid in uuids:
-        library = data.library(uuid)
+        library = await run_blocking(data.library, uuid)
         if library is None:
             results.append({'uuid': uuid, 'ok': False, 'error': 'not_found', 'status': 'rejected'})
             failed += 1
@@ -1122,7 +1124,7 @@ async def _scan(request, app, data, user, *, database_scope=None):
             skipped += 1
             continue
         try:
-            resolved, root_error = data.resolve_scan_path(app, folder, None)
+            resolved, root_error = await run_blocking(data.resolve_scan_path, app, folder, None)
             if root_error:
                 results.append({
                     'uuid': uuid, 'name': library.name, 'ok': False,
@@ -1131,7 +1133,7 @@ async def _scan(request, app, data, user, *, database_scope=None):
                 })
                 failed += 1
                 continue
-            allowed_bases = data.allowed_bases(app)
+            allowed_bases = await run_blocking(data.allowed_bases, app)
             if not allowed_bases:
                 results.append({
                     'uuid': uuid, 'name': library.name, 'ok': False,
@@ -1140,7 +1142,7 @@ async def _scan(request, app, data, user, *, database_scope=None):
                 })
                 failed += 1
                 continue
-            safe, _path_error = data.safe_path(resolved, allowed_bases)
+            safe, _path_error = await run_blocking(data.safe_path, resolved, allowed_bases)
             if not safe:
                 results.append({
                     'uuid': uuid, 'name': library.name, 'ok': False,
@@ -1151,8 +1153,8 @@ async def _scan(request, app, data, user, *, database_scope=None):
                 continue
             per_folder = options
             if scan_mode == 'auto':
-                per_folder = {**options, 'scan_mode': data.scan_mode_for_path(resolved, scan_mode)}
-            outcome = data.start_scan(
+                per_folder = {**options, 'scan_mode': await run_blocking(data.scan_mode_for_path, resolved, scan_mode)}
+            outcome = await run_blocking(data.start_scan,
                 library=library, folder=resolved, options=per_folder, app=app,
                 database_scope=database_scope,
             )
@@ -1173,7 +1175,7 @@ async def _scan(request, app, data, user, *, database_scope=None):
             results.append({'uuid': uuid, 'name': library.name, 'ok': False,
                             'error': 'internal', 'status': 'error'})
             failed += 1
-    data.log_event(f"Batch library scan by {getattr(user, 'name', 'admin')}: started={started} queued={queued} skipped={skipped} failed={failed}", level='information', user=user)
+    await run_blocking(data.log_event, f"Batch library scan by {getattr(user, 'name', 'admin')}: started={started} queued={queued} skipped={skipped} failed={failed}", level='information', user=user)
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload({'started': started, 'queued': queued, 'skipped': skipped,
                                         'failed': failed, 'count': len(uuids), 'results': results}))
@@ -1188,7 +1190,7 @@ async def _delete_single(request, app, data, user, library_uuid, *, database_sco
 
     if not library_uuid:
         return _error('No library specified', 'bad_request', 400, body_status='error')
-    library = data.library(library_uuid)
+    library = await run_blocking(data.library, library_uuid)
     if library is None:
         return _error('Library not found', 'not_found', 404, body_status='error')
     if too_large:
@@ -1226,9 +1228,9 @@ async def _delete_single(request, app, data, user, library_uuid, *, database_sco
     else:
         force = False
     try:
-        job_id = data.start_delete(library, app, database_scope=database_scope)
+        job_id = await run_blocking(data.start_delete, library, app, database_scope=database_scope)
     except Exception:
-        data.rollback()
+        await run_blocking(data.rollback)
         return _error('Library deletion could not be started.', 'unavailable', 503)
     return JSONResponse(api_ok_payload({'status': 'started', 'job_id': job_id}))
 
@@ -1301,7 +1303,7 @@ async def _delete(request, data, user, flask_app, *, database_scope=None):
     started = failed = 0
     results = []
     for uuid in uuids:
-        library = data.library(uuid)
+        library = await run_blocking(data.library, uuid)
         if library is None:
             results.append({'uuid': uuid, 'ok': False, 'error': 'not_found', 'status': 'rejected'})
             failed += 1
@@ -1315,7 +1317,7 @@ async def _delete(request, data, user, flask_app, *, database_scope=None):
             failed += 1
             continue
         try:
-            job_id = data.start_delete(
+            job_id = await run_blocking(data.start_delete,
                 library, flask_app, database_scope=database_scope,
             )
             started += 1
@@ -1325,7 +1327,7 @@ async def _delete(request, data, user, flask_app, *, database_scope=None):
             results.append({'uuid': uuid, 'name': library.name, 'ok': False,
                             'error': 'internal', 'status': 'error'})
             failed += 1
-    data.log_event(f"Batch library delete by {getattr(user, 'name', 'admin')}: started={started} failed={failed} force={force}",
+    await run_blocking(data.log_event, f"Batch library delete by {getattr(user, 'name', 'admin')}: started={started} failed={failed} force={force}",
                    level='warning' if force else 'information', user=user)
     return JSONResponse({'ok': started > 0, 'started': started, 'failed': failed,
                          'count': len(uuids), 'force': force, 'results': results,
@@ -1428,12 +1430,6 @@ def _cap_error(cap):
     body, status = api_error_payload(f'library_uuids cap is {cap}', code='bad_request',
                                      body_status='rejected', cap=cap)
     return JSONResponse(body, status_code=status)
-
-
-def _error(message, code, status, **extras):
-    from oneirodex.utils.api_contract import api_error_payload
-    body, actual = api_error_payload(message, code=code, status=status, **extras)
-    return JSONResponse(body, status_code=actual)
 
 
 def _ok(payload, status=200):

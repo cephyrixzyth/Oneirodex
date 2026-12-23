@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, DataTable, PageStatus, confirmAction, errorFromBody } from '@oneirodex/ui'
@@ -174,7 +175,7 @@ export function ReferenceSetsPage() {
       body.set('source', source)
       body.set('file', file)
       if (existing) body.set('replace', 'true')
-      const response = await fetch(API, {
+      const response = await apiFetch(API, {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders(),

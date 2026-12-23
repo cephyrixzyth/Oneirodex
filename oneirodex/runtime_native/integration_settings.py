@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect, _set_session_cookie
 from .form_compat import first_form_value
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _OIDC_ADMIN_FIELDS = {
     'oidc_enabled', 'oidc_display_name', 'oidc_issuer_url', 'oidc_client_id',
@@ -208,7 +209,7 @@ def create_integration_settings_router(
                 )
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user, find_token=find_token,
                     commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                     login_manager=login_manager,
@@ -245,7 +246,7 @@ def create_integration_settings_router(
                         auth.session_data.setdefault('_flashes', []).append(('error', normalized_or_error))
                     else:
                         try:
-                            data.community_save(normalized_or_error, label or 'Open community')
+                            await run_blocking(data.community_save, normalized_or_error, label or 'Open community')
                             auth.session_data.setdefault('_flashes', []).append(('success', 'Community chat link saved.'))
                         except Exception:
                             from oneirodex.runtime_native.db_session import native_db as db
@@ -274,7 +275,7 @@ def create_integration_settings_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            result = data.oidc_save(body) if is_oidc else _save_community(data, body)
+                            result = await run_blocking(data.oidc_save, body) if is_oidc else _save_community(data, body)
                             response = JSONResponse(api_ok_payload(result))
                             if auth.should_set_session_cookie:
                                 _set_session_cookie(response, flask_app, auth)
@@ -286,7 +287,7 @@ def create_integration_settings_router(
                             response = JSONResponse(payload, status_code=status)
                 else:
                     try:
-                        result = data.oidc_read() if is_oidc else data.community_read()
+                        result = await run_blocking(data.oidc_read) if is_oidc else await run_blocking(data.community_read)
                         response = JSONResponse(api_ok_payload(result))
                     except Exception:
                         logging.getLogger(__name__).warning('Integration settings load failed')

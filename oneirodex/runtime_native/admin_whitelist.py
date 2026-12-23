@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse, Response
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminWhitelistData:
@@ -104,7 +106,7 @@ def create_admin_whitelist_router(
     async def admin_whitelist(request: Request, whitelist_id: int | None = None):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -135,16 +137,16 @@ def create_admin_whitelist_router(
             else:
                 try:
                     if request.method in ('GET', 'HEAD'):
-                        response = _ok(data.list())
+                        response = _ok(await run_blocking(data.list))
                     elif request.method == 'POST':
                         body, invalid = await _body(request)
                         if invalid is not None:
                             response = invalid
                         else:
-                            payload, error = data.add(body, user)
+                            payload, error = await run_blocking(data.add, body, user)
                             response = _result(payload, error, status=201)
                     else:
-                        payload, error = data.delete(whitelist_id or 0, user)
+                        payload, error = await run_blocking(data.delete, whitelist_id or 0, user)
                         if error and error[1] == 'not_found':
                             from werkzeug.exceptions import NotFound
                             missing = NotFound()
@@ -160,7 +162,7 @@ def create_admin_whitelist_router(
                         else:
                             response = _result(payload, error)
                 except Exception:  # noqa: BLE001 — do not expose persistence diagnostics
-                    data.rollback()
+                    await run_blocking(data.rollback)
                     response = _error('Internal server error', 'internal')
             if auth.should_set_session_cookie:
                 _set_session_cookie(response, flask_app, auth)
@@ -177,7 +179,7 @@ def create_admin_whitelist_router(
     async def legacy_whitelist_form(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -229,7 +231,7 @@ def create_admin_whitelist_router(
                         except ValidationError:
                             invalid_form_error = 'Invalid email address.'
                         else:
-                            payload, error = data.add(body, auth.user)
+                            payload, error = await run_blocking(data.add, body, auth.user)
                             if error is None:
                                 _flash(auth.session_data, 'success', 'The email was successfully added to the whitelist!')
                             elif error[1] == 'conflict':
@@ -321,12 +323,6 @@ def _result(payload, error, *, status=200):
         return _error(error[0], error[1], error[2])
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _error(message, code, status=None, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=status)
 
 
 def mount_admin_whitelist_routes(app: FastAPI, flask_app, **kwargs):

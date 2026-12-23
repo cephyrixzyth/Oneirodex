@@ -17,6 +17,7 @@ from oneirodex.utils.validation import format_validation_errors
 
 from .library_tools import _admin_redirect, _error, _finish, _login_redirect, _ok
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class ManualIdentifyListData:
@@ -128,7 +129,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
                commit_token_touch, load_user_id, login_manager, database_scope):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -170,23 +171,23 @@ async def _manual_identify_list(request, app, data, auth, *, database_scope=None
     except ValidationError as exc:
         return _error(422, 'unprocessable', 'Invalid request.', detail=format_validation_errors(exc))
 
-    library = data.library(app, body.library_uuid)
+    library = await run_blocking(data.library, app, body.library_uuid)
     if not library:
         return _error(400, 'bad_request', 'Choose a valid library')
-    folder_path, root_error = data.resolve_scan_path(app, body.folder or '', body.root or '')
+    folder_path, root_error = await run_blocking(data.resolve_scan_path, app, body.folder or '', body.root or '')
     if root_error:
         return _error(400, 'bad_request', 'The selected scan location is unavailable')
-    safe, _path_error = data.safe_path(app, folder_path)
+    safe, _path_error = await run_blocking(data.safe_path, app, folder_path)
     if not safe:
         return _error(403, 'forbidden', 'The selected folder is outside configured storage roots')
-    if not data.readable_directory(folder_path):
+    if not await run_blocking(data.readable_directory, folder_path):
         return _error(400, 'bad_request', 'The selected folder does not exist or cannot be read')
 
-    mode = data.scan_mode(app, folder_path, body.scan_mode)
+    mode = await run_blocking(data.scan_mode, app, folder_path, body.scan_mode)
     # Listing only reads the folder, so it runs beside a scan: one manual fix
     # must not wait for (or disturb) a long library scan. Queueing or forcing
     # a whole manual scan stays an explicit choice.
-    if body.queue_policy != 'inspect' and data.is_scan_busy():
+    if body.queue_policy != 'inspect' and await run_blocking(data.is_scan_busy):
         queue_options = dict(
             folder_path=folder_path, library_uuid=library.uuid, scan_mode=mode,
             remove_missing=False, download_missing_images=False,
@@ -200,7 +201,7 @@ async def _manual_identify_list(request, app, data, auth, *, database_scope=None
         # Keep it optional for lightweight route adapters and unit tests.
         if database_scope is not None:
             queue_options['database_scope'] = database_scope
-        result = data.start_or_queue_scan(**queue_options)
+        result = await run_blocking(data.start_or_queue_scan, **queue_options)
         if result.get('status') not in ('started', 'queued'):
             return _error(409, 'conflict', result.get('message') or 'Manual scan could not be queued')
         return _ok({
@@ -209,8 +210,8 @@ async def _manual_identify_list(request, app, data, auth, *, database_scope=None
             'read_only': False,
         }, headers={'Cache-Control': 'no-store'})
 
-    if data.write_local_metadata_enabled():
-        all_ok, failed_paths = data.check_library_write_permissions(folder_path)
+    if await run_blocking(data.write_local_metadata_enabled):
+        all_ok, failed_paths = await run_blocking(data.check_library_write_permissions, folder_path)
         if not all_ok:
             return _error(
                 422, 'unprocessable',
@@ -219,14 +220,14 @@ async def _manual_identify_list(request, app, data, auth, *, database_scope=None
             )
 
     if mode == 'folders':
-        games = data.games_in_folder(app, folder_path, library)
+        games = await run_blocking(data.games_in_folder, app, folder_path, library)
     else:
-        extensions = data.allowed_extensions(app)
+        extensions = await run_blocking(data.allowed_extensions, app)
         if not extensions:
             return _error(422, 'unprocessable', 'No supported game file types are configured')
-        games = data.games_in_files(app, folder_path, extensions)
+        games = await run_blocking(data.games_in_files, app, folder_path, extensions)
 
-    data.write_preview_session(auth.session_data, library, games, body)
+    await run_blocking(data.write_preview_session, auth.session_data, library, games, body)
     return _ok({
         'action': 'preview', 'library_uuid': library.uuid,
         'library_name': library.name, 'folder': __import__('os').path.normpath(folder_path),

@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _MAX_ADMIN_USER_BODY_BYTES = 64 * 1024
 _MAX_CONTENT_FILTER_VALUES = 100
@@ -272,7 +274,7 @@ def create_admin_user_mutation_router(
     async def mutate_admin_user(request: Request, user_id: int):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -303,7 +305,7 @@ def create_admin_user_mutation_router(
             else:
                 try:
                     if request.method == 'DELETE':
-                        payload, error = data.delete(user_id, actor.id)
+                        payload, error = await run_blocking(data.delete, user_id, actor.id)
                         refresh_session = False
                         response = _result(payload, error)
                     else:
@@ -317,7 +319,7 @@ def create_admin_user_mutation_router(
                             if body is None:
                                 payload, error, refresh_session = None, ('No data provided', 'bad_request', None), False
                             else:
-                                payload, error, refresh_session = data.update(user_id, body, actor.id)
+                                payload, error, refresh_session = await run_blocking(data.update, user_id, body, actor.id)
                             response = _result(payload, error)
                             if refresh_session:
                                 _refresh_password_session(auth.session_data, actor, request, flask_app.config)
@@ -390,12 +392,6 @@ def _result(payload, error):
         return _error(error[0], error[1], error[2])
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=status)
 
 
 def _refresh_password_session(session_data, user, request, config):

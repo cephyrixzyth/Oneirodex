@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 class EmulatorReadData:
@@ -102,7 +104,7 @@ def create_emulator_reads_router(
     async def emulator_profiles(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch,
@@ -138,11 +140,11 @@ def create_emulator_reads_router(
                     response = _error(400, 'bad_request', 'profiles object required')
                 else:
                     try:
-                        response = JSONResponse(data.save_profiles(profiles))
+                        response = JSONResponse(await run_blocking(data.save_profiles, profiles))
                     except ValueError as exc:
                         response = _error(400, 'bad_request', str(exc))
             elif response is None:
-                response = JSONResponse(data.profiles())
+                response = JSONResponse(await run_blocking(data.profiles))
             if response is not None and auth.should_set_session_cookie:
                 _set_session_cookie(response, flask_app, auth)
             return _finish(response, flask_app, request)
@@ -151,7 +153,7 @@ def create_emulator_reads_router(
     async def browser_player_settings(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config,
                 find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch,
@@ -184,7 +186,7 @@ def create_emulator_reads_router(
                     response = _error(400, 'bad_request', 'JSON object required')
                 else:
                     try:
-                        saved = data.save_browser_player_settings(payload)
+                        saved = await run_blocking(data.save_browser_player_settings, payload)
                     except ValueError as exc:
                         response = _error(400, 'bad_request', str(exc))
                     else:
@@ -194,7 +196,7 @@ def create_emulator_reads_router(
             elif response is None:
                 from oneirodex.utils.api_contract import api_ok_payload
 
-                response = JSONResponse(api_ok_payload(data.browser_player_settings()))
+                response = JSONResponse(api_ok_payload(await run_blocking(data.browser_player_settings)))
             if response is not None and auth.should_set_session_cookie:
                 _set_session_cookie(response, flask_app, auth)
             return _finish(response, flask_app, request)
@@ -205,23 +207,6 @@ def create_emulator_reads_router(
 def mount_emulator_read_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_emulator_reads_router(flask_app, **kwargs))
     return app
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
-    return response
 
 
 async def _json_body(request):

@@ -67,7 +67,7 @@ def create_emulator_health_router(
         return response
 
     @router.api_route('/api/emulator/health', methods=['GET', 'HEAD'])
-    async def emulator_core_health(request: Request):
+    def emulator_core_health(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(

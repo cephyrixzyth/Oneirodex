@@ -1,3 +1,4 @@
+import { apiFetch } from '../apiFetch.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { csrfHeaders } from '../csrf.js'
 import type { AccountSummary } from '../accountApi.js'
@@ -98,7 +99,7 @@ export function LanguagePicker({
 
   useEffect(() => {
     let live = true
-    fetch('/api/locale', { credentials: 'same-origin' })
+    apiFetch('/api/locale', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (live && data?.locale) setLocale(String(data.locale))
@@ -113,7 +114,7 @@ export function LanguagePicker({
     setLocale(next)
     setError('')
     try {
-      const res = await fetch('/api/locale', {
+      const res = await apiFetch('/api/locale', {
         method: 'POST',
         credentials: 'same-origin',
         headers: csrfHeaders({ 'Content-Type': 'application/json' }),

@@ -494,7 +494,7 @@ test('prefers trailers[].embed_url and shows extras from details payload', async
                 extra_kind: 'manual',
                 on_server: true,
                 download_url:
-                  '/download_other/extra/11111111-1111-4111-8111-111111111111/extra-payload',
+                  '/api/downloads/games/11111111-1111-4111-8111-111111111111?kind=extra&version_uuid=extra-payload',
               },
             ],
           }),

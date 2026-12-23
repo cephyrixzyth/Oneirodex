@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse, Response
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 
 class LicensedCatalogData:
@@ -166,7 +167,7 @@ def create_licensed_catalog_reads_router(
             response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if response is None:
-                auth = authenticate(request)
+                auth = await run_blocking(authenticate, request)
                 from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
                 from oneirodex.utils.role_catalog import normalize_role
 

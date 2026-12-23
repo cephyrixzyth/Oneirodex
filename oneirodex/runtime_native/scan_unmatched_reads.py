@@ -11,6 +11,8 @@ from starlette.responses import JSONResponse, Response
 from oneirodex.utils.csv_safety import neutralize_spreadsheet_formulas
 
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 VALID_UNMATCHED_EXPORT_STATUSES = {'all', 'Unmatched', 'Duplicate', 'Ignore', 'Pending'}
@@ -405,7 +407,7 @@ async def _run(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -447,8 +449,8 @@ async def _list_rows(request, flask_app, data):
     query_filters = dict(filters)
     if region and paginate:
         query_filters['paginate'] = False
-    rows = data.query_unmatched(query_filters)
-    result = data.list_payloads(flask_app, rows, filters['include_transforms'])
+    rows = await run_blocking(data.query_unmatched, query_filters)
+    result = await run_blocking(data.list_payloads, flask_app, rows, filters['include_transforms'])
     if region:
         result = [row for row in result if normalize_rom_region(row.get('rom_region')) == region]
     if paginate:
@@ -456,7 +458,7 @@ async def _list_rows(request, flask_app, data):
             total = len(result)
             result = result[offset:offset + limit]
         else:
-            total = data.count_unmatched(filters)
+            total = await run_blocking(data.count_unmatched, filters)
         return JSONResponse({
             'items': result, 'total': total, 'limit': limit,
             'offset': offset, 'count': len(result),
@@ -499,7 +501,7 @@ def _basename(path):
 
 
 async def _duplicates(_request, flask_app, data):
-    payload = data.duplicate_payloads(flask_app)
+    payload = await run_blocking(data.duplicate_payloads, flask_app)
     return JSONResponse({'duplicates': payload, 'count': len(payload)})
 
 
@@ -510,7 +512,7 @@ async def _fix_logs(request, _flask_app, data):
     except (TypeError, ValueError):
         limit = 100
     limit = max(1, min(limit or 100, 500))
-    logs = data.fix_log_payloads(limit)
+    logs = await run_blocking(data.fix_log_payloads, limit)
     return JSONResponse({'logs': logs, 'count': len(logs)})
 
 
@@ -522,8 +524,8 @@ async def _export(request, flask_app, data):
     if fmt not in ('csv', 'json'):
         return _error(400, 'bad_request', "Invalid format. Choose 'csv' or 'json'.")
     filters['paginate'] = False
-    rows = data.query_unmatched(filters, paginate=False)
-    export_rows = data.list_payloads(flask_app, rows, True)
+    rows = await run_blocking(data.query_unmatched, filters, paginate=False)
+    export_rows = await run_blocking(data.list_payloads, flask_app, rows, True)
     from oneirodex.utils.duplicate_check import normalize_rom_region
 
     region = normalize_rom_region(filters.get('rom_region') or '')
@@ -620,19 +622,3 @@ def _admin_redirect(flask_app, request, login_manager, auth, *, message, categor
         flask_app, request, login_manager, auth,
         message=message, category=category, include_next=include_next,
     )
-
-
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=resolved)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

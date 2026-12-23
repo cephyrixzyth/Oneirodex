@@ -9,8 +9,13 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import (
+    finish_response as _finish,
+    resolve_auth as _auth,
+    status_error as _error,
+)
 
 
 class WantedUpdateData:
@@ -87,7 +92,7 @@ def create_wanted_updates_router(
     async def add_wanted(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             if auth.token is not None and not auth.has_scope('write:library'):
                 response = _error(403, 'forbidden', 'Missing scope: write:library')
@@ -100,14 +105,14 @@ def create_wanted_updates_router(
             elif response is None:
                 body, response = await _validated(request, 'add')
                 if response is None:
-                    found, allowed = data.game_access(auth.user, body.game_uuid)
+                    found, allowed = await run_blocking(data.game_access, auth.user, body.game_uuid)
                     if not found:
                         response = _error(404, 'not_found', 'Game not found')
                     elif not allowed:
                         response = _error(403, 'forbidden', 'You do not have access to that game')
                     else:
                         try:
-                            item = data.add(auth.user.id, body)
+                            item = await run_blocking(data.add, auth.user.id, body)
                         except ValueError as exc:
                             response = _error(400, 'bad_request', str(exc))
                         else:
@@ -123,7 +128,7 @@ def create_wanted_updates_router(
     async def fulfill_wanted(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             if auth.token is not None and not auth.has_scope('write:library'):
                 response = _error(403, 'forbidden', 'Missing scope: write:library')
@@ -139,7 +144,7 @@ def create_wanted_updates_router(
                     from oneirodex.utils.api_contract import api_ok_payload
 
                     response = JSONResponse(api_ok_payload({
-                        'updated': data.fulfill(auth.user.id, body),
+                        'updated': await run_blocking(data.fulfill, auth.user.id, body),
                     }))
             _finish(response, flask_app, request, auth)
             return response
@@ -150,14 +155,6 @@ def create_wanted_updates_router(
 def mount_wanted_updates_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_wanted_updates_router(flask_app, **kwargs))
     return app
-
-
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
 
 
 async def _validated(request, operation):
@@ -197,21 +194,3 @@ async def _validated(request, operation):
         )
         return None, JSONResponse(payload, status_code=status)
     return body, None
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

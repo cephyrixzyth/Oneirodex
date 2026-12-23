@@ -1,7 +1,4 @@
 {
-  "frontend/admin-app/src/api/adminApi.ts": {
-    "any-generic": 5
-  },
   "frontend/admin-app/src/api/scanMatchSettingsApi.ts": {
     "any-annotation": 2
   },
@@ -54,9 +51,6 @@
     "any-annotation": 15,
     "any-alias": 3
   },
-  "frontend/member-app/src/api/client.ts": {
-    "any-generic": 7
-  },
   "frontend/member-app/src/api/clientCommands.ts": {
     "any-annotation": 2,
     "any-alias": 2
@@ -86,9 +80,6 @@
   },
   "frontend/member-app/src/api/gamingNews.ts": {
     "any-alias": 1
-  },
-  "frontend/member-app/src/api/http.ts": {
-    "any-annotation": 1
   },
   "frontend/member-app/src/api/notifications.ts": {
     "any-annotation": 3,
@@ -646,5 +637,9 @@
   },
   "frontend/shared/src/DataTable.tsx": {
     "any-annotation": 5
+  },
+  "frontend/shared/src/jsonVerbs.ts": {
+    "any-generic": 1,
+    "any-cast": 1
   }
 }

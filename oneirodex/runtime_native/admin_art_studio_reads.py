@@ -11,6 +11,8 @@ from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminArtStudioReadData:
@@ -70,7 +72,7 @@ async def _handle_read(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -94,10 +96,10 @@ async def _handle_read(
         else:
             try:
                 if operation == 'stock':
-                    items = data.stock_catalog()
+                    items = await run_blocking(data.stock_catalog)
                     payload = {'items': items, 'count': len(items)}
                 elif operation == 'system_marks':
-                    items, choices = data.system_marks_catalog()
+                    items, choices = await run_blocking(data.system_marks_catalog)
                     payload = {'items': items, 'count': len(items), 'all_platforms': choices}
                 else:
                     theme = (first_query_value(request.query_params, 'theme') or '').strip()
@@ -107,7 +109,7 @@ async def _handle_read(
                         payload = None
                     else:
                         try:
-                            payload = data.system_marks_lab(theme=theme, platform=platform)
+                            payload = await run_blocking(data.system_marks_lab, theme=theme, platform=platform)
                         except ValueError as exc:
                             response = _error(str(exc), 'bad_request')
                             payload = None
@@ -131,12 +133,6 @@ def _result(payload, *, enveloped):
         from oneirodex.utils.api_contract import api_ok_payload
         return JSONResponse(api_ok_payload(payload))
     return JSONResponse(payload)
-
-
-def _error(message, code):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code)
-    return JSONResponse(payload, status_code=status)
 
 
 def mount_admin_art_studio_read_routes(app: FastAPI, flask_app, **kwargs):

@@ -13,6 +13,8 @@ from starlette.responses import JSONResponse
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from oneirodex.utils.store_ownership_limits import MAX_OWNERSHIP_CSV_REQUEST_BYTES
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 _CONNECT_MODELS: dict[str, str] = {
@@ -152,7 +154,7 @@ async def _handle_action(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config,
             find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
@@ -193,7 +195,7 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
         return _error(404, 'not_found', 'No live sync exists for this store')
     if action == 'csv' and store not in _CSV_STORES:
         return _error(404, 'not_found', 'Not found')
-    if action in ('disconnect', 'sync', 'sync_all', 'csv') and not data.enabled():
+    if action in ('disconnect', 'sync', 'sync_all', 'csv') and not await run_blocking(data.enabled):
         if action == 'sync':
             return _outcome_error(store or 'steam', 'sync_disabled')
         return _error(403, 'forbidden', 'Store ownership sync is disabled by administrator')
@@ -202,10 +204,10 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
         body, error = await _validated_body(request, store, flask_app.config)
         if error is not None:
             return error
-        if not data.enabled():
+        if not await run_blocking(data.enabled):
             return _error(403, 'forbidden', 'Store ownership sync is disabled by administrator')
         try:
-            account = data.connect(user_id, store, _connect_fields(store, body))
+            account = await run_blocking(data.connect, user_id, store, _connect_fields(store, body))
         except Exception as exc:
             from oneirodex.utils.store_credentials import StoreCredentialError
             from oneirodex.utils.store_sync_errors import (
@@ -221,23 +223,23 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
                 return _error(400, 'bad_request', str(exc))
             raise
         return JSONResponse(api_ok_payload({
-            'account': account.to_dict(), 'summary': data.summary(user_id),
+            'account': account.to_dict(), 'summary': await run_blocking(data.summary, user_id),
         }), status_code=201)
 
     if action == 'disconnect':
         try:
-            data.disconnect(user_id, store)
+            await run_blocking(data.disconnect, user_id, store)
         except Exception as exc:
             from oneirodex.utils.store_sync_errors import SyncOutcomeError
 
             if isinstance(exc, SyncOutcomeError):
                 return _outcome_error(store, exc.reason, exc.job)
             raise
-        return JSONResponse(api_ok_payload({'summary': data.summary(user_id)}))
+        return JSONResponse(api_ok_payload({'summary': await run_blocking(data.summary, user_id)}))
 
     if action == 'sync':
         try:
-            outcome = data.sync(user_id, store)
+            outcome = await run_blocking(data.sync, user_id, store)
         except Exception as exc:
             from oneirodex.utils.store_sync_errors import SyncOutcomeError
 
@@ -252,13 +254,13 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
         payload = {**(outcome['result'] or {}), 'store': store, 'job': job_dict(job)}
         if job.status == 'cancelled':
             payload.update(synced=0, matched=0, cancelled=True)
-        payload['summary'] = data.summary(user_id)
+        payload['summary'] = await run_blocking(data.summary, user_id)
         return JSONResponse(api_ok_payload(payload))
 
     if action == 'sync_all':
-        results = data.sync_all(user_id)
+        results = await run_blocking(data.sync_all, user_id)
         return JSONResponse(api_ok_payload({
-            'results': results, 'summary': data.summary(user_id),
+            'results': results, 'summary': await run_blocking(data.summary, user_id),
         }))
 
     csv_text, error = await _read_csv_payload(request, flask_app)
@@ -275,7 +277,7 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
 
             planned = await run_in_threadpool(data.preview_csv, user_id, store, csv_text)
             return JSONResponse(api_ok_payload(planned))
-        result = data.import_csv(user_id, store, csv_text)
+        result = await run_blocking(data.import_csv, user_id, store, csv_text)
     except PermissionError as exc:
         return _error(403, 'forbidden', str(exc))
     except ValueError as exc:
@@ -288,7 +290,7 @@ async def _dispatch_action(request, flask_app, data, auth, action, store):
     if store == 'meta_quest':
         extra['note'] = 'Ownership register only — Oneirodex never downloads Meta/Quest DRM titles.'
     return JSONResponse(api_ok_payload({
-        **result, 'summary': data.summary(user_id), **extra,
+        **result, 'summary': await run_blocking(data.summary, user_id), **extra,
     }))
 
 
@@ -462,22 +464,6 @@ def _outcome_error(store, reason, job=None):
         entry.http_status, entry.envelope_code, info['message'],
         detail=info, job=job_dict(job) if job is not None else None,
     )
-
-
-def _error(status, code, message, **fields):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status, **fields)
-    return JSONResponse(payload, status_code=response_status)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
 
 
 def _login_redirect(flask_app, request, login_manager, auth):

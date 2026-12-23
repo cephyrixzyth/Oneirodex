@@ -477,7 +477,38 @@ class SystemEvents(db.Model):
         return f"<SystemEvent {self.event_type}: {self.event_text}>"
 
 
+class ClientCommand(db.Model):
+    """One queued companion command (install, update, open a folder...).
+
+    A member's commands are claimed in ``seq`` order by their desktop app.
+    """
+    __tablename__ = 'client_commands'
+
+    seq = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(db.String(36), unique=True, nullable=False, default=lambda: str(uuid4()))
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+                        nullable=False, index=True)
+    game_uuid = db.Column(db.String(64), nullable=False, default='')
+    action = db.Column(db.String(32), nullable=False)
+    # pending -> in_flight -> (removed when done) | failed
+    status = db.Column(db.String(16), nullable=False, default='pending')
+    kind = db.Column(db.String(16), nullable=True)
+    version_uuid = db.Column(db.String(64), nullable=True)
+    path = db.Column(db.Text, nullable=True)
+    select_item = db.Column(db.Boolean, nullable=True)
+    target_device_id = db.Column(db.String(128), nullable=True)
+    claimed_device_id = db.Column(db.String(128), nullable=True)
+    lease_id = db.Column(db.String(36), nullable=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    result = db.Column(db.String(64), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False,
+                           default=lambda: datetime.now(timezone.utc))
+    claimed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    retry_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
 __all__ = [
+    "ClientCommand",
     "ReleaseGroup",
     "Newsletter",
     "GlobalSettings",

@@ -1,3 +1,4 @@
+import { apiFetch } from '@oneirodex/ui'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   registerAccount,
@@ -44,7 +45,7 @@ function tokenForPath(path: string): string {
 }
 
 async function loadBootstrap(): Promise<RuntimeBootstrap> {
-  const response = await fetch('/api/auth/runtime-bootstrap', { credentials: 'same-origin' })
+  const response = await apiFetch('/api/auth/runtime-bootstrap', { credentials: 'same-origin' })
   if (!response.ok) throw await errorFromResponse(response, 'Load account page')
   const payload = (await response.json()) as RuntimeBootstrap
   setCsrfToken(payload.csrf_token)
@@ -95,7 +96,7 @@ export function AuthApp({
     setConfirmationState('loading')
     setError('')
     setNotice('')
-    void fetch(`/api/auth/confirm/${encodeURIComponent(token)}`, {
+    void apiFetch(`/api/auth/confirm/${encodeURIComponent(token)}`, {
       credentials: 'same-origin',
       signal: controller.signal,
     })

@@ -13,6 +13,7 @@ from fastapi import APIRouter, FastAPI, Request
 
 from .library_tools import _admin_redirect, _error, _finish, _login_redirect, _ok
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 
 class LibraryToolsMutationData:
@@ -268,7 +269,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
     from contextlib import nullcontext
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(request, flask_app.config, find_user=find_user,
+        auth = await run_blocking(request_auth_context, request, flask_app.config, find_user=find_user,
                                     find_token=find_token,
                                     commit_token_touch=commit_token_touch,
                                     load_user_id=load_user_id,
@@ -317,14 +318,14 @@ async def _rename_preview(request, app, data):
     if body is None:
         body = {}
     game_uuid = body.get('game_uuid')
-    game = data.game(app, game_uuid) if game_uuid else None
+    game = await run_blocking(data.game, app, game_uuid) if game_uuid else None
     if game is None:
         return _error(404, 'not_found', 'Game not found')
     root = getattr(game, 'full_disk_path', None) or ''
-    safe, error = data.safe_path(app, root)
+    safe, error = await run_blocking(data.safe_path, app, root)
     if not safe:
         return _error(403, 'forbidden', error or 'Unsafe path')
-    plan = data.build_rename_preview(
+    plan = await run_blocking(data.build_rename_preview,
         root, title=body.get('title') or game.name, year=body.get('year'),
         template=body.get('template') or '{title}',
         rename_root=bool(body.get('rename_root', True)),
@@ -346,11 +347,11 @@ async def _approve_proposal(request, app, data):
     path, igdb_id = body.path, body.igdb_id
     if isinstance(igdb_id, str) and not igdb_id.strip():
         return _error(422, 'unprocessable', 'Invalid request.', detail={'igdb_id': 'Required'})
-    safe, error = data.safe_path(app, path)
+    safe, error = await run_blocking(data.safe_path, app, path)
     if not safe:
         return _error(403, 'forbidden', error or 'Unsafe path')
     try:
-        data.remove_proposal(path)
+        await run_blocking(data.remove_proposal, path)
     except OSError:
         return _error(500, 'internal', 'Could not clear the proposal')
     return _ok({'message': 'Proposal cleared. Complete import via Add Game / Identify with this IGDB ID.',
@@ -377,9 +378,9 @@ async def _doctor_write_proposals(request, app, data):
         if not isinstance(row, dict):
             continue
         path = row.get('path')
-        if isinstance(path, str) and path and data.safe_path(app, path)[0]:
+        if isinstance(path, str) and path and (await run_blocking(data.safe_path, app, path))[0]:
             filtered.append(row)
-    return _ok({'results': data.write_proposals(filtered)})
+    return _ok({'results': await run_blocking(data.write_proposals, filtered)})
 
 
 async def _validated_body(request, model):
@@ -398,12 +399,12 @@ async def _link_existing_game(request, app, data):
     body, error_response = await _validated_body(request, LinkExistingGameBody)
     if error_response:
         return error_response
-    safe, error = data.safe_path(app, body.full_disk_path)
+    safe, error = await run_blocking(data.safe_path, app, body.full_disk_path)
     if not safe:
         return _error(403, 'forbidden', error or 'Unsafe path')
-    if not data.game_path_readable(body.full_disk_path):
+    if not await run_blocking(data.game_path_readable, body.full_disk_path):
         return _error(400, 'bad_request', 'The selected folder does not exist or cannot be read')
-    result, error_code = data.link_existing_game(
+    result, error_code = await run_blocking(data.link_existing_game,
         app, body.game_uuid, body.full_disk_path,
         getattr(getattr(request.state, 'auth_user', None), 'name', 'administrator'),
         getattr(getattr(request.state, 'auth_user', None), 'id', None))
@@ -423,15 +424,15 @@ async def _rename_apply(request, app, data):
     if not isinstance(plan, list) or not plan:
         return _error(400, 'bad_request', 'No rename operations selected')
     game_uuid = body.get('game_uuid')
-    game = data.game(app, game_uuid) if game_uuid else None
+    game = await run_blocking(data.game, app, game_uuid) if game_uuid else None
     if game is None:
         return _error(404, 'not_found', 'Game not found')
-    problems = data.validate_rename_plan(plan, getattr(game, 'full_disk_path', None) or '')
+    problems = await run_blocking(data.validate_rename_plan, plan, getattr(game, 'full_disk_path', None) or '')
     if problems:
         return _error(400, 'bad_request',
                       'That rename plan does not match this game. Preview it again and retry.',
                       problems=problems)
-    results, path, db_error = data.apply_rename(app, game.uuid, plan, data.allowed_bases(app))
+    results, path, db_error = await run_blocking(data.apply_rename, app, game.uuid, plan, await run_blocking(data.allowed_bases, app))
     if db_error:
         return _error(500, 'internal', 'Disk renamed but DB update failed', results=results)
     return _ok({'results': results, 'full_disk_path': path})
@@ -446,10 +447,10 @@ async def _doctor_apply_renames(request, app, data):
     for row in body.rows:
         if isinstance(row, dict):
             path = row.get('path')
-            if isinstance(path, str) and path and data.safe_path(app, path)[0]:
+            if isinstance(path, str) and path and (await run_blocking(data.safe_path, app, path))[0]:
                 filtered.append(row)
-    results, records_updated, db_error = data.doctor_apply_renames(
-        app, filtered, data.allowed_bases(app), body.template or '{title}')
+    results, records_updated, db_error = await run_blocking(data.doctor_apply_renames,
+        app, filtered, await run_blocking(data.allowed_bases, app), body.template or '{title}')
     if db_error:
         return _error(500, 'internal', 'Folders renamed but DB update failed', results=results)
     return _ok({'results': results, 'records_updated': records_updated})
@@ -476,7 +477,7 @@ async def _backfill_steam_metadata(request, app, data):
         limit = min(max(int(body.get('limit') or 100), 1), 500)
     except (TypeError, ValueError):
         return _error(400, 'bad_request', 'limit must be a number')
-    result = data.backfill_steam_metadata(
+    result = await run_blocking(data.backfill_steam_metadata,
         app, library_uuid=body.get('library_uuid'), limit=limit,
         only_incomplete=bool(body.get('only_incomplete', True)),
         cascade=bool(body.get('cascade', True)))
@@ -488,12 +489,12 @@ async def _check_freshness(request, app, data):
     body, error_response = await _validated_body(request, CheckFreshnessBody)
     if error_response:
         return error_response
-    if not data.library(app, body.library_uuid):
+    if not await run_blocking(data.library, app, body.library_uuid):
         return _error(404, 'not_found', 'Library not found')
     try:
         limit = min(max(int(body.limit or 50), 1), 500)
     except (TypeError, ValueError):
         return _error(400, 'bad_request', 'limit must be a number')
-    result = data.check_freshness(app, body.library_uuid, limit=limit,
+    result = await run_blocking(data.check_freshness, app, body.library_uuid, limit=limit,
                                   only_missing=bool(body.only_missing))
     return _ok(result)

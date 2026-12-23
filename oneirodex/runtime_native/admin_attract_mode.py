@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _DEFAULT_IDLE_TIMEOUT = 60
 _BOUNDS = {
@@ -118,7 +119,7 @@ def create_admin_attract_mode_router(
                 csrf = csrf_error_response(request, session, flask_app.config)
             auth = None
             if csrf is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request, flask_app.config, find_user=find_user,
                     find_token=find_token, commit_token_touch=commit_token_touch,
                     load_user_id=load_user_id, login_manager=login_manager,
@@ -143,9 +144,9 @@ def create_admin_attract_mode_router(
                 try:
                     from oneirodex.schemas.attract_mode import AttractModeBody
                     model = AttractModeBody.model_validate(body)
-                    settings_row = data.save(auth.user, model.model_dump())
+                    settings_row = await run_blocking(data.save, auth.user, model.model_dump())
                     response = JSONResponse(api_ok_payload({
-                        'settings': data.state(settings_row),
+                        'settings': await run_blocking(data.state, settings_row),
                         'message': 'Attract mode settings saved successfully',
                     }))
                 except ValidationError as exc:
@@ -166,8 +167,8 @@ def create_admin_attract_mode_router(
             else:
                 try:
                     response = JSONResponse(api_ok_payload({
-                        'settings': data.state(data.read_settings()),
-                        'filter_options': data.filter_options(),
+                        'settings': await run_blocking(data.state, await run_blocking(data.read_settings)),
+                        'filter_options': await run_blocking(data.filter_options),
                         'bounds': _BOUNDS,
                     }))
                 except Exception:

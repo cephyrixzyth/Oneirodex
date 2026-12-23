@@ -8,6 +8,8 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import status_error as _error
 
 
 class SupportReadsData:
@@ -77,7 +79,7 @@ async def _run(
 ):
     scope = database_scope(flask_app) if database_scope else nullcontext()
     with scope:
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config,
             find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch,
@@ -99,13 +101,13 @@ async def _run(
 
             admin = normalize_role(getattr(auth.user, 'role', None)) == 'admin'
             if ticket_id is None:
-                rows = data.list_tickets(auth.user, admin=admin)
+                rows = await run_blocking(data.list_tickets, auth.user, admin=admin)
                 response = JSONResponse({
                     'tickets': [row.to_dict(compact=True) for row in rows],
                     'empty': len(rows) == 0,
                 })
             else:
-                row = data.ticket(ticket_id)
+                row = await run_blocking(data.ticket, ticket_id)
                 if row is None:
                     response = _error(404, 'not_found', 'Ticket not found')
                 elif not admin and row.user_id != auth.user.id:
@@ -123,10 +125,3 @@ async def _run(
         if request.method == 'HEAD':
             response.body = b''
         return response
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, resolved = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=resolved)

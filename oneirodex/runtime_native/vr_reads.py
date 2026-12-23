@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from .acquire_status import _login_redirect
 from .batch_favorite import _finish
 from .request_auth import request_auth_context, require_bearer_scope
+from .off_loop import run_blocking
 
 
 class VrReadData:
@@ -308,7 +309,7 @@ def create_vr_read_router(
     async def put_game_vr_profile(request: Request, game_uuid: str, kind: str):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth, response = authorize(request, write=True, librarian=True)
+            auth, response = await run_blocking(authorize, request, write=True, librarian=True)
             if response is None:
                 kind = (kind or '').strip().lower()
                 kinds = ['native', 'injector', 'flat']
@@ -330,19 +331,19 @@ def create_vr_read_router(
                             'kind must be native, injector or flat', 'bad_request', kinds=kinds,
                         )
                     else:
-                        game, refusal = data.accessible_game(auth.user, game_uuid)
+                        game, refusal = await run_blocking(data.accessible_game, auth.user, game_uuid)
                         if refusal:
                             response = _api_error(
                                 'Game not found' if refusal == 'not_found' else 'Forbidden', refusal,
                             )
                         else:
                             try:
-                                row = data.save_profile(game, kind, body)
+                                row = await run_blocking(data.save_profile, game, kind, body)
                                 response = _ok({
-                                    **data.profiles_payload(game), 'profile': row.to_dict(),
+                                    **await run_blocking(data.profiles_payload, game), 'profile': row.to_dict(),
                                 })
                             except Exception:  # noqa: BLE001 — do not expose persistence details
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 flask_app.logger.warning('VR profile save failed')
                                 response = _api_error("Couldn't save the VR profile.", 'internal')
             _finish(response, flask_app, auth)
@@ -376,7 +377,7 @@ def create_vr_read_router(
     async def patch_game_vr_compat(request: Request, game_uuid: str):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth, response = authorize(request, write=True, librarian=True)
+            auth, response = await run_blocking(authorize, request, write=True, librarian=True)
             if response is None:
                 from pydantic import ValidationError
 
@@ -391,16 +392,16 @@ def create_vr_read_router(
                         detail=format_validation_errors(exc),
                     )
                 else:
-                    game, refusal = data.accessible_game(auth.user, game_uuid)
+                    game, refusal = await run_blocking(data.accessible_game, auth.user, game_uuid)
                     if refusal:
                         response = _api_error(
                             'Game not found' if refusal == 'not_found' else 'Forbidden', refusal,
                         )
                     else:
                         try:
-                            response = _ok(data.save_compat(game, body.vr_compat))
+                            response = _ok(await run_blocking(data.save_compat, game, body.vr_compat))
                         except Exception:  # noqa: BLE001 — do not expose persistence details
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             flask_app.logger.warning('VR compatibility save failed')
                             response = _api_error("Couldn't save the VR row.", 'internal')
             _finish(response, flask_app, auth)

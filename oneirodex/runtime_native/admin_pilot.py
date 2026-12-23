@@ -19,6 +19,7 @@ from starlette.responses import Response
 from . import ADMIN_STATIC_ROUTES, ADMIN_BOOTSTRAP_ROUTE
 from .cookie_compat import set_cookie as set_response_cookie
 from .form_compat import first_form_value
+from .off_loop import run_blocking
 
 
 def legacy_chrome_fields(user) -> dict:
@@ -241,7 +242,7 @@ def create_admin_pilot(
             for key, value in security_header_values(flask_app.config).items():
                 csrf_response.headers.setdefault(key, value)
             return csrf_response
-        return admin_shell(request)
+        return await run_blocking(admin_shell, request)
 
     app.add_api_route(
         '/admin/manage-downloads', admin_manage_downloads_post,

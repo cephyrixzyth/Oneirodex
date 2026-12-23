@@ -342,7 +342,7 @@ export function extrasPanelModel(
       size: row.size,
       uuid: row.uuid,
       download_url: isVersionDownloadable(row)
-        ? `/download_other/extra/${game?.uuid}/${row.uuid}`
+        ? `/api/downloads/games/${game?.uuid}?kind=extra&version_uuid=${row.uuid}`
         : null,
       path_missing: isVersionPathMissing(row),
       downloadable: isVersionDownloadable(row),

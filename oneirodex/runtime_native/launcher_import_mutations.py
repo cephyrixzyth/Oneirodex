@@ -14,6 +14,7 @@ from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from oneirodex.utils.store_sync_errors import REASONS, StoreSyncError
+from .off_loop import run_blocking
 
 _MAX_UPLOAD = 8 * 1024 * 1024
 _MAX_MULTIPART_OVERHEAD = 64 * 1024
@@ -94,7 +95,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
         )
         csrf = csrf_error_response(request, session, flask_app.config)
         auth = None
-        auth = request_auth_context(
+        auth = await run_blocking(request_auth_context,
             request, flask_app.config, find_user=find_user, find_token=find_token,
             commit_token_touch=commit_token_touch, load_user_id=load_user_id,
             login_manager=login_manager,
@@ -111,7 +112,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
             response = _login_redirect(flask_app, request, login_manager, auth,
                 message=getattr(login_manager, 'login_message', None),
                 category=getattr(login_manager, 'login_message_category', 'message'), include_next=True)
-        elif not data.enabled():
+        elif not await run_blocking(data.enabled):
             payload, status = api_error_payload('Store ownership sync is disabled by administrator', code='forbidden')
             response = JSONResponse(payload, status_code=status)
         else:
@@ -127,8 +128,8 @@ async def _run(request, *, flask_app, data, find_user, find_token,
                             payload, status = api_error_payload('File must be UTF-8 text', code='bad_request')
                             response = JSONResponse(payload, status_code=status)
                         else:
-                            result = (data.playnite_csv(auth.user.id, text) if filename.endswith('.csv')
-                                      else data.playnite_json(auth.user.id, text))
+                            result = (await run_blocking(data.playnite_csv, auth.user.id, text) if filename.endswith('.csv')
+                                      else await run_blocking(data.playnite_json, auth.user.id, text))
                             response = _playnite_result(result, api_error_payload, api_ok_payload)
                     else:
                         try:
@@ -140,7 +141,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
                             payload, status = api_error_payload('JSON body or file upload required', code='bad_request')
                             response = JSONResponse(payload, status_code=status)
                         else:
-                            result = data.playnite_json(auth.user.id, value)
+                            result = await run_blocking(data.playnite_json, auth.user.id, value)
                             response = _playnite_result(result, api_error_payload, api_ok_payload)
                 else:
                     filename = upload.filename or '' if upload is not None else ''
@@ -150,7 +151,7 @@ async def _run(request, *, flask_app, data, find_user, find_token,
                         payload, status = api_error_payload('JSON body or file upload required', code='bad_request')
                         response = JSONResponse(payload, status_code=status)
                     else:
-                        outcome = data.launcher(auth.user.id, body_bytes, filename=filename,
+                        outcome = await run_blocking(data.launcher, auth.user.id, body_bytes, filename=filename,
                                                 launcher=(str(launcher).strip() or None) if launcher else None)
                         result = outcome.to_dict()
                         if outcome.errors and not (outcome.imported or outcome.updated):

@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 
 class ArrIndexersData:
@@ -176,7 +177,7 @@ def create_arr_indexers_router(
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
             auth = None
             if csrf_response is None:
-                auth = request_auth_context(
+                auth = await run_blocking(request_auth_context,
                     request,
                     flask_app.config,
                     find_user=find_user,
@@ -233,7 +234,7 @@ def create_arr_indexers_router(
                         else:
                             enabled = bool(body.get('enabled', body.get('enable_arr_module')))
                             try:
-                                result = data.save_module_status(enabled, config=flask_app.config)
+                                result = await run_blocking(data.save_module_status, enabled, config=flask_app.config)
                             except Exception:
                                 from oneirodex.runtime_native.db_session import native_db as db
                                 import logging
@@ -245,7 +246,7 @@ def create_arr_indexers_router(
                                 from oneirodex.utils.api_contract import api_ok_payload
                                 response = JSONResponse(api_ok_payload(result))
                     else:
-                        response = JSONResponse(data.module_status(config=flask_app.config))
+                        response = JSONResponse(await run_blocking(data.module_status, config=flask_app.config))
                 elif request.url.path == '/api/arr/search':
                     query = (first_query_value(request.query_params, 'q') or first_query_value(request.query_params, 'query') or '').strip()
                     if not query:
@@ -258,7 +259,7 @@ def create_arr_indexers_router(
                             limit = 25
                         include_disallowed = (first_query_value(request.query_params, 'include_disallowed') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
                         try:
-                            response = JSONResponse(data.search(
+                            response = JSONResponse(await run_blocking(data.search,
                                 query, limit=limit, include_disallowed=include_disallowed,
                             ))
                         except ValueError as exc:
@@ -295,7 +296,7 @@ def create_arr_indexers_router(
                                 url = result
                             if url:
                                 try:
-                                    result = data.download(url)
+                                    result = await run_blocking(data.download, url)
                                 except Exception as exc:
                                     from oneirodex.utils.arr_connectors import client_error_message
                                     import requests
@@ -345,7 +346,7 @@ def create_arr_indexers_router(
                                 except (TypeError, ValueError):
                                     limit = 50
                                 try:
-                                    result = data.hardlink_preview(dest, limit=limit, app=flask_app)
+                                    result = await run_blocking(data.hardlink_preview, dest, limit=limit, app=flask_app)
                                 except ValueError as exc:
                                     payload, status = api_error_payload(str(exc), code='bad_request')
                                     response = JSONResponse(payload, status_code=status)
@@ -377,7 +378,7 @@ def create_arr_indexers_router(
                                     else:
                                         try:
                                             limit = int(payload_data.get('limit') or 50)
-                                            preview = data.hardlink_preview(dest, limit=limit, app=flask_app)
+                                            preview = await run_blocking(data.hardlink_preview, dest, limit=limit, app=flask_app)
                                             proposals = preview.get('proposals') or []
                                         except ValueError as exc:
                                             payload, status = api_error_payload(str(exc), code='bad_request')
@@ -393,7 +394,7 @@ def create_arr_indexers_router(
                                             proposals = []
                                 if response is None:
                                     try:
-                                        result = data.hardlink_apply(
+                                        result = await run_blocking(data.hardlink_apply,
                                             proposals, only_ok=bool(payload_data.get('only_ok', True)),
                                             app=flask_app,
                                         )
@@ -406,7 +407,7 @@ def create_arr_indexers_router(
                         if body is None:
                             body = (await request.body()).decode('utf-8', errors='replace').strip()
                         try:
-                            created = data.bulk_import(body)
+                            created = await run_blocking(data.bulk_import, body)
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)
@@ -431,7 +432,7 @@ def create_arr_indexers_router(
                             response = JSONResponse(payload, status_code=status)
                         else:
                             try:
-                                created = data.enable_presets(preset_ids)
+                                created = await run_blocking(data.enable_presets, preset_ids)
                             except KeyError as exc:
                                 payload, status = api_error_payload(
                                     f'Unknown preset_id: {exc.args[0]}', code='not_found'
@@ -449,7 +450,7 @@ def create_arr_indexers_router(
                                 }), status_code=201)
                     else:
                         try:
-                            created = data.create(body if isinstance(body, dict) else {})
+                            created = await run_blocking(data.create, body if isinstance(body, dict) else {})
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)
@@ -466,7 +467,7 @@ def create_arr_indexers_router(
                     except Exception:
                         body = None
                     try:
-                        updated = data.update(
+                        updated = await run_blocking(data.update,
                             indexer_id or '', body if isinstance(body, dict) else {}
                         )
                     except KeyError:
@@ -482,7 +483,7 @@ def create_arr_indexers_router(
                             api_ok_payload({'status': 'saved', 'indexer': updated})
                         )
                 elif request.method == 'DELETE':
-                    if not data.delete(indexer_id or ''):
+                    if not await run_blocking(data.delete, indexer_id or ''):
                         payload, status = api_error_payload('Indexer not found', code='not_found')
                         response = JSONResponse(payload, status_code=status)
                     else:
@@ -492,14 +493,14 @@ def create_arr_indexers_router(
                             'status': 'deleted', 'id': indexer_id,
                         }))
                 elif indexer_id is not None:
-                    payload = data.read_one(indexer_id)
+                    payload = await run_blocking(data.read_one, indexer_id)
                     if payload is None:
                         payload, status = api_error_payload('Indexer not found', code='not_found')
                         response = JSONResponse(payload, status_code=status)
                     else:
                         response = JSONResponse(payload)
                 else:
-                    response = JSONResponse(data.read())
+                    response = JSONResponse(await run_blocking(data.read))
 
         from oneirodex.utils.security_headers import security_header_values
 

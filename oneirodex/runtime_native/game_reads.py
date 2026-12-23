@@ -18,6 +18,7 @@ from .acquire_status import _companion_login_response as _login_redirect
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context, require_bearer_scope
 from .query_compat import first_query_value
+from .off_loop import run_blocking
 
 _UUID_RE = re.compile(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -516,7 +517,7 @@ def create_game_reads_router(
     @router.post('/api/move_game_to_library')
     async def move_game_to_library(request: Request):
         with request_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -544,19 +545,19 @@ def create_game_reads_router(
                         'game_uuid and target_library_uuid are required', 'bad_request',
                     )
             if response is None:
-                game = data.game(game_uuid)
-                target_library = data.library(target_library_uuid)
+                game = await run_blocking(data.game, game_uuid)
+                target_library = await run_blocking(data.library, target_library_uuid)
                 if game is None or target_library is None:
                     response = _api_error('Game or target library not found', 'not_found')
-                elif not data.can_access(auth.user, game):
+                elif not await run_blocking(data.can_access, auth.user, game):
                     response = _api_error('You do not have access to that game', 'forbidden')
-                elif not data.can_access_library(auth.user, target_library):
+                elif not await run_blocking(data.can_access_library, auth.user, target_library):
                     response = _api_error('You do not have access to that library', 'forbidden')
                 else:
                     try:
-                        response = _success(data.move_game(game, target_library, auth.user))
+                        response = _success(await run_blocking(data.move_game, game, target_library, auth.user))
                     except Exception:  # noqa: BLE001 — retain the legacy generic failure
-                        data.rollback()
+                        await run_blocking(data.rollback)
                         flask_app.logger.warning('move_game_to_library failed')
                         response = _api_error('Could not move the game', 'internal')
             _finish(response, flask_app, request, auth)
@@ -608,7 +609,7 @@ def create_game_reads_router(
     @router.patch('/api/games/{game_uuid}/input_family')
     async def set_game_input_family(game_uuid: str, request: Request):
         with request_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -641,17 +642,17 @@ def create_game_reads_router(
                 except ValueError:
                     response = _api_error('Invalid request.', 'bad_request')
                 if response is None:
-                    game = data.game(game_uuid)
+                    game = await run_blocking(data.game, game_uuid)
                     if game is None:
                         response = _api_error('Game not found', 'not_found')
-                    elif not data.can_access(auth.user, game):
+                    elif not await run_blocking(data.can_access, auth.user, game):
                         response = _api_error('Forbidden', 'forbidden')
                     else:
                         try:
-                            payload = data.set_input_family(game, body.input_family)
+                            payload = await run_blocking(data.set_input_family, game, body.input_family)
                             response = _success(payload)
                         except Exception:  # noqa: BLE001 — match the legacy safe failure contract
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             flask_app.logger.warning('input_family save failed for %s', game_uuid)
                             response = _api_error("Couldn't save the control family.", 'internal')
             _finish(response, flask_app, request, auth)
@@ -660,7 +661,7 @@ def create_game_reads_router(
     @router.api_route('/api/games/{game_uuid}/assists', methods=['POST', 'PUT'])
     async def save_game_assists(game_uuid: str, request: Request):
         with request_scope():
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -693,7 +694,7 @@ def create_game_reads_router(
                         detail=format_validation_errors(exc),
                     )
                 if response is None:
-                    game = data.game(game_uuid)
+                    game = await run_blocking(data.game, game_uuid)
                     if game is None:
                         response = _api_error('Game not found', 'not_found')
                     else:

@@ -8,9 +8,10 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
 from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from .response_compat import flask_redirect_response
+from .off_loop import run_blocking
+from .route_plumbing import resolve_auth as _auth
 
 _NONCE_KEY = 'oidc_nonce'
 
@@ -79,10 +80,10 @@ async def _start(request, app, data, find_user, find_token, commit_token_touch,
 
     scope = database_scope(app) if database_scope else nullcontext()
     with scope:
-        auth = _auth(request, app, find_user, find_token, commit_token_touch, load_user_id, login_manager)
+        auth = await run_blocking(_auth, request, app, find_user, find_token, commit_token_touch, load_user_id, login_manager)
         if auth.user is not None:
             return _finish(flask_redirect_response('/discover', status_code=302), app, auth, request)
-        config = build_oidc_config(data.settings())
+        config = build_oidc_config(await run_blocking(data.settings))
         if not config:
             _flash(auth, 'warning', 'Single sign-on is not enabled.')
             return _finish(flask_redirect_response('/login', status_code=302), app, auth, request)
@@ -121,10 +122,10 @@ async def _callback(request, app, data, find_user, find_token, commit_token_touc
 
     scope = database_scope(app) if database_scope else nullcontext()
     with scope:
-        auth = _auth(request, app, find_user, find_token, commit_token_touch, load_user_id, login_manager)
+        auth = await run_blocking(_auth, request, app, find_user, find_token, commit_token_touch, load_user_id, login_manager)
         if auth.user is not None:
             return _finish(flask_redirect_response('/discover', status_code=302), app, auth, request)
-        config = build_oidc_config(data.settings())
+        config = build_oidc_config(await run_blocking(data.settings))
         if not config:
             _flash(auth, 'warning', 'Single sign-on is not enabled.')
             return _finish(flask_redirect_response('/login', status_code=302), app, auth, request)
@@ -197,14 +198,14 @@ async def _callback(request, app, data, find_user, find_token, commit_token_touc
                         'auth_time', 'nonce', 'at_hash', 'c_hash',
                     }:
                         claims[key] = value
-            user = data.provision(claims, config, app)
+            user = await run_blocking(data.provision, claims, config, app)
         except ValueError as exc:
-            data.rollback()
+            await run_blocking(data.rollback)
             _flash(auth, 'error', str(exc))
             response = flask_redirect_response('/login', status_code=302)
             return _finish(response, app, auth, request, force_session=True)
         except Exception as exc:
-            data.rollback()
+            await run_blocking(data.rollback)
             app.logger.exception('OIDC callback failed')
             _flash(auth, 'error', format_oidc_callback_error(exc))
             response = flask_redirect_response('/login', status_code=302)
@@ -218,19 +219,11 @@ async def _callback(request, app, data, find_user, find_token, commit_token_touc
             trusted_forwarded_for(request, app.config),
         )
         auth.session_data['_remember'] = 'set'
-        data.log_login(user)
+        await run_blocking(data.log_login, user)
         response = flask_redirect_response(_safe_next(first_query_value(request.query_params, 'next')), status_code=302)
         from oneirodex.runtime_native.auth_login import _write_remember_cookie
         _write_remember_cookie(response, auth.session_data, app.config)
         return _finish(response, app, auth, request, force_session=True)
-
-
-def _auth(request, app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
 
 
 def _make_oidc_client(config):

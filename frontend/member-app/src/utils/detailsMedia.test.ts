@@ -179,7 +179,7 @@ test('extrasPanelModel prefers Backend extras and falls back to versions', () =>
         type: 'dlc',
         extra_kind: 'dlc',
         on_server: true,
-        download_url: '/download_other/extra/g1/e1',
+        download_url: '/api/downloads/games/g1?kind=extra&version_uuid=e1',
       },
     ],
   })
@@ -188,7 +188,7 @@ test('extrasPanelModel prefers Backend extras and falls back to versions', () =>
     label: 'DLC Pack',
     kind: 'dlc',
     on_server: true,
-    download_url: '/download_other/extra/g1/e1',
+    download_url: '/api/downloads/games/g1?kind=extra&version_uuid=e1',
   })
 
   const emptyExtras = extrasPanelModel({ extras: [] }, [
@@ -203,7 +203,9 @@ test('extrasPanelModel prefers Backend extras and falls back to versions', () =>
   ])
   expect(fromVersions.source).toBe('versions')
   expect(fromVersions.rows).toHaveLength(1)
-  expect(fromVersions.rows[0].download_url).toContain('/download_other/extra/g1/x1')
+  expect(fromVersions.rows[0].download_url).toBe(
+    '/api/downloads/games/g1?kind=extra&version_uuid=x1',
+  )
 
   const missingExtra = extrasPanelModel({ uuid: 'g1' }, [
     { kind: 'extra', uuid: 'x2', label: 'Gone', path_missing: true },

@@ -10,6 +10,7 @@ from starlette.responses import Response
 from .acquire_status import _login_redirect
 from .batch_favorite import _finish
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -112,7 +113,7 @@ def create_member_meta_router(
             # with invalid CSRF before login_required can flash a login message.
             # Otherwise the CSRF 400 response accidentally persists that flash
             # in a new session cookie, even though the legacy route does not.
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user,
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
@@ -172,7 +173,7 @@ def create_member_meta_router(
                         from starlette.responses import JSONResponse
 
                         response = JSONResponse({
-                            'exists': data.username_exists(body.username),
+                            'exists': await run_blocking(data.username_exists, body.username),
                         })
             _finish(response, flask_app, auth)
             return response

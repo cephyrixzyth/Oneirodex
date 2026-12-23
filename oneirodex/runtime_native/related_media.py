@@ -11,8 +11,9 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import require_bearer_scope
+from .off_loop import run_blocking
+from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
 
 MEDIA_KINDS = {
     'film': 'Film', 'series': 'TV series', 'anime': 'Anime', 'book': 'Book',
@@ -136,7 +137,7 @@ def create_related_media_router(
     async def related_media_create(game_uuid: str, request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
+            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
                          load_user_id, login_manager)
             response = _csrf(request, auth, flask_app)
             if response is None and auth.user is None:
@@ -159,7 +160,7 @@ def create_related_media_router(
                         detail=format_validation_errors(exc),
                     )
                 if response is None:
-                    game = data.game(game_uuid)
+                    game = await run_blocking(data.game, game_uuid)
                     if game is None:
                         response = _error('Game not found', 'not_found')
                     else:
@@ -168,7 +169,7 @@ def create_related_media_router(
                             response = refusal
                         else:
                             response = _success(
-                                {'item': data.create(game_uuid, auth.user, values)}, status=201,
+                                {'item': await run_blocking(data.create, game_uuid, auth.user, values)}, status=201,
                             )
             _finish(response, flask_app, request, auth)
             return response
@@ -261,14 +262,6 @@ def _is_librarian(auth):
     return auth.token is None or auth.has_scope('admin')
 
 
-def _auth(request, flask_app, find_user, find_token, commit_token_touch, load_user_id, login_manager):
-    return request_auth_context(
-        request, flask_app.config, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager,
-    )
-
-
 def _csrf(request, auth, flask_app):
     if auth.token is not None:
         return None
@@ -277,25 +270,7 @@ def _csrf(request, auth, flask_app):
     return csrf_error_response(request, auth.session_data, flask_app.config)
 
 
-def _error(message, code, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(message, code=code, detail=detail)
-    return JSONResponse(payload, status_code=status)
-
-
 def _success(payload, *, status=200):
     from oneirodex.utils.api_contract import api_ok_payload
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''

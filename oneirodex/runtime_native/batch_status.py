@@ -14,8 +14,9 @@ from .batch_favorite import (
     BATCH_FAVORITE_MAX, JSON_BODY_TOO_LARGE, _api_error, _normalize_uuids,
     bounded_json_object,
 )
-from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import finish_response
 
 BATCH_STATUS_MAX = BATCH_FAVORITE_MAX
 _logger = logging.getLogger(__name__)
@@ -107,7 +108,7 @@ def create_batch_status_router(
     async def set_batch_status(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -159,7 +160,7 @@ def create_batch_status_router(
                                 )
                 if response is None:
                     status_out = status or None
-                    status_info = data.status_info(status_out)
+                    status_info = await run_blocking(data.status_info, status_out)
                     if not uuids:
                         from oneirodex.utils.api_contract import api_ok_payload
 
@@ -170,7 +171,7 @@ def create_batch_status_router(
                         }))
                     else:
                         try:
-                            games, existing = data.state(auth.user, uuids)
+                            games, existing = await run_blocking(data.state, auth.user, uuids)
                             updated = []
                             skipped = []
                             errors = []
@@ -180,7 +181,7 @@ def create_batch_status_router(
                                 if game is None:
                                     skipped.append({'uuid': uuid, 'reason': 'not_found'})
                                     continue
-                                if not data.can_access(auth.user, game):
+                                if not await run_blocking(data.can_access, auth.user, game):
                                     skipped.append({'uuid': uuid, 'reason': 'forbidden'})
                                     continue
                                 current = existing.get(uuid)
@@ -188,7 +189,7 @@ def create_batch_status_router(
                                     skipped.append({'uuid': uuid, 'reason': 'already_set'})
                                     continue
                                 try:
-                                    data.write(
+                                    await run_blocking(data.write,
                                         auth.user.id, uuid, current=current,
                                         status=status_out, now=now,
                                     )
@@ -200,9 +201,9 @@ def create_batch_status_router(
                                 except Exception:  # noqa: BLE001 — keep database details private
                                     errors.append({'uuid': uuid, 'error': 'Could not update play status'})
                             try:
-                                data.commit()
+                                await run_blocking(data.commit)
                             except Exception:  # noqa: BLE001 — do not expose DB exception text
-                                data.rollback()
+                                await run_blocking(data.rollback)
                                 _logger.warning('batch status commit failed')
                                 response = _api_error(
                                     'Could not save the play status', 'internal',
@@ -218,7 +219,7 @@ def create_batch_status_router(
                                     'requested': len(uuids), 'count': len(updated),
                                 })
                         except Exception:  # noqa: BLE001 — safe batch-level error
-                            data.rollback()
+                            await run_blocking(data.rollback)
                             _logger.warning('batch status processing failed')
                             response = _api_error('Could not save the play status', 'internal')
             _finish(response, flask_app, auth)
@@ -237,10 +238,4 @@ async def _json_object(request):
 
 
 def _finish(response, flask_app, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    return response
+    return finish_response(response, flask_app, auth=auth)

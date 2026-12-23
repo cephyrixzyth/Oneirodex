@@ -17,6 +17,7 @@ from .response_compat import (
     flask_redirect_response,
     flask_route_not_found_response,
 )
+from .off_loop import run_blocking
 
 MAX_DAT_BYTES = 32 * 1024 * 1024
 
@@ -214,7 +215,7 @@ def create_reference_sets_router(
                 fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
             )
             csrf_response = csrf_error_response(request, session_data, flask_app.config)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -264,7 +265,7 @@ def create_reference_sets_router(
                         payload, status = api_error_payload('library_platform required', code='bad_request')
                         response = JSONResponse(payload, status_code=status)
                     else:
-                        result = data.rehash(platform)
+                        result = await run_blocking(data.rehash, platform)
                         response = JSONResponse(result)
                 except ValueError as exc:
                     payload, status = api_error_payload(str(exc), code='bad_request')
@@ -285,7 +286,7 @@ def create_reference_sets_router(
                     except ValueError:
                         raw_payload = {}
                     model = RepairPreviewBody.model_validate(raw_payload)
-                    report = data.repair_preview(
+                    report = await run_blocking(data.repair_preview,
                         platform=model.library_platform, region=model.region,
                         user=user, limit=model.limit,
                     )
@@ -336,7 +337,7 @@ def create_reference_sets_router(
                     fallback_secret_keys=flask_app.config.get('SECRET_KEY_FALLBACKS') or (),
                 )
                 csrf_response = csrf_error_response(request, session_data, flask_app.config)
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -373,7 +374,7 @@ def create_reference_sets_router(
                     from starlette.responses import Response
 
                     provider = NativeJSONProvider(flask_app.config)
-                    body = (provider.dumps(data.read_sets(), separators=(',', ':')) + '\n').encode('utf-8')
+                    body = (provider.dumps(await run_blocking(data.read_sets), separators=(',', ':')) + '\n').encode('utf-8')
                     response = Response(body, media_type=provider.mimetype)
                 except Exception:
                     payload, status = api_error_payload('Could not load reference sets', code='internal')
@@ -401,7 +402,7 @@ def create_reference_sets_router(
                         response = JSONResponse(payload, status_code=status)
                     else:
                         try:
-                            result, reference_set = data.upload(
+                            result, reference_set = await run_blocking(data.upload,
                                 platform=platform, region=region, source=source, raw=raw,
                                 uploader_id=getattr(user, 'id', None), replace=False, name=name,
                             )
@@ -434,7 +435,7 @@ def create_reference_sets_router(
             else:
                 try:
                     target_id = int(set_id or 0)
-                    if not data.delete(target_id):
+                    if not await run_blocking(data.delete, target_id):
                         payload, status = api_error_payload('Not found', code='not_found')
                         response = JSONResponse(payload, status_code=status)
                     else:
@@ -483,7 +484,7 @@ def create_reference_sets_router(
                     csrf_response = csrf_error_response(
                         request, session_data, flask_app.config,
                     )
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -575,7 +576,7 @@ def create_reference_sets_router(
                 elif legacy_form and str(first_form_value(form, 'action') or 'upload').strip() == 'delete':
                     try:
                         target_id = int(first_form_value(form, 'set_id') or '0')
-                        deleted = target_id > 0 and data.delete(target_id)
+                        deleted = target_id > 0 and await run_blocking(data.delete, target_id)
                     except Exception:
                         from oneirodex.runtime_native.db_session import native_db as db
                         db.session.rollback()
@@ -614,7 +615,7 @@ def create_reference_sets_router(
                                 response = JSONResponse(payload, status_code=status)
                             else:
                                 try:
-                                    result, reference_set = data.upload(
+                                    result, reference_set = await run_blocking(data.upload,
                                         platform=platform, region=region, source=source, raw=raw,
                                         uploader_id=getattr(user, 'id', None),
                                         replace=str(first_form_value(form, 'replace') or '') == 'true',
@@ -652,7 +653,7 @@ def create_reference_sets_router(
                                     response = JSONResponse(payload, status_code=status)
             elif request.method == 'DELETE':
                 try:
-                    if not data.delete(int(set_id or 0)):
+                    if not await run_blocking(data.delete, int(set_id or 0)):
                         payload, status = api_error_payload('Reference set not found', code='not_found')
                         response = JSONResponse(payload, status_code=status)
                     else:
@@ -666,7 +667,7 @@ def create_reference_sets_router(
                     response = JSONResponse(payload, status_code=status)
             else:
                 try:
-                    response = JSONResponse(api_ok_payload(data.read()))
+                    response = JSONResponse(api_ok_payload(await run_blocking(data.read)))
                 except Exception:
                     import logging
                     logging.getLogger(__name__).warning('Could not load reference sets')

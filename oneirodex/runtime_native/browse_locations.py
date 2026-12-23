@@ -13,6 +13,7 @@ from .acquire_status import _login_redirect
 from .oidc_status import _set_session_cookie
 from .query_compat import first_query_value
 from .request_auth import request_auth_context
+from .route_plumbing import finish_response as _finish, status_error as _error
 
 
 class BrowseLocationsData:
@@ -282,23 +283,6 @@ def _is_admin(user):
     from oneirodex.utils.role_catalog import normalize_role
 
     return normalize_role(getattr(user, 'role', None) or '') == 'admin'
-
-
-def _error(status, code, message):
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, response_status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=response_status)
-
-
-def _finish(response, flask_app, request):
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    if request.method == 'HEAD':
-        response.body = b''
-    return response
 
 
 def mount_browse_locations_routes(app: FastAPI, flask_app, **kwargs):

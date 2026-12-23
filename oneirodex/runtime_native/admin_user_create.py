@@ -10,6 +10,8 @@ from starlette.responses import JSONResponse
 
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
+from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 
 class AdminUserCreateData:
@@ -109,7 +111,7 @@ def create_admin_user_create_router(
     async def create_admin_user(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
-            auth = request_auth_context(
+            auth = await run_blocking(request_auth_context,
                 request, flask_app.config, find_user=find_user, find_token=find_token,
                 commit_token_touch=commit_token_touch, load_user_id=load_user_id,
                 login_manager=login_manager,
@@ -147,7 +149,7 @@ def create_admin_user_create_router(
                     response = _error('No data provided', 'bad_request')
                 else:
                     try:
-                        payload, error = data.create(body, user)
+                        payload, error = await run_blocking(data.create, body, user)
                         response = _result(payload, error)
                     except Exception:  # noqa: BLE001 — creation fails closed
                         response = _error('Failed to create user', 'internal')
@@ -179,12 +181,6 @@ def _result(payload, error):
         return _error(error[0], error[1], error[2])
     from oneirodex.utils.api_contract import api_ok_payload
     return JSONResponse(api_ok_payload(payload))
-
-
-def _error(message, code, status=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    payload, status = api_error_payload(message, code=code, status=status)
-    return JSONResponse(payload, status_code=status)
 
 
 def mount_admin_user_create_routes(app: FastAPI, flask_app, **kwargs):
