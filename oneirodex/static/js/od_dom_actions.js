@@ -43,10 +43,8 @@
   // handled separately and is not a global.
   var CLICK_ACTIONS = allowlist([
     'changePage',
-    'clearEntry',
     'deleteSingle',
-    'downloadSingle',
-    'toggleIgnoreStatus'
+    'downloadSingle'
   ]);
 
   // Every data-od-change name used by shipped legacy markup or JS.

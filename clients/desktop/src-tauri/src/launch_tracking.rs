@@ -7,6 +7,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(super) struct LaunchRecord {
@@ -112,21 +113,54 @@ pub(super) fn list(
     if !supported {
         return Ok(inventory);
     }
+    // macOS launches are cleaned up by launchd; elsewhere nothing else removes
+    // a launch folder, so this pass retires what can never be tracked again.
+    let tidy = !cfg!(target_os = "macos");
     for (id, root) in launch_dirs(base)? {
         // Do not inspect or disclose another profile's processes. A malformed
         // binding cannot prove an account, so it is never eligible for recovery.
         if !matches!(read_binding(&root), Ok(binding) if binding.profile == profile) {
+            if tidy && older_than(&root, ABANDONED_AFTER) {
+                let _ = fs::remove_dir_all(&root);
+            }
             continue;
         }
         match resolve(base, &id) {
             Ok(Some(record)) if record.launch_id == id && record.pid > 0 => {
                 inventory.launches.push(record)
             }
-            Ok(None) => {}
-            _ => inventory.unverified += 1,
+            Ok(None) => {
+                if tidy && older_than(&root.join("binding.json"), FINISHED_AFTER) {
+                    let _ = fs::remove_dir_all(&root);
+                }
+            }
+            _ => {
+                inventory.unverified += 1;
+                // A record that cannot be verified (its guardian died with a
+                // shutdown or crash) never becomes verifiable again. Report
+                // it once, then stop offering it: left bound, it made every
+                // later game exit fail as "unverified" until sign-out. The
+                // age gate keeps a launch that is still being set up.
+                if tidy && older_than(&root.join("binding.json"), UNVERIFIED_GRACE) {
+                    let _ = fs::remove_file(root.join("binding.json"));
+                }
+            }
         }
     }
     Ok(inventory)
+}
+/// A launch whose record could not be read may still be starting.
+const UNVERIFIED_GRACE: Duration = Duration::from_secs(120);
+/// Finished launches are kept a day in case a reporter is still closing out.
+const FINISHED_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
+/// Folders with no usable binding (signed out, retired, another account).
+const ABANDONED_AFTER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+fn older_than(path: &Path, age: Duration) -> bool {
+    fs::symlink_metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+        .is_some_and(|elapsed| elapsed >= age)
 }
 pub(super) fn forget(base: &Path) -> io::Result<()> {
     let mut failed = false;
@@ -369,6 +403,34 @@ mod tests {
         .unwrap();
         assert!(unknown.launches.is_empty());
         assert_eq!(unknown.unverified, 1);
+    }
+    fn age(path: &Path, by: Duration) {
+        let file = OpenOptions::new().write(true).open(path).unwrap();
+        file.set_modified(SystemTime::now() - by).unwrap();
+    }
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn stale_unverified_launch_is_reported_once_and_old_finished_launches_are_removed() {
+        let base = tempfile::tempdir().unwrap();
+        let (stale, _) = launch(base.path(), A);
+        age(
+            &base.path().join(&stale).join("binding.json"),
+            UNVERIFIED_GRACE + Duration::from_secs(1),
+        );
+        let unverified = || list(base.path(), A, true, |_, _| Err(io::Error::other("unverified")));
+        assert_eq!(unverified().unwrap().unverified, 1);
+        assert_eq!(unverified().unwrap().unverified, 0);
+        assert!(base.path().join(&stale).exists());
+
+        let (finished, _) = launch(base.path(), A);
+        let (recent, _) = launch(base.path(), A);
+        age(
+            &base.path().join(&finished).join("binding.json"),
+            FINISHED_AFTER + Duration::from_secs(1),
+        );
+        list(base.path(), A, true, |_, _| Ok(None)).unwrap();
+        assert!(!base.path().join(&finished).exists());
+        assert!(base.path().join(&recent).exists());
     }
     #[test]
     fn forget_removes_binding_without_touching_game_or_guardian_metadata() {

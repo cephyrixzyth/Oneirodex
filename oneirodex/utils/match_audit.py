@@ -752,6 +752,14 @@ def upgrade_catalog_games_to_igdb(
             break
         if not needs_igdb_upgrade(game):
             continue
+        # Games that upgrade_game_to_igdb would skip without asking IGDB must
+        # not use up the budget: with more than ``limit`` of them at the front
+        # of the list, the games behind them were never tried.
+        checked = _naive(getattr(game, 'match_checked_at', None))
+        if checked is not None and _naive(now) - checked < RECHECK_AFTER:
+            continue
+        if getattr(game, 'match_locked', False):
+            continue
         tried += 1
         try:
             change = upgrade_game_to_igdb(

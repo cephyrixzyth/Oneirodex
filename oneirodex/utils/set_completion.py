@@ -617,6 +617,10 @@ def rehash_library_platform(library_platform: str, *, limit: int = 5000) -> dict
             .join(Library, Game.library_uuid == Library.uuid)
             .filter(Library.platform == enum_plat)
             .filter(Game.full_disk_path.isnot(None))
+            # Files with no hash yet go first, in a stable order. Without an
+            # order the same rows came back every run and a platform with
+            # more files than the limit never had the rest hashed.
+            .order_by(Game.file_sha1.isnot(None), Game.id)
             .limit(limit)
         ).scalars().all()
     )

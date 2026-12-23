@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from datetime import timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -298,6 +299,14 @@ def _openxbl_minutes(key: str, title_id: str) -> int | None:
     return None
 
 
+def _utc_epoch(value) -> int | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return int(value.timestamp())
+
+
 def _sync_openxbl(user_id: int, key: str, *, household: bool = False) -> dict[str, Any]:
     """Title history, Gamerscore, achievements and playtime through OpenXBL.
 
@@ -346,7 +355,10 @@ def _sync_openxbl(user_id: int, key: str, *, household: bool = False) -> dict[st
         row = upsert_owned_title(user_id, STORE, title_id, title.get('name'))
         is_new = row.id is None
         last_played = _epoch(history.get('lastTimePlayed'))
-        known_last = int(row.last_played_at.timestamp()) if row.last_played_at else None
+        # Stored without a zone and always UTC. A bare .timestamp() reads it as
+        # server-local time, so off UTC it never equalled last_played and the
+        # stats budget went to the same most recent titles on every sync.
+        known_last = _utc_epoch(row.last_played_at)
         minutes = row.playtime_minutes
         if stats_budget > 0 and (row.playtime_minutes is None or last_played != known_last):
             stats_budget -= 1
