@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.
+- Controller layouts: Clear asks before it removes the layout.
+- Play calendar: editing a session note has a Cancel button, and Escape cancels too.
 - The server stays responsive while it handles requests that send data. Sign-in checks and database work in those requests now run off the main loop, so one slow request no longer holds up chat, the library and everyone else.
 - Delete from server and deleting an unmatched folder work the same way: files move to a hidden `.oneirodex-delete-*` folder, the library is updated, then the files are purged, and they are put back if the update fails. Delete from server now also works on mounts that force ownership or permissions (SMB/CIFS options, squashed NFS) instead of refusing.
 - The companion command queue is kept in the database. Queue files from earlier versions are imported the first time each member's queue is used.

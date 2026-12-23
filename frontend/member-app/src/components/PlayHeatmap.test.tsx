@@ -70,3 +70,47 @@ test('session dates use the local day and read zoneless stamps as UTC', () => {
   expect(localDay('2026-12-15T02:30:00+00:00')).toBe(expected)
   expect(localDay(null)).toBe('')
 })
+
+test('Cancel closes a note edit without saving it', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    if (String(url).includes('/heatmap')) {
+      return json({
+        start: '2026-12-10',
+        end: '2026-12-15',
+        days: {},
+        active_days: 0,
+        current_streak: 0,
+        longest_streak: 0,
+        total_seconds: 0,
+      })
+    }
+    return json({
+      sessions: [
+        {
+          id: 9,
+          game_uuid: 'g',
+          game_name: 'Habit Game',
+          started_at: '2026-12-15T01:00:00',
+          duration_seconds: 600,
+          note: 'First try',
+        },
+      ],
+    })
+  })
+  render(<PlayHeatmap />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit note' }))
+  const input = screen.getByLabelText('Note for Habit Game')
+  await userEvent.clear(input)
+  await userEvent.type(input, 'Typo')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByLabelText('Note for Habit Game')).not.toBeInTheDocument()
+  expect(screen.getByText(/First try/)).toBeInTheDocument()
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+  // Reopening starts from the saved note, not the abandoned text; Escape also cancels.
+  await userEvent.click(screen.getByRole('button', { name: 'Edit note' }))
+  expect(screen.getByLabelText('Note for Habit Game')).toHaveValue('First try')
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByLabelText('Note for Habit Game')).not.toBeInTheDocument()
+})
