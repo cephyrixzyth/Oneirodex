@@ -2,7 +2,8 @@
 
 This module is the pre-Alembic schema builder: idempotent raw
 ``ALTER TABLE ... ADD COLUMN IF NOT EXISTS`` / ``CREATE ... IF NOT EXISTS``
-statements run during ``init_manager`` Phase 2.
+statements. ``init_manager`` Phase 2 runs it once, only for a database that has
+tables but no ``alembic_version`` (an install from before Alembic).
 
 **Do not add new DDL here.** Alembic now owns forward schema change:
 

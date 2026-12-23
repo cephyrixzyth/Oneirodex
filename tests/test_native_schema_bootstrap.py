@@ -310,3 +310,44 @@ def test_catalog_upgrade_backfills_legacy_titles_and_preserves_paging(schema_cas
         with Session(case.engine) as db:
             assert db.scalar(sa.select(Game.browse_title_key).where(Game.uuid == game_uuid)) == 'étoile 日本'
             assert db.scalar(sa.select(UserPreference.items_per_page).where(UserPreference.user_id == member_id)) == 20
+
+
+def test_migrations_alone_build_every_table_and_column_the_models_declare(schema_case):
+    """A new install is built by Alembic only, so no model may depend on create_all."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    case = schema_case
+    assert case.manager._phase2_database_structure() is True
+    with case.engine.connect() as connection:
+        diffs = compare_metadata(MigrationContext.configure(connection), ModelBase.metadata)
+    missing = [diff for diff in diffs if not str(diff[0]).startswith('remove_')]
+    assert missing == [], 'Add an Alembic revision for these model changes'
+
+
+def test_stamped_database_boots_without_the_pre_alembic_pass(schema_case, monkeypatch):
+    from oneirodex import updateschema
+
+    case = schema_case
+    assert case.manager._phase2_database_structure() is True
+
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError('The pre-Alembic pass ran on a database Alembic already owns')
+
+    monkeypatch.setattr(updateschema.DatabaseManager, 'add_column_if_not_exists', unexpected)
+    monkeypatch.setattr(ModelBase.metadata, 'create_all', unexpected)
+    assert case.manager._phase2_database_structure() is True
+    assert _revision(case.engine) == case.head
+
+
+def test_default_data_seeds_the_household_chat_space_once(schema_case):
+    case = schema_case
+    assert case.manager._phase2_database_structure() is True
+    for _ in range(2):
+        with Session(case.engine) as db:
+            case.manager._init_household_chat_space(db)
+            db.commit()
+    with case.engine.connect() as connection:
+        assert connection.scalar(sa.text(
+            "SELECT count(*) FROM chat_spaces WHERE slug = 'household'",
+        )) == 1
