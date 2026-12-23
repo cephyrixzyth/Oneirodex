@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@oneirodex/ui'
 import {
   discoverGameServers,
   type DiscoveredServer,
+  type GameServer,
   type GameServerInput,
 } from '../../api/gameServers'
 
@@ -11,7 +12,27 @@ import {
  * add one with its address filled in. The server's own /24 is scanned unless
  * another private subnet is given.
  */
-export function ServerDiscovery({ onAdd }: { onAdd: (input: GameServerInput) => void }) {
+/** host:port of a saved address, without its scheme, path or letter case. */
+export function serverAddress(connectString: string): string {
+  return connectString
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+    .replace(/[/?#].*$/, '')
+}
+
+export function ServerDiscovery({
+  existing = [],
+  onAdd,
+}: {
+  /** Servers already on the list, so a found one is not added twice. */
+  existing?: Pick<GameServer, 'connect_string'>[]
+  onAdd: (input: GameServerInput) => void
+}) {
+  const added = useMemo(
+    () => new Set(existing.map((server) => serverAddress(server.connect_string))),
+    [existing],
+  )
   const [subnet, setSubnet] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{
@@ -63,17 +84,21 @@ export function ServerDiscovery({ onAdd }: { onAdd: (input: GameServerInput) => 
                   {server.max_players} · {server.host}:{server.port}
                   {server.password ? ' · password' : ''}
                 </span>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    onAdd({
-                      display_name: server.name || server.game,
-                      connect_string: `udp://${server.host}:${server.port}`,
-                    })
-                  }
-                >
-                  Add
-                </Button>
+                {added.has(serverAddress(`${server.host}:${server.port}`)) ? (
+                  <span className="od-game-servers__added">Already added</span>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      onAdd({
+                        display_name: server.name || server.game,
+                        connect_string: `udp://${server.host}:${server.port}`,
+                      })
+                    }
+                  >
+                    Add
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
