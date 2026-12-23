@@ -172,13 +172,17 @@ def dump_matches(game: dict, hashes: dict) -> bool:
     return False
 
 
-def parse_game(game: Any, hashes: dict) -> dict | None:
-    """Reduce a ``jeu`` object to an identify hit, or None when it is not ours."""
+def parse_game(game: Any, hashes: dict, *, identified: bool = False) -> dict | None:
+    """Reduce a ``jeu`` object to an identify hit, or None when it is not ours.
+
+    ``identified`` says the caller already tied a listed dump to our file some
+    other way (its disc serial), so the checksum test is skipped.
+    """
     if not isinstance(game, dict):
         return None
     if str(game.get('notgame') or '').lower() == 'true':
         return None
-    if not dump_matches(game, hashes):
+    if not identified and not dump_matches(game, hashes):
         return None
     name = _pick(game.get('noms'), 'region', _REGIONS)
     if not name:
@@ -203,6 +207,53 @@ def parse_game(game: Any, hashes: dict) -> dict | None:
         'cover_url': _strip_credentials(_pick_media(game.get('medias'))),
         'url': GAME_PAGE.format(id=game_id) if game_id else None,
     }
+
+
+def serial_matches(game: dict, serial: str) -> bool:
+    """True when a dump listed for ``game`` carries our disc serial."""
+    from oneirodex.utils.disc_serial import normalize_serial
+
+    wanted = normalize_serial(serial)
+    if not wanted:
+        return False
+    for dump in game.get('roms') or ():
+        if not isinstance(dump, dict):
+            continue
+        listed = str(dump.get('romserial') or '')
+        if any(normalize_serial(part) == wanted for part in listed.replace(';', ',').split(',')):
+            return True
+    return False
+
+
+def _fetch_game(params: dict[str, str]) -> dict | None:
+    """One ``jeuInfos`` call. None on any miss, refusal, quota or error."""
+    from oneirodex.utils.http_safe import safe_request
+    from oneirodex.utils.security import validate_user_outbound_http_url
+
+    try:
+        response = safe_request(
+            'GET',
+            f'{API_BASE}/jeuInfos.php',
+            params=params,
+            validator=validate_user_outbound_http_url,
+            timeout=TIMEOUT_SECONDS,
+            headers={'Accept': 'application/json', 'User-Agent': 'Oneirodex'},
+        )
+    except Exception as exc:  # noqa: BLE001 -- blocked URL, DNS, timeout: a miss
+        logger.info('ScreenScraper lookup failed: %s', type(exc).__name__)
+        return None
+    if response.status_code != 200:
+        # 404 = unknown ROM; 401/403/423/426/429/430/431 = credentials, closed
+        # API, outdated client or quota. All are a miss for this scan.
+        if response.status_code != 404:
+            logger.info('ScreenScraper answered HTTP %s', response.status_code)
+        return None
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    game = ((body or {}).get('response') or {}).get('jeu') if isinstance(body, dict) else None
+    return game if isinstance(game, dict) else None
 
 
 def lookup_by_hashes(
@@ -231,31 +282,25 @@ def lookup_by_hashes(
     if size:
         params['romtaille'] = str(int(size))
     params['romtype'] = 'rom'
+    return parse_game(_fetch_game(params), hashes)
 
-    from oneirodex.utils.http_safe import safe_request
-    from oneirodex.utils.security import validate_user_outbound_http_url
 
-    try:
-        response = safe_request(
-            'GET',
-            f'{API_BASE}/jeuInfos.php',
-            params=params,
-            validator=validate_user_outbound_http_url,
-            timeout=TIMEOUT_SECONDS,
-            headers={'Accept': 'application/json', 'User-Agent': 'Oneirodex'},
-        )
-    except Exception as exc:  # noqa: BLE001 -- blocked URL, DNS, timeout: a miss
-        logger.info('ScreenScraper lookup failed: %s', type(exc).__name__)
+def lookup_by_serial(serial: str | None, *, platform: str | None) -> dict | None:
+    """Identify a disc by its serial. None on any miss, refusal, quota or error.
+
+    Counts only when ScreenScraper lists a dump carrying that serial, the same
+    rule as a checksum.
+    """
+    if not serial or not is_enabled():
         return None
-    if response.status_code != 200:
-        # 404 = unknown ROM; 401/403/423/426/429/430/431 = credentials, closed
-        # API, outdated client or quota. All are a miss for this scan.
-        if response.status_code != 404:
-            logger.info('ScreenScraper answered HTTP %s', response.status_code)
+    system_id = system_id_for(platform)
+    if system_id is None:
         return None
-    try:
-        body = response.json()
-    except ValueError:
+    params = _auth_params()
+    params['systemeid'] = str(system_id)
+    params['serialnum'] = serial
+    params['romtype'] = 'iso'
+    game = _fetch_game(params)
+    if game is None or not serial_matches(game, serial):
         return None
-    game = ((body or {}).get('response') or {}).get('jeu') if isinstance(body, dict) else None
-    return parse_game(game, hashes)
+    return parse_game(game, {}, identified=True)

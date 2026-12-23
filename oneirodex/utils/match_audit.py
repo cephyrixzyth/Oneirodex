@@ -561,7 +561,7 @@ def needs_igdb_upgrade(game) -> bool:
 
 
 def _igdb_payload_from_checksums(game, platform) -> dict | None:
-    """IGDB game for a ROM whose checksums the hash service maps to an IGDB id.
+    """IGDB game for a ROM whose checksums a hash service or Playmatch maps to an IGDB id.
 
     A checksum names the exact dump, so this needs no title agreement. None
     when the game has no stored checksums, the service is off or has no IGDB
@@ -580,6 +580,14 @@ def _igdb_payload_from_checksums(game, platform) -> dict | None:
 
         found = lookup_by_hashes(hashes, library_platform=getattr(platform, 'name', platform))
         igdb_id = (found or {}).get('igdb_id')
+        if not igdb_id:
+            from oneirodex.utils.playmatch import lookup_ids
+
+            path = (getattr(game, 'full_disk_path', None) or '').rstrip('\\/')
+            size = os.path.getsize(path) if os.path.isfile(path) else None
+            igdb_id = (
+                lookup_ids(hashes, file_name=os.path.basename(path) or None, size=size) or {}
+            ).get('igdb_id')
         if not igdb_id:
             return None
         payload = fetch_game_by_igdb_id(igdb_id)

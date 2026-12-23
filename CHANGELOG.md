@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Disc games are identified by their serial number. A PlayStation, PlayStation 2, PSP, GameCube or Wii disc image carries its product code (`SLUS-00594`, `GALE01`), and a compressed or converted image (RVZ, WBFS, a re-ripped ISO) keeps it even though its checksums no longer match the reference dump. A scan reads the code from the image, or from the file or folder name (`Game [SLUS-00594].chd`, also for PlayStation 3 and PS Vita), and looks it up in the uploaded reference DATs for that system, then on ScreenScraper when its app credentials are set. Reference DATs that list serials (the libretro Redump sets do) are read for them on upload; upload a set again to add its serials. A serial two titles share is not an answer.
+- Console ROMs can be matched through Playmatch, a keyless community index from ROM checksums to IGDB ids. A ROM whose title search missed and that the reference DATs and the hash service don't know is asked of Playmatch by checksum, and takes the IGDB entry it names; games added earlier without IGDB move onto IGDB the same way. Only a checksum match counts, never a file-name match. The request carries the checksums, file name and size. Off by default; `ENABLE_PLAYMATCH=true` turns it on and `PLAYMATCH_API_URL` points at another instance.
+
 ### Changed
 
 - Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.

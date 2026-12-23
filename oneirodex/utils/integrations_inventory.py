@@ -217,6 +217,24 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         notes=f'Keyless community hash lookup ({hash_host or "unset"}) for console ROMs after an IGDB and local-DAT miss -- identity only, never a download (ENABLE_HASH_IDENTIFY, HASH_IDENTIFY_BASE_URL)',
     )
     try:
+        from oneirodex.utils.playmatch import is_enabled as _playmatch_on, service_host as _playmatch_host
+
+        playmatch_on = bool(_playmatch_on())
+        playmatch_host = _playmatch_host()
+    except Exception:
+        playmatch_on, playmatch_host = False, ''
+    add(
+        id='playmatch',
+        name='Playmatch',
+        category='metadata',
+        admin_href='/admin/integrations#metadata-providers',
+        configured=playmatch_on,
+        enabled=playmatch_on,
+        notes=f'Keyless community lookup ({playmatch_host or "unset"}) from a ROM\'s checksums to its IGDB id, for console ROMs '
+              'a title search misses. Sends the checksums, file name and size; needs IGDB for the title '
+              '(off until ENABLE_PLAYMATCH=true; PLAYMATCH_API_URL)',
+    )
+    try:
         from oneirodex.utils.providers.screenscraper import is_configured as _ss_configured
 
         ss_ready = bool(_ss_configured())
@@ -229,7 +247,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         admin_href='/admin/integrations#metadata-providers',
         configured=ss_ready,
         enabled=ss_ready,
-        notes='Console ROM identify by checksum after IGDB, DAT and hash-service misses, with box art and details '
+        notes='Console ROM identify by checksum or disc serial after IGDB, DAT and hash-service misses, with box art and details '
               '(SCREENSCRAPER_DEV_ID, SCREENSCRAPER_DEV_PASSWORD; optional SCREENSCRAPER_USER, SCREENSCRAPER_PASSWORD)',
     )
     add(
