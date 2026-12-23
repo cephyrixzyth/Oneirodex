@@ -59,3 +59,30 @@ test('starts from a preset, edits a row and saves the mapping', async () => {
 
   expect(saved).toMatchObject({ mapping: { a: 'Z', b: 'Escape', start: 'Enter', dpad_up: 'Up' } })
 })
+
+test('Clear asks first and keeps the layout when the answer is no', async () => {
+  const methods: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    methods.push(init?.method ?? 'GET')
+    if (init?.method === 'DELETE') return json({})
+    return json({
+      profile: { game_uuid: 'g', mapping: { a: 'Z' }, updated_at: null },
+      controls: ['a', 'b'],
+      keys: ['Z', 'X'],
+    })
+  })
+  const user = userEvent.setup()
+  render(<ControllerProfilePanel gameUuid="g" />)
+  const a = await screen.findByLabelText('A / Cross')
+  expect(a).toHaveValue('Z')
+
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(a).toHaveValue('Z')
+  expect(methods).not.toContain('DELETE')
+
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(await screen.findByRole('button', { name: 'Clear layout' }))
+  await vi.waitFor(() => expect(a).toHaveValue(''))
+  expect(methods).toContain('DELETE')
+})

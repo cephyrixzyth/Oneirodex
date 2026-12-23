@@ -1,7 +1,7 @@
 # Direct runtime constraints. The Docker image installs the complete
 # hash-locked requirements.lock generated from this file with pip-tools 7.6.2.
 # Legacy Flask adapters are development-only.
-fastapi==0.166.0
+fastapi==0.168.1
 starlette==1.10.0
 python-multipart==0.0.34
 sqlalchemy==2.1.10
@@ -30,11 +30,11 @@ python_dotenv==1.2.4
 psutil==7.2.2
 tenacity==9.2.1
 email_validator==2.4.0
-uvicorn[standard]==0.56.0
+uvicorn[standard]==0.58.0
 aiofiles==25.1.0
 zipstream_new==1.1.8
-howlongtobeatpy==1.0.24
-authlib==1.9.11
+howlongtobeatpy==1.0.25
+authlib==1.9.12
 # Authlib's Starlette client uses HTTPX2 at runtime (the Flask integration is
 # intentionally absent from the native image).
 httpx2==2.18.1
