@@ -1206,6 +1206,13 @@ async function runGameAction(
     return 'busy'
   }
   busyGames.add(uuid)
+  // Removing or replacing files under a running game leaves a half-deleted
+  // install; a server-queued command gets `busy` and is retried later.
+  if ((action === 'update' || action === 'uninstall') && (await launchRecovery.isRunning(uuid))) {
+    busyGames.delete(uuid)
+    setStatus('That game is running. Close it before you update or uninstall it.', 'error')
+    return 'busy'
+  }
   const operationAuth = auth
   const operationEpoch = connectionEpoch
   const api = createDesktopApi(operationAuth)

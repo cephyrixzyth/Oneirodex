@@ -113,7 +113,11 @@ def create_admin_artwork_batch_router(
                         except Exception:
                             body = {}
                         try:
-                            result = data.generate(flask_app, body if isinstance(body, dict) else {})
+                            from starlette.concurrency import run_in_threadpool
+
+                            result = await run_in_threadpool(
+                                data.generate, flask_app, body if isinstance(body, dict) else {},
+                            )
                         except ValueError as exc:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                             response = JSONResponse(payload, status_code=status)

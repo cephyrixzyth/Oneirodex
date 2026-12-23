@@ -123,13 +123,11 @@ def _dat_hash_inner_archive_enabled() -> bool:
     """Default ON — set ``DAT_HASH_INNER_ARCHIVE=0`` to skip open-on-miss."""
     raw = os.getenv('DAT_HASH_INNER_ARCHIVE')
     if raw is None or raw == '':
-        try:
-            from flask import current_app, has_app_context
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-            if has_app_context():
-                return bool(current_app.config.get('DAT_HASH_INNER_ARCHIVE', True))
-        except Exception:
-            pass
+        config = get_runtime_config()
+        if config is not None:
+            return bool(config.get('DAT_HASH_INNER_ARCHIVE', True))
         return True
     return raw.strip().lower() in ('1', 'true', 'yes', 'on')
 

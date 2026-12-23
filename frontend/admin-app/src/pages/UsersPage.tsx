@@ -46,6 +46,10 @@ function UserEditor({
   const [role, setRole] = useState(user.role)
   const [maxAge, setMaxAge] = useState('')
   const [hideUnrated, setHideUnrated] = useState(false)
+  // 'loading' blocks Save; after 'failed' the age fields are only sent once
+  // edited, so a role-only save cannot clear a limit that never loaded.
+  const [ageState, setAgeState] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  const [ageTouched, setAgeTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -56,9 +60,11 @@ function UserEditor({
         if (!live) return
         setMaxAge(data?.max_age == null ? '' : String(data.max_age))
         setHideUnrated(Boolean(data?.hide_unrated))
+        setAgeState('loaded')
       })
       .catch(() => {
         // The role editor still works; the age fields just start empty.
+        if (live) setAgeState('failed')
       })
     return () => {
       live = false
@@ -72,7 +78,7 @@ function UserEditor({
     setError('')
     try {
       const body: Record<string, unknown> = { role }
-      if (role === 'child') {
+      if (role === 'child' && (ageState === 'loaded' || ageTouched)) {
         body.max_age = maxAge === '' ? null : Number(maxAge)
         body.hide_unrated = maxAge !== '' && hideUnrated
       }
@@ -113,7 +119,10 @@ function UserEditor({
             <select
               className="od-admin-input"
               value={maxAge}
-              onChange={(event) => setMaxAge(event.target.value)}
+              onChange={(event) => {
+                setMaxAge(event.target.value)
+                setAgeTouched(true)
+              }}
               {...PM_IGNORE}
             >
               {AGE_LIMITS.map((age) => (
@@ -132,14 +141,17 @@ function UserEditor({
               type="checkbox"
               checked={hideUnrated}
               disabled={maxAge === ''}
-              onChange={(event) => setHideUnrated(event.target.checked)}
+              onChange={(event) => {
+                setHideUnrated(event.target.checked)
+                setAgeTouched(true)
+              }}
             />
             Also hide games with no age rating
           </label>
         </>
       ) : null}
       <div className="od-admin-actions-row">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || ageState === 'loading'}>
           Save
         </Button>
         <Button onClick={onClose} disabled={busy}>
@@ -226,7 +238,12 @@ export function UsersPage() {
       <PageStatus loading={loading} loadingMessage="Loading accounts…" />
 
       {editing ? (
-        <UserEditor user={editing} onClose={() => setEditing(null)} onSaved={load} />
+        <UserEditor
+          key={editing.id}
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSaved={load}
+        />
       ) : null}
 
       {!loading && !error && users.length === 0 ? (

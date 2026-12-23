@@ -1,12 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
+import { confirmAction } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import { ScanUnmatchedPage } from './ScanUnmatchedPage'
 
 // Several tests query roles across a 50-row table, which is slow in jsdom
 // (about 13 s alone); the default 30 s limit fails them on a loaded machine.
 vi.setConfig({ testTimeout: 90_000 })
+
+vi.mock('@oneirodex/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@oneirodex/ui')>()
+  return { ...actual, confirmAction: vi.fn(actual.confirmAction) }
+})
 
 vi.mock('../api/adminApi', () => ({
   csrfHeaders: vi.fn(() => ({ 'X-CSRFToken': 'test-csrf' })),
@@ -170,7 +176,7 @@ test('renders a paginated scan table, carries link feedback, and requests the ne
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select folder /storage/review/page-0' }))
   expect(screen.getByRole('group', { name: 'Selected folder actions' })).toBeInTheDocument()
   vi.mocked(postJson).mockResolvedValue({ cleared: 1 })
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
   fireEvent.click(screen.getByRole('button', { name: 'Clear selected' }))
   await waitFor(() =>
     expect(postJson).toHaveBeenCalledWith('/api/unmatched_folders/batch/clear', {
@@ -213,7 +219,7 @@ test('Clear All confirms and uses singular feedback for one removed entry', asyn
     return { items: [row], total: 1, count: 1 }
   })
   vi.mocked(postJson).mockResolvedValue({ cleared: 1 })
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(confirmAction).mockResolvedValue(true)
 
   render(
     <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
@@ -225,8 +231,11 @@ test('Clear All confirms and uses singular feedback for one removed entry', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Tools' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Clear All' }))
 
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Clear all unmatched-folder entries? This removes the database entries only; it does not delete files from storage.',
+  expect(confirmAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'Clear all unmatched-folder entries?',
+      body: 'This removes the database entries only; it does not delete files from storage.',
+    }),
   )
   expect(
     await screen.findByText('Cleared 1 entry. Storage files were not changed.'),
@@ -250,7 +259,7 @@ test('disk deletion requires confirmation before the destructive request', async
   vi.mocked(postJson).mockResolvedValue({
     message: 'Item deleted successfully. Database entry removed.',
   })
-  vi.spyOn(window, 'confirm').mockReturnValue(false)
+  vi.mocked(confirmAction).mockResolvedValue(false)
 
   render(
     <MemoryRouter initialEntries={['/scan_management?active_tab=unmatched']}>
@@ -270,8 +279,13 @@ test('disk deletion requires confirmation before the destructive request', async
   expect(actions).toHaveFocus()
   fireEvent.click(actions)
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete from disk' }))
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Are you sure you want to delete the folder /storage/review/delete-me FROM DISK?',
+  await waitFor(() =>
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Delete this folder from disk?',
+        body: expect.arrayContaining(['/storage/review/delete-me']),
+      }),
+    ),
   )
   expect(postJson).not.toHaveBeenCalled()
 })

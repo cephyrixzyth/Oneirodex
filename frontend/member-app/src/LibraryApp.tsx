@@ -248,8 +248,20 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     return 'remove'
   }, [selectedIds, wishlistPendingIds])
 
+  // Tiles keep their own heart and status, but the grid is virtualized: a tile
+  // scrolled away and back is rebuilt from this list, so the list must follow.
+  const patchGame = (uuid: string, patch: Record<string, unknown>) =>
+    setResult((prev) =>
+      prev?.games
+        ? { ...prev, games: prev.games.map((g) => (g.uuid === uuid ? { ...g, ...patch } : g)) }
+        : prev,
+    )
+
   const gridProps = {
     games,
+    onToggleFavorite: (uuid: string, isFavorite: boolean) =>
+      patchGame(uuid, { is_favorite: isFavorite }),
+    onStatusChange: (uuid: string, status: string) => patchGame(uuid, { user_status: status }),
     showPlayStatus: initialConfig.showPlayStatus,
     isAdmin: initialConfig.isAdmin,
     enableDeleteOnDisk: initialConfig.enableDeleteOnDisk,

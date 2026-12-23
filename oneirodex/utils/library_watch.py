@@ -92,6 +92,19 @@ class PendingLibraryBatch:
     game_paths: set[str] = field(default_factory=set)
 
 
+#: Files a scan writes into game folders itself. Reacting to them would queue
+#: another scan after every scan.
+_OWN_WRITE_NAMES = frozenset({'oneirodex.proposal.json', 'oneirodex.json'})
+
+
+def _is_own_write(name: str) -> bool:
+    lowered = (name or '').lower()
+    if lowered in _OWN_WRITE_NAMES:
+        return True
+    # Staging names used by the atomic JSON writer: ``.<target>.<random>.tmp``.
+    return lowered.startswith('.oneirodex.') and lowered.endswith('.tmp')
+
+
 def classify_watch_path(
     root: str,
     event_path: str,
@@ -142,6 +155,9 @@ def classify_watch_path(
     if len(parts) > max_parts:
         return None
 
+    if not is_directory and _is_own_write(parts[-1]):
+        return None
+
     game_path = normalize_fs_path(os.path.join(root_n, *game_rel_parts))
     et = (event_type or 'modified').lower()
 
@@ -179,7 +195,11 @@ def library_remove_missing_policy(library_uuid: str) -> bool:
     return bool(row.setting_remove)
 
 
-def has_active_or_queued_scan(library_uuid: str, folder_path: str) -> bool:
+def has_active_or_queued_scan(
+    library_uuid: str,
+    folder_path: str,
+    statuses=('Running', 'Stopping', 'Queued'),
+) -> bool:
     """True when a Running/Stopping/Queued job already covers this library root."""
     from oneirodex.runtime_native.db_session import native_db as db
     from oneirodex.models import ScanJob
@@ -188,7 +208,7 @@ def has_active_or_queued_scan(library_uuid: str, folder_path: str) -> bool:
     rows = db.session.execute(
         select(ScanJob).where(
             ScanJob.library_uuid == library_uuid,
-            ScanJob.status.in_(('Running', 'Stopping', 'Queued')),
+            ScanJob.status.in_(tuple(statuses)),
         )
     ).scalars().all()
     for row in rows:
@@ -536,9 +556,12 @@ class LibraryWatchController:
         # Restore honesty before enqueue/skip — Ops pulse must not wait on scan end.
         self._clear_restored_path_status(batch)
 
-        if has_active_or_queued_scan(batch.library_uuid, folder):
+        # A Queued scan has not listed the folder yet, so it will see this
+        # change. A Running one listed its folders at the start and may already
+        # be past them, so it needs a follow-up queued behind it.
+        if has_active_or_queued_scan(batch.library_uuid, folder, statuses=('Queued',)):
             print(
-                f'[LIBRARY WATCH] Skip enqueue — scan already active/queued for '
+                f'[LIBRARY WATCH] Skip enqueue — scan already queued for '
                 f'{folder} (kinds={sorted(batch.kinds)})'
             )
             return

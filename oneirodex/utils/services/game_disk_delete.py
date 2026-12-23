@@ -11,7 +11,7 @@ import stat
 import sys
 from uuid import uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 
 from oneirodex.models import Game, GameDiskDeletion, ScanJob
@@ -43,6 +43,8 @@ class GameDeletionUnsupported(GameDeletionRecoveryPending):
 # A journal row that still cannot finish after this long stops blocking its
 # game: the row is dropped, the files stay where they are and are logged.
 ABANDON_AFTER = timedelta(hours=24)
+#: How long a freshly prepared row is left to the request that created it.
+RECONCILE_GRACE = timedelta(seconds=30)
 
 # rename(2) flags are not universal: NFS, SMB/CIFS and FUSE filesystems
 # without rename2 support (Unraid's /mnt/user shares) answer EINVAL/ENOSYS.
@@ -433,9 +435,14 @@ def delete_game_from_disk(session, game_uuid, path, *, allowed_bases, delete_cat
     return False
 
 
-def reconcile_game_disk_deletions(session, *, allowed_bases, limit=25):
+def reconcile_game_disk_deletions(session, *, allowed_bases, limit=25, grace=RECONCILE_GRACE):
+    # A row that was only just prepared belongs to a request that is about to
+    # lock it and stage the folder. Taking it here first would make that
+    # request fail with a conflict, so it is left alone until it has aged.
+    settled = datetime.now(timezone.utc) - grace
     next_job = (
         select(GameDiskDeletion)
+        .where(or_(GameDiskDeletion.phase != 'prepared', GameDiskDeletion.created_at <= settled))
         .order_by(
             GameDiskDeletion.last_attempt_at.asc().nulls_first(), GameDiskDeletion.created_at,
             GameDiskDeletion.game_uuid,

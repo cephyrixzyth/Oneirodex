@@ -26,15 +26,16 @@ def _config(config=None):
     active = get_runtime_config()
     if active is not None:
         return active
-    from flask import current_app
+    from oneirodex.runtime_native.app_config import build_runtime_config
 
-    return current_app.config
+    return build_runtime_config()
 
 
 def _legacy_app():
-    from flask import current_app
+    # Only ``.config`` is read from this object (allowed base directories).
+    from types import SimpleNamespace
 
-    return current_app._get_current_object()
+    return SimpleNamespace(config=_config())
 
 
 def pipeline_enabled(*, config=None) -> bool:

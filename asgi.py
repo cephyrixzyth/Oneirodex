@@ -29,6 +29,7 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 import uuid
 from pathlib import Path
 from importlib import import_module
@@ -98,6 +99,29 @@ resolve_playable_rom_path = _lazy_callable(
 # conversion active per worker; requests that need extraction fail quickly
 # instead of accumulating temporary outputs or blocking the ASGI event loop.
 _ROM_EXTRACTION_LIMITER = threading.BoundedSemaphore(1)
+#: A request's extraction folder is removed when its stream ends. One older than
+#: this was left by a worker that stopped mid-stream.
+_ROM_CACHE_STALE_SECONDS = 6 * 60 * 60
+
+#: How often an open event stream checks that its session is still signed in.
+_SSE_SESSION_RECHECK_SECONDS = 30.0
+
+
+def _sweep_stale_rom_cache(cache_root: str) -> None:
+    """Remove extraction folders left behind by a crash or a container stop."""
+    cutoff = time.time() - _ROM_CACHE_STALE_SECONDS
+    try:
+        entries = list(os.scandir(cache_root))
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            if entry.is_dir(follow_symlinks=False) and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                shutil.rmtree(entry.path, ignore_errors=True)
+        except OSError:
+            continue
+
+
 get_allowed_base_directories = _lazy_callable(
     'oneirodex.utils.security', 'get_allowed_base_directories'
 )
@@ -3603,29 +3627,40 @@ class LazyASGIApp:
             f'event: hello\ndata: {{"ok": true, "channel": "{channel}"}}\n\n'
         ).encode('utf-8')
         watcher = asyncio.create_task(_watch_disconnect())
+        next_event = None
         try:
             await send({
                 "type": "http.response.body",
                 "body": hello,
                 "more_body": True,
             })
+            next_check = time.monotonic() + _SSE_SESSION_RECHECK_SECONDS
             while not disconnected.is_set():
-                next_event = asyncio.create_task(subscriber.get())
+                # One pending read is kept across keepalives rather than
+                # created and cancelled every second.
+                if next_event is None:
+                    next_event = asyncio.create_task(subscriber.get())
                 done, _pending = await asyncio.wait(
                     (next_event, watcher),
                     timeout=1.0,
                     return_when=asyncio.FIRST_COMPLETED,
                 )
                 if watcher in done:
-                    next_event.cancel()
-                    await asyncio.gather(next_event, return_exceptions=True)
                     break
                 if next_event in done:
                     event = next_event.result()
+                    next_event = None
                 else:
-                    next_event.cancel()
-                    await asyncio.gather(next_event, return_exceptions=True)
                     event = None
+                # The stream was authorised when it opened. A sign-out, a
+                # revoked session or a disabled account since then ends it.
+                if time.monotonic() >= next_check:
+                    next_check = time.monotonic() + _SSE_SESSION_RECHECK_SECONDS
+                    if (
+                        await self._get_user_from_session(scope) != user_id
+                        or await self._authorize_sse_user(user_id, restrict_child=restrict_child) is not None
+                    ):
+                        break
                 if event is None:
                     await send({
                         "type": "http.response.body",
@@ -3647,10 +3682,11 @@ class LazyASGIApp:
             print(f"Error in {channel} SSE: {exc}")
         finally:
             watcher.cancel()
-            try:
-                await watcher
-            except asyncio.CancelledError:
-                pass
+            if next_event is not None:
+                next_event.cancel()
+            await asyncio.gather(
+                watcher, *([next_event] if next_event is not None else []), return_exceptions=True,
+            )
             event_bus.unsubscribe(subscriber)
             try:
                 await send({"type": "http.response.body", "body": b"", "more_body": False})
@@ -4060,6 +4096,23 @@ class LazyASGIApp:
 
             cache_dir = None
             rom_expansion_lock = None
+            slot_held = needs_expansion
+
+            def release_slot():
+                nonlocal rom_expansion_lock, slot_held
+                try:
+                    if rom_expansion_lock is not None:
+                        from oneirodex.utils.rom_archive_lock import (
+                            release_rom_expansion_lock,
+                        )
+
+                        lock, rom_expansion_lock = rom_expansion_lock, None
+                        release_rom_expansion_lock(lock)
+                finally:
+                    if slot_held:
+                        slot_held = False
+                        _ROM_EXTRACTION_LIMITER.release()
+
             try:
                 if needs_expansion:
                     from oneirodex.utils.rom_archive_lock import (
@@ -4075,6 +4128,10 @@ class LazyASGIApp:
                             code='rom_processing_busy',
                         )
                         return
+
+                    from starlette.concurrency import run_in_threadpool
+
+                    await run_in_threadpool(_sweep_stale_rom_cache, cache_root)
 
                     # Respect both the configured per-request ceiling and the
                     # free-space reserve on the writable library volume. The
@@ -4094,8 +4151,8 @@ class LazyASGIApp:
                 else:
                     rom_budget = RomExpansionBudget()
 
-                # Extraction output is request-scoped and remains protected by
-                # the limiter until streaming ends and the directory is removed.
+                # Extraction output is request-scoped: nothing else reads this
+                # directory, and it is removed when streaming ends.
                 cache_dir = tempfile.mkdtemp(prefix=f'{game_uuid}-', dir=cache_root)
                 platform_key = library_platform_key(game)
                 source_path = game.full_disk_path
@@ -4185,20 +4242,15 @@ class LazyASGIApp:
                 except BaseException:
                     handle.close()
                     raise
+                # The slot bounds the conversion work, which is done. Holding
+                # it through the transfer would refuse every other archive or
+                # disc play for as long as this client takes to download.
+                release_slot()
                 await self._stream_file(send, handle, filename)
             finally:
                 if cache_dir:
                     shutil.rmtree(cache_dir, ignore_errors=True)
-                try:
-                    if rom_expansion_lock is not None:
-                        from oneirodex.utils.rom_archive_lock import (
-                            release_rom_expansion_lock,
-                        )
-
-                        release_rom_expansion_lock(rom_expansion_lock)
-                finally:
-                    if needs_expansion:
-                        _ROM_EXTRACTION_LIMITER.release()
+                release_slot()
 
     async def _apply_rom_patch(
         self, send, game, patch_uuid, target, root, root_is_resolved, filename,
@@ -4454,6 +4506,16 @@ class LazyASGIApp:
             else:
                 game = download_request.game
                 filename = f"{game.name}.zip" if game else "download.zip"
+
+            # Nothing below needs the rows read so far. Ending the transaction
+            # hands the pooled connection back for the length of the transfer,
+            # which for a large folder is minutes to hours.
+            try:
+                from oneirodex.runtime_native.db_session import native_db
+
+                native_db.session.commit()
+            except Exception:
+                pass
 
             print(f"Starting zipstream download: {filename}")
 

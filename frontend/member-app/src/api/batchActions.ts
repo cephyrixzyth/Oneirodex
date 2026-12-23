@@ -1,6 +1,5 @@
 import { errorFromBody } from '@oneirodex/ui'
 import { sendResult } from './client'
-import { toggleFavorite as defaultToggleFavorite } from './userActions'
 
 async function postJson(url: string, body: unknown) {
   const { ok, status, data } = await sendResult(url, {
@@ -33,18 +32,12 @@ export const BATCH_PLAY_STATUS_OPTIONS = [
 ]
 
 /**
- * Prefer Backend bulk favorite; if the route is missing, fall back to
- * per-game toggle_favorite only for titles whose state needs to change.
+ * Bulk favorite (`POST /api/games/batch/favorite`).
  *
  * @param {string[]} uuids
  * @param {boolean} favorite
- * @param {{ favoriteByUuid?: Record<string, boolean>, toggleFavorite?: (uuid: string) => Promise<{ is_favorite?: boolean }> }} [options]
  */
-export async function batchSetFavorite(
-  uuids: string[] = [],
-  favorite: any,
-  options: LooseProps = {},
-) {
+export async function batchSetFavorite(uuids: string[] = [], favorite: any) {
   const list: string[] = Array.from(new Set((uuids || []).filter(Boolean)))
   if (list.length === 0) {
     return { ok: true, updated: [], skipped: [], errors: [], mode: 'noop' }
@@ -66,49 +59,9 @@ export async function batchSetFavorite(
     }
   }
 
-  if (status !== 404 && status !== 501) {
-    const error: LooseProps = errorFromBody(data, status, 'batch favorite')
-    error.payload = data
-    throw error
-  }
-
-  const toggleFavorite = options.toggleFavorite || defaultToggleFavorite
-  const favoriteByUuid: LooseProps = options.favoriteByUuid || {}
-  const updated = []
-  const skipped = []
-  const errors = []
-
-  for (const uuid of list) {
-    const current = Boolean(favoriteByUuid[uuid])
-    if (current === Boolean(favorite)) {
-      skipped.push(uuid)
-      continue
-    }
-    try {
-      const result = await toggleFavorite(uuid)
-      if (Boolean(result?.is_favorite) === Boolean(favorite)) {
-        updated.push(uuid)
-      } else {
-        // Toggle flipped the wrong way (race) — try once more.
-        const again = await toggleFavorite(uuid)
-        if (Boolean(again?.is_favorite) === Boolean(favorite)) {
-          updated.push(uuid)
-        } else {
-          errors.push({ uuid, error: 'favorite state mismatch' })
-        }
-      }
-    } catch (err: any) {
-      errors.push({ uuid, error: err?.message || String(err) })
-    }
-  }
-
-  return {
-    ok: errors.length === 0,
-    updated,
-    skipped,
-    errors,
-    mode: 'fallback',
-  }
+  const error: LooseProps = errorFromBody(data, status, 'batch favorite')
+  error.payload = data
+  throw error
 }
 
 /**

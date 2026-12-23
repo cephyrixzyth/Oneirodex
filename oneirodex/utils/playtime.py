@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Game, PlaySession, User, UserGameProgress
@@ -13,6 +16,11 @@ from oneirodex.utils.event_bus import event_bus
 from oneirodex.utils.library_acl import user_can_access_game
 
 HEARTBEAT_TTL_SECONDS = 120
+# A session whose heartbeat is this old was abandoned (tab closed, crash).
+STALE_SESSION_SECONDS = 15 * 60
+_SWEEP_EVERY_SECONDS = 5 * 60
+_sweep_lock = threading.Lock()
+_last_sweep = 0.0
 
 
 def _utcnow():
@@ -35,6 +43,8 @@ def start_session(
     ).scalars().all()
     for session in active:
         end_session(session, orphan=True, config=config)
+
+    _sweep_if_due(config)
 
     now = _utcnow()
     session = PlaySession(
@@ -78,6 +88,7 @@ def heartbeat_session(session: PlaySession) -> PlaySession:
     session.last_heartbeat_at = now
     session.duration_seconds = max(0, int((now - started).total_seconds()))
     db.session.commit()
+    _sweep_if_due()
     return session
 
 
@@ -93,11 +104,23 @@ def end_session(session: PlaySession, *, orphan: bool = False, config=None) -> P
         last = last.replace(tzinfo=timezone.utc)
     # Cap at last heartbeat to avoid counting long disconnected gaps
     end_at = min(now, last + timedelta(seconds=HEARTBEAT_TTL_SECONDS))
-    session.ended_at = end_at
-    session.duration_seconds = max(0, int((end_at - started).total_seconds()))
-    session.status = 'orphaned' if orphan else 'ended'
-    _accumulate_progress(session)
+    duration = max(0, int((end_at - started).total_seconds()))
+    status = 'orphaned' if orphan else 'ended'
+    # Only the caller that flips the row out of "active" credits the time, so
+    # two stops arriving together count the session once.
+    claimed = db.session.execute(
+        update(PlaySession)
+        .where(PlaySession.id == session.id, PlaySession.status == 'active')
+        .values(ended_at=end_at, duration_seconds=duration, status=status)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if not claimed:
+        db.session.rollback()
+        db.session.refresh(session)
+        return session
+    _accumulate_progress(session.user_id, session.game_uuid, duration, end_at)
     db.session.commit()
+    db.session.refresh(session)
     try:
         event_bus.publish(
             'activity',
@@ -113,20 +136,52 @@ def end_session(session: PlaySession, *, orphan: bool = False, config=None) -> P
     return session
 
 
-def _accumulate_progress(session: PlaySession) -> None:
-    row = db.session.execute(
-        select(UserGameProgress).filter_by(user_id=session.user_id, game_uuid=session.game_uuid)
-    ).scalars().first()
-    if not row:
-        row = UserGameProgress(
-            user_id=session.user_id,
-            game_uuid=session.game_uuid,
-            total_seconds=0,
-            session_count=0,
-        )
-        db.session.add(row)
-    row.total_seconds = int(row.total_seconds or 0) + int(session.duration_seconds or 0)
-    row.session_count = int(row.session_count or 0) + 1
-    row.last_played_at = session.ended_at or _utcnow()
+def _accumulate_progress(user_id: int, game_uuid: str, seconds: int, played_at) -> None:
+    # One statement, so two sessions of the same game ending together both
+    # count and neither trips the unique constraint.
+    insert = pg_insert(UserGameProgress).values(
+        user_id=user_id,
+        game_uuid=game_uuid,
+        total_seconds=int(seconds or 0),
+        session_count=1,
+        last_played_at=played_at,
+    )
+    db.session.execute(insert.on_conflict_do_update(
+        constraint='uq_user_game_progress',
+        set_={
+            'total_seconds': UserGameProgress.total_seconds + insert.excluded.total_seconds,
+            'session_count': UserGameProgress.session_count + 1,
+            'last_played_at': insert.excluded.last_played_at,
+        },
+    ))
 
 
+def sweep_stale_sessions(*, config=None, limit: int = 200) -> int:
+    """End sessions nobody is heartbeating any more; returns how many.
+
+    Their time is credited up to the last heartbeat, the same way a session
+    replaced by a new start is.
+    """
+    cutoff = _utcnow() - timedelta(seconds=STALE_SESSION_SECONDS)
+    stale = db.session.execute(
+        select(PlaySession)
+        .where(PlaySession.status == 'active', PlaySession.last_heartbeat_at < cutoff)
+        .order_by(PlaySession.id)
+        .limit(limit)
+    ).scalars().all()
+    for session in stale:
+        end_session(session, orphan=True, config=config)
+    return len(stale)
+
+
+def _sweep_if_due(config=None) -> None:
+    global _last_sweep
+    now = time.monotonic()
+    with _sweep_lock:
+        if _last_sweep and now - _last_sweep < _SWEEP_EVERY_SECONDS:
+            return
+        _last_sweep = now
+    try:
+        sweep_stale_sessions(config=config)
+    except Exception:  # noqa: BLE001 -- housekeeping never fails a play request
+        db.session.rollback()

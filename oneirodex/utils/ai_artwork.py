@@ -52,40 +52,31 @@ class ArtworkGenerationError(RuntimeError):
     """Generation failed. Never fatal — callers keep the existing artwork."""
 
 
+def _active_config():
+    """The running server's config, or None outside it (scripts, bare imports)."""
+    from oneirodex.utils.runtime_config import get_runtime_config
+
+    return get_runtime_config()
+
+
 def ai_artwork_enabled(config=None) -> bool:
+    config = config if config is not None else _active_config()
     if config is not None:
         return bool(config.get('ENABLE_AI_ARTWORK', False))
-    try:
-        from flask import current_app
-
-        return bool(current_app.config.get('ENABLE_AI_ARTWORK', False))
-    except (ImportError, RuntimeError):
-        return os.getenv('ENABLE_AI_ARTWORK', 'false').lower() in ('1', 'true', 'yes')
+    return os.getenv('ENABLE_AI_ARTWORK', 'false').lower() in ('1', 'true', 'yes')
 
 
 def artwork_endpoint(config=None) -> str:
+    config = config if config is not None else _active_config()
     if config is not None:
         return (config.get('AI_ARTWORK_URL') or '').rstrip('/')
-    try:
-        from flask import current_app, has_app_context
-
-        if has_app_context():
-            return (current_app.config.get('AI_ARTWORK_URL') or '').rstrip('/')
-    except (ImportError, RuntimeError):
-        pass
     return (os.getenv('AI_ARTWORK_URL') or '').rstrip('/')
 
 
 def artwork_engine(config=None) -> str:
+    config = config if config is not None else _active_config()
     if config is not None:
         return (config.get('AI_ARTWORK_ENGINE') or 'a1111').strip().lower()
-    try:
-        from flask import current_app, has_app_context
-
-        if has_app_context():
-            return (current_app.config.get('AI_ARTWORK_ENGINE') or 'a1111').strip().lower()
-    except (ImportError, RuntimeError):
-        pass
     return (os.getenv('AI_ARTWORK_ENGINE') or 'a1111').strip().lower()
 
 
@@ -256,6 +247,15 @@ def generate_cover_bytes(
     return get_generator(config).generate(prompt, width=width, height=height, timeout=timeout)
 
 
+def _remove_generated_file(save_dir: str, file_name: str) -> None:
+    import os
+
+    try:
+        os.remove(os.path.join(save_dir, file_name))
+    except OSError:
+        pass
+
+
 def generate_and_store_cover(
     game_uuid: str, *, image_type: str = 'cover', config=None,
 ) -> dict:
@@ -275,17 +275,27 @@ def generate_and_store_cover(
     from oneirodex.models import Game, Image
     from oneirodex.utils.image_kinds import SINGULAR_IMAGE_KINDS, parse_image_kind
 
-    if config is None:
-        from flask import current_app
-        runtime_config = current_app.config
-    else:
-        runtime_config = config
+    runtime_config = config if config is not None else _active_config()
+    if runtime_config is None:
+        raise ArtworkGenerationError('Artwork generation is not configured')
 
     kind = parse_image_kind(image_type, default='cover')
 
     game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
     if not game:
         raise LookupError('Game not found')
+
+    # A singular kind holds one row per game. A picture someone chose stays;
+    # say so before spending a generation that could not be saved anyway.
+    if kind in SINGULAR_IMAGE_KINDS and db.session.execute(
+        select(Image.id).where(
+            Image.game_uuid == game_uuid, Image.image_type == kind,
+            Image.is_generated.isnot(True),
+        ).limit(1)
+    ).scalars().all():
+        raise ValueError(
+            f'This game already has a {kind} that was chosen by hand. Remove it before generating one.'
+        )
 
     data = generate_cover_bytes(
         name=game.name,
@@ -313,6 +323,7 @@ def generate_and_store_cover(
         raise ArtworkGenerationError('Could not save generated artwork') from exc
 
     # Replace a previous *generated* row of this kind, never a curated one.
+    replaced_files = []
     if kind in SINGULAR_IMAGE_KINDS:
         stale = db.session.execute(
             select(Image).filter_by(
@@ -320,7 +331,12 @@ def generate_and_store_cover(
             )
         ).scalars().all()
         for row in stale:
+            if row.is_downloaded and row.url and '://' not in row.url:
+                replaced_files.append(os.path.basename(row.url))
             db.session.delete(row)
+        # The partial unique index is checked per statement, so the old row
+        # has to be gone before the new one is inserted.
+        db.session.flush()
 
     image = Image(
         game_uuid=game_uuid,
@@ -331,7 +347,18 @@ def generate_and_store_cover(
         generated_by=engine,
     )
     db.session.add(image)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        _remove_generated_file(save_dir, file_name)
+        raise
+    for stale_name in replaced_files:
+        still_used = db.session.execute(
+            select(Image.id).where(Image.url == stale_name).limit(1)
+        ).first()
+        if stale_name != file_name and not still_used:
+            _remove_generated_file(save_dir, stale_name)
 
     static_url_path = (runtime_config.get('STATIC_URL_PATH') or '/static').rstrip('/')
     return {

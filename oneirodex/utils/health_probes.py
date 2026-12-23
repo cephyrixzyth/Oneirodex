@@ -35,9 +35,9 @@ def build_readiness(*, config=None, database=None, initialization_check=None) ->
     In Flask TESTING, init env may be unset — DB success alone is enough.
     """
     if config is None:
-        from flask import current_app
+        from oneirodex.utils.runtime_config import get_runtime_config
 
-        config = current_app.config
+        config = get_runtime_config() or {}
     if initialization_check is None:
         from oneirodex.init_manager import is_initialization_complete
 

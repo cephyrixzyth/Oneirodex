@@ -166,6 +166,53 @@ export async function kickoffUninstall(
   return next
 }
 
+const UPDATE_SLOTS = ['update-a', 'update-b', 'update-c']
+
+function pathLeaf(path: string): string {
+  return (path.split(/[/\\]/).pop() ?? '').replace(/\.zip$/i, '')
+}
+
+/**
+ * A generation name no file of the current install or the one it replaced
+ * uses. Names repeat between attempts, so an interrupted download resumes and
+ * a failed attempt's leftovers are overwritten instead of piling up.
+ */
+function freeUpdateGeneration(
+  gameUuid: string,
+  existing: {
+    archivePath?: string | null
+    extractPath?: string | null
+    retainedPath?: string | null
+    superseded?: SupersededInstall | null
+  },
+): string {
+  const used = new Set(
+    [
+      existing.archivePath,
+      existing.extractPath,
+      existing.retainedPath,
+      existing.superseded?.archivePath,
+      existing.superseded?.extractPath,
+      existing.superseded?.retainedPath,
+    ]
+      .filter((path): path is string => Boolean(path))
+      .map(pathLeaf),
+  )
+  return (
+    UPDATE_SLOTS.find(
+      (slot) => ![...used].some((leaf) => leaf.startsWith(`${gameUuid}-${slot}`)),
+    ) ?? `update-${crypto.randomUUID()}`
+  )
+}
+
+async function removeQuietly(path: string | undefined | null): Promise<void> {
+  try {
+    await removeLocalPath(path)
+  } catch {
+    // Leftovers of a failed attempt are unreferenced; the next attempt retries.
+  }
+}
+
 export async function kickoffUpdate(
   api: OneirodexClient,
   auth: AuthStore,
@@ -199,28 +246,68 @@ export async function kickoffUpdate(
   const existing = await getInstallRecord(gameUuid)
   if (!existing) throw new Error('No working install record found for update')
   if (existing.pendingUninstall) throw new Error('Finish uninstall or reinstall before updating')
-  // Each attempt has its own files. The atomic registry replacement is the
-  // commit point; a crash before it leaves the previous install selected.
+  // An attempt never writes over files the record points at. The atomic
+  // registry replacement is the commit point; a crash before it leaves the
+  // previous install selected. A failed download keeps its partial file so the
+  // next attempt resumes it.
   const record = await downloadGameArchive(api, auth, gameUuid, {
     fetchImpl: options.fetchImpl,
     onProgress: options.onProgress,
     kind: options.kind,
     versionUuid: options.versionUuid,
-    generation: `update-${crypto.randomUUID()}`,
+    generation: freeUpdateGeneration(gameUuid, existing),
   })
 
-  const extracted = await extractInstallArchive(gameUuid, record, { persist: false })
-  if (isTauriRuntime() && state !== 'downloaded') {
-    // Carry files absent from the update (including saves and base files in
-    // patch packs). Colliding files remain recoverable in the old directory.
-    await invoke('retain_install_files', {
-      from: existing.extractPath,
-      to: extracted.extractPath,
-    })
-    if (!extracted.exePath && existing.exePath?.startsWith(`${existing.extractPath}/`)) {
-      extracted.exePath =
-        extracted.extractPath + existing.exePath.slice(existing.extractPath.length)
+  // Never remove a path the saved record still points at.
+  const recorded = new Set(
+    [
+      existing.archivePath,
+      existing.extractPath,
+      existing.retainedPath,
+      existing.superseded?.archivePath,
+      existing.superseded?.extractPath,
+      existing.superseded?.retainedPath,
+    ].filter(Boolean),
+  )
+  const attemptPaths = (paths: string[]) => paths.filter((path) => !recorded.has(path))
+  let extracted: Awaited<ReturnType<typeof extractInstallArchive>>
+  try {
+    // An earlier attempt that died after extracting left this folder behind;
+    // nothing references it.
+    for (const path of attemptPaths([`${record.extractPath}.staging`, record.extractPath])) {
+      await removeLocalPath(path)
     }
+    extracted = await extractInstallArchive(gameUuid, record, { persist: false })
+    if (isTauriRuntime() && state !== 'downloaded') {
+      // Carry files absent from the update (including saves and base files in
+      // patch packs). Colliding files remain recoverable in the old directory.
+      await invoke('retain_install_files', {
+        from: existing.extractPath,
+        to: extracted.extractPath,
+      })
+      const oldRoot = existing.extractPath
+      const oldExe = existing.exePath
+      // Windows joins the exe with a backslash.
+      if (
+        !extracted.exePath &&
+        oldRoot &&
+        oldExe &&
+        (oldExe.startsWith(`${oldRoot}/`) || oldExe.startsWith(`${oldRoot}\\`))
+      ) {
+        extracted.exePath = extracted.extractPath + oldExe.slice(oldRoot.length)
+      }
+    }
+  } catch (error) {
+    // Nothing was committed: drop this attempt's files so a failed update
+    // does not strand an archive and an extracted copy.
+    for (const path of attemptPaths([
+      `${record.extractPath}.staging`,
+      record.extractPath,
+      record.archivePath,
+    ])) {
+      await removeQuietly(path)
+    }
+    throw error
   }
   // Keep the generation this update replaces — a file the new archive overwrote
   // stays recoverable there — but only that one: the generation it replaced

@@ -62,12 +62,13 @@ def _resolved_game_folder(folder: str, app=None) -> str | None:
             if bases and not is_safe_path(real, bases)[0]:
                 return None
         else:
-            from flask import current_app, has_app_context
+            from oneirodex.utils.helpers.fs import _current_app_or_none
 
-            if has_app_context():
+            holder = _current_app_or_none()
+            if holder is not None:
                 from oneirodex.utils.security import get_allowed_base_directories, is_safe_path
 
-                bases = get_allowed_base_directories(current_app)
+                bases = get_allowed_base_directories(holder)
                 if bases and not is_safe_path(real, bases)[0]:
                     return None
     except Exception:  # noqa: BLE001 -- a freshness hint must never break a scan

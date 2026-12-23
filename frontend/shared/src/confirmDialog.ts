@@ -109,12 +109,17 @@ export function confirmAction({
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      // This dialog sits on top of everything, including a Modal that asked
+      // the question. Its Escape and Tab are its own: a Modal underneath must
+      // not close on the same Escape or pull focus back into itself.
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
         close(false)
         return
       }
       if (event.key !== 'Tab') return
+      event.stopPropagation()
       // Trap: the dialog covers the page, so tabbing out of it lands on
       // controls the viewer cannot see or reach with a pointer.
       const focusable = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]

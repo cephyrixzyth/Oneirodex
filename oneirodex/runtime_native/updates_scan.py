@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
+from starlette.concurrency import run_in_threadpool
 
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
@@ -145,8 +146,10 @@ def create_update_scan_router(
                 limit = max(1, min(limit, UPDATES_SCAN_MAX))
                 library_uuid = (body.get('library_uuid') or '').strip() or None
                 only_stale = bool(body.get('only_stale', True))
-                payload = data.scan(
-                    auth.user, limit=limit,
+                # Store lookups for up to UPDATES_SCAN_MAX games: keep them off
+                # the event loop so the rest of the server stays responsive.
+                payload = await run_in_threadpool(
+                    data.scan, auth.user, limit=limit,
                     library_uuid=library_uuid, only_stale=only_stale,
                 )
                 if payload is None:

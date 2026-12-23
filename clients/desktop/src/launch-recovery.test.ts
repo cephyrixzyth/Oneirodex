@@ -184,14 +184,17 @@ describe('verified native launch recovery', () => {
     expect(server.playtime.stopSession).toHaveBeenCalledExactlyOnceWith(77)
     expect(vi.getTimerCount()).toBe(0)
   })
-  it('reports a heartbeat failure as unavailable without claiming the local game ended', async () => {
+  it('reports repeated heartbeat failures as unavailable without claiming the local game ended', async () => {
     const reporter = createLaunchRecovery()
     const server = api()
     const notice = vi.fn()
     reporter.onUnavailable(notice)
     vi.mocked(server.playtime.heartbeatSession).mockRejectedValue(new Error('server unavailable'))
     await reporter.resume(server, profile, () => true)
+    // One missed heartbeat (a network blip, a server restart) keeps tracking.
     await vi.advanceTimersByTimeAsync(30_000)
+    expect(notice).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(9 * 30_000)
     expect(notice).toHaveBeenCalledExactlyOnceWith('game-a')
     expect(server.playtime.stopSession).toHaveBeenCalledExactlyOnceWith(77)
     reporter.stopAll()

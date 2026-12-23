@@ -151,15 +151,9 @@ def host_is_trusted(host: object, allowed: Iterable[str] = ()) -> bool:
 
 def configured_trusted_hosts() -> tuple[str, ...]:
     """``TRUSTED_LINK_HOSTS`` from app config, falling back to the environment."""
-    raw: object = None
-    try:
-        from flask import current_app
+    from oneirodex.utils.runtime_config import get_runtime_config
 
-        raw = current_app.config.get('TRUSTED_LINK_HOSTS')
-    except (ImportError, RuntimeError):
-        # Flask is optional in the native ASGI runtime. Without an app context,
-        # the CLI, or Flask installed, use the environment fallback.
-        raw = None
+    raw: object = (get_runtime_config() or {}).get('TRUSTED_LINK_HOSTS')
     if not raw:
         raw = os.getenv('TRUSTED_LINK_HOSTS', '')
     return parse_trusted_hosts(raw)
