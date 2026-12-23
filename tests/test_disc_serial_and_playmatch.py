@@ -302,6 +302,9 @@ def test_playmatch_lookup_sends_checksums_name_and_size(app):
             'md5': HASHES['md5'], 'sha1': HASHES['sha1'], 'crc': HASHES['crc'],
             'fileName': 'smw.sfc', 'fileSize': '524288',
         }
+        # The service refuses a request without a name and size, so both always go.
+        playmatch.lookup_ids({'md5': HASHES['md5']})
+        assert request.call_args.kwargs['params'] == {'md5': HASHES['md5'], 'fileName': 'rom', 'fileSize': '0'}
         limited = MagicMock(status_code=429)
         with patch('oneirodex.utils.http_safe.safe_request', return_value=limited):
             assert playmatch.lookup_ids(HASHES) is None

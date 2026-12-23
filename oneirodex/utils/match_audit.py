@@ -584,7 +584,10 @@ def _igdb_payload_from_checksums(game, platform) -> dict | None:
             from oneirodex.utils.playmatch import lookup_ids
 
             path = (getattr(game, 'full_disk_path', None) or '').rstrip('\\/')
-            igdb_id = (lookup_ids(hashes, file_name=os.path.basename(path) or None) or {}).get('igdb_id')
+            size = os.path.getsize(path) if os.path.isfile(path) else None
+            igdb_id = (
+                lookup_ids(hashes, file_name=os.path.basename(path) or None, size=size) or {}
+            ).get('igdb_id')
         if not igdb_id:
             return None
         payload = fetch_game_by_igdb_id(igdb_id)

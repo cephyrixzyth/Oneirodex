@@ -133,10 +133,9 @@ def lookup_ids(hashes: dict | None, *, file_name: str | None = None, size: int |
             params[key] = value
     if not params:
         return None
-    if file_name:
-        params['fileName'] = file_name
-    if size:
-        params['fileSize'] = str(int(size))
+    # The service requires both; an unknown size still matches on MD5 and SHA-1.
+    params['fileName'] = file_name or 'rom'
+    params['fileSize'] = str(int(size or 0))
 
     from oneirodex.utils.http_safe import safe_request
     from oneirodex.utils.security import validate_user_outbound_http_url
