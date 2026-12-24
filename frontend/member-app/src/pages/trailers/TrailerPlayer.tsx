@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { buildEmbedSrc, loadYouTubeApi } from './trailersHelpers'
+import { buildEmbedSrc, followYouTubeFrame, YOUTUBE_STATE } from './trailersHelpers'
 
-/* TrailerPlayer moved out of TrailersPage (v11 cycle, H-D.2) — unchanged. */
+/** A trailer in a plain embed, followed through its messages for auto-advance. */
 
 const NO_PLAY_TIMEOUT_MS = 20_000
 
@@ -23,7 +23,6 @@ export function TrailerPlayer({
 
   useEffect(() => {
     let cancelled = false
-    let player: any = null
     let timer: any = null
     let playedSeconds = 0
     let isPlaying = false
@@ -67,47 +66,31 @@ export function TrailerPlayer({
       }, 1000)
     }
 
-    loadYouTubeApi().then((YT: any) => {
-      if (cancelled || !YT?.Player || !frameRef.current) {
-        return
-      }
-
-      player = new YT.Player(frameRef.current, {
-        events: {
-          onStateChange: (event: any) => {
-            if (event.data === YT.PlayerState.PLAYING) {
-              clearStalled()
-              isPlaying = true
-              startTimer()
-            } else if (event.data === YT.PlayerState.PAUSED) {
-              isPlaying = false
-            } else if (event.data === YT.PlayerState.ENDED) {
-              stopTimer()
-              if (settingsRef.current.enabled) {
-                advanceRef.current?.()
-              }
-            }
-          },
-          onError: () => {
-            clearStalled()
-            stopTimer()
-            if (settingsRef.current.enabled) {
-              advanceRef.current?.()
-            }
-          },
-        },
-      })
+    const unfollow = followYouTubeFrame(frameRef.current, {
+      onState: (state) => {
+        if (state === YOUTUBE_STATE.PLAYING) {
+          clearStalled()
+          isPlaying = true
+          startTimer()
+        } else if (state === YOUTUBE_STATE.PAUSED) {
+          isPlaying = false
+        } else if (state === YOUTUBE_STATE.ENDED) {
+          stopTimer()
+          if (settingsRef.current.enabled) advanceRef.current?.()
+        }
+      },
+      onError: () => {
+        clearStalled()
+        stopTimer()
+        if (settingsRef.current.enabled) advanceRef.current?.()
+      },
     })
 
     return () => {
       cancelled = true
       clearStalled()
       stopTimer()
-      try {
-        player?.destroy?.()
-      } catch {
-        // The frame is already gone when React unmounted it first.
-      }
+      unfollow()
     }
   }, [videoId, settingsRef])
 

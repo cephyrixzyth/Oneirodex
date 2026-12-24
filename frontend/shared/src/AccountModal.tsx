@@ -65,9 +65,12 @@ export function AccountModal({
     return () => controller.abort()
   }, [panel])
 
-  function handleAvatarUpdated(path: string) {
-    setSummary((previous) => (previous ? { ...previous, avatar_path: path } : previous))
-    onAvatarChange?.(path)
+  function handleAvatarUpdated(path: string, url?: string) {
+    // The old avatar_url would win over the new path, so both change together.
+    setSummary((previous) =>
+      previous ? { ...previous, avatar_path: path, avatar_url: url } : previous,
+    )
+    onAvatarChange?.(url || path)
   }
 
   if (!panel) return null

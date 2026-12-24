@@ -47,33 +47,67 @@ export function buildEmbedSrc(videoId: string, skipFirst: number): string {
   return `https://www.youtube.com/embed/${videoId}?${params}`
 }
 
-export let youTubeApiPromise: any = null
+const YOUTUBE_ORIGIN = 'https://www.youtube.com'
 
-export function loadYouTubeApi() {
-  if (window.YT?.Player) {
-    return Promise.resolve(window.YT)
-  }
-  if (youTubeApiPromise) {
-    return youTubeApiPromise
+export const YOUTUBE_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2 }
+
+/**
+ * Follow an embedded player through its postMessage events.
+ *
+ * YouTube's own wrapper script (iframe_api) cannot load under this app's
+ * script policy, but the embed talks to any page that says it is listening.
+ * Returns a function that stops following.
+ */
+export function followYouTubeFrame(
+  frame: HTMLIFrameElement,
+  handlers: { onState: (state: number) => void; onError: () => void },
+): () => void {
+  let answered = false
+  let lastState: number | null = null
+
+  function send(message: Record<string, unknown>) {
+    frame.contentWindow?.postMessage(
+      JSON.stringify({ id: 1, channel: 'widget', ...message }),
+      YOUTUBE_ORIGIN,
+    )
   }
 
-  youTubeApiPromise = new Promise((resolve) => {
-    const previousCallback = window.onYouTubeIframeAPIReady
-    window.onYouTubeIframeAPIReady = () => {
-      if (typeof previousCallback === 'function') {
-        previousCallback()
-      }
-      resolve(window.YT)
+  function reportState(state: unknown) {
+    if (typeof state !== 'number' || state === lastState) return
+    lastState = state
+    handlers.onState(state)
+  }
+
+  function onMessage(event: MessageEvent) {
+    if (event.origin !== YOUTUBE_ORIGIN || event.source !== frame.contentWindow) return
+    let data: any
+    try {
+      data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
+    } catch {
+      return
     }
+    if (!data?.event) return
+    if (!answered) {
+      answered = true
+      for (const name of ['onStateChange', 'onError'])
+        send({ event: 'command', func: 'addEventListener', args: [name] })
+    }
+    if (data.event === 'onStateChange') reportState(data.info)
+    else if (data.event === 'onError') handlers.onError()
+    else reportState(data.info?.playerState)
+  }
 
-    const script = document.createElement('script')
-    script.src = 'https://www.youtube.com/iframe_api'
-    script.async = true
-    script.onerror = () => resolve(null)
-    document.head.appendChild(script)
-  })
+  // The embed ignores the greeting until its own script has started.
+  const greeting = setInterval(() => {
+    if (answered) clearInterval(greeting)
+    else send({ event: 'listening' })
+  }, 250)
+  window.addEventListener('message', onMessage)
 
-  return youTubeApiPromise
+  return () => {
+    clearInterval(greeting)
+    window.removeEventListener('message', onMessage)
+  }
 }
 
 export interface TrailerSettings {
@@ -148,9 +182,3 @@ export function labelsFor(
     .filter((option) => wanted.has(String(option.id)))
     .map((option) => option.name)
 }
-
-/**
- * Renders the embed as a plain iframe so playback works even when the IFrame API
- * is unavailable, then binds a YT.Player to that same frame for the auto-advance
- * behaviour the Jinja page relied on.
- */

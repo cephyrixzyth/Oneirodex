@@ -298,20 +298,41 @@ def _snapshot_actor(user_id: int) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-def _restore_actor(actor: dict[str, Any]) -> None:
+def _snapshot_actor_logins(user_id: int) -> list[dict[str, Any]]:
+    """The acting admin's live browser logins.
+
+    A session cookie is only honoured while its row here exists, so keeping the
+    account without these would sign the operator out mid-reset.
+    """
+    rows = db.session.execute(
+        text(
+            'SELECT * FROM persistent_login_sessions '
+            'WHERE user_id = :uid AND revoked_at IS NULL'
+        ),
+        {'uid': user_id},
+    ).mappings()
+    return [dict(row) for row in rows]
+
+
+def _insert_row(table: str, row: dict[str, Any]) -> None:
+    columns = ', '.join(f'"{name}"' for name in row)
+    placeholders = ', '.join(f':{name}' for name in row)
+    db.session.execute(
+        text(f'INSERT INTO "{table}" ({columns}) VALUES ({placeholders})'), row
+    )
+
+
+def _restore_actor(actor: dict[str, Any], logins: list[dict[str, Any]]) -> None:
     """Re-insert the acting admin so the operator is not locked out.
 
-    Reinstated verbatim — same id, name, password hash and role — so the session
-    cookie they are holding still resolves and they stay signed in through the
-    reset. Rebuilding them as a fresh account would log them out of an install
+    Reinstated verbatim — same id, name, password hash, role and browser logins —
+    so the session cookie they are holding still resolves and they stay signed in
+    through the reset. Rebuilding them as a fresh account would log them out of an install
     that now has no other way in.
     """
-    columns = list(actor)
-    placeholders = ', '.join(f':{name}' for name in columns)
-    column_list = ', '.join(f'"{name}"' for name in columns)
-    db.session.execute(
-        text(f'INSERT INTO users ({column_list}) VALUES ({placeholders})'), actor
-    )
+    _insert_row('users', actor)
+    for login in logins:
+        _insert_row('persistent_login_sessions', login)
     # The sequence was restarted by TRUNCATE; move it past the restored row or
     # the next signup collides with the admin's id.
     db.session.execute(
@@ -332,8 +353,10 @@ def perform_reset(scopes: Iterable[str], *, actor_user_id: int | None = None) ->
         return {**plan, 'performed': False, 'actor_restored': False}
 
     actor = None
+    logins: list[dict[str, Any]] = []
     if 'users' in plan['scopes'] and actor_user_id is not None:
         actor = _snapshot_actor(actor_user_id)
+        logins = _snapshot_actor_logins(actor_user_id)
 
     quoted = ', '.join(f'"{name}"' for name in plan['tables'])
     try:
@@ -341,7 +364,7 @@ def perform_reset(scopes: Iterable[str], *, actor_user_id: int | None = None) ->
         # explain if something fails halfway.
         db.session.execute(text(f'TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE'))
         if actor:
-            _restore_actor(actor)
+            _restore_actor(actor, logins)
         db.session.commit()
     except Exception:
         db.session.rollback()

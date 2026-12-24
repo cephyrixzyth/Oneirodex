@@ -62,6 +62,15 @@ const PATH_PLATFORM_MARKERS = [
   { id: 'mame', patterns: ['mame'] },
 ];
 
+/** Library platform keys that share no wording with their marker. */
+const ASSIGNED_KEY_IDS = {
+  'sega md': 'sega genesis',
+  'sega ms': 'sega master system',
+  'sega dc': 'dreamcast',
+  x360: 'xbox 360',
+  arcade: 'mame',
+};
+
 function platformsCompatible(assigned, hint) {
   const a = normalizePlatformKey(assigned);
   const h = normalizePlatformKey(hint);
@@ -107,9 +116,16 @@ export function detectPlatformMismatch(folderPath, libraryName, platformName) {
   const hints = pathPlatformHints(folderPath);
   if (!hints.length) return null;
 
-  const conflicting = hints.find(
-    (hint) => !platformsCompatible(assigned, hint) && !platformsCompatible(libraryKey, hint),
-  );
+  // The assigned platform is often a short key ("SNES", "PSX"), so read it
+  // through the same markers before calling it different.
+  const expected = [
+    assigned,
+    libraryKey,
+    ...(ASSIGNED_KEY_IDS[assigned] ? [ASSIGNED_KEY_IDS[assigned]] : []),
+    ...pathPlatformHints(platformName),
+    ...pathPlatformHints(libraryName),
+  ];
+  const conflicting = hints.find((hint) => !expected.some((name) => platformsCompatible(name, hint)));
   if (!conflicting) return null;
 
   return {

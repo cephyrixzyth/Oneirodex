@@ -99,7 +99,7 @@ export function AdminTopNav({
     ADMIN_NAV.find(({ id }) => id === railSectionId)?.label ||
     (SECTION_HOME[section as keyof typeof SECTION_HOME] || SECTION_HOME.generic).label
 
-  const [identity] = useState(readAdminIdentity)
+  const [identity, setIdentity] = useState(readAdminIdentity)
   const [accountOpen, setAccountOpen] = useState(false)
   const [accountModal, setAccountModal] = useState<AccountPanelId | null>(null)
   const accountId = useId()
@@ -283,6 +283,7 @@ export function AdminTopNav({
         panel={accountModal}
         onClose={() => setAccountModal(null)}
         returnFocusRef={accountButtonRef}
+        onAvatarChange={(avatar) => setIdentity((current) => ({ ...current, avatar }))}
       />
       <PreferencesModalHost />
     </>

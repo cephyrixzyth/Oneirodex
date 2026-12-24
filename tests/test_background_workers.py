@@ -147,7 +147,7 @@ def test_library_deletion_worker_deletes_metadata_but_preserves_rom(app, no_save
     `db_session`'s single shared connection can't serve two threads at once,
     so this test opts out with `no_savepoint_db` instead.
     """
-    from oneirodex.models import Game
+    from oneirodex.models import Game, ScanJob, UnmatchedFolder
     from oneirodex.utils.library_deletion import (
         delete_library_background,
         deletion_progress,
@@ -166,7 +166,14 @@ def test_library_deletion_worker_deletes_metadata_but_preserves_rom(app, no_save
             library_uuid=library_uuid,
             full_disk_path=str(rom_path),
         )
-        db.session.add(game)
+        scan = ScanJob(library_uuid=library_uuid, status='Completed')
+        db.session.add_all([game, scan])
+        db.session.commit()
+        # A scan that left something unmatched must not block the delete.
+        db.session.add(UnmatchedFolder(
+            library_uuid=library_uuid, scan_job_id=scan.id,
+            folder_path=str(tmp_path / 'leftover'), status='Unmatched',
+        ))
         db.session.commit()
         game_uuid = game.uuid
 

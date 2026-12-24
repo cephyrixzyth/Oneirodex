@@ -204,7 +204,11 @@ def create_retroachievements_settings_router(
                             )
                         response = JSONResponse(payload, status_code=status)
                     except ValueError as exc:
-                        payload, status = api_error_payload(str(exc), code='bad_request')
+                        from oneirodex.utils.secret_store import secret_save_failure_message
+
+                        payload, status = api_error_payload(
+                            secret_save_failure_message(exc, str(exc)), code='bad_request',
+                        )
                         response = JSONResponse(payload, status_code=status)
                     except Exception:
                         from oneirodex.runtime_native.db_session import native_db as db

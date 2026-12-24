@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import Game, Library, ScanJob
+from oneirodex.models import Game, Library, ScanJob, UnmatchedFolder
 from oneirodex.utils.background import run_in_background
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,14 @@ def delete_library_background(library_uuid, job_id, *, app=None, database_scope=
                 'total': total_games
             })
 
+            # Unmatched folders point at the scan that found them, so they go first
+            db.session.execute(delete(UnmatchedFolder).where(or_(
+                UnmatchedFolder.library_uuid == library.uuid,
+                UnmatchedFolder.scan_job_id.in_(
+                    select(ScanJob.id).where(ScanJob.library_uuid == library.uuid)
+                ),
+            )).execution_options(synchronize_session=False))
+
             # Delete scan jobs related to this library
             scan_jobs = db.session.execute(select(ScanJob).filter_by(library_uuid=library.uuid)).scalars().all()
             for scan_job in scan_jobs:
@@ -140,8 +148,8 @@ def delete_library_background(library_uuid, job_id, *, app=None, database_scope=
 
         except Exception as e:
             db.session.rollback()
-            error_msg = f"Error during library deletion: {str(e)}"
-            logger.error(error_msg)
+            logger.error(f"Error during library deletion: {str(e)}")
+            error_msg = 'The library could not be deleted. The server log has the details.'
             deletion_progress[job_id] = {
                 'status': 'error',
                 'message': error_msg,

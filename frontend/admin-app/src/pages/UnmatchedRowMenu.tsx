@@ -24,17 +24,28 @@ export function canQuickMatch(row: UnmatchedRow): boolean {
   )
 }
 
+/** "Super Boss Gaiden (Japan) [v1.2].sfc" searches as "Super Boss Gaiden". */
+function searchableName(name: string): string {
+  const bare = name
+    .replace(/\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,4}$/i, '')
+    .replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, '')
+    .trim()
+  return bare || name
+}
+
 /** The name the scan searched for, falling back to the folder's own name. */
 export function quickMatchQuery(row: UnmatchedRow): string {
-  return String(
-    row.search_name ||
+  if (row.search_name) return String(row.search_name)
+  return searchableName(
+    String(
       row.suggested_search_name ||
-      row.folder_name ||
-      String(row.folder_path || '')
-        .split(/[\\/]/)
-        .filter(Boolean)
-        .pop() ||
-      '',
+        row.folder_name ||
+        String(row.folder_path || '')
+          .split(/[\\/]/)
+          .filter(Boolean)
+          .pop() ||
+        '',
+    ),
   )
 }
 
@@ -45,16 +56,7 @@ export function identifyHref(row: UnmatchedRow, igdbId?: number | null, storeTer
   return `/add_game_manual?${new URLSearchParams({
     full_disk_path: String(row.folder_path || ''),
     library_uuid: String(row.library_uuid || ''),
-    name: String(
-      storeTerm ||
-        row.search_name ||
-        row.suggested_search_name ||
-        row.folder_name ||
-        String(row.folder_path || '')
-          .split(/[\\/]/)
-          .pop() ||
-        '',
-    ),
+    name: storeTerm || quickMatchQuery(row),
     from_unmatched: 'true',
     ...pick,
   })}`

@@ -234,15 +234,23 @@ def create_smtp_settings_router(
                                     else:
                                         legacy_save(body)
                                 except ValueError as exc:
-                                    payload, status = api_error_payload(str(exc), code='bad_request')
+                                    from oneirodex.utils.secret_store import secret_save_failure_message
+
+                                    payload, status = api_error_payload(
+                                        secret_save_failure_message(exc, str(exc)), code='bad_request',
+                                    )
                                     response = JSONResponse(payload, status_code=status)
-                                except Exception:
+                                except Exception as exc:
                                     from oneirodex.runtime_native.db_session import native_db as db
+                                    from oneirodex.utils.secret_store import secret_save_failure_message
                                     import logging
 
                                     db.session.rollback()
                                     logging.getLogger(__name__).warning('SMTP settings form save failed')
-                                    payload, status = api_error_payload('Could not save SMTP settings', code='internal')
+                                    payload, status = api_error_payload(
+                                        secret_save_failure_message(exc, 'Could not save SMTP settings'),
+                                        code='internal',
+                                    )
                                     response = JSONResponse(payload, status_code=status)
                                 else:
                                     response = JSONResponse(api_ok_payload({
@@ -313,16 +321,22 @@ def create_smtp_settings_router(
                     try:
                         saved = await run_blocking(data.save, body)
                     except ValueError as exc:
-                        payload, status = api_error_payload(str(exc), code='bad_request')
+                        from oneirodex.utils.secret_store import secret_save_failure_message
+
+                        payload, status = api_error_payload(
+                            secret_save_failure_message(exc, str(exc)), code='bad_request',
+                        )
                         response = JSONResponse(payload, status_code=status)
-                    except Exception:
+                    except Exception as exc:
                         from oneirodex.runtime_native.db_session import native_db as db
+                        from oneirodex.utils.secret_store import secret_save_failure_message
                         import logging
 
                         db.session.rollback()
                         logging.getLogger(__name__).warning('SMTP settings API save failed')
                         payload, status = api_error_payload(
-                            'Could not save SMTP settings', code='internal'
+                            secret_save_failure_message(exc, 'Could not save SMTP settings'),
+                            code='internal',
                         )
                         response = JSONResponse(payload, status_code=status)
                     else:

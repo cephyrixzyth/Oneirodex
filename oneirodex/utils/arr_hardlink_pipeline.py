@@ -11,7 +11,7 @@ import requests
 from oneirodex.utils.arr_connectors import DEFAULT_TIMEOUT, get_arr_config
 from oneirodex.utils.event_logging import log_system_event
 from oneirodex.utils.hardlinks import apply_hardlink, preview_hardlink
-from oneirodex.utils.http_safe import safe_request
+from oneirodex.utils.http_safe import BlockedOutboundUrl, safe_request
 from oneirodex.utils.security import (
     get_allowed_base_directories,
     is_safe_path,
@@ -59,21 +59,35 @@ def hardlink_apply_allowed(*, config=None) -> bool:
     ).lower() in ('1', 'true', 'yes', 'on')
 
 
+def _qb_request(session: requests.Session, method: str, url: str, **kwargs):
+    """Call qBittorrent, turning a connection failure into a readable error."""
+    try:
+        return safe_request(
+            method, url, validator=validate_connector_http_url, session=session,
+            timeout=DEFAULT_TIMEOUT, **kwargs,
+        )
+    except BlockedOutboundUrl:
+        # Refused on purpose, which is a different fault from a server that is down.
+        raise
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            'Could not reach qBittorrent. Check its address and that it is running.'
+        ) from exc
+
+
 def _qb_session(*, config=None) -> tuple[requests.Session, dict[str, Any]]:
     cfg = get_arr_config(config=config)
     if not cfg['qbittorrent_url']:
         raise RuntimeError('qBittorrent URL is not configured')
     session = requests.Session()
-    login = safe_request(
+    login = _qb_request(
+        session,
         'POST',
         urljoin(cfg['qbittorrent_url'] + '/', 'api/v2/auth/login'),
-        validator=validate_connector_http_url,
-        session=session,
         data={
             'username': cfg['qbittorrent_username'],
             'password': cfg['qbittorrent_password'],
         },
-        timeout=DEFAULT_TIMEOUT,
     )
     if login.status_code >= 400 or (login.text or '').strip().lower() == 'fails.':
         raise RuntimeError('qBittorrent login failed')
@@ -83,13 +97,11 @@ def _qb_session(*, config=None) -> tuple[requests.Session, dict[str, Any]]:
 def list_completed_torrents(*, limit: int = 50, config=None) -> list[dict[str, Any]]:
     """Return completed torrents with content paths from qBittorrent."""
     session, cfg = _qb_session(config=config)
-    resp = safe_request(
+    resp = _qb_request(
+        session,
         'GET',
         urljoin(cfg['qbittorrent_url'] + '/', 'api/v2/torrents/info'),
-        validator=validate_connector_http_url,
-        session=session,
         params={'filter': 'completed'},
-        timeout=DEFAULT_TIMEOUT,
     )
     if resp.status_code >= 400:
         raise RuntimeError(f'qBittorrent torrents/info failed ({resp.status_code})')

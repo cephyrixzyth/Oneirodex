@@ -275,6 +275,8 @@ class ImageMutationsData:
                     game_uuid=game.uuid, image_type=kind,
                 )).scalars().all():
                     db.session.delete(row)
+                # The one-per-kind index needs the old row gone first.
+                db.session.flush()
             db.session.add(Image(
                 game_uuid=game.uuid, image_type=kind, url=file_name, is_downloaded=True,
             ))

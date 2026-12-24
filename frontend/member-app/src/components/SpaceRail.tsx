@@ -13,6 +13,8 @@ import { fetchChatSpaces, joinChatSpace } from '../api/chat'
  */
 export function SpaceRail({
   activeChannelId = null,
+  channels = [],
+  onSpacesLoaded,
   onSelectTextChannel,
   onSelectVoiceChannel,
   onJoined,
@@ -34,7 +36,15 @@ export function SpaceRail({
     setError('')
     try {
       const data = (await fetchChatSpaces({ signal: controller.signal })) ?? {}
-      setSpaces(Array.isArray(data.spaces) ? data.spaces : [])
+      const loaded = Array.isArray(data.spaces) ? data.spaces : []
+      setSpaces(loaded)
+      onSpacesLoaded?.(
+        new Set(
+          loaded.flatMap((space: { channels?: { id: number }[] }) =>
+            (space.channels || []).map((c) => c.id),
+          ),
+        ),
+      )
     } catch (err: any) {
       if (err.name === 'AbortError') return
       setError(err.message || 'Could not load spaces')
@@ -42,7 +52,7 @@ export function SpaceRail({
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
-  }, [])
+  }, [onSpacesLoaded])
 
   useEffect(() => {
     void loadSpaces()
@@ -127,20 +137,36 @@ export function SpaceRail({
                     <>
                       <p className="od-space-rail__group">Text</p>
                       <ul className="od-space-rail__channels">
-                        {textChannels.map((channel: any) => (
-                          <li key={channel.id}>
-                            <button
-                              type="button"
-                              className={`od-space-rail__channel${
-                                channel.id === activeChannelId ? ' is-active' : ''
-                              }`}
-                              aria-current={channel.id === activeChannelId ? 'true' : undefined}
-                              onClick={() => onSelectTextChannel?.(channel, space)}
-                            >
-                              <span aria-hidden="true">#</span> {channel.name}
-                            </button>
-                          </li>
-                        ))}
+                        {textChannels.map((channel: any) => {
+                          // Unread and muted come from the room list, which is polled.
+                          const room = channels.find((c: { id: number }) => c.id === channel.id)
+                          return (
+                            <li key={channel.id}>
+                              <button
+                                type="button"
+                                className={`od-space-rail__channel${
+                                  channel.id === activeChannelId ? ' is-active' : ''
+                                }`}
+                                aria-current={channel.id === activeChannelId ? 'true' : undefined}
+                                onClick={() => onSelectTextChannel?.(channel, space)}
+                              >
+                                <span aria-hidden="true">#</span>{' '}
+                                {String(channel.name || '').replace(/^#/, '')}
+                                {room?.unread ? (
+                                  <span
+                                    className="od-chat-channel__unread"
+                                    aria-label={`${room.unread} unread`}
+                                  >
+                                    {room.unread > 99 ? '99+' : room.unread}
+                                  </span>
+                                ) : null}
+                                {room?.muted ? (
+                                  <span className="od-chat-channel__muted">muted</span>
+                                ) : null}
+                              </button>
+                            </li>
+                          )
+                        })}
                       </ul>
                     </>
                   ) : null}

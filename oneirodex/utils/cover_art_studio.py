@@ -594,6 +594,8 @@ def apply_pack_to_game(
     ).scalars().all()
     for row in existing:
         db.session.delete(row)
+    # The one-cover-per-game index needs the old row gone before the new one.
+    db.session.flush()
 
     image = GameImage(
         game_uuid=game_uuid,

@@ -214,7 +214,8 @@ def _scan_snapshot(app=None, database_scope=None):
         select(func.count(ScanJob.id)).where(
             or_(
                 (ScanJob.status == 'Failed') & (ScanJob.last_run >= since),
-                (ScanJob.status == 'Running') & ScanJob.error_message.isnot(None),
+                # Running scans start with an empty message, which is not a failure.
+                (ScanJob.status == 'Running') & (func.coalesce(ScanJob.error_message, '') != ''),
                 ScanJob.status.in_(('Running', 'Stopping'))
                 & (ScanJob.folders_failed > 0),
             )

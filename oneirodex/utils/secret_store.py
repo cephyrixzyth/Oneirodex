@@ -25,6 +25,13 @@ from oneirodex.utils.store_credentials import (
 )
 
 REUSABLE_SECRET_PREFIX = 'odrc:v1:'
+KEYRING_MISSING_MESSAGE = (
+    'The secret could not be saved because the credential key ring is not set up. '
+    'Oneirodex encrypts API secrets with that key ring: mount it at '
+    '/run/secrets/oneirodex-store-credential-keyring.json (Unraid: the "Store credential '
+    'key ring" path), restart, and save again.'
+)
+
 _KEY_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 _CONTEXT_RE = re.compile(r'^[a-z][A-Za-z0-9_.:-]{0,191}$')
 
@@ -48,6 +55,11 @@ ARR_SECRET_FIELDS = frozenset({
     'torbox_api_key', 'challenge_token_api_key', 'hyperion_token', 'ha_token',
     'noctiflux_api_token',
 })
+
+
+def secret_save_failure_message(exc: Exception, fallback: str) -> str:
+    """Name a missing key ring instead of a bare "could not save"."""
+    return KEYRING_MISSING_MESSAGE if isinstance(exc, StoreCredentialKeyUnavailable) else fallback
 
 
 def encrypt_reusable_secret(

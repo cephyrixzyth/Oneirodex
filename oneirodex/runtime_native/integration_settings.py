@@ -279,11 +279,16 @@ def create_integration_settings_router(
                             response = JSONResponse(api_ok_payload(result))
                             if auth.should_set_session_cookie:
                                 _set_session_cookie(response, flask_app, auth)
-                        except Exception:
+                        except Exception as exc:
                             from oneirodex.runtime_native.db_session import native_db as db
+                            from oneirodex.utils.secret_store import secret_save_failure_message
+
                             db.session.rollback()
                             logging.getLogger(__name__).warning('Integration settings save failed')
-                            payload, status = api_error_payload('Could not save integration settings.', code='internal')
+                            payload, status = api_error_payload(
+                                secret_save_failure_message(exc, 'Could not save integration settings.'),
+                                code='internal',
+                            )
                             response = JSONResponse(payload, status_code=status)
                 else:
                     try:

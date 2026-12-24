@@ -1,0 +1,36 @@
+/* My downloads: one row per prepared file. */
+
+.od-downloads {
+  overflow-x: auto;
+}
+
+.od-downloads__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--od-font-sm);
+}
+
+.od-downloads__table th,
+.od-downloads__table td {
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in srgb, var(--od-border) 80%, transparent);
+}
+
+.od-downloads__table th {
+  color: var(--od-text-muted);
+  font-weight: 600;
+}
+
+.od-downloads__table td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.od-downloads__table td:last-child {
+  white-space: nowrap;
+}
+
+.od-downloads__table td:last-child a {
+  margin-right: 0.75rem;
+}

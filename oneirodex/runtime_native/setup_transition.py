@@ -95,6 +95,12 @@ class SetupTransitionData:
                 set_setup_step(3)
             else:
                 settings = global_settings_row_or_create()
+                if body['smtp_enabled']:
+                    from oneirodex.utils.smtp_settings import validate_smtp_data
+                    try:
+                        validate_smtp_data(body, settings)
+                    except ValueError as exc:
+                        return None, ('unprocessable', f'{exc}.', 422, None), None
                 settings.smtp_server = body['smtp_server'] or None
                 settings.smtp_port = body['smtp_port']
                 settings.smtp_username = body['smtp_username'] or None
@@ -341,9 +347,15 @@ def create_setup_transition_router(
                                 body, flask_app, database_scope=database_scope,
                             )
                         except Exception as exc:  # noqa: BLE001
+                            from oneirodex.runtime_native.db_session import native_db as db
+                            from oneirodex.utils.secret_store import secret_save_failure_message
+
+                            db.session.rollback()
                             flask_app.logger.error('Setup transition failed: %s', type(exc).__name__)
                             result, failure, new_admin = None, (
-                                'internal', 'Setup could not be completed.', 500, None,
+                                'internal',
+                                secret_save_failure_message(exc, 'Setup could not be completed.'),
+                                500, None,
                             ), None
                         if failure:
                             code, message, status, detail = failure

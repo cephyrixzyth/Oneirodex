@@ -649,7 +649,10 @@ def validate_outbound_http_url(
     except Exception:
         return False, 'Invalid URL'
     if parsed.scheme not in ({'http', 'https'} if allow_http else {'https'}):
-        return False, 'URL scheme not allowed'
+        return False, (
+            'URL scheme not allowed: use an http or https address' if allow_http
+            else 'URL scheme not allowed: use an https address'
+        )
     if not parsed.hostname:
         return False, 'URL host required'
     if not url_authority_is_unambiguous(candidate):

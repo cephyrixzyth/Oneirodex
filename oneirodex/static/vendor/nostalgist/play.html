@@ -26,6 +26,7 @@
     <div id="err" hidden></div>
   </div>
   <script src="./nostalgist.umd.js"></script>
+  <script src="/static/js/od_play_session.js"></script>
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search);
@@ -79,6 +80,7 @@
         },
       }).then(function () {
         statusEl.textContent = 'Playing · ' + core;
+        window.odPlaySession.start({ gameUuid: guid, client: 'nostalgist' });
       }).catch(function (err) {
         fail((err && err.message) ? err.message : String(err));
       });

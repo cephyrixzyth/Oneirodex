@@ -56,6 +56,8 @@ test('deletes a backup', async () => {
   deleteJson.mockResolvedValue(empty)
   render(<BackupsPanel />)
   await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  expect(deleteJson).not.toHaveBeenCalled()
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete backup' }))
   expect(deleteJson).toHaveBeenCalledWith(`/api/admin/backups/${row.name}`)
   expect(await screen.findByText('No backups yet.')).toBeTruthy()
 })

@@ -119,6 +119,54 @@ test('child accounts get an age limit from game age ratings', async () => {
   )
 })
 
+test('libraries, sign-in and password are only sent when changed', async () => {
+  mockFetch([{ ...ADA, id: 2, name: 'Kid', role: 'child' }])
+  const base = globalThis.fetch as any
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init) => {
+      if (String(url).includes('/api/get_libraries')) {
+        const rows = [
+          { uuid: 'a', name: 'Kids games' },
+          { uuid: 'b', name: 'Everything else' },
+        ]
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async () => JSON.stringify(rows),
+          json: async () => rows,
+        }
+      }
+      return base(url, init)
+    }),
+  )
+  const user = userEvent.setup()
+  render(<UsersPage />)
+  await user.click(await screen.findByRole('button', { name: 'Edit Kid account' }))
+  expect(await screen.findByText(/this child sees no games/)).toBeInTheDocument()
+
+  await user.click(await screen.findByLabelText('Kids games'))
+  await user.click(screen.getByLabelText('Can sign in'))
+  await user.type(screen.getByLabelText('New password'), 'hunter2hunter2')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(fetch).toHaveBeenCalledWith(
+    '/admin/api/user/2',
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({
+        role: 'child',
+        max_age: 12,
+        hide_unrated: false,
+        allowed_library_uuids: ['a'],
+        state: false,
+        password: 'hunter2hunter2',
+      }),
+    }),
+  )
+})
+
 test('failed save uses PageStatus', async () => {
   mockFetch([ADA], false)
   const user = userEvent.setup()

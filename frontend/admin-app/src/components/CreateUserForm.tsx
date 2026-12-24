@@ -49,7 +49,11 @@ export function CreateUserForm({
         state: true,
         is_email_verified: Boolean(email.trim()),
       })
-      setDone(`${name.trim()} can sign in now.`)
+      setDone(
+        role === 'child'
+          ? `${name.trim()} can sign in now. Edit the account to choose which libraries it sees.`
+          : `${name.trim()} can sign in now.`,
+      )
       setName('')
       setEmail('')
       setPassword('')

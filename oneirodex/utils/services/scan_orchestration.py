@@ -988,6 +988,7 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
         scan_job_entry.current_processing = None
     elif scan_job_entry.status == 'Running':
         scan_job_entry.status = 'Completed'
+        scan_job_entry.current_processing = None
         library.last_scan_folder = folder_path
         library.last_scan_root_identity = root_identity
         # Schedule next run when configured (preset / interval / cron)

@@ -431,7 +431,7 @@ test('row Delete requires the exact library name and posts through the React con
   const dialog = await screen.findByRole('dialog', { name: 'Delete library' })
   expect(
     within(dialog).getByText(
-      'Delete library “_pc”? This removes the library record and cannot be undone.',
+      'Delete library “_pc”? It and its games leave Oneirodex, and this cannot be undone. The files on disk stay.',
     ),
   ).toBeInTheDocument()
   const confirm = within(dialog).getByRole('button', { name: 'Confirm Delete' })

@@ -147,7 +147,7 @@ export function ChatEmojiPage() {
                   <input
                     className="od-admin-input"
                     required
-                    pattern="[a-z0-9_-]{2,24}"
+                    pattern="[a-z0-9_\-]{2,24}"
                     minLength={2}
                     maxLength={24}
                     value={slug}

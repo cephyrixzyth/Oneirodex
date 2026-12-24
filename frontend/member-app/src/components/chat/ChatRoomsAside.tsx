@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { ChatChannel, ChatSearchHit } from './chatTypes'
 import { PageStatus } from '../PageStatus'
 import { SpaceRail } from '../SpaceRail'
@@ -58,6 +58,9 @@ export function ChatRoomsAside({
   setVoiceOpen: (value: boolean) => void
   showTools: boolean
 }) {
+  // Rooms that belong to a space are listed under it, not a second time here.
+  const [spaceRoomIds, setSpaceRoomIds] = useState<ReadonlySet<number | string>>(new Set())
+  const looseRooms = roomChannels.filter((channel) => !spaceRoomIds.has(channel.id))
   return (
     <aside className="od-chat-channels" aria-label="Rooms">
       <div className="od-chat-channels__head">
@@ -138,11 +141,11 @@ export function ChatRoomsAside({
         <PageStatus emptyMessage="No rooms yet — #general appears after first visit when chat is seeded." />
       ) : (
         <div className="od-chat-channel-groups">
-          {roomChannels.length > 0 ? (
+          {looseRooms.length > 0 ? (
             <>
               <p className="od-chat-channel-label">Channels</p>
               <ul className="od-chat-channel-list" aria-label="Channels">
-                {roomChannels.map((ch) => (
+                {looseRooms.map((ch) => (
                   <li key={ch.id}>
                     <button
                       type="button"
@@ -207,6 +210,8 @@ export function ChatRoomsAside({
 
       <SpaceRail
         activeChannelId={activeId}
+        channels={channels}
+        onSpacesLoaded={setSpaceRoomIds}
         onSelectTextChannel={(channel: any) => {
           setActiveId(channel.id)
           void loadChannels()
