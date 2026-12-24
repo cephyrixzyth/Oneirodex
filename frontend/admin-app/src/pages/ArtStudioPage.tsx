@@ -15,6 +15,10 @@ import {
   FALLBACK_ASSETS,
   PREVIEW_DEBOUNCE_MS,
   PREVIEW_VARIANTS,
+  ended,
+  previewing,
+  started,
+  type BusyKeys,
   type MissingCoverGame,
   type PreviewVariant,
 } from './artStudio/artStudioModel'
@@ -60,14 +64,6 @@ function useArtStudioFragments() {
     }
   }, [navigate])
 }
-
-/** Running actions by name. They overlap, so one finishing must not clear another. */
-type BusyKeys = ReadonlySet<string>
-const started = (key: string) => (keys: BusyKeys) => new Set(keys).add(key)
-const ended = (key: string) => (keys: BusyKeys) => new Set([...keys].filter((k) => k !== key))
-/** Previews replace each other, so at most one preview key is held. */
-const previewing = (key: string | null) => (keys: BusyKeys) =>
-  new Set([...keys].filter((k) => !k.startsWith('preview')).concat(key ?? []))
 
 export function ArtStudioPage() {
   useArtStudioFragments()

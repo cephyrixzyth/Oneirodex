@@ -917,11 +917,13 @@ mod tests {
         await_file(&root.join("leaf-ready"));
         await_file(&root.join("wrapper-reaped"));
         let receipt = fs::read(root.join("macos-family.json")).unwrap();
-        let mut wrong_boot: serde_json::Value = serde_json::from_slice(&receipt).unwrap();
-        wrong_boot["boot"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string());
+        // Another valid boot id means the Mac restarted and the game ended; one
+        // that cannot be read proves nothing.
+        let mut unreadable_boot: serde_json::Value = serde_json::from_slice(&receipt).unwrap();
+        unreadable_boot["boot"] = serde_json::Value::String("not-a-boot".into());
         fs::write(
             root.join("macos-family.json"),
-            serde_json::to_vec(&wrong_boot).unwrap(),
+            serde_json::to_vec(&unreadable_boot).unwrap(),
         )
         .unwrap();
         assert!(status(container.path(), launch.pid, Some(&launch.launch_id)).is_err());

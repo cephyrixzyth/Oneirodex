@@ -40,3 +40,11 @@ export const FALLBACK_ASSETS = [
 ]
 
 export const PREVIEW_DEBOUNCE_MS = 420
+
+/** Running actions by name. They overlap, so one finishing must not clear another. */
+export type BusyKeys = ReadonlySet<string>
+export const started = (key: string) => (keys: BusyKeys) => new Set(keys).add(key)
+export const ended = (key: string) => (keys: BusyKeys) => new Set([...keys].filter((k) => k !== key))
+/** Previews replace each other, so at most one preview key is held. */
+export const previewing = (key: string | null) => (keys: BusyKeys) =>
+  new Set([...keys].filter((k) => !k.startsWith('preview')).concat(key ?? []))
