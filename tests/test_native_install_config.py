@@ -248,3 +248,35 @@ printf '%s' "$SKIP_DB" > "$SCRIPT_DIR/skip-database-probe"
         assert 'ALTER USER oneirodexuser' in (tmp_path / 'captured.sql').read_text()
         assert (tmp_path / 'password-after').read_text() == 'synthetic-new-password'
         assert (tmp_path / 'skip-database-probe').read_text() == 'false'
+
+
+@pytest.mark.skipif(not BASH or not Path(BASH).is_file(), reason='Bash required')
+def test_macos_validation_accepts_a_games_folder_with_a_space(tmp_path):
+    source = (ROOT / 'install-macos.sh').read_text(encoding='utf-8').rstrip()
+    assert source.endswith('main "$@"')
+    declarations = tmp_path / 'source-declarations.sh'
+    declarations.write_text(source[:-len('main "$@"')], encoding='utf-8', newline='\n')
+    (tmp_path / '.env').write_text(
+        'DATA_FOLDER_GAMES=/Volumes/My touch injected-marker\nSECRET_KEY=$(touch injected-marker)\n',
+        encoding='utf-8',
+    )
+    (tmp_path / 'venv/bin').mkdir(parents=True)
+    (tmp_path / 'venv/bin/activate').write_text('', encoding='utf-8')
+    for name in ('config.py', 'startweb.sh', 'requirements.txt'):
+        (tmp_path / name).write_text('', encoding='utf-8')
+    script = '''
+source "$1"
+SCRIPT_DIR="$2"
+LOG_FILE="$2/install.log"
+cd "$2"
+python3() { printf '%s\\n' "$*" > "$SCRIPT_DIR/validated"; }
+validate_installation
+'''
+    run = subprocess.run(
+        [BASH, '--noprofile', '--norc', '-c', script, 'macos-validate',
+         declarations.as_posix(), tmp_path.as_posix()],
+        capture_output=True, text=True, encoding='utf-8', timeout=30,
+    )
+    assert run.returncode == 0, run.stderr
+    assert 'validate-native-install.py' in (tmp_path / 'validated').read_text(encoding='utf-8')
+    assert not (tmp_path / 'injected-marker').exists()

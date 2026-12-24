@@ -477,3 +477,27 @@ test('left and right on a candidate move like up and down and never check a choi
       .some((r) => (r as HTMLInputElement).checked),
   ).toBe(false)
 })
+
+test('suggestions that fail to load say so and are asked for again on reopening', async () => {
+  const user = userEvent.setup()
+  let calls = 0
+  stubFetch((url: string) => {
+    if (url.includes('/candidates')) {
+      calls += 1
+      return calls === 1
+        ? jsonResponse({ error: 'Library is busy.' }, { ok: false, status: 503 })
+        : jsonResponse(candidates)
+    }
+    return jsonResponse({ ok: true, titles: [title()], next_after_id: null })
+  })
+  renderReview()
+  const row = await screen.findByRole('listitem')
+  await user.click(within(row).getByRole('button', { name: 'Review match' }))
+  expect(await within(row).findByText(/suggestions did not load/)).toBeInTheDocument()
+  expect(within(row).queryByText(/No library game has this exact name/)).toBeNull()
+  await user.click(within(row).getByRole('button', { name: 'Close' }))
+  expect(calls).toBe(1)
+  await user.click(within(row).getByRole('button', { name: 'Review match' }))
+  expect(await within(row).findAllByRole('radio')).toHaveLength(3)
+  expect(within(row).queryByRole('alert')).toBeNull()
+})

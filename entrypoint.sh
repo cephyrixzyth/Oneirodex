@@ -130,7 +130,7 @@ wait_for_postgres() {
 import os
 import sys
 import psycopg2
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 host = os.environ.get('DATABASE_HOST') or os.environ.get('DB_HOST') or 'db'
 port = int(os.environ.get('DATABASE_PORT') or os.environ.get('DB_PORT') or 5432)
@@ -144,9 +144,9 @@ if url:
     if parsed.hostname and parsed.hostname not in ('localhost', '127.0.0.1', '::1'):
         host = parsed.hostname
         port = parsed.port or port
-        user = parsed.username or user
-        password = parsed.password or password
-        database = (parsed.path or '/oneirodex').lstrip('/') or database
+        user = unquote(parsed.username or '') or user
+        password = unquote(parsed.password or '') or password
+        database = unquote((parsed.path or '/oneirodex').lstrip('/')) or database
     else:
         # Force Compose service when URL still points at loopback
         host = 'db'

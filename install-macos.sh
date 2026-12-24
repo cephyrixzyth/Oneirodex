@@ -237,7 +237,7 @@ setup_postgresql() {
     # Homebrew's PostgreSQL trusts the local account, so Oneirodex connects as
     # you over the local socket rather than as a password-protected role.
     for database in "$DB_NAME" "$TEST_DB_NAME"; do
-        if psql -lqt 2>/dev/null | cut -d '|' -f 1 | grep -qw "$database"; then
+        if [ "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$database'" 2>/dev/null)" = 1 ]; then
             print_info "Database already exists: $database"
         else
             createdb "$database"
@@ -407,12 +407,9 @@ validate_installation() {
     # shellcheck disable=SC1091
     source "$SCRIPT_DIR/venv/bin/activate"
 
-    set -a
-    # shellcheck disable=SC1091
-    source "$SCRIPT_DIR/.env"
-    set +a
-
-    if python3 scripts/validate-native-install.py; then
+    # .env is data, not shell: a folder name with a space in it would run as a
+    # command here. The check loads .env itself, the way the app does.
+    if python3 "$SCRIPT_DIR/scripts/validate-native-install.py"; then
         print_success "Native runtime and frontend assets validated"
     else
         print_error "Native runtime or frontend asset validation failed — see $LOG_FILE"

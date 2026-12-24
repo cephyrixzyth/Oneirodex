@@ -28,6 +28,9 @@ CHEAPSHARK_DEALS_URL = 'https://www.cheapshark.com/api/1.0/deals'
 CHEAPSHARK_STORE_IDS = '1,7,11,25'
 MIN_SAVINGS_PERCENT = 75.0
 CACHE_TTL_SEC = 900
+# After a failed pull, answer from the cache this long before asking again, so
+# Discover does not wait on a store that is down for every member.
+RETRY_AFTER_FAILURE_SEC = 120
 # CheapShark 400s python-requests / curl default UAs. Same house string as
 # Giant Bomb / secondary scrapers.
 USER_AGENT = 'Oneirodex/1.0 (self-hosted library)'
@@ -48,7 +51,8 @@ _STORE_BY_ID = {
 }
 
 _cache_lock = threading.Lock()
-_cache: dict[str, Any] = {'at': 0.0, 'rows': []}
+# next_fetch is a time.monotonic() value; None means nothing was pulled yet.
+_cache: dict[str, Any] = {'next_fetch': None, 'rows': []}
 
 
 def _normalize_title(value: str) -> str:
@@ -313,21 +317,17 @@ def _fetch_all_deals() -> list[dict[str, Any]] | None:
 def cached_deep_discounts(*, force: bool = False) -> list[dict[str, Any]]:
     now = time.monotonic()
     with _cache_lock:
-        rows = list(_cache['rows'])
-        age = now - float(_cache['at'])
-        if not force and rows and age < CACHE_TTL_SEC:
-            return rows
+        next_fetch = _cache['next_fetch']
+        if not force and next_fetch is not None and now < next_fetch:
+            return list(_cache['rows'])
     fetched = _fetch_all_deals()
     with _cache_lock:
         if fetched is None:
             # CheapShark 400/timeout must not wipe a good snapshot, or
             # Discover hides the shelf until the next successful poll.
-            if _cache['rows']:
-                return list(_cache['rows'])
-            _cache['at'] = time.monotonic()
-            _cache['rows'] = []
-            return []
-        _cache['at'] = time.monotonic()
+            _cache['next_fetch'] = time.monotonic() + RETRY_AFTER_FAILURE_SEC
+            return list(_cache['rows'])
+        _cache['next_fetch'] = time.monotonic() + CACHE_TTL_SEC
         _cache['rows'] = list(fetched)
         return list(fetched)
 

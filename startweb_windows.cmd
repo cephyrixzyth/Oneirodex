@@ -36,8 +36,9 @@ if "%FORCE_SETUP%"=="true" (
     echo [~] Force setup mode - resetting database...
 
     REM Environment variables are already loaded from .env file above
-    python -c "from oneirodex import create_app, db; from oneirodex.utils.setup import reset_setup_state; app = create_app(); app.app_context().push(); print('Dropping all tables...'); db.drop_all(); print('Recreating all tables...'); db.create_all(); print('Database reset complete.'); reset_setup_state(); print('Setup state reset - setup wizard will run on next startup'); print('Database reset complete. Run startweb_windows.cmd to start the server.')"
-    exit /b 0
+    python -m oneirodex.utils.force_setup
+    REM No status here: a failed reset has to reach the caller.
+    exit /b
 )
 
 echo ONEI ^> The launch gate is coming online.
@@ -57,6 +58,7 @@ set ONEIRODEX_MIGRATIONS_COMPLETE=true
 set ONEIRODEX_INITIALIZATION_COMPLETE=true
 REM In-process login limits and other runtime state require one worker by default.
 if not defined UVICORN_WORKERS set UVICORN_WORKERS=1
+if not defined UVICORN_GRACEFUL_TIMEOUT set UVICORN_GRACEFUL_TIMEOUT=5
 
 REM Start uvicorn with workers (migrations already complete)
-uvicorn asgi:asgi_app --host 0.0.0.0 --port %PORT% --workers %UVICORN_WORKERS% --no-proxy-headers
+uvicorn asgi:asgi_app --host 0.0.0.0 --port %PORT% --workers %UVICORN_WORKERS% --no-proxy-headers --timeout-graceful-shutdown %UVICORN_GRACEFUL_TIMEOUT%
