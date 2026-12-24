@@ -80,3 +80,22 @@ test('returns null when no safe http links', () => {
   )
   expect(container.firstChild).toBeNull()
 })
+
+test('names that merely contain a store name keep their own brand', () => {
+  render(
+    <ExternalStoreLinks
+      urls={[
+        { type: 'twitch', url: 'https://www.twitch.tv/directory/game/Celeste' },
+        { type: 'Larian Studios', url: 'https://larian.example/' },
+        { type: 'shop', url: 'https://www.ikea.com/' },
+        { type: 'ios', url: 'https://apps.example/celeste' },
+        { type: 'itch.io', url: 'https://maddymakesgames.itch.io/celeste' },
+      ]}
+    />,
+  )
+  expect(screen.getByRole('link', { name: 'Twitch' })).toHaveClass('od-store-link--twitch')
+  expect(screen.getByRole('link', { name: 'Larian Studios' })).toHaveClass('od-store-link--unknown')
+  expect(screen.getByRole('link', { name: 'shop' })).toHaveClass('od-store-link--unknown')
+  expect(screen.getByRole('link', { name: 'App Store' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'itch.io' })).toBeInTheDocument()
+})

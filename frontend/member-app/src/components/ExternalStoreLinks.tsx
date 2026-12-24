@@ -86,7 +86,8 @@ const BRANDS = [
   },
   {
     id: 'itch',
-    match: (type: any, url: any) => /itch/i.test(type || '') || /itch\.io/i.test(url || ''),
+    match: (type: any, url: any) =>
+      /(?:^|[^a-z])itch/i.test(type || '') || /(?:\/\/|\.)itch\.io/i.test(url || ''),
     label: 'itch.io',
     color: 'var(--od-brand-itch)',
     mask: maskItch,
@@ -95,7 +96,7 @@ const BRANDS = [
     id: 'ea',
     match: (type: any, url: any) =>
       /\bea\b|origin|ea\s*play|eaplay/i.test(type || '') ||
-      /ea\.com|origin\.com|store\.ea\.com/i.test(url || ''),
+      /(?:\/\/|\.)(?:ea|origin)\.com/i.test(url || ''),
     label: 'EA',
     color: 'var(--od-brand-ea)',
     mask: maskEa,
@@ -219,7 +220,7 @@ const BRANDS = [
   {
     id: 'apple',
     match: (type: any, url: any) =>
-      /iphone|ipad|apple|ios/i.test(type || '') ||
+      /iphone|ipad|apple|(?:^|[^a-z])ios(?:$|[^a-z])/i.test(type || '') ||
       /apps\.apple\.com|itunes\.apple\.com/i.test(url || ''),
     label: 'App Store',
     color: 'var(--od-brand-apple)',

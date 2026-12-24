@@ -213,6 +213,11 @@ def snapshot_db(url: str, roots: dict[str, str], *, library_aliases=()) -> dict:
     engine = _engine(url)
     try:
         with engine.connect() as conn:
+            # A row's text form follows the session's settings, and the two
+            # servers may be set up for different time zones.
+            for setting in ("TIME ZONE 'UTC'", "datestyle TO 'ISO, YMD'", "intervalstyle TO 'postgres'",
+                            'extra_float_digits TO 1', "bytea_output TO 'hex'"):
+                conn.execute(text(f'SET {setting}'))
             revision = conn.execute(text('SELECT version_num FROM alembic_version')).scalar()
             tables = _schema(conn)
             path_cols = _path_columns(tables)
@@ -614,9 +619,40 @@ def _safe_join(base: Path, rel: str, where: str) -> Path:
     return target
 
 
-def _copy_checked(src: Path, dest: Path, sha256: str) -> None:
+def _give_to_library(path: Path, library: Path) -> None:
+    """Give a file or folder the import made to whoever owns the library.
+
+    The documented import runs as root in the app's image, while the app itself
+    runs as PUID:PGID: files left to root could not be read (or replaced) by it.
+    """
+    if hasattr(os, 'geteuid') and os.geteuid() == 0:
+        owner = library.stat()
+        os.chown(path, owner.st_uid, owner.st_gid)
+
+
+def _make_library_folder(folder: Path, library: Path) -> None:
+    missing = []
+    while not folder.exists():
+        missing.append(folder)
+        folder = folder.parent
+    for made in reversed(missing):
+        made.mkdir(exist_ok=True)
+        if made.is_relative_to(library):
+            _give_to_library(made, library)
+
+
+def _publish(tmp: Path, dest: Path, library: Path) -> None:
+    """Put a finished temporary file in place as an ordinary library file;
+    mkstemp made it readable by its creator alone."""
+    tmp.chmod(0o644)
+    _give_to_library(tmp, library)
+    os.replace(tmp, dest)
+
+
+def _copy_checked(src: Path, dest: Path, sha256: str, *, library: Path | None = None) -> None:
     """Copy one bundle file, hashing what is actually read, so a file swapped
-    after the bundle check cannot land in the library."""
+    after the bundle check cannot land in the library. Without ``library`` the
+    copy stays private to this process."""
     if src.is_symlink():
         raise Refused(f'{src.name} in the move folder is a symbolic link')
     # O_NONBLOCK keeps a FIFO swapped in after check_bundle from blocking the
@@ -647,7 +683,10 @@ def _copy_checked(src: Path, dest: Path, sha256: str) -> None:
                     fout.write(block)
         if digest.hexdigest() != sha256:
             raise Refused(f'{src.name} changed in the move folder while it was being copied')
-        os.replace(tmp, dest)
+        if library is None:
+            os.replace(tmp, dest)
+        else:
+            _publish(tmp, dest, library)
     finally:
         if tmp_fd is not None:
             os.close(tmp_fd)
@@ -686,6 +725,7 @@ def export(args) -> int:
         try:
             pg.start()
         except BundleError as exc:
+            pg.stop()  # it may have started and only been slow to answer
             raise Refused(str(exc)) from None
         try:
             protected_backup = getattr(args, 'require_no_plaintext_secrets', False)
@@ -896,7 +936,7 @@ def rekey_saves(library: Path, manifest: dict, target_key: str) -> int:
             with os.fdopen(tmp_fd, 'wb') as fout:
                 tmp_fd = None
                 fout.write(SAVE_MAGIC + _fernet(target_key).encrypt(plain))
-            os.replace(tmp, path)
+            _publish(tmp, path, library)
         finally:
             if tmp_fd is not None:
                 os.close(tmp_fd)
@@ -1032,8 +1072,9 @@ def import_(args) -> int:
         for entry in manifest['files']:
             target = _safe_join(library, entry['path'], 'server library')
             existed = target.exists()
-            target.parent.mkdir(parents=True, exist_ok=True)
-            _copy_checked(_safe_join(bundle / 'files', entry['path'], 'move folder'), target, entry['sha256'])
+            _make_library_folder(target.parent, library)
+            _copy_checked(_safe_join(bundle / 'files', entry['path'], 'move folder'), target, entry['sha256'],
+                          library=library)
             if not existed:
                 created.append(target)
         changed = remap_paths(url, old_roots, new_roots, library_aliases=manifest.get('library_root_aliases', ()))

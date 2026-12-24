@@ -182,6 +182,23 @@ def test_parse_meta_store_page():
     assert parse_meta_store_page(FIXTURE.read_text(), app_id='1234567890123456') is None
 
 
+def test_parse_meta_store_page_reads_escaped_text_and_single_values():
+    page = '''<script type="application/ld+json">{"@type": "SoftwareApplication",
+      "name": "Rock &amp; Roll on Meta Quest", "sku": "5682829115084320",
+      "description": "The &quot;loudest&quot; game",
+      "applicationSubCategory": "Music", "availableOnDevice": "Quest 3",
+      "author": {"name": "Q&amp;A Games"}}</script>'''
+    data = parse_meta_store_page(page, app_id='5682829115084320')
+    assert data['name'] == 'Rock & Roll'
+    assert data['summary'] == 'The "loudest" game'
+    assert data['genres'] == ['Music']
+    assert data['platforms'] == ['Quest 3']
+    assert data['developer'] == 'Q&A Games'
+    # A page that does escape the whole block is still read.
+    escaped = '<script type="application/ld+json">{&quot;@type&quot;: &quot;VideoGame&quot;, &quot;name&quot;: &quot;Solo&quot;}</script>'
+    assert parse_meta_store_page(escaped)['name'] == 'Solo'
+
+
 def test_meta_store_candidate_and_search_by_link():
     details = parse_meta_store_page(FIXTURE.read_text(), app_id=GOLDEN_GLOVES_ID)
     candidate = candidate_from_meta_store(details)

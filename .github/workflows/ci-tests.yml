@@ -132,6 +132,12 @@ jobs:
       - name: Run async blocking-call ratchet
         run: python scripts/async_blocking_lint.py
 
+      # The Docker image and desktop builds install from requirements.lock.
+      # Fails when a pin in requirements.txt is missing from the lock or
+      # locked at another version (dependency PRs change requirements.txt only).
+      - name: Check requirements.lock matches requirements.txt
+        run: python scripts/check_requirements_lock.py
+
       - name: Run pytest (marker set)
         # Gate = every test not marked `integration`. Flipped from a
         # hand-enumerated file list on 2026-09-17 (docs/dev/ci-gates.md), so a

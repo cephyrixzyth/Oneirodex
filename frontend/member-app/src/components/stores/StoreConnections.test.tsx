@@ -929,3 +929,27 @@ test('the PlayStation form links to the sign-in and token pages and sends the pa
   )
   expect(JSON.parse(post![1].body)).toEqual({ npsso: '{"npsso":"abc123"}' })
 })
+
+test('Xbox links with either of its two sign-ins, but not with none', async () => {
+  const user = userEvent.setup()
+  const fetchMock = stubFetch((url: string, init: any) => {
+    if (url === '/api/ownership/xbox' && init?.method === 'POST')
+      return jsonResponse({ ok: true, account: { store: 'xbox' } }, { status: 201 })
+    return jsonResponse(connectionsBody([connection('xbox')]))
+  })
+  render(<StoreConnections />)
+  const xbox = (await screen.findByRole('button', { name: 'Link account' })).closest('li')!
+  await user.click(within(xbox).getByRole('button', { name: 'Link account' }))
+  const key = within(xbox).getByLabelText(/OpenXBL key/)
+  const json = within(xbox).getByLabelText(/python-xbox token JSON/)
+  expect(key).toBeRequired()
+  expect(json).toBeRequired()
+  await user.type(key, 'openxbl-key')
+  expect(key).toBeRequired()
+  expect(json).not.toBeRequired()
+  await user.click(within(xbox).getByRole('button', { name: 'Save link' }))
+  const post = fetchMock.mock.calls.find(
+    ([url, init]: any) => url === '/api/ownership/xbox' && init?.method === 'POST',
+  )
+  expect(JSON.parse(post![1].body)).toEqual({ openxbl_key: 'openxbl-key' })
+})

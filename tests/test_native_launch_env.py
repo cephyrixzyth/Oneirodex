@@ -50,10 +50,10 @@ if [ "$1" = '-c' ]; then
         printf 'init-or-epilogue\\n' >> "$ONEIRODEX_TEST_EVENTS"
         exit 0
     fi
-    if [[ "$2" == *reset_setup_state* ]]; then
-        printf 'reset\\n' >> "$ONEIRODEX_TEST_EVENTS"
-        exit 0
-    fi
+fi
+if [ "$1" = '-m' ] && [ "$2" = oneirodex.utils.force_setup ]; then
+    printf 'reset\\n' >> "$ONEIRODEX_TEST_EVENTS"
+    exit "${ONEIRODEX_TEST_RESET_STATUS:-0}"
 fi
 exec "$ONEIRODEX_TEST_REAL_PYTHON" "$@"
 ''', encoding='utf-8', newline='\n')
@@ -227,6 +227,13 @@ def test_force_setup_argument_survives_env_loading_without_real_reset(launcher_s
     run = run_launcher(launcher_stage, args=('--force-setup',))
     assert run.returncode == 0, run.stderr
     assert 'reset' in (launcher_stage / 'events').read_text(encoding='utf-8').splitlines()
+    assert not (launcher_stage / 'capture.json').exists()
+
+
+def test_a_failed_force_setup_reports_its_status(launcher_stage):
+    (launcher_stage / '.env').write_text('PORT=6120\n', encoding='utf-8')
+    run = run_launcher(launcher_stage, args=('--force-setup',), inherited={'ONEIRODEX_TEST_RESET_STATUS': '3'})
+    assert run.returncode == 3
     assert not (launcher_stage / 'capture.json').exists()
 
 

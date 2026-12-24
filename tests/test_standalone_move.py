@@ -596,6 +596,80 @@ def test_database_snapshot_lists_secret_key_ids_without_secret_values(app, db_se
     assert 'synthetic-ciphertext' not in repr(snapshot)
 
 
+def test_the_row_digest_does_not_depend_on_the_servers_time_zone(app, db_session, monkeypatch):
+    from contextlib import nullcontext
+    from sqlalchemy import text
+
+    db_session.execute(text('CREATE TEMP TABLE alembic_version (version_num varchar(32)) ON COMMIT DROP'))
+    db_session.execute(text('CREATE TABLE public.move_tz_probe (at timestamptz)'))
+    db_session.execute(text("INSERT INTO move_tz_probe VALUES ('2026-01-02 03:04:05+00')"))
+    connection = db_session.connection()
+    engine = SimpleNamespace(connect=lambda: nullcontext(connection), dispose=lambda: None)
+    monkeypatch.setattr(move, '_engine', lambda _url: engine)
+    digests = []
+    for zone, style in (('UTC', 'ISO, MDY'), ('America/New_York', 'German')):
+        connection.execute(text(f"SET LOCAL TIME ZONE '{zone}'"))
+        connection.execute(text(f"SET LOCAL datestyle TO '{style}'"))
+        digests.append(move.snapshot_db('postgresql://synthetic/test', {})['tables']['move_tz_probe'])
+    assert digests[0]['rows'] == 1
+    assert digests[0] == digests[1]
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX file modes')
+def test_imported_files_can_be_read_by_the_app_that_owns_the_library(tmp_path, monkeypatch):
+    bundle, args, _scratch = _importable_bundle(tmp_path, monkeypatch)
+    monkeypatch.setattr(move, 'restore', lambda *a, **k: None)
+    server = tmp_path / 'server'
+    server.mkdir()
+    owner = None
+    if os.geteuid() == 0:  # the documented import runs as root in the app image
+        owner = (12345, 23456)
+        os.chown(server, *owner)
+    assert move.import_(args) == 0
+    made = list(server.rglob('*'))
+    assert any(path.is_file() for path in made)
+    for path in made:
+        info = path.stat()
+        if path.is_file():
+            assert info.st_mode & 0o777 == 0o644, path
+        if owner:
+            assert (info.st_uid, info.st_gid) == owner, path
+
+
+def test_export_stops_a_database_that_was_too_slow_to_start(tmp_path, monkeypatch):
+    from oneirodex_standalone import launcher, postgres
+
+    root = tmp_path / 'data'
+    root.mkdir()
+    (root / launcher.STATE_FILE).write_text('{}', encoding='utf-8')
+    stopped = []
+
+    class SlowPostgres:
+        def __init__(self, **_kwargs):
+            pass
+
+        def initialized(self):
+            return True
+
+        def in_use(self):
+            return False
+
+        def start(self):
+            raise postgres.BundleError('PostgreSQL did not become ready in time')
+
+        def stop(self):
+            stopped.append(True)
+
+    monkeypatch.setattr(launcher, 'load_state', lambda _root: {
+        'db_port': 5432, 'db_password': 'synthetic', 'secret_key': 'synthetic',
+    })
+    monkeypatch.setattr(postgres, 'BundledPostgres', SlowPostgres)
+    args = SimpleNamespace(data_dir=root, to=str(tmp_path / 'backup'), pg_home=tmp_path, root=None)
+    with pytest.raises(Refused, match='did not become ready'):
+        move.export(args)
+    assert stopped == [True]
+
+
 def test_cli_refusals_exit_1_and_usage_errors_exit_2(tmp_path, capsys):
     assert move.main(['import', str(tmp_path / 'not-a-bundle'), '--expect', '0123456789abcdef']) == 1
     assert 'REFUSED' in capsys.readouterr().err

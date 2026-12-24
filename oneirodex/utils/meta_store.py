@@ -159,12 +159,12 @@ def _ref_name(ref, nodes_by_id: dict) -> str | None:
         ref = ref[0] if ref else None
     if isinstance(ref, dict):
         if ref.get('name'):
-            return str(ref['name']).strip() or None
+            return _text(ref['name']) or None
         node = nodes_by_id.get(ref.get('@id'))
         if node and node.get('name'):
-            return str(node['name']).strip() or None
+            return _text(node['name']) or None
     if isinstance(ref, str):
-        return ref.strip() or None
+        return _text(ref) or None
     return None
 
 
@@ -172,14 +172,34 @@ def _image_url(ref, nodes_by_id: dict) -> str | None:
     if isinstance(ref, list):
         ref = ref[0] if ref else None
     if isinstance(ref, str):
-        return ref
+        return _text(ref) or None
     if isinstance(ref, dict):
         url = ref.get('url') or ref.get('contentUrl') or ref.get('@id')
         node = nodes_by_id.get(ref.get('@id'))
         if node:
             url = node.get('contentUrl') or node.get('url') or url
-        return str(url) if url else None
+        return _text(url) or None
     return None
+
+
+def _ld_json(raw: str):
+    """One JSON-LD block. Script text is not HTML-escaped, so it is read as it
+    stands; unescaping first would turn a ``&quot;`` inside a description into
+    a bare quote and lose the whole block. Escaped blocks are the fallback."""
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return json.loads(html.unescape(raw))
+
+
+def _strings(value) -> list[str]:
+    """schema.org lets a list of one be written as a plain string."""
+    items = value if isinstance(value, list) else [value]
+    return [text for text in (html.unescape(str(item)).strip() for item in items if item) if text]
+
+
+def _text(value) -> str:
+    return html.unescape(str(value or '')).strip()
 
 
 def parse_meta_store_page(page_html: str, *, app_id: str | None = None) -> dict | None:
@@ -189,7 +209,7 @@ def parse_meta_store_page(page_html: str, *, app_id: str | None = None) -> dict 
     nodes: list[dict] = []
     for raw in _LD_JSON_RE.findall(page_html):
         try:
-            nodes.extend(_graph_nodes(json.loads(html.unescape(raw.strip()))))
+            nodes.extend(_graph_nodes(_ld_json(raw.strip())))
         except (ValueError, TypeError):
             continue
     nodes_by_id = {node.get('@id'): node for node in nodes if node.get('@id')}
@@ -202,21 +222,21 @@ def parse_meta_store_page(page_html: str, *, app_id: str | None = None) -> dict 
             break
     if app is None:
         return None
-    name = _TITLE_TAIL_RE.sub('', str(app.get('name') or '')).strip()
+    name = _TITLE_TAIL_RE.sub('', _text(app.get('name'))).strip()
     if not name:
         return None
     sku = str(app.get('sku') or app_id or '').strip() or None
-    url = str(app.get('url') or '').strip() or (STORE_PAGE_URL.format(app_id=sku) if sku else None)
-    genres = [str(g).strip() for g in (app.get('applicationSubCategory') or []) if str(g).strip()]
+    url = _text(app.get('url')) or (STORE_PAGE_URL.format(app_id=sku) if sku else None)
+    genres = _strings(app.get('applicationSubCategory'))
     category = str(app.get('applicationCategory') or '').strip() or None
-    devices = [str(d).strip() for d in (app.get('availableOnDevice') or []) if str(d).strip()]
+    devices = _strings(app.get('availableOnDevice'))
     rating = app.get('aggregateRating') if isinstance(app.get('aggregateRating'), dict) else {}
     out = {
         'source': 'meta_quest',
         'meta_quest_id': sku,
         'id': sku,
         'name': name,
-        'summary': str(app.get('description') or '').strip() or None,
+        'summary': _text(app.get('description')) or None,
         'cover_url': _image_url(app.get('image'), nodes_by_id),
         'url': url,
         'developer': _ref_name(app.get('creator') or app.get('author'), nodes_by_id),

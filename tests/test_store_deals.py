@@ -15,7 +15,7 @@ class _FakeResponse:
 
 
 def _reset_cache():
-    store_deals._cache['at'] = 0.0
+    store_deals._cache['next_fetch'] = None
     store_deals._cache['rows'] = []
 
 
@@ -281,6 +281,43 @@ def test_cheapshark_failure_without_itad_keeps_snapshot(monkeypatch):
     _reset_cache()
     monkeypatch.delenv('ITAD_API_KEY', raising=False)
     store_deals._cache['rows'] = [{'title': 'Kept', 'store': 'steam'}]
-    store_deals._cache['at'] = 0.0
+    store_deals._cache['next_fetch'] = None
     monkeypatch.setattr(store_deals, 'request_with_backoff', lambda *a, **k: None)
     assert store_deals.cached_deep_discounts(force=True) == [{'title': 'Kept', 'store': 'steam'}]
+
+
+def test_a_failed_or_empty_pull_is_not_repeated_for_every_request(monkeypatch):
+    clock = [1000.0]
+    calls = []
+    answer = [None]
+
+    def fetch():
+        calls.append(clock[0])
+        return answer[0]
+
+    monkeypatch.setattr(store_deals.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(store_deals, '_fetch_all_deals', fetch)
+
+    _reset_cache()
+    assert store_deals.cached_deep_discounts() == []
+    assert store_deals.cached_deep_discounts() == []
+    assert len(calls) == 1
+    clock[0] += store_deals.RETRY_AFTER_FAILURE_SEC
+    answer[0] = []
+    assert store_deals.cached_deep_discounts() == []
+    assert len(calls) == 2
+    # An honest "no deals" answer lasts as long as any other.
+    clock[0] += store_deals.RETRY_AFTER_FAILURE_SEC
+    store_deals.cached_deep_discounts()
+    assert len(calls) == 2
+    # A failure on top of a good snapshot keeps serving it without asking again.
+    clock[0] += store_deals.CACHE_TTL_SEC
+    answer[0] = [{'title': 'Kept', 'store': 'steam'}]
+    assert store_deals.cached_deep_discounts() == answer[0]
+    clock[0] += store_deals.CACHE_TTL_SEC
+    answer[0] = None
+    kept = [{'title': 'Kept', 'store': 'steam'}]
+    assert store_deals.cached_deep_discounts() == kept
+    assert store_deals.cached_deep_discounts() == kept
+    assert len(calls) == 4
+    _reset_cache()
