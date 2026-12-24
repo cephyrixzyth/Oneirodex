@@ -70,12 +70,11 @@ existing API-token authentication path. The ASGI preflight checks FastAPI route
 tables only for unsafe `/admin` requests, avoiding route matching on normal
 page and member API reads while preserving CSRF-before-auth behavior.
 
-The first-run setup shell pages, ordered `POST /api/setup/step` transition,
-and classic HTML form POSTs (`/setup/submit` plus the five step URLs) now
-dispatch through FastAPI with existing signed-session and CSRF compatibility.
-Form field names are translated into the same validated transition contract;
-the first-admin session handoff, step and admin gates, redirects, and flash
-cookies are preserved. Setup seed helpers receive explicit configuration and
+The first-run setup shell pages and the ordered `POST /api/setup/step`
+transition dispatch through FastAPI with existing signed-session and CSRF
+compatibility. The wizard submits every step as JSON to that one route, which
+owns the first-admin session handoff, the step and admin gates, and the flash
+cookies; the old HTML form POST routes are gone. Setup seed helpers receive explicit configuration and
 task-owner arguments without pushing a Flask application context. Other legacy
 routes and the primary-runtime/dependency-retirement gates remain.
 

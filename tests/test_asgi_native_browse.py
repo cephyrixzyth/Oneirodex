@@ -10034,192 +10034,17 @@ def test_lazy_asgi_setup_transition_requires_admin_after_account_creation(monkey
     assert calls == []
 
 
-def test_lazy_asgi_setup_form_posts_translate_fields_and_keep_csrf_session(monkeypatch):
-    calls = []
-    setup_fingerprint = 'f' * 16
-    legacy_identity = f'81:{setup_fingerprint}'
-    admin = SimpleNamespace(get_id=lambda: legacy_identity)
-
-    class FakeSetupTransitionData:
-        def current_step(self):
-            return 1
-
-        def transition(self, body, _app, *, database_scope=None):
-            calls.append(body)
-            return {'step': 2, 'next_url': '/setup/smtp'}, None, admin
-
-    monkeypatch.setattr(
-        native_setup_transition, 'SetupTransitionData', FakeSetupTransitionData,
-    )
-    _flask_app, runtime = _runtime(monkeypatch)
-    persistent_identity = legacy_identity + ':' + ('a' * 32) + ':setup-secret'
-    _flask_app.config.update(TESTING=False, PERSISTENT_SESSIONS_ENABLED=True)
-    monkeypatch.setattr(
-        'oneirodex.utils.persistent_sessions.ensure_login_identity',
-        lambda identity, **_kwargs: persistent_identity if identity == legacy_identity else None,
-    )
-    session = {}
-    csrf = generate_csrf_token(session, 'native-asgi-browse-secret')
-    cookie = dump_session_cookie(session, 'native-asgi-browse-secret')
-
-    response = _run(
-        runtime, '/setup/submit', method='POST', cookie=cookie,
-        form_body={
-            'csrf_token': csrf, 'username': 'first.admin',
-            'email': 'admin@example.com', 'password': 'safe-password',
-            'confirm_password': 'safe-password',
-        },
-    )
-
-    assert response.status_code == 302
-    assert response.headers['location'] == '/setup/smtp'
-    assert response.headers['content-type'] == 'text/html; charset=utf-8'
-    assert response.text == (
-        '<!doctype html>\n'
-        '<html lang=en>\n'
-        '<title>Redirecting...</title>\n'
-        '<h1>Redirecting...</h1>\n'
-        '<p>You should be redirected automatically to the target URL: '
-        '<a href="/setup/smtp">/setup/smtp</a>. If not, click the link.\n'
-    )
-    assert calls[0]['step'] == 1 and calls[0]['username'] == 'first.admin'
-    assert any('session=' in value for value in response.headers.get_list('set-cookie'))
-    saved_session = load_session_cookie(
-        response.cookies['session'], 'native-asgi-browse-secret', max_age=31_536_000,
-    )
-    assert saved_session['_user_id'] == persistent_identity
-    assert saved_session['_flashes'][-1] == (
-        'success', 'Admin account created successfully! Please configure your SMTP settings.',
-    )
-
-
-def test_lazy_asgi_setup_first_admin_storage_failure_matches_legacy_form_notice(monkeypatch):
-    failure_message = 'The administrator account could not be created.'
-    data = SimpleNamespace(
-        current_step=lambda: 1,
-        transition=lambda *_args, **_kwargs: (
-            None, ('internal', failure_message, 500, None), None,
-        ),
-    )
-    monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
-    _flask_app, runtime = _runtime(monkeypatch)
-    session = {}
-    csrf = generate_csrf_token(session, 'native-asgi-browse-secret')
-    cookie = dump_session_cookie(session, 'native-asgi-browse-secret')
-
-    response = _run(
-        runtime, '/setup/submit', method='POST', cookie=cookie,
-        form_body={
-            'csrf_token': csrf, 'username': 'first.admin',
-            'email': 'admin@example.test', 'password': 'safe-password',
-            'confirm_password': 'safe-password',
-        },
-    )
-
-    assert response.status_code == 302
-    assert response.headers['location'] == '/setup'
-    saved_session = load_session_cookie(
-        response.cookies['session'], 'native-asgi-browse-secret', max_age=3600,
-    )
-    assert saved_session['_flashes'] == [(
-        'error',
-        'The admin account could not be saved. Check the server log for details.',
-    )]
-
-
-def test_lazy_asgi_setup_form_admin_gate_matches_flask_redirect_shape(monkeypatch):
-    data = SimpleNamespace(
-        current_step=lambda: 2,
-        transition=lambda *args, **kwargs: pytest.fail('unauthorized setup transition ran'),
-    )
-    monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
-    _flask_app, runtime = _runtime(monkeypatch)
-    cookie, csrf = _signed_session_with_csrf()
-
-    response = _run(
-        runtime, '/setup/smtp', method='POST', cookie=cookie,
-        form_body={'csrf_token': csrf, 'smtp_server': 'mail.invalid', 'smtp_port': '2525'},
-    )
-
-    assert response.status_code == 302
-    assert response.headers['location'] == '/login?next=/setup/smtp'
-    assert response.headers['content-type'] == 'text/html; charset=utf-8'
-    assert '<a href="/login?next=/setup/smtp">/login?next=/setup/smtp</a>' in response.text
-
-
-def test_lazy_asgi_setup_first_admin_stale_form_redirects_to_login(monkeypatch):
-    data = SimpleNamespace(
-        current_step=lambda: 2,
-        transition=lambda *args, **kwargs: pytest.fail('stale first-admin form must not transition'),
-    )
-    monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
-    _flask_app, runtime = _runtime(monkeypatch)
-    session = {}
-    csrf = generate_csrf_token(session, 'native-asgi-browse-secret')
-    cookie = dump_session_cookie(session, 'native-asgi-browse-secret')
-
-    response = _run(
-        runtime, '/setup/submit', method='POST', cookie=cookie,
-        form_body={
-            'csrf_token': csrf, 'username': 'late.admin',
-            'email': 'late@example.test', 'password': 'safe-password',
-            'confirm_password': 'safe-password',
-        },
-    )
-
-    assert response.status_code == 302
-    assert response.headers['location'] == '/login'
-    session = load_session_cookie(
-        response.cookies['session'], 'native-asgi-browse-secret', max_age=31_536_000,
-    )
-    assert session['_flashes'] == [('warning', 'Setup has already been completed.')]
-    assert '_user_id' not in session
-
-
-def test_lazy_asgi_setup_first_admin_lock_conflict_redirects_to_login(monkeypatch):
-    data = SimpleNamespace(
-        current_step=lambda: 1,
-        transition=lambda *args, **kwargs: (
-            None, ('conflict', 'Setup has already been completed.', 409, None), None,
-        ),
-    )
-    monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
-    _flask_app, runtime = _runtime(monkeypatch)
-    session = {}
-    csrf = generate_csrf_token(session, 'native-asgi-browse-secret')
-    cookie = dump_session_cookie(session, 'native-asgi-browse-secret')
-
-    response = _run(
-        runtime, '/setup/submit', method='POST', cookie=cookie,
-        form_body={
-            'csrf_token': csrf, 'username': 'late.admin',
-            'email': 'late@example.test', 'password': 'safe-password',
-            'confirm_password': 'safe-password',
-        },
-    )
-
-    assert response.status_code == 302
-    assert response.headers['location'] == '/login'
-    session = load_session_cookie(
-        response.cookies['session'], 'native-asgi-browse-secret', max_age=31_536_000,
-    )
-    assert session['_flashes'] == [('warning', 'Setup has already been completed.')]
-    assert '_user_id' not in session
-
-
 @pytest.mark.parametrize(
-    ('current_step', 'location', 'message'),
+    ('failure', 'status'),
     [
-        (3, '/setup', 'Please complete the admin account setup first.'),
-        (None, '/login', 'Setup already completed.'),
+        (('internal', 'The administrator account could not be created.', 500, None), 500),
+        (('conflict', 'Setup has already been started by another administrator.', 409, None), 409),
     ],
 )
-def test_lazy_asgi_setup_stale_smtp_form_matches_legacy_warning(
-    monkeypatch, current_step, location, message,
-):
+def test_native_setup_first_admin_failure_is_reported_without_signing_in(monkeypatch, failure, status):
     data = SimpleNamespace(
-        current_step=lambda: current_step,
-        transition=lambda *args, **kwargs: pytest.fail('stale SMTP form must not transition'),
+        current_step=lambda: 1,
+        transition=lambda *_args, **_kwargs: (None, failure, None),
     )
     monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
     _flask_app, runtime = _runtime(monkeypatch)
@@ -10228,108 +10053,42 @@ def test_lazy_asgi_setup_stale_smtp_form_matches_legacy_warning(
     cookie = dump_session_cookie(session, 'native-asgi-browse-secret')
 
     response = _run(
-        runtime, '/setup/smtp', method='POST', cookie=cookie,
-        form_body={'csrf_token': csrf, 'smtp_port': '587', 'skip_smtp': '1'},
+        runtime, '/api/setup/step', method='POST', cookie=cookie,
+        headers={'X-CSRFToken': csrf},
+        json_body={'step': 1, 'username': 'first.admin', 'email': 'admin@example.com',
+                   'password': 'safe-password', 'confirm_password': 'safe-password'},
     )
 
-    assert response.status_code == 302
-    assert response.headers['location'] == location
-    saved_session = load_session_cookie(
-        response.cookies['session'], 'native-asgi-browse-secret', max_age=31_536_000,
-    )
-    assert saved_session['_flashes'] == [('warning', message)]
-    assert '_user_id' not in saved_session
+    assert response.status_code == status
+    assert response.json()['message'] == failure[1]
+    if 'session' in response.cookies:
+        saved = load_session_cookie(
+            response.cookies['session'], 'native-asgi-browse-secret', max_age=31_536_000,
+        )
+        assert '_user_id' not in saved
 
 
-def test_lazy_asgi_setup_feature_form_requires_valid_csrf_and_maps_checkboxes(monkeypatch):
+@pytest.mark.parametrize('path', [
+    '/setup/submit', '/setup/smtp', '/setup/features', '/setup/igdb',
+    '/setup/integrations', '/setup/library',
+])
+def test_native_setup_no_longer_accepts_html_form_posts(monkeypatch, path):
     calls = []
     data = SimpleNamespace(
-        current_step=lambda: 3,
-        transition=lambda body, _app, *, database_scope=None: calls.append(body) or (
-            {'step': 4, 'next_url': '/setup/igdb'}, None, None,
-        ),
+        current_step=lambda: 2,
+        transition=lambda *args, **kwargs: calls.append(args) or ({'step': 3}, None, None),
     )
     monkeypatch.setattr(native_setup_transition, 'SetupTransitionData', lambda: data)
     _flask_app, runtime = _runtime(monkeypatch, admin=True)
     cookie, csrf = _signed_session_with_csrf()
 
-    rejected = _run(
-        runtime, '/setup/features', method='POST', cookie=cookie,
-        form_body={'csrf_token': 'wrong', 'enable_game_updates': 'on'},
-    )
-    missing = _run(
-        runtime, '/setup/features', method='POST', cookie=cookie, form_body={},
-    )
-    accepted = _run(
-        runtime, '/setup/features', method='POST', cookie=cookie,
-        form_body={
-            'csrf_token': csrf, 'enable_game_updates': 'on',
-            'enable_ai_assist': 'on',
-        },
+    response = _run(
+        runtime, path, method='POST', cookie=cookie,
+        form_body={'csrf_token': csrf, 'skip_smtp': '1'},
     )
 
-    assert rejected.status_code == 400
-    assert rejected.headers['content-type'] == 'text/html; charset=utf-8'
-    assert b'<p>The CSRF token is invalid.</p>' in rejected.content
-    assert missing.status_code == 400
-    assert missing.headers['content-type'] == 'text/html; charset=utf-8'
-    assert b'<p>The CSRF token is missing.</p>' in missing.content
-    assert {
-        key: calls[0][key]
-        for key in (
-            'step', 'skip', 'enable_game_updates', 'enable_game_extras',
-            'attract_mode_enabled', 'enable_arr_module', 'enable_ai_assist',
-            'enable_malware_scan',
-        )
-    } == {
-        'step': 3, 'skip': False, 'enable_game_updates': True,
-        'enable_game_extras': False, 'attract_mode_enabled': False,
-        'enable_arr_module': False, 'enable_ai_assist': True,
-        'enable_malware_scan': False,
-    }
-    assert accepted.status_code == 302
-    assert accepted.headers['location'] == '/setup/igdb'
-
-
-def test_native_setup_form_adapter_maps_remaining_step_fields():
-    from oneirodex.runtime_native.setup_transition import _setup_form_payload
-
-    smtp, target, error = _setup_form_payload('/setup/smtp', {
-        'smtp_server': 'mail.example.test', 'smtp_port': '2525',
-        'smtp_username': 'sender', 'smtp_password': 'smtp-secret',
-        'smtp_use_tls': 'true', 'smtp_enabled': 'true',
-    })
-    assert error is None and target == '/setup/smtp'
-    assert (smtp['step'], smtp['smtp_port'], smtp['smtp_use_tls'], smtp['smtp_enabled']) == (
-        2, 2525, True, True,
-    )
-    assert smtp['smtp_password'] == 'smtp-secret'
-
-    igdb, target, error = _setup_form_payload('/setup/igdb', {'skip_igdb': '1'})
-    assert error is None and target == '/setup/igdb'
-    assert igdb['step'] == 4 and igdb['skip'] is True
-
-    integrations, target, error = _setup_form_payload('/setup/integrations', {
-        'configure_steam_web_api_key': 'on', 'steam_web_api_key': 'steam-key',
-        'mobygames_api_key': 'must-be-ignored', 'configure_oidc': 'on',
-        'oidc_issuer_url': 'https://identity.example.test',
-        'oidc_client_id': 'oneirodex', 'oidc_scopes': 'openid email',
-        'enable_hltb_integration': 'on',
-    })
-    assert error is None and target == '/setup/integrations'
-    assert integrations['step'] == 5 and integrations['configure_oidc'] is True
-    assert integrations['steam_web_api_key'] == 'steam-key'
-    assert integrations['mobygames_api_key'] == ''
-    assert integrations['enable_hltb_integration'] is True
-
-    library, target, error = _setup_form_payload('/setup/library', {
-        'name': 'Retro', 'platform': 'NES', 'folder_path': 'C:/Games/NES',
-        'scan_mode': 'files', 'scan_depth': '2',
-    })
-    assert error is None and target == '/setup/library'
-    assert (library['step'], library['library_name'], library['scan_mode'], library['scan_depth']) == (
-        6, 'Retro', 'files', 2,
-    )
+    assert response.status_code in (404, 405)
+    assert calls == []
 
 
 def test_lazy_asgi_login_form_uses_native_auth_and_remember_cookie(monkeypatch):

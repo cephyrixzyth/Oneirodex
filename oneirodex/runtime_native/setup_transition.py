@@ -1,7 +1,6 @@
 """FastAPI transition API for the ordered first-run setup wizard."""
 from __future__ import annotations
 
-from .form_compat import first_form_value
 import os
 import re
 from contextlib import nullcontext
@@ -11,25 +10,13 @@ from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
-from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
-from .response_compat import flask_redirect_response
 from .off_loop import run_blocking
 from .route_plumbing import json_error as _error
 
-_SETUP_FORM_MAX_FIELDS = 64
-_SETUP_FORM_MAX_FIELD_BYTES = 16 * 1024
 _SETUP_JSON_MAX_BYTES = 64 * 1024
-
-
-async def _parse_setup_form(request):
-    """Parse bounded text-only setup forms; the wizard has no file inputs."""
-    return await request.form(
-        max_files=0,
-        max_fields=_SETUP_FORM_MAX_FIELDS,
-        max_part_size=_SETUP_FORM_MAX_FIELD_BYTES,
-    )
 
 
 class SetupTransitionData:
@@ -315,180 +302,6 @@ def create_setup_transition_router(
     router = APIRouter()
     data = data_access or SetupTransitionData()
 
-    async def submit_setup_form(request: Request, path: str):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            session_data = _session_data(request, flask_app.config)
-            try:
-                form = await _parse_setup_form(request)
-            except Exception:  # noqa: BLE001 — malformed forms are safe client errors
-                response = PlainTextResponse('Invalid setup form.', status_code=400)
-                _setup_form_headers(response, flask_app)
-                return response
-
-            if flask_app.config.get('WTF_CSRF_ENABLED', True):
-                from oneirodex.runtime_native.session_compat import (
-                    CsrfTokenError, validate_csrf_token,
-                )
-
-                field_name = str(flask_app.config.get('WTF_CSRF_FIELD_NAME') or 'csrf_token')
-                token = (
-                    request.headers.get('X-CSRFToken')
-                    or request.headers.get('X-CSRF-Token')
-                    or first_form_value(form, field_name)
-                )
-                try:
-                    validate_csrf_token(
-                        token,
-                        session_data,
-                        flask_app.config.get('WTF_CSRF_SECRET_KEY')
-                        or flask_app.config.get('SECRET_KEY'),
-                        field_name=field_name,
-                        time_limit=flask_app.config.get('WTF_CSRF_TIME_LIMIT', 3600),
-                    )
-                except CsrfTokenError as exc:
-                    from oneirodex.runtime_native.csrf_compat import csrf_html_error_response
-
-                    response = csrf_html_error_response(str(exc))
-                    _setup_form_headers(response, flask_app)
-                    return response
-
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user,
-                find_token=find_token, commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
-                allow_bearer=False,
-            )
-            body, return_to, parse_error = _setup_form_payload(path, form)
-            if parse_error:
-                _setup_form_flash(auth.session_data, 'error', parse_error)
-                response = flask_redirect_response(return_to, status_code=302)
-                _setup_form_session_cookie(response, flask_app, auth)
-                _setup_form_headers(response, flask_app)
-                return response
-
-            step = body['step']
-            current_step = await run_blocking(data.current_step)
-            if current_step != step:
-                if step == 1:
-                    # A competing first-admin submission may have completed
-                    # setup after this request rendered its form. Match the
-                    # legacy winner/loser flow: leave the losing session
-                    # signed out and send it directly to sign-in.
-                    _setup_form_flash(
-                        auth.session_data, 'warning',
-                        'Setup has already been completed.',
-                    )
-                    response = flask_redirect_response('/login', status_code=302)
-                else:
-                    if current_step is None and step in {2, 3}:
-                        _setup_form_flash(
-                            auth.session_data, 'warning',
-                            'Setup already completed.',
-                        )
-                        response = flask_redirect_response('/login', status_code=302)
-                    else:
-                        stale_messages = {
-                            '/setup/smtp': 'Please complete the admin account setup first.',
-                            '/setup/features': 'Please complete the previous setup steps first.',
-                            '/setup/igdb': 'Please complete the previous setup steps first.',
-                        }
-                        stale_message = stale_messages.get(path)
-                        if stale_message:
-                            _setup_form_flash(
-                                auth.session_data, 'warning', stale_message,
-                            )
-                        response = flask_redirect_response('/setup', status_code=302)
-            elif step > 1 and (auth.user is None or _role(auth.user) != 'admin'):
-                _setup_form_flash(
-                    auth.session_data, 'warning',
-                    'Sign in with the administrator account you just created to finish setup.',
-                )
-                from urllib.parse import urlencode
-
-                response = flask_redirect_response(
-                    '/login?' + urlencode({'next': request.url.path}, safe='/'),
-                    status_code=302,
-                )
-            else:
-                try:
-                    result, failure, new_admin = await run_blocking(data.transition,
-                        body, flask_app, database_scope=database_scope,
-                    )
-                except Exception as exc:  # noqa: BLE001 — do not expose transition details
-                    flask_app.logger.error('Setup form transition failed: %s', type(exc).__name__)
-                    result, failure, new_admin = None, (
-                        'internal', 'Setup could not be completed.', 500, None,
-                    ), None
-
-                if new_admin is not None:
-                    from oneirodex.runtime_native.auth_resolver import session_identifier
-                    from oneirodex.utils.persistent_sessions import ensure_login_identity
-                    from oneirodex.utils.trusted_proxy import trusted_forwarded_for
-
-                    auth.session_data['_user_id'] = ensure_login_identity(
-                        str(new_admin.get_id()),
-                        testing=bool(flask_app.config.get('TESTING')),
-                        enabled=flask_app.config.get(
-                            'PERSISTENT_SESSIONS_ENABLED',
-                            not flask_app.config.get('TESTING'),
-                        ),
-                    )
-                    auth.session_data['_fresh'] = True
-                    auth.session_data['_id'] = session_identifier(
-                        request.client.host if request.client else None,
-                        request.headers.get('user-agent'),
-                        trusted_forwarded_for(request, flask_app.config),
-                    )
-
-                if failure:
-                    if step == 1 and failure[0] == 'conflict':
-                        _setup_form_flash(
-                            auth.session_data, 'warning',
-                            'Setup has already been completed.',
-                        )
-                        response = flask_redirect_response('/login', status_code=302)
-                    else:
-                        message = failure[1]
-                        if step == 1 and failure[0] == 'internal':
-                            message = (
-                                'The admin account could not be saved. '
-                                'Check the server log for details.'
-                            )
-                        _setup_form_flash(auth.session_data, 'error', message)
-                        detail = failure[3]
-                        if isinstance(detail, dict):
-                            for errors in detail.values():
-                                for message in errors:
-                                    _setup_form_flash(auth.session_data, 'error', str(message))
-                        response = flask_redirect_response(return_to, status_code=302)
-                elif result and '_error' in result:
-                    _setup_form_flash(auth.session_data, 'error', result['_error'][1])
-                    response = flask_redirect_response(return_to, status_code=302)
-                else:
-                    category, message = _setup_form_success(step, body, result or {})
-                    _setup_form_flash(auth.session_data, category, message)
-                    target = (result or {}).get('next_url') or return_to
-                    response = flask_redirect_response(target, status_code=302)
-
-            _setup_form_session_cookie(response, flask_app, auth)
-            _setup_form_headers(response, flask_app)
-            return response
-
-    def form_handler(path):
-        async def submit(request: Request):
-            return await submit_setup_form(request, path)
-
-        return submit
-
-    for path in (
-        '/setup/submit', '/setup/smtp', '/setup/features', '/setup/igdb',
-        '/setup/integrations', '/setup/library',
-    ):
-        router.add_api_route(
-            path, form_handler(path), methods=['POST'], include_in_schema=False,
-        )
-
     @router.post('/api/setup/step')
     async def submit_setup_step(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
@@ -559,10 +372,10 @@ def create_setup_transition_router(
                                 code, message, status, detail = result['_error']
                                 response = _error(message, code, status, detail=detail)
                             else:
-                                category, message = _setup_form_success(
+                                category, message = _setup_step_notice(
                                     body['step'], body, result or {},
                                 )
-                                _setup_form_flash(auth.session_data, category, message)
+                                _setup_flash(auth.session_data, category, message)
                                 result = {
                                     **(result or {}), 'message': message,
                                     'message_category': category,
@@ -584,90 +397,7 @@ def create_setup_transition_router(
     return router
 
 
-def _setup_form_payload(path, form):
-    """Translate legacy HTML form names into the shared validated step body."""
-    from oneirodex.schemas.setup import SetupTransitionBody
-
-    step_by_path = {
-        '/setup/submit': 1, '/setup/smtp': 2, '/setup/features': 3,
-        '/setup/igdb': 4, '/setup/integrations': 5, '/setup/library': 6,
-    }
-    step = step_by_path[path]
-    body = {'step': step}
-    truthy = lambda value: str(value or '').strip().lower() in {'1', 'true', 'yes', 'on'}
-    if step == 1:
-        body.update(
-            setup_code=first_form_value(form, 'setup_code', ''),
-            username=first_form_value(form, 'username', ''), email=first_form_value(form, 'email', ''),
-            password=first_form_value(form, 'password', ''),
-            confirm_password=first_form_value(form, 'confirm_password', ''),
-        )
-    elif step == 2:
-        body.update(
-            skip='skip_smtp' in form,
-            smtp_server=first_form_value(form, 'smtp_server', ''),
-            smtp_port=first_form_value(form, 'smtp_port', '587'),
-            smtp_username=first_form_value(form, 'smtp_username', ''),
-            smtp_password=first_form_value(form, 'smtp_password', ''),
-            smtp_use_tls=truthy(first_form_value(form, 'smtp_use_tls')),
-            smtp_default_sender=first_form_value(form, 'smtp_default_sender', ''),
-            smtp_enabled=truthy(first_form_value(form, 'smtp_enabled')),
-        )
-    elif step == 3:
-        for key in (
-            'enable_game_updates', 'enable_game_extras', 'attract_mode_enabled',
-            'enable_arr_module', 'enable_ai_assist', 'enable_malware_scan',
-        ):
-            body[key] = key in form
-    elif step == 4:
-        body.update(
-            skip='skip_igdb' in form,
-            igdb_client_id=first_form_value(form, 'igdb_client_id', ''),
-            igdb_client_secret=first_form_value(form, 'igdb_client_secret', ''),
-        )
-    elif step == 5:
-        body.update(
-            skip=first_form_value(form, 'skip_integrations') == '1',
-            configure_oidc=first_form_value(form, 'configure_oidc') == 'on',
-            enable_hltb_integration=first_form_value(form, 'enable_hltb_integration') == 'on',
-        )
-        for key in (
-            'steam_web_api_key', 'steamgriddb_api_key', 'giantbomb_api_key',
-            'mobygames_api_key', 'thegamesdb_api_key', 'oidc_issuer_url',
-            'oidc_client_id', 'oidc_client_secret', 'oidc_redirect_uri',
-            'oidc_scopes', 'oidc_role_claim',
-        ):
-            body[key] = first_form_value(form, key, '')
-        for key in (
-            'steam_web_api_key', 'steamgriddb_api_key', 'giantbomb_api_key',
-            'mobygames_api_key', 'thegamesdb_api_key',
-        ):
-            configured = first_form_value(form, 'configure_' + key) == 'on'
-            body['configure_' + key] = configured
-            if not configured:
-                body[key] = ''
-    else:
-        body.update(
-            skip=first_form_value(form, 'skip_library') == 'on',
-            library_name=first_form_value(form, 'name', ''),
-            platform=first_form_value(form, 'platform', ''),
-            folder_path=first_form_value(form, 'folder_path', ''),
-            scan_mode=first_form_value(form, 'scan_mode') or 'folders',
-            scan_depth=first_form_value(form, 'scan_depth') or '1',
-        )
-
-    target = path if path != '/setup/submit' else '/setup'
-    if step == 1 and body['password'] != body['confirm_password']:
-        return None, target, 'Passwords must match.'
-
-    try:
-        validated = SetupTransitionBody.model_validate(body).model_dump()
-    except ValidationError:
-        return None, target, 'Please check the setup form and try again.'
-    return validated, target, None
-
-
-def _setup_form_success(step, body, result):
+def _setup_step_notice(step, body, result):
     if step == 1:
         return 'success', 'Admin account created successfully! Please configure your SMTP settings.'
     if step == 2:
@@ -698,26 +428,12 @@ def _setup_form_success(step, body, result):
     return 'success', result.get('message') or 'Setup step saved.'
 
 
-def _setup_form_flash(session_data, category, message):
+def _setup_flash(session_data, category, message):
     if message == 'Setup is ready. You can add a library at any time from Libraries.':
         return
     flashes = list(session_data.get('_flashes') or [])
     flashes.append((category, message))
     session_data['_flashes'] = flashes
-
-
-def _setup_form_session_cookie(response, flask_app, auth):
-    from oneirodex.runtime_native.oidc_status import _set_session_cookie
-
-    _set_session_cookie(response, flask_app, auth)
-
-
-def _setup_form_headers(response, flask_app):
-    from oneirodex.utils.security_headers import security_header_values
-
-    response.headers['Cache-Control'] = 'no-store'
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
 
 
 def mount_setup_transition_routes(app: FastAPI, flask_app, **kwargs):
