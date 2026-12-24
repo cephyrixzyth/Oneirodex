@@ -58,7 +58,11 @@ fn registry_steam_dirs() -> impl Iterator<Item = PathBuf> {
 
     [
         (CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
-        (LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (
+            LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Valve\Steam",
+            "InstallPath",
+        ),
         (LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
     ]
     .into_iter()
