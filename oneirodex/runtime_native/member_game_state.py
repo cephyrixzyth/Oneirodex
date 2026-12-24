@@ -8,7 +8,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 
 from .acquire_status import _login_redirect
-from .batch_favorite import _finish
+from .batch_favorite import _finish, set_user_favorite
 from .request_auth import request_auth_context, require_bearer_scope
 from .off_loop import run_blocking
 
@@ -46,10 +46,7 @@ class MemberGameStateData:
         ).first() is not None
 
     def set_favorite(self, user, game, favorite):
-        if favorite:
-            user.favorites.append(game)
-        else:
-            user.favorites.remove(game)
+        set_user_favorite(user.id, game.uuid, favorite)
 
     def status(self, user_id, game_uuid):
         from sqlalchemy import and_, select

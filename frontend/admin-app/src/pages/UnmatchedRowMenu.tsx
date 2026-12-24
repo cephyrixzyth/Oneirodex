@@ -24,10 +24,13 @@ export function canQuickMatch(row: UnmatchedRow): boolean {
   )
 }
 
-/** "Super Boss Gaiden (Japan) [v1.2].sfc" searches as "Super Boss Gaiden". */
+/**
+ * "Super Boss Gaiden (Japan) [v1.2].sfc" searches as "Super Boss Gaiden". One
+ * letter after a dot is part of the name ("F.E.A.R"), not a file type.
+ */
 function searchableName(name: string): string {
   const bare = name
-    .replace(/\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,4}$/i, '')
+    .replace(/\.(?=[a-z0-9]*[a-z])[a-z0-9]{2,4}$/i, '')
     .replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, '')
     .trim()
   return bare || name

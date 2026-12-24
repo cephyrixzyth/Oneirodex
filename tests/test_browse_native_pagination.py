@@ -46,3 +46,16 @@ def test_native_pagination_matches_flask_non_error_fallbacks():
     assert [row.id for row in items] == [1]
     assert (total, pages) == (1, 1)
     engine.dispose()
+
+
+def test_a_page_number_beyond_the_database_integer_range_is_an_empty_page():
+    engine = create_engine('sqlite://')
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add(Row(id=1))
+        session.commit()
+        items, total, _pages = _native_paginate(
+            select(Row).order_by(Row.id), page=10**30, per_page=2, session=session,
+        )
+    assert (list(items), total) == ([], 1)
+    engine.dispose()

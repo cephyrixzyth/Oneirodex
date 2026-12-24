@@ -167,6 +167,34 @@ test('libraries, sign-in and password are only sent when changed', async () => {
   )
 })
 
+test('libraries cannot be changed when the current choice did not load', async () => {
+  mockFetch([{ ...ADA, id: 2, name: 'Kid', role: 'child' }])
+  const base = globalThis.fetch as any
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init) => {
+      if (String(url).endsWith('/admin/api/user/2') && !init?.method) throw new Error('offline')
+      if (String(url).includes('/api/get_libraries')) {
+        const rows = [{ uuid: 'a', name: 'Kids games' }]
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async () => JSON.stringify(rows),
+          json: async () => rows,
+        }
+      }
+      return base(url, init)
+    }),
+  )
+  const user = userEvent.setup()
+  render(<UsersPage />)
+  await user.click(await screen.findByRole('button', { name: 'Edit Kid account' }))
+
+  expect(await screen.findByText(/current choice did not load/)).toBeInTheDocument()
+  expect(await screen.findByLabelText('Kids games')).toBeDisabled()
+})
+
 test('failed save uses PageStatus', async () => {
   mockFetch([ADA], false)
   const user = userEvent.setup()

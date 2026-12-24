@@ -17,7 +17,7 @@ from .bounded_request_body import BODY_TOO_LARGE
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
-from .route_plumbing import finish_response
+from .route_plumbing import closes_scope_on_error, finish_response
 
 
 class ArtStudioActions:
@@ -156,6 +156,7 @@ def create_admin_art_studio_action_router(
     pack_slots = service.pack_slots if isinstance(service, ArtStudioActions) else CapacityLimiter(1)
 
     @router.post('/admin/api/art-studio/generate')
+    @closes_scope_on_error
     async def generate(request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -192,6 +193,7 @@ def create_admin_art_studio_action_router(
         return _finish(response, flask_app, auth, scope)
 
     @router.post('/admin/api/art-studio/stock/generate')
+    @closes_scope_on_error
     async def generate_stock(request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -229,6 +231,7 @@ def create_admin_art_studio_action_router(
     @router.api_route(
         '/admin/api/art-studio/download/{pack_id}', methods=['GET', 'HEAD'],
     )
+    @closes_scope_on_error
     async def download(pack_id: str, request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -250,6 +253,7 @@ def create_admin_art_studio_action_router(
         return _finish(response, flask_app, auth, scope)
 
     @router.post('/admin/api/art-studio/system-marks/generate')
+    @closes_scope_on_error
     async def generate_system_marks(request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -305,6 +309,7 @@ def create_admin_art_studio_action_router(
         return _finish(response, flask_app, auth, scope)
 
     @router.post('/admin/api/art-studio/apply')
+    @closes_scope_on_error
     async def apply_pack(request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -363,6 +368,7 @@ def create_admin_art_studio_action_router(
 
     @router.post('/admin/api/art-studio/batch-generate')
     @router.post('/admin/api/art-studio/apply-batch')
+    @closes_scope_on_error
     async def batch_generate(request: Request):
         auth, denied, scope = await _authorize(request, flask_app, find_user, find_token,
                                          commit_token_touch, load_user_id, login_manager,
@@ -428,6 +434,7 @@ async def _authorize(request, app, find_user, find_token, commit_token_touch,
         import sys
         scope.__exit__(*sys.exc_info())
         raise
+    request.state.open_scope = scope
     from oneirodex.utils.api_contract import api_error_payload
     from oneirodex.utils.role_catalog import normalize_role
 
