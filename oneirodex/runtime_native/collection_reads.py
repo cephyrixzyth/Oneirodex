@@ -8,13 +8,11 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _companion_login_response as _login_redirect
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import request_auth_context, require_bearer_scope
-from .csrf_compat import csrf_error_response
-from .off_loop import run_blocking
-from .route_plumbing import resolve_auth as _auth
 
 COLLECTION_REORDER_BODY_MAX_BYTES = 64 * 1024
-_BODY_TOO_LARGE = object()
 
 
 class CollectionReadData:
@@ -307,209 +305,109 @@ def create_collection_reads_router(
             _finalize(response, flask_app, request)
             return response
 
-    @router.post('/api/collections')
-    async def create_collection(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                body, response = await _parse_body(request, 'create_collection')
-                if response is None:
-                    response = JSONResponse(await run_blocking(data.create, auth.user, body), status_code=201)
-            _finish_auth(response, flask_app, request, auth)
+    # Writes check a token's scope first, then CSRF, then that someone is signed in.
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+            'checks': ('scope', 'csrf', 'signed_in', 'role'),
+            'raw_body': True, 'oversize': 'handler',
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    # The deletes take no body: a limit of nothing leaves one unread.
+    no_body = {'max_body': 0}
+
+    def admin_access(ctx):
+        return _admin_access(ctx.user, ctx.token)
+
+    def create_collection(ctx):
+        body, response = _parse_body(ctx.body, 'create_collection')
+        if response is not None:
             return response
+        return JSONResponse(data.create(ctx.user, body), status_code=201)
 
-    @router.patch('/api/collections/{collection_uuid}')
-    async def update_collection(collection_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                raw_body = await _bounded_request_body(request, 64 * 1024)
-                if raw_body is _BODY_TOO_LARGE:
-                    from oneirodex.utils.api_contract import api_error_payload
+    def update_collection(ctx):
+        if ctx.body is BODY_TOO_LARGE:
+            from oneirodex.utils.api_contract import api_error_payload
 
-                    payload, status = api_error_payload(
-                        'Request body is too large.', code='payload_too_large',
-                    )
-                    response = JSONResponse(payload, status_code=status)
-                else:
-                    payload = _json_object(raw_body)
-                    result, refusal = await run_blocking(data.update,
-                        auth.user, collection_uuid, payload,
-                        admin_access=_admin_access(auth.user, auth.token),
-                    )
-                    response = _error_response(refusal) if refusal else JSONResponse(result)
-            _finish_auth(response, flask_app, request, auth)
-            return response
-
-    @router.delete('/api/collections/{collection_uuid}')
-    def delete_collection(collection_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                result, refusal = data.delete(
-                    auth.user, collection_uuid,
-                    admin_access=_admin_access(auth.user, auth.token),
-                )
-                if refusal:
-                    response = _error_response(refusal)
-                else:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload(result))
-            _finish_auth(response, flask_app, request, auth)
-            return response
-
-    @router.post('/api/collections/{collection_uuid}/items')
-    async def add_collection_item(collection_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                body, response = await _parse_body(request, 'add_collection_item')
-                if response is None:
-                    item, refusal, status = await run_blocking(data.add_item,
-                        auth.user, collection_uuid, body.game_uuid,
-                        admin_access=_admin_access(auth.user, auth.token),
-                    )
-                    response = _error_response(refusal) if refusal else JSONResponse(item, status_code=status)
-            _finish_auth(response, flask_app, request, auth)
-            return response
-
-    @router.delete('/api/collections/{collection_uuid}/items/{game_uuid}')
-    def remove_collection_item(collection_uuid: str, game_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                result, refusal = data.remove_item(
-                    auth.user, collection_uuid, game_uuid,
-                    admin_access=_admin_access(auth.user, auth.token),
-                )
-                if refusal:
-                    response = _error_response(refusal)
-                else:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload(result))
-            _finish_auth(response, flask_app, request, auth)
-            return response
-
-    @router.put('/api/collections/{collection_uuid}/items/order')
-    async def reorder_collection_items(collection_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                          load_user_id, login_manager)
-            scope_response = _write_scope_error(auth)
-            csrf_response = _csrf_error(request, auth, flask_app)
-            if scope_response is not None:
-                response = scope_response
-            elif csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                body, response = await _parse_body(request, 'reorder_collection_items')
-                if response is None:
-                    result, refusal = await run_blocking(data.reorder,
-                        auth.user, collection_uuid, body.game_uuids,
-                        admin_access=_admin_access(auth.user, auth.token),
-                    )
-                    response = _error_response(refusal) if refusal else JSONResponse(result)
-            _finish_auth(response, flask_app, request, auth)
-            return response
-
-    @router.api_route('/api/collections/{collection_uuid}', methods=['GET', 'HEAD'])
-    def collection_detail(collection_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user,
-                find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id,
-                login_manager=login_manager,
+            payload, status = api_error_payload(
+                'Request body is too large.', code='payload_too_large',
             )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    from oneirodex.utils.api_contract import api_error_payload
+            return JSONResponse(payload, status_code=status)
+        result, refusal = data.update(
+            ctx.user, ctx.path_params['collection_uuid'], _json_object(ctx.body),
+            admin_access=admin_access(ctx),
+        )
+        return _error_response(refusal) if refusal else JSONResponse(result)
 
-                    payload, status = data.detail(
-                        auth.user,
-                        collection_uuid,
-                        admin_access=_admin_access(auth.user, auth.token),
-                    )
-                    if status != 200:
-                        message = (
-                            'Collection not found' if status == 404
-                            else 'That collection is private'
-                        )
-                        code = 'not_found' if status == 404 else 'forbidden'
-                        payload, response_status = api_error_payload(
-                            message, code=code, status=status
-                        )
-                        response = JSONResponse(payload, status_code=response_status)
-                    else:
-                        response = JSONResponse(payload)
-                    if auth.should_set_session_cookie:
-                        from .oidc_status import _set_session_cookie
+    def delete_collection(ctx):
+        result, refusal = data.delete(
+            ctx.user, ctx.path_params['collection_uuid'], admin_access=admin_access(ctx),
+        )
+        if refusal:
+            return _error_response(refusal)
+        from oneirodex.utils.api_contract import api_ok_payload
 
-                        _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
+        return JSONResponse(api_ok_payload(result))
+
+    def add_collection_item(ctx):
+        body, response = _parse_body(ctx.body, 'add_collection_item')
+        if response is not None:
             return response
+        item, refusal, status = data.add_item(
+            ctx.user, ctx.path_params['collection_uuid'], body.game_uuid,
+            admin_access=admin_access(ctx),
+        )
+        return _error_response(refusal) if refusal else JSONResponse(item, status_code=status)
 
+    def remove_collection_item(ctx):
+        result, refusal = data.remove_item(
+            ctx.user, ctx.path_params['collection_uuid'], ctx.path_params['game_uuid'],
+            admin_access=admin_access(ctx),
+        )
+        if refusal:
+            return _error_response(refusal)
+        from oneirodex.utils.api_contract import api_ok_payload
+
+        return JSONResponse(api_ok_payload(result))
+
+    def reorder_collection_items(ctx):
+        body, response = _parse_body(ctx.body, 'reorder_collection_items')
+        if response is not None:
+            return response
+        result, refusal = data.reorder(
+            ctx.user, ctx.path_params['collection_uuid'], body.game_uuids,
+            admin_access=admin_access(ctx),
+        )
+        return _error_response(refusal) if refusal else JSONResponse(result)
+
+    def collection_detail(ctx):
+        from oneirodex.utils.api_contract import api_error_payload
+
+        payload, status = data.detail(
+            ctx.user, ctx.path_params['collection_uuid'], admin_access=admin_access(ctx),
+        )
+        if status != 200:
+            message = 'Collection not found' if status == 404 else 'That collection is private'
+            code = 'not_found' if status == 404 else 'forbidden'
+            payload, status = api_error_payload(message, code=code, status=status)
+        return JSONResponse(payload, status_code=status)
+
+    routes.add('/api/collections', ['POST'], create_collection)
+    routes.add('/api/collections/{collection_uuid}', ['PATCH'], update_collection)
+    routes.add('/api/collections/{collection_uuid}', ['DELETE'], delete_collection, **no_body)
+    routes.add('/api/collections/{collection_uuid}/items', ['POST'], add_collection_item)
+    routes.add('/api/collections/{collection_uuid}/items/{game_uuid}', ['DELETE'],
+               remove_collection_item, **no_body)
+    routes.add('/api/collections/{collection_uuid}/items/order', ['PUT'],
+               reorder_collection_items, max_body=COLLECTION_REORDER_BODY_MAX_BYTES)
+    routes.add('/api/collections/{collection_uuid}', ['GET'], collection_detail,
+               missing_scope=refuse_missing_scope_detail)
+    router.include_router(routes.router)
     return router
 
 
@@ -560,7 +458,7 @@ def _editable_refusal(collection, user, admin_access):
     return None
 
 
-async def _parse_body(request, operation):
+def _parse_body(raw_body, operation):
     import json
 
     from pydantic import ValidationError
@@ -580,8 +478,7 @@ async def _parse_body(request, operation):
         COLLECTION_REORDER_BODY_MAX_BYTES
         if operation == 'reorder_collection_items' else 64 * 1024
     )
-    raw_body = await _bounded_request_body(request, max_bytes)
-    if raw_body is _BODY_TOO_LARGE:
+    if raw_body is BODY_TOO_LARGE:
         payload, status = api_error_payload(
             'Request body is too large.', code='payload_too_large',
             limit=max_bytes,
@@ -602,23 +499,6 @@ async def _parse_body(request, operation):
     return body, None
 
 
-async def _bounded_request_body(request, max_bytes: int):
-    """Read a bounded body without aggregating an untrusted oversized stream."""
-    content_length = request.headers.get('content-length')
-    if content_length:
-        try:
-            if int(content_length) > max_bytes:
-                return _BODY_TOO_LARGE
-        except ValueError:
-            pass
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > max_bytes:
-            return _BODY_TOO_LARGE
-        body.extend(chunk)
-    return bytes(body)
-
-
 def _json_object(raw_body: bytes) -> dict:
     import json
 
@@ -635,23 +515,3 @@ def _error_response(refusal):
     status, code, message = refusal
     payload, response_status = api_error_payload(message, code=code, status=status)
     return JSONResponse(payload, status_code=response_status)
-
-
-def _write_scope_error(auth):
-    if auth.token is None or auth.has_scope('write:library'):
-        return None
-    return _error_response((403, 'forbidden', 'Missing scope: write:library'))
-
-
-def _csrf_error(request, auth, flask_app):
-    if auth.token is not None:
-        return None
-    return csrf_error_response(request, auth.session_data, flask_app.config)
-
-
-def _finish_auth(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        from .oidc_status import _set_session_cookie
-
-        _set_session_cookie(response, flask_app, auth)
-    _finalize(response, flask_app, request)

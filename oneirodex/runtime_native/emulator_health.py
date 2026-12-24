@@ -11,7 +11,8 @@ from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
 from oneirodex.utils.emulator_release_watch import EmulatorReleaseWatch
 from oneirodex.utils.role_catalog import normalize_role
 
-from .oidc_status import _login_redirect, _set_session_cookie
+from .json_routes import JsonRoutes
+from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 
 
@@ -66,28 +67,20 @@ def create_emulator_health_router(
             _set_session_cookie(response, flask_app, auth)
         return response
 
-    @router.api_route('/api/emulator/health', methods=['GET', 'HEAD'])
-    def emulator_core_health(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = JSONResponse(data.read(flask_app.config))
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD' and response.status_code == 200:
-                response.body = b''
-            return response
+    def emulator_core_health(ctx):
+        return data.read(flask_app.config)
 
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+    )
+    routes.add(
+        '/api/emulator/health', ['GET'], emulator_core_health,
+        read_scope=None, envelope=False, no_store=False, errors='propagate',
+    )
+    router.include_router(routes.router)
     return router
 
 

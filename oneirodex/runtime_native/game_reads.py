@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from .acquire_status import _companion_login_response as _login_redirect
 from .oidc_status import _set_session_cookie
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import request_auth_context, require_bearer_scope
 from .query_compat import first_query_value
 from .off_loop import run_blocking
@@ -344,71 +345,6 @@ def create_game_reads_router(
             return data.save_assists(game, body, config=flask_app.config, package_root=flask_app.root_path)
         return data.save_assists(game, body)
 
-    def read(
-        request: Request, game_uuid: str, operation: str, *,
-        required_scope='read:library', operation_args=None,
-    ):
-        with request_scope():
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None and required_scope and not auth.has_scope(required_scope):
-                response = _api_error(
-                    f'Missing scope: {required_scope}', 'forbidden',
-                    detail={'required_scope': required_scope},
-                )
-            if response is None:
-                if operation == 'assists' and not assists_enabled():
-                    response = JSONResponse({'enabled': False, 'pack': None})
-                    game = None
-                elif operation == 'versions' and not _UUID_RE.fullmatch(game_uuid):
-                    response = _api_error('Invalid game UUID', 'bad_request')
-                    game = None
-                else:
-                    game = data.game(game_uuid)
-                if response is not None:
-                    pass
-                elif game is None:
-                    if response is None:
-                        response = _api_error('Game not found', 'not_found')
-                elif response is None and not data.can_access(auth.user, game):
-                    message = 'Access denied' if operation == 'versions' else 'You do not have access to that game'
-                    response = _api_error(message, 'forbidden')
-                elif response is None:
-                    try:
-                        if operation == 'screenshots':
-                            payload = data.screenshots(game_uuid, auth.user)
-                        elif operation == 'images':
-                            payload = data.images(game_uuid, auth.user, **(operation_args or {}))
-                        else:
-                            if operation == 'assists' and uses_native_data:
-                                payload = data.assists(game, auth.user, config=flask_app.config, package_root=flask_app.root_path)
-                            else:
-                                payload = getattr(data, operation)(game, auth.user)
-                    except ValueError as exc:
-                        response = _api_error(str(exc), 'bad_request')
-                        payload = None
-                    if response is None and operation not in (
-                        'details', 'versions', 'freshness', 'screenshots', 'images', 'assists',
-                    ):
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        payload = api_ok_payload(payload)
-                    if response is None:
-                        response = JSONResponse(payload)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
     @router.api_route('/game/{game_uuid}/local_image/{image_type}', methods=['GET', 'HEAD'])
     def local_game_image(game_uuid: str, image_type: str, request: Request):
         from .oidc_status import _set_session_cookie
@@ -486,34 +422,6 @@ def create_game_reads_router(
                 response.headers.setdefault(key, value)
             return response
 
-    @router.api_route('/api/games/{game_uuid}/details', methods=['GET', 'HEAD'])
-    def game_details(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'details')
-
-    @router.api_route('/api/get_next_custom_igdb_id', methods=['GET', 'HEAD'])
-    def next_custom_igdb_id(request: Request):
-        with request_scope():
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                try:
-                    response = JSONResponse({'next_id': data.next_custom_igdb_id()})
-                except Exception:  # noqa: BLE001 — retain the legacy generic failure
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    payload, status = api_error_payload(
-                        'Could not work out the next custom IGDB id', code='internal',
-                    )
-                    response = JSONResponse(payload, status_code=status)
-            _finish(response, flask_app, request, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
     @router.post('/api/move_game_to_library')
     async def move_game_to_library(request: Request):
         with request_scope():
@@ -562,49 +470,6 @@ def create_game_reads_router(
                         response = _api_error('Could not move the game', 'internal')
             _finish(response, flask_app, request, auth)
             return response
-
-    @router.api_route('/api/search', methods=['GET', 'HEAD'])
-    def game_search(request: Request):
-        from werkzeug.datastructures import MultiDict
-
-        with request_scope():
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None:
-                args = MultiDict(request.query_params.multi_items())
-                query = args.get('query', '').strip()
-                if len(query) > 100:
-                    response = _api_error('Search term too long', 'bad_request')
-                else:
-                    response = JSONResponse(data.search(args, auth.user))
-            _finish(response, flask_app, request, auth)
-            return response
-
-    @router.api_route('/api/games/{game_uuid}/more_from', methods=['GET', 'HEAD'])
-    def game_more_from(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'more_from')
-
-    @router.api_route('/api/games/{game_uuid}/editions', methods=['GET', 'HEAD'])
-    def game_editions(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'editions')
-
-    @router.api_route('/api/games/{game_uuid}/versions', methods=['GET', 'HEAD'])
-    def game_versions(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'versions', required_scope='read:library')
-
-    @router.api_route('/api/games/{game_uuid}/freshness', methods=['GET', 'HEAD'])
-    def game_freshness(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'freshness')
-
-    @router.api_route('/api/games/{game_uuid}/assists', methods=['GET', 'HEAD'])
-    def game_assists(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'assists')
 
     @router.patch('/api/games/{game_uuid}/input_family')
     async def set_game_input_family(game_uuid: str, request: Request):
@@ -702,57 +567,103 @@ def create_game_reads_router(
             _finish(response, flask_app, request, auth)
             return response
 
-    @router.post('/api/games/{game_uuid}/freshness/check')
-    def game_freshness_check(game_uuid: str, request: Request):
-        with request_scope():
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = None
-            if auth.token is None:
-                from .csrf_compat import csrf_error_response
+    # The member reads and the freshness check. The image route above answers
+    # with files, and the three writes above read a body of any size once the
+    # caller is allowed, which the shared class would read before that check.
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+            'missing_scope': refuse_missing_scope_detail,
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
 
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.token is not None and not auth.has_scope('write:library'):
-                response = _api_error('Missing scope: write:library', 'forbidden')
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                game = data.game(game_uuid)
-                if game is None:
-                    response = _api_error('Game not found', 'not_found')
-                elif not data.can_access(auth.user, game):
-                    response = _api_error('You do not have access to that game', 'forbidden')
+    def game_read(operation):
+        def handler(ctx):
+            game_uuid, user = ctx.path_params['game_uuid'], ctx.user
+            if operation == 'assists' and not assists_enabled():
+                return JSONResponse({'enabled': False, 'pack': None})
+            if operation == 'versions' and not _UUID_RE.fullmatch(game_uuid):
+                return _api_error('Invalid game UUID', 'bad_request')
+            game = data.game(game_uuid)
+            if game is None:
+                return _api_error('Game not found', 'not_found')
+            if not data.can_access(user, game):
+                message = 'Access denied' if operation == 'versions' else 'You do not have access to that game'
+                return _api_error(message, 'forbidden')
+            try:
+                if operation == 'screenshots':
+                    payload = data.screenshots(game_uuid, user)
+                elif operation == 'images':
+                    raw_kind = (
+                        _first_query_value(ctx.request, 'kind')
+                        or _first_query_value(ctx.request, 'type')
+                        or _first_query_value(ctx.request, 'image_type')
+                        or 'all'
+                    )
+                    payload = data.images(game_uuid, user, raw_kind=raw_kind)
+                elif operation == 'assists' and uses_native_data:
+                    payload = data.assists(game, user, config=flask_app.config, package_root=flask_app.root_path)
                 else:
-                    try:
-                        response = _flask_json_response(
-                            flask_app, data.check_freshness(game, auth.user),
-                        )
-                    except Exception:  # noqa: BLE001 — preserve legacy safe failure response
-                        data.rollback()
-                        flask_app.logger.warning('freshness check failed for game %s', game_uuid)
-                        response = _api_error('Freshness check failed', 'internal')
-            _finish(response, flask_app, request, auth)
-            return response
+                    payload = getattr(data, operation)(game, user)
+            except ValueError as exc:
+                return _api_error(str(exc), 'bad_request')
+            if operation not in (
+                'details', 'versions', 'freshness', 'screenshots', 'images', 'assists',
+            ):
+                from oneirodex.utils.api_contract import api_ok_payload
 
-    @router.api_route('/api/game_screenshots/{game_uuid}', methods=['GET', 'HEAD'])
-    def game_screenshots(game_uuid: str, request: Request):
-        return read(request, game_uuid, 'screenshots')
+                payload = api_ok_payload(payload)
+            return JSONResponse(payload)
+        return handler
 
-    @router.api_route('/api/game_images/{game_uuid}', methods=['GET', 'HEAD'])
-    def game_images(game_uuid: str, request: Request):
-        raw_kind = (
-            _first_query_value(request, 'kind')
-            or _first_query_value(request, 'type')
-            or _first_query_value(request, 'image_type')
-            or 'all'
-        )
-        return read(
-            request, game_uuid, 'images', operation_args={'raw_kind': raw_kind},
-        )
+    def next_custom_igdb_id(ctx):
+        try:
+            return JSONResponse({'next_id': data.next_custom_igdb_id()})
+        except Exception:  # noqa: BLE001 — retain the legacy generic failure
+            return _api_error('Could not work out the next custom IGDB id', 'internal')
 
+    def game_search(ctx):
+        from werkzeug.datastructures import MultiDict
+
+        args = MultiDict(ctx.request.query_params.multi_items())
+        query = args.get('query', '').strip()
+        if len(query) > 100:
+            return _api_error('Search term too long', 'bad_request')
+        return JSONResponse(data.search(args, ctx.user))
+
+    def game_freshness_check(ctx):
+        game_uuid = ctx.path_params['game_uuid']
+        game = data.game(game_uuid)
+        if game is None:
+            return _api_error('Game not found', 'not_found')
+        if not data.can_access(ctx.user, game):
+            return _api_error('You do not have access to that game', 'forbidden')
+        try:
+            return _flask_json_response(flask_app, data.check_freshness(game, ctx.user))
+        except Exception:  # noqa: BLE001 — preserve legacy safe failure response
+            data.rollback()
+            flask_app.logger.warning('freshness check failed for game %s', game_uuid)
+            return _api_error('Freshness check failed', 'internal')
+
+    for operation in ('details', 'more_from', 'editions', 'versions', 'freshness', 'assists'):
+        routes.add(f'/api/games/{{game_uuid}}/{operation}', ['GET'], game_read(operation))
+    routes.add('/api/game_screenshots/{game_uuid}', ['GET'], game_read('screenshots'))
+    routes.add('/api/game_images/{game_uuid}', ['GET'], game_read('images'))
+    routes.add('/api/get_next_custom_igdb_id', ['GET'], next_custom_igdb_id, read_scope=None)
+    routes.add('/api/search', ['GET'], game_search)
+    # A token is checked for its scope after CSRF and before sign-in; the check
+    # takes no body, and a limit of nothing leaves one unread.
+    routes.add(
+        '/api/games/{game_uuid}/freshness/check', ['POST'], game_freshness_check,
+        checks=('csrf', 'scope', 'signed_in', 'role'), missing_scope=None,
+        raw_body=True, oversize='handler', max_body=0,
+    )
+    router.include_router(routes.router)
     return router
 
 

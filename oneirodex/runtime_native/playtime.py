@@ -9,8 +9,9 @@ from pydantic import ValidationError
 from starlette.responses import JSONResponse, Response
 
 from .acquire_status import _login_redirect
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
 from .route_plumbing import finish_response, resolve_auth as _auth
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
@@ -152,154 +153,96 @@ def create_playtime_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or PlaytimeData()
     if getattr(data, 'uses_explicit_app', False):
         data.flask_app = flask_app
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            # A token without the write scope is refused before the sign-in check.
+            'checks': ('csrf', 'scope', 'signed_in', 'role'),
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, login_manager, auth),
+            'max_body': _MAX_JSON_BODY_BYTES, 'raw_body': True, 'oversize': 'handler',
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    router = routes.router
 
-    @router.post('/api/playtime/sessions')
-    async def start_session(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    from oneirodex.schemas.playtime import StartPlaytimeSessionBody
-                    from oneirodex.utils.validation import format_validation_errors
+    def start_session(ctx):
+        from oneirodex.schemas.playtime import StartPlaytimeSessionBody
+        from oneirodex.utils.validation import format_validation_errors
 
-                    content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
-                    is_json = content_type == 'application/json' or (
-                        content_type.startswith('application/') and content_type.endswith('+json')
-                    )
-                    if is_json:
-                        from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+        try:
+            content_type = ctx.request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+            is_json = content_type == 'application/json' or (
+                content_type.startswith('application/') and content_type.endswith('+json')
+            )
+            payload = {}
+            if is_json:
+                if ctx.body is BODY_TOO_LARGE or len(ctx.body) > _MAX_JSON_BODY_BYTES:
+                    return _api_error('Request body is too large.', 'payload_too_large')
+                import json
 
-                        raw_body = await read_bounded_body(request, _MAX_JSON_BODY_BYTES)
-                        if raw_body is BODY_TOO_LARGE:
-                            response = _api_error('Request body is too large.', 'payload_too_large')
-                            payload = None
-                        else:
-                            import json
-
-                            payload = json.loads(raw_body or b'{}')
-                    else:
-                        payload = {}
-                    if response is None:
-                        if payload is None:
-                            payload = {}
-                        body = StartPlaytimeSessionBody.model_validate(payload)
-                except ValidationError as exc:
-                    response = _api_error(
-                        'Invalid request.', 'unprocessable',
-                        detail=format_validation_errors(exc),
-                    )
-                except Exception:  # noqa: BLE001 — malformed/missing JSON is an empty body
-                    from oneirodex.schemas.playtime import StartPlaytimeSessionBody
-                    from oneirodex.utils.validation import format_validation_errors
-
-                    try:
-                        body = StartPlaytimeSessionBody.model_validate({})
-                    except ValidationError as exc:
-                        response = _api_error(
-                            'Invalid request.', 'unprocessable',
-                            detail=format_validation_errors(exc),
-                        )
-                if response is None:
-                    try:
-                        session = await run_blocking(data.start, auth.user, body)
-                        response = _json_response(flask_app, session.to_dict(), status=201)
-                    except PermissionError:
-                        response = _api_error('Forbidden', 'forbidden')
-                    except ValueError as exc:
-                        response = _api_error(str(exc), 'not_found')
-            _finish(response, flask_app, auth)
-            return response
-
-    @router.post('/api/playtime/sessions/{session_id:int}/heartbeat')
-    def heartbeat_session(session_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                session = data.session(auth.user, session_id)
-                if session is None:
-                    response = _api_error('Session not found', 'not_found')
-                else:
-                    try:
-                        session = data.heartbeat(session)
-                        response = _json_response(flask_app, session.to_dict())
-                    except ValueError as exc:
-                        response = _api_error(str(exc), 'bad_request')
-            _finish(response, flask_app, auth)
-            return response
-
-    @router.post('/api/playtime/sessions/{session_id:int}/stop')
-    def stop_session(session_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                session = data.session(auth.user, session_id)
-                if session is None:
-                    response = _api_error('Session not found', 'not_found')
-                else:
-                    response = _json_response(flask_app, data.stop(session).to_dict())
-            _finish(response, flask_app, auth)
-            return response
-
-    @router.api_route('/api/playtime/me', methods=['GET', 'HEAD'])
-    def playtime_me(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = _json_response(flask_app, data.me(auth.user))
-            _finish(response, flask_app, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/playtime/games/{game_uuid}', methods=['GET', 'HEAD'])
-    def playtime_game(game_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None:
-                _row, payload = data.game(auth.user, game_uuid)
-                response = (
-                    _api_error('Forbidden', 'forbidden')
-                    if payload is None else _json_response(flask_app, payload)
+                payload = json.loads(ctx.body or b'{}')
+                if payload is None:
+                    payload = {}
+            body = StartPlaytimeSessionBody.model_validate(payload)
+        except ValidationError as exc:
+            return _api_error(
+                'Invalid request.', 'unprocessable', detail=format_validation_errors(exc),
+            )
+        except Exception:  # noqa: BLE001 — malformed/missing JSON is an empty body
+            try:
+                body = StartPlaytimeSessionBody.model_validate({})
+            except ValidationError as exc:
+                return _api_error(
+                    'Invalid request.', 'unprocessable',
+                    detail=format_validation_errors(exc),
                 )
-            _finish(response, flask_app, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+        try:
+            session = data.start(ctx.user, body)
+            return _json_response(flask_app, session.to_dict(), status=201)
+        except PermissionError:
+            return _api_error('Forbidden', 'forbidden')
+        except ValueError as exc:
+            return _api_error(str(exc), 'not_found')
+
+    def heartbeat_session(ctx):
+        session = data.session(ctx.user, ctx.path_params['session_id'])
+        if session is None:
+            return _api_error('Session not found', 'not_found')
+        try:
+            session = data.heartbeat(session)
+            return _json_response(flask_app, session.to_dict())
+        except ValueError as exc:
+            return _api_error(str(exc), 'bad_request')
+
+    def stop_session(ctx):
+        session = data.session(ctx.user, ctx.path_params['session_id'])
+        if session is None:
+            return _api_error('Session not found', 'not_found')
+        return _json_response(flask_app, data.stop(session).to_dict())
+
+    def playtime_game(ctx):
+        _row, payload = data.game(ctx.user, ctx.path_params['game_uuid'])
+        if payload is None:
+            return _api_error('Forbidden', 'forbidden')
+        return _json_response(flask_app, payload)
+
+    routes.add('/api/playtime/sessions', ['POST'], start_session)
+    routes.add('/api/playtime/sessions/{session_id:int}/heartbeat', ['POST'], heartbeat_session)
+    routes.add('/api/playtime/sessions/{session_id:int}/stop', ['POST'], stop_session)
+    routes.add(
+        '/api/playtime/me', ['GET'], lambda ctx: _json_response(flask_app, data.me(ctx.user)),
+        missing_scope=refuse_missing_scope_detail,
+    )
+    routes.add(
+        '/api/playtime/games/{game_uuid}', ['GET'], playtime_game,
+        missing_scope=refuse_missing_scope_detail,
+    )
 
     @router.api_route('/api/playtime/share/{game_uuid}.svg', methods=['GET', 'HEAD'])
     def playtime_share_card(game_uuid: str, request: Request):
@@ -328,20 +271,6 @@ def create_playtime_router(
 def mount_playtime_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_playtime_router(flask_app, **kwargs))
     return app
-
-
-def _csrf(request, auth, flask_app):
-    if auth.token is not None:
-        return None
-    from .csrf_compat import csrf_error_response
-
-    return csrf_error_response(request, auth.session_data, flask_app.config)
-
-
-def _write_scope_error(auth):
-    if auth.token is not None and not auth.has_scope('write:library'):
-        return _api_error('Missing scope: write:library', 'forbidden')
-    return None
 
 
 def _api_error(message, code, *, detail=None):

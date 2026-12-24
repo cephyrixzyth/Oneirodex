@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .form_compat import first_form_upload, first_form_value, form_uploads
+import json
 import logging
 import os
 from contextlib import nullcontext
@@ -10,10 +11,12 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI, Request
+from oneirodex.utils.api_contract import api_ok_payload
 from starlette.responses import JSONResponse, Response
 
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
+from .json_routes import JsonRoutes, refuse_json
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
@@ -289,8 +292,21 @@ def create_admin_image_mutation_router(
     find_token: Callable[[str], Any | None], commit_token_touch: Callable[[Any], None],
     load_user_id=None, login_manager=None, database_scope=None, data_access=None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or ImageMutationsData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'role': 'admin', 'checks': ('signed_in', 'role', 'scope', 'csrf'),
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, login_manager, auth),
+            'below_role': refuse_json('Admin access required'),
+            'missing_scope': refuse_json('This token does not have the admin scope'),
+            'raw_body': True, 'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    router = routes.router
 
     @router.post('/upload_image/{game_uuid}')
     async def upload_single_image(game_uuid: str, request: Request):
@@ -412,126 +428,59 @@ def create_admin_image_mutation_router(
                 if form is not None:
                     await form.close()
 
-    @router.delete('/admin/api/delete_image/{image_id:int}')
-    def delete_image(image_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
-            from oneirodex.utils.role_catalog import normalize_role
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif normalize_role(getattr(auth.user, 'role', '') or '') != 'admin':
-                payload, status = api_error_payload('Admin access required', code='forbidden')
-                response = JSONResponse(payload, status_code=status)
-            elif auth.token is not None and not auth.has_scope('admin'):
-                payload, status = api_error_payload('This token does not have the admin scope', code='forbidden')
-                response = JSONResponse(payload, status_code=status)
-            else:
-                csrf = csrf_error_response(request, auth.session_data, flask_app.config) \
-                    if auth.token is None else None
-                if csrf is not None:
-                    response = csrf
-                else:
-                    try:
-                        removed = data.delete(flask_app.config, image_id)
-                        if not removed:
-                            payload, status = api_error_payload('Image not found', code='not_found')
-                            response = JSONResponse(payload, status_code=status)
-                        else:
-                            response = JSONResponse(api_ok_payload({'message': 'Image deleted successfully'}))
-                    except Exception:
-                        data.rollback()
-                        payload, status = api_error_payload('Could not delete the image', code='internal')
-                        response = JSONResponse(payload, status_code=status)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
+    def delete_image(ctx):
+        try:
+            removed = data.delete(flask_app.config, ctx.path_params['image_id'])
+        except Exception:
+            data.rollback()
+            return _error_response('Could not delete the image', code='internal')
+        if not removed:
+            return _error_response('Image not found', code='not_found')
+        return api_ok_payload({'message': 'Image deleted successfully'})
 
-    @router.post('/admin/api/download_images')
-    async def download_images(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+    def download_images(ctx):
+        try:
+            body = json.loads(ctx.body or b'{}')
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        image_ids = body.get('image_ids')
+        if isinstance(image_ids, list) and len(image_ids) > _DOWNLOAD_IMAGES_MAX_IDS:
+            return _error_response(
+                'Too many image IDs were supplied.', code='payload_too_large',
+                limit=_DOWNLOAD_IMAGES_MAX_IDS,
             )
-            from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
-            denied = _admin_denial(flask_app, request, auth, login_manager)
-            if denied is not None:
-                response = denied
-            else:
-                csrf = csrf_error_response(request, auth.session_data, flask_app.config) \
-                    if auth.token is None else None
-                if csrf is not None:
-                    response = csrf
-                else:
-                    import json
-                    from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+        if 'image_ids' in body and not isinstance(image_ids, list):
+            return _error_response('image_ids must be a list.', code='bad_request')
+        path_status = data.path_status(flask_app.config)
+        if not path_status.get('writable') and (
+            'image_ids' in body or body.get('retry_failed') or 'batch_size' in body
+        ):
+            message = path_status.get('error') or 'IMAGE_SAVE_PATH is not writable'
+            return _error_response(
+                message, code='unavailable', image_save_path=path_status,
+                downloaded=0, failed=0, errors=[{'error': message}],
+            )
+        try:
+            return api_ok_payload(data.download_images(flask_app, body, path_status))
+        except ValueError as exc:
+            return _error_response(str(exc), code='bad_request')
+        except Exception:
+            data.rollback()
+            return _error_response(
+                'Could not download the images', code='internal', image_save_path=path_status,
+            )
 
-                    raw_body = await read_bounded_body(request, _DOWNLOAD_IMAGES_BODY_MAX_BYTES)
-                    if raw_body is BODY_TOO_LARGE:
-                        payload, status = api_error_payload(
-                            'Request body is too large.', code='payload_too_large',
-                        )
-                        response = JSONResponse(payload, status_code=status)
-                    else:
-                        try:
-                            body = json.loads(raw_body or b'{}')
-                        except Exception:
-                            body = {}
-                        body = body if isinstance(body, dict) else {}
-                        image_ids = body.get('image_ids')
-                        if isinstance(image_ids, list) and len(image_ids) > _DOWNLOAD_IMAGES_MAX_IDS:
-                            payload, status = api_error_payload(
-                                'Too many image IDs were supplied.', code='payload_too_large',
-                                limit=_DOWNLOAD_IMAGES_MAX_IDS,
-                            )
-                            response = JSONResponse(payload, status_code=status)
-                        elif 'image_ids' in body and not isinstance(image_ids, list):
-                            payload, status = api_error_payload(
-                                'image_ids must be a list.', code='bad_request',
-                            )
-                            response = JSONResponse(payload, status_code=status)
-                        else:
-                            path_status = await run_blocking(data.path_status, flask_app.config)
-                            if not path_status.get('writable') and (
-                                'image_ids' in body or body.get('retry_failed') or 'batch_size' in body
-                            ):
-                                message = path_status.get('error') or 'IMAGE_SAVE_PATH is not writable'
-                                payload, status = api_error_payload(
-                                    message, code='unavailable', image_save_path=path_status,
-                                    downloaded=0, failed=0, errors=[{'error': message}],
-                                )
-                                response = JSONResponse(payload, status_code=status)
-                            else:
-                                try:
-                                    result = await run_blocking(data.download_images, flask_app, body, path_status)
-                                    response = JSONResponse(api_ok_payload(result))
-                                except ValueError as exc:
-                                    payload, status = api_error_payload(str(exc), code='bad_request')
-                                    response = JSONResponse(payload, status_code=status)
-                                except Exception:
-                                    await run_blocking(data.rollback)
-                                    payload, status = api_error_payload(
-                                        'Could not download the images', code='internal',
-                                        image_save_path=path_status,
-                                    )
-                                    response = JSONResponse(payload, status_code=status)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
+    # The delete route never read its body, so only the app-wide ceiling applies.
+    routes.add(
+        '/admin/api/delete_image/{image_id:int}', ['DELETE'], delete_image,
+        max_body=int(flask_app.config.get('MAX_CONTENT_LENGTH') or 128 * 1024 * 1024),
+        body_after_checks=True,
+    )
+    routes.add(
+        '/admin/api/download_images', ['POST'], download_images,
+        max_body=_DOWNLOAD_IMAGES_BODY_MAX_BYTES,
+    )
 
     @router.post('/admin/api/images/batch_upload')
     async def batch_upload(request: Request):
@@ -617,3 +566,9 @@ def _admin_denial(app, request, auth, login_manager):
 def _error(message, code):
     from oneirodex.utils.api_contract import api_error_payload
     return api_error_payload(message, code=code)
+
+
+def _error_response(message, **fields):
+    from oneirodex.utils.api_contract import api_error_payload
+    payload, status = api_error_payload(message, **fields)
+    return JSONResponse(payload, status_code=status)

@@ -9,10 +9,10 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .csrf_compat import csrf_error_response
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_json
 from .oidc_status import _set_session_cookie
 from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
 from .route_plumbing import resolve_auth as _auth, status_error as _error
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
@@ -171,81 +171,56 @@ def create_wishlist_router(
             _finalize(response, flask_app, request)
             return response
 
-    @router.post('/api/requests')
-    async def create_request(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.token is not None and not auth.has_scope('write:library'):
-                response = _error(403, 'forbidden', 'Missing scope: write:library')
-            elif auth.token is None:
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-            else:
-                response = None
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                from oneirodex.utils.role_catalog import normalize_role
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+            'raw_body': True, 'oversize': 'handler', 'max_body': _MAX_JSON_BODY_BYTES,
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+        },
+    )
+    # Member writes check the token scope first, then CSRF, then sign-in.
+    member_write = {'checks': ('scope', 'csrf', 'signed_in', 'role')}
 
-                if normalize_role(getattr(auth.user, 'role', None)) == 'child':
-                    response = _error(403, 'forbidden', 'Wishlist requests are not available for this account')
-                else:
-                    body, response = await _validated(request, 'create')
-                    if response is None:
-                        payload, status, refusal = await run_blocking(data.create, auth.user, body.title, body.notes)
-                        response = _error(*refusal) if refusal else JSONResponse(payload, status_code=status)
-            _finish(response, flask_app, request, auth)
+    def create_request(ctx):
+        body, response = _validated(ctx, 'create')
+        if response is not None:
             return response
+        payload, status, refusal = data.create(ctx.user, body.title, body.notes)
+        return _error(*refusal) if refusal else JSONResponse(payload, status_code=status)
 
-    @router.delete('/api/requests/{request_id:int}')
-    def cancel_request(request_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.token is not None and not auth.has_scope('write:library'):
-                response = _error(403, 'forbidden', 'Missing scope: write:library')
-            elif auth.token is None:
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-            else:
-                response = None
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                payload, refusal = data.cancel(
-                    auth.user, request_id,
-                    librarian=_librarian(auth.user, auth.token),
-                )
-                if refusal:
-                    response = _error(*refusal)
-                else:
-                    from oneirodex.utils.api_contract import api_ok_payload
+    def cancel_request(ctx):
+        payload, refusal = data.cancel(
+            ctx.user, ctx.path_params['request_id'],
+            librarian=_librarian(ctx.user, ctx.token),
+        )
+        if refusal:
+            return _error(*refusal)
+        from oneirodex.utils.api_contract import api_ok_payload
 
-                    response = JSONResponse(api_ok_payload(payload))
-            _finish(response, flask_app, request, auth)
+        return JSONResponse(api_ok_payload(payload))
+
+    def resolve_request(ctx):
+        if not _librarian(ctx.user, ctx.token):
+            return _error(403, 'forbidden', 'Librarian or admin required')
+        body, response = _validated(ctx, 'resolve')
+        if response is not None:
             return response
+        payload, refusal = data.resolve(ctx.user, ctx.path_params['request_id'], body)
+        return _error(*refusal) if refusal else JSONResponse(payload)
 
-    @router.patch('/api/requests/{request_id:int}')
-    async def resolve_request(request_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                if not _librarian(auth.user, auth.token):
-                    response = _error(403, 'forbidden', 'Librarian or admin required')
-                else:
-                    body, response = await _validated(request, 'resolve')
-                    if response is None:
-                        payload, refusal = await run_blocking(data.resolve, auth.user, request_id, body)
-                        response = _error(*refusal) if refusal else JSONResponse(payload)
-            _finish(response, flask_app, request, auth)
-            return response
-
+    routes.add(
+        '/api/requests', ['POST'], create_request, role='user', **member_write,
+        below_role=refuse_json('Wishlist requests are not available for this account'),
+    )
+    routes.add('/api/requests/{request_id:int}', ['DELETE'], cancel_request, **member_write)
+    # Resolving checks CSRF for token callers too; who may resolve is _librarian's rule.
+    routes.add('/api/requests/{request_id:int}', ['PATCH'], resolve_request,
+               csrf='always', write_scope=None)
+    router.include_router(routes.router)
     return router
 
 
@@ -264,7 +239,7 @@ def _librarian(user, token):
     )
 
 
-async def _validated(request, operation):
+def _validated(ctx, operation):
     import json
 
     from pydantic import ValidationError
@@ -274,13 +249,10 @@ async def _validated(request, operation):
     from oneirodex.utils.validation import format_validation_errors
 
     model = CreateWishlistRequestBody if operation == 'create' else ResolveWishlistRequestBody
-    from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
-
-    raw_body = await read_bounded_body(request, _MAX_JSON_BODY_BYTES)
-    if raw_body is BODY_TOO_LARGE:
+    if ctx.body is BODY_TOO_LARGE:
         return None, _error(413, 'payload_too_large', 'Request body is too large.')
     try:
-        raw = json.loads(raw_body or b'{}')
+        raw = json.loads(ctx.body or b'{}')
     except (TypeError, ValueError):
         raw = {}
     try:
@@ -291,12 +263,6 @@ async def _validated(request, operation):
         )
         return None, JSONResponse(payload, status_code=status)
     return body, None
-
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    _finalize(response, flask_app, request)
 
 
 def _finalize(response, flask_app, request):

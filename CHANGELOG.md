@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- About 160 API routes in 45 server modules no longer carry their own copy of the sign-in, CSRF, role and token-scope checks; one shared route class runs them, and each route states only what differs (who may call it and how it refuses). Every route answers every kind of caller as before: the same status, message, redirect and cookies, compared call by call against the previous build.
 - Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.
 - Controller layouts: Clear asks before it removes the layout.
 - Play calendar: editing a session note has a Cancel button, and Escape cancels too.

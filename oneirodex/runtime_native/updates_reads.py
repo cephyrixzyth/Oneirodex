@@ -1,16 +1,13 @@
 """Native FastAPI read routes for freshness inbox and store search."""
 from __future__ import annotations
 
-from contextlib import nullcontext
 from datetime import datetime, timezone
-from typing import Any, Callable
 
-from fastapi import APIRouter, FastAPI, Request
-from starlette.responses import JSONResponse
+from fastapi import APIRouter, FastAPI
 
 from .acquire_status import _login_redirect
-from .request_auth import require_bearer_scope
-from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
+from .route_plumbing import json_error as _error
 
 
 class UpdateReadData:
@@ -142,74 +139,43 @@ class UpdateReadData:
         return {'q': name, 'source': source, 'results': results[:limit * 2]}
 
 
-def create_update_reads_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_update_reads_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access if data_access is not None else UpdateReadData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'envelope': False, 'no_store': False, 'errors': 'propagate',
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+        'missing_scope': refuse_missing_scope_detail,
+    })
 
-    @router.api_route('/api/updates/inbox', methods=['GET', 'HEAD'])
-    def updates_inbox(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    limit_value = _first(request, 'limit')
-                    try:
-                        limit = min(int(limit_value or 50), 200)
-                    except (TypeError, ValueError):
-                        limit = 50
-                    limit = max(1, limit)
-                    library_uuid = (_first(request, 'library_uuid') or '').strip() or None
-                    response = JSONResponse(data.inbox(
-                        auth.user, limit=limit, library_uuid=library_uuid,
-                    ))
-            _finish(response, flask_app, request, auth)
-            return response
+    def updates_inbox(ctx):
+        limit_value = _first(ctx.request, 'limit')
+        try:
+            limit = min(int(limit_value or 50), 200)
+        except (TypeError, ValueError):
+            limit = 50
+        limit = max(1, limit)
+        library_uuid = (_first(ctx.request, 'library_uuid') or '').strip() or None
+        return data.inbox(ctx.user, limit=limit, library_uuid=library_uuid)
 
-    @router.api_route('/api/updates/store_search', methods=['GET', 'HEAD'])
-    def updates_store_search(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-            if auth.user is not None and response is None:
-                name = (_first(request, 'q') or _first(request, 'name') or '').strip()
-                source = (_first(request, 'source') or 'all').strip().lower()
-                limit_value = _first(request, 'limit')
-                try:
-                    limit = min(int(limit_value or 8), 10)
-                except (TypeError, ValueError):
-                    limit = 8
-                if not name:
-                    response = _error('q required', 'bad_request')
-                elif source not in ('steam', 'gog', 'all'):
-                    response = _error('source must be steam, gog, or all', 'bad_request')
-                else:
-                    response = JSONResponse(data.store_search(
-                        auth.user, name=name, source=source, limit=limit,
-                    ))
-            _finish(response, flask_app, request, auth)
-            return response
+    def updates_store_search(ctx):
+        request = ctx.request
+        name = (_first(request, 'q') or _first(request, 'name') or '').strip()
+        source = (_first(request, 'source') or 'all').strip().lower()
+        limit_value = _first(request, 'limit')
+        try:
+            limit = min(int(limit_value or 8), 10)
+        except (TypeError, ValueError):
+            limit = 8
+        if not name:
+            return _error('q required', 'bad_request')
+        if source not in ('steam', 'gog', 'all'):
+            return _error('source must be steam, gog, or all', 'bad_request')
+        return data.store_search(ctx.user, name=name, source=source, limit=limit)
 
-    return router
+    routes.add('/api/updates/inbox', ['GET'], updates_inbox)
+    routes.add('/api/updates/store_search', ['GET'], updates_store_search)
+    return routes.router
 
 
 def mount_update_reads_routes(app: FastAPI, flask_app, **kwargs):

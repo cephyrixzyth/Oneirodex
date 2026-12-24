@@ -1,15 +1,13 @@
 """Native FastAPI read routes for social status and friend list."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
 from urllib.parse import quote
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .route_plumbing import finish_response as _finish, resolve_auth as _auth
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 
 
 
@@ -204,139 +202,59 @@ class SocialReadData:
         return {'friends': output}
 
 
-def create_social_reads_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_social_reads_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or SocialReadData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'read_scope': 'read:social', 'missing_scope': refuse_missing_scope_detail,
+        'no_store': False, 'errors': 'propagate',
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+    })
 
-    @router.api_route('/api/social/status', methods=['GET', 'HEAD'])
-    def social_status(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _scope_error(auth, 'read:social')
-            if response is None:
-                response = JSONResponse(data.status(auth.user))
-            _finish(response, flask_app, request, auth)
-            return response
+    def member_profile(ctx):
+        try:
+            payload = data.profile(ctx.user, ctx.path_params['user_id'], flask_app)
+            return _api_error('Not found', 'not_found') if payload is None else JSONResponse(payload)
+        except Exception:  # noqa: BLE001 — keep private DB failures private
+            return _api_error('Could not load the member profile', 'internal')
 
-    @router.api_route('/api/social/friends', methods=['GET', 'HEAD'])
-    def social_friends(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _scope_error(auth, 'read:social')
-            if response is None:
-                response = JSONResponse(data.friends(auth.user))
-            _finish(response, flask_app, request, auth)
-            return response
+    def member_profile_compare(ctx):
+        try:
+            payload, status = data.profile_compare(
+                ctx.user, ctx.path_params['user_id'], ctx.path_params['other_id'])
+            if status != 200:
+                return _api_error(payload, 'forbidden' if status == 403 else 'not_found')
+            return JSONResponse(payload)
+        except Exception:  # noqa: BLE001 — keep private DB failures private
+            return _api_error('Could not compare member playtime', 'internal')
 
-    @router.api_route('/api/users/{user_id:int}/profile', methods=['GET', 'HEAD'])
-    def member_profile(request: Request, user_id: int):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _scope_error(auth, 'read:social')
-            if response is None:
-                try:
-                    payload = data.profile(auth.user, user_id, flask_app)
-                    response = (
-                        _api_error('Not found', 'not_found') if payload is None
-                        else JSONResponse(payload)
-                    )
-                except Exception:  # noqa: BLE001 — keep private DB failures private
-                    response = _api_error('Could not load the member profile', 'internal')
-            _finish(response, flask_app, request, auth)
-            return response
+    def activity(ctx):
+        # Werkzeug's MultiDict returns the first value; preserve that when
+        # the caller repeats a query parameter under Starlette.
+        raw_limit = _first_query_value(ctx.request, 'limit') or '25'
+        try:
+            limit = min(100, max(1, int(raw_limit)))
+        except (TypeError, ValueError, OverflowError):
+            limit = 25
+        raw_friends_only = (_first_query_value(ctx.request, 'friends_only') or '').lower()
+        friends_only = raw_friends_only in ('1', 'true', 'yes')
+        from oneirodex.utils.role_catalog import normalize_role
 
-    @router.api_route('/api/users/{user_id:int}/compare/{other_id:int}', methods=['GET', 'HEAD'])
-    def member_profile_compare(request: Request, user_id: int, other_id: int):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _scope_error(auth, 'read:social')
-            if response is None:
-                try:
-                    payload, status = data.profile_compare(auth.user, user_id, other_id)
-                    response = (
-                        _api_error(payload, 'forbidden' if status == 403 else 'not_found')
-                        if status != 200 else JSONResponse(payload)
-                    )
-                except Exception:  # noqa: BLE001 — keep private DB failures private
-                    response = _api_error('Could not compare member playtime', 'internal')
-            _finish(response, flask_app, request, auth)
-            return response
+        if normalize_role(getattr(ctx.user, 'role', None)) == 'child':
+            return JSONResponse({'activity': [], 'now_playing': [], 'restricted': True})
+        return JSONResponse(data.activity(ctx.user, limit=limit, friends_only=friends_only))
 
-    @router.api_route('/api/activity', methods=['GET', 'HEAD'])
-    def activity(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _scope_error(auth, 'read:social')
-            if response is None:
-                # Werkzeug's MultiDict returns the first value; preserve that when
-                # the caller repeats a query parameter under Starlette.
-                raw_limit = _first_query_value(request, 'limit') or '25'
-                try:
-                    limit = min(100, max(1, int(raw_limit)))
-                except (TypeError, ValueError, OverflowError):
-                    limit = 25
-                raw_friends_only = (_first_query_value(request, 'friends_only') or '').lower()
-                friends_only = raw_friends_only in ('1', 'true', 'yes')
-                from oneirodex.utils.role_catalog import normalize_role
-
-                if normalize_role(getattr(auth.user, 'role', None)) == 'child':
-                    payload = {'activity': [], 'now_playing': [], 'restricted': True}
-                else:
-                    payload = data.activity(
-                        auth.user, limit=limit, friends_only=friends_only,
-                    )
-                response = JSONResponse(payload)
-            _finish(response, flask_app, request, auth)
-            return response
-
-    return router
+    routes.add('/api/social/status', ['GET'], lambda ctx: JSONResponse(data.status(ctx.user)))
+    routes.add('/api/social/friends', ['GET'], lambda ctx: JSONResponse(data.friends(ctx.user)))
+    routes.add('/api/users/{user_id:int}/profile', ['GET'], member_profile)
+    routes.add('/api/users/{user_id:int}/compare/{other_id:int}', ['GET'], member_profile_compare)
+    routes.add('/api/activity', ['GET'], activity)
+    return routes.router
 
 
 def mount_social_reads_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_social_reads_router(flask_app, **kwargs))
     return app
-
-
-def _scope_error(auth, scope):
-    if auth.has_scope(scope):
-        return None
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(
-        f'Missing scope: {scope}', code='forbidden',
-        detail={'required_scope': scope},
-    )
-    return JSONResponse(payload, status_code=status)
 
 
 def _api_error(message, code):

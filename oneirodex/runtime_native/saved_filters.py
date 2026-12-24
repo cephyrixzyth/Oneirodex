@@ -1,17 +1,14 @@
 """Native FastAPI APIs for a member's private saved-filter trees."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
-from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
+from .route_plumbing import json_error as _error
 
 _SAVED_FILTER_BODY_MAX_BYTES = 64 * 1024
 
@@ -107,206 +104,111 @@ class SavedFilterData:
         return {'count': int(count), 'sample': sample}
 
 
-def create_saved_filter_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_saved_filter_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or SavedFilterData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'no_store': False, 'errors': 'propagate',
+        'raw_body': True, 'oversize': 'handler', 'max_body': _SAVED_FILTER_BODY_MAX_BYTES,
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+    })
+    # Saved-filter writes check CSRF, then the token scope, then sign-in.
+    write = {'checks': ('csrf', 'scope', 'signed_in', 'role')}
 
-    @router.api_route('/api/filters/fields', methods=['GET', 'HEAD'])
-    def filter_fields(request: Request):
+    def filter_fields(ctx):
         from oneirodex.utils.filter_tree import describe_fields
 
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = _success({'fields': describe_fields()})
-            return _finish(response, flask_app, request, auth)
+        return _success({'fields': describe_fields()})
 
-    @router.api_route('/api/filters/saved', methods=['GET', 'HEAD'])
-    def list_saved_filters(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = _success({'filters': [row.to_dict() for row in data.list(auth.user)]})
-            return _finish(response, flask_app, request, auth)
+    def list_saved_filters(ctx):
+        return _success({'filters': [row.to_dict() for row in data.list(ctx.user)]})
 
-    @router.post('/api/filters/saved')
-    async def create_saved_filter(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    from oneirodex.schemas.saved_filters import SavedFilterCreateBody
+    def create_saved_filter(ctx):
+        from oneirodex.schemas.saved_filters import SavedFilterCreateBody
+        from oneirodex.utils.filter_tree import FilterTreeError, parse_filter_tree
 
-                    body = SavedFilterCreateBody.model_validate(await _json_body(request))
-                except _SavedFilterBodyTooLarge:
-                    response = _error(
-                        'Request body is too large.', 'payload_too_large', status=413,
-                    )
-                except ValidationError as exc:
-                    response = _validation_error(exc)
-                if response is None:
-                    from oneirodex.utils.filter_tree import FilterTreeError, parse_filter_tree
+        body, response = _validated(ctx, SavedFilterCreateBody)
+        if response is not None:
+            return response
+        try:
+            tree = parse_filter_tree(body.tree)
+        except FilterTreeError as exc:
+            return _bad_tree(exc)
+        if data.name_exists(ctx.user, body.name):
+            return _error(f'You already have a filter called "{body.name}".', 'conflict')
+        try:
+            row = data.create(
+                ctx.user, name=body.name, tree=tree, is_collection=body.is_collection,
+            )
+            return _success({'filter': row.to_dict()}, status=201)
+        except Exception:  # noqa: BLE001 — retain generic persistence error
+            data.rollback()
+            flask_app.logger.warning('saved filter create failed')
+            return _error("Couldn't save that filter.", 'internal')
 
-                    try:
-                        tree = parse_filter_tree(body.tree)
-                    except FilterTreeError as exc:
-                        response = _bad_tree(exc)
-                    if response is None and await run_blocking(data.name_exists, auth.user, body.name):
-                        response = _error(
-                            f'You already have a filter called "{body.name}".', 'conflict',
-                        )
-                    if response is None:
-                        try:
-                            row = await run_blocking(data.create,
-                                auth.user, name=body.name, tree=tree,
-                                is_collection=body.is_collection,
-                            )
-                            response = _success({'filter': row.to_dict()}, status=201)
-                        except Exception:  # noqa: BLE001 — retain generic persistence error
-                            await run_blocking(data.rollback)
-                            flask_app.logger.warning('saved filter create failed')
-                            response = _error("Couldn't save that filter.", 'internal')
-            return _finish(response, flask_app, request, auth)
+    def update_saved_filter(ctx):
+        from oneirodex.schemas.saved_filters import SavedFilterUpdateBody
+        from oneirodex.utils.filter_tree import FilterTreeError, parse_filter_tree
 
-    @router.put('/api/filters/saved/{filter_id:int}')
-    async def update_saved_filter(filter_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    from oneirodex.schemas.saved_filters import SavedFilterUpdateBody
+        filter_id = ctx.path_params['filter_id']
+        body, response = _validated(ctx, SavedFilterUpdateBody)
+        if response is not None:
+            return response
+        row = data.get(ctx.user, filter_id)
+        if row is None:
+            return _error('Filter not found', 'not_found')
+        if body.tree is not None:
+            try:
+                row.tree = parse_filter_tree(body.tree)
+            except FilterTreeError as exc:
+                return _bad_tree(exc)
+        if body.name is not None and body.name != row.name:
+            if data.name_exists(ctx.user, body.name, excluding=filter_id):
+                return _error(f'You already have a filter called "{body.name}".', 'conflict')
+            row.name = body.name
+        if body.is_collection is not None:
+            row.is_collection = body.is_collection
+        try:
+            data.save(row)
+            return _success({'filter': row.to_dict()})
+        except Exception:  # noqa: BLE001 — retain generic persistence error
+            data.rollback()
+            flask_app.logger.warning('saved filter update failed for id %s', filter_id)
+            return _error("Couldn't save that filter.", 'internal')
 
-                    body = SavedFilterUpdateBody.model_validate(await _json_body(request))
-                except _SavedFilterBodyTooLarge:
-                    response = _error(
-                        'Request body is too large.', 'payload_too_large', status=413,
-                    )
-                except ValidationError as exc:
-                    response = _validation_error(exc)
-                if response is None:
-                    row = await run_blocking(data.get, auth.user, filter_id)
-                    if row is None:
-                        response = _error('Filter not found', 'not_found')
-                    else:
-                        from oneirodex.utils.filter_tree import FilterTreeError, parse_filter_tree
+    def delete_saved_filter(ctx):
+        filter_id = ctx.path_params['filter_id']
+        row = data.get(ctx.user, filter_id)
+        if row is None:
+            return _error('Filter not found', 'not_found')
+        try:
+            data.delete(row)
+            return _success({'deleted': filter_id})
+        except Exception:  # noqa: BLE001 — retain generic persistence error
+            data.rollback()
+            flask_app.logger.warning('saved filter delete failed for id %s', filter_id)
+            return _error("Couldn't delete that filter.", 'internal')
 
-                        if body.tree is not None:
-                            try:
-                                row.tree = parse_filter_tree(body.tree)
-                            except FilterTreeError as exc:
-                                response = _bad_tree(exc)
-                        if response is None and body.name is not None and body.name != row.name:
-                            if await run_blocking(data.name_exists, auth.user, body.name, excluding=filter_id):
-                                response = _error(
-                                    f'You already have a filter called "{body.name}".', 'conflict',
-                                )
-                            else:
-                                row.name = body.name
-                        if response is None:
-                            if body.is_collection is not None:
-                                row.is_collection = body.is_collection
-                            try:
-                                await run_blocking(data.save, row)
-                                response = _success({'filter': row.to_dict()})
-                            except Exception:  # noqa: BLE001 — retain generic persistence error
-                                await run_blocking(data.rollback)
-                                flask_app.logger.warning(
-                                    'saved filter update failed for id %s', filter_id,
-                                )
-                                response = _error("Couldn't save that filter.", 'internal')
-            return _finish(response, flask_app, request, auth)
+    def preview_filter(ctx):
+        from oneirodex.schemas.saved_filters import FilterPreviewBody
+        from oneirodex.utils.filter_tree import FilterTreeError
 
-    @router.delete('/api/filters/saved/{filter_id:int}')
-    def delete_saved_filter(filter_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None:
-                response = _write_scope_error(auth)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                row = data.get(auth.user, filter_id)
-                if row is None:
-                    response = _error('Filter not found', 'not_found')
-                else:
-                    try:
-                        data.delete(row)
-                        response = _success({'deleted': filter_id})
-                    except Exception:  # noqa: BLE001 — retain generic persistence error
-                        data.rollback()
-                        flask_app.logger.warning(
-                            'saved filter delete failed for id %s', filter_id,
-                        )
-                        response = _error("Couldn't delete that filter.", 'internal')
-            return _finish(response, flask_app, request, auth)
+        body, response = _validated(ctx, FilterPreviewBody)
+        if response is not None:
+            return response
+        try:
+            return _success(data.preview(ctx.user, body.tree, body.limit))
+        except FilterTreeError as exc:
+            return _bad_tree(exc)
 
-    @router.post('/api/filters/preview')
-    async def preview_filter(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    from oneirodex.schemas.saved_filters import FilterPreviewBody
-
-                    body = FilterPreviewBody.model_validate(await _json_body(request))
-                except _SavedFilterBodyTooLarge:
-                    response = _error(
-                        'Request body is too large.', 'payload_too_large', status=413,
-                    )
-                except ValidationError as exc:
-                    response = _validation_error(exc)
-                if response is None:
-                    from oneirodex.utils.filter_tree import FilterTreeError
-
-                    try:
-                        payload = await run_blocking(data.preview, auth.user, body.tree, body.limit)
-                    except FilterTreeError as exc:
-                        response = _bad_tree(exc)
-                    else:
-                        response = _success(payload)
-            return _finish(response, flask_app, request, auth)
-
-    return router
+    routes.add('/api/filters/fields', ['GET'], filter_fields, read_scope=None)
+    routes.add('/api/filters/saved', ['GET'], list_saved_filters,
+               missing_scope=refuse_missing_scope_detail)
+    routes.add('/api/filters/saved', ['POST'], create_saved_filter, **write)
+    routes.add('/api/filters/saved/{filter_id:int}', ['PUT'], update_saved_filter, **write)
+    routes.add('/api/filters/saved/{filter_id:int}', ['DELETE'], delete_saved_filter, **write)
+    routes.add('/api/filters/preview', ['POST'], preview_filter, write_scope=None)
+    return routes.router
 
 
 def mount_saved_filter_routes(app: FastAPI, flask_app, **kwargs):
@@ -314,31 +216,25 @@ def mount_saved_filter_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-def _csrf(request, auth, flask_app):
-    if auth.token is not None:
-        return None
-    from .csrf_compat import csrf_error_response
-
-    return csrf_error_response(request, auth.session_data, flask_app.config)
-
-
-def _write_scope_error(auth):
-    if auth.token is not None and not auth.has_scope('write:library'):
-        return _error('Missing scope: write:library', 'forbidden')
-    return None
-
-
-async def _json_body(request):
+def _validated(ctx, model):
+    """The validated body, or the refusal for a body that is too large or invalid."""
     try:
-        content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+        return model.model_validate(_json_body(ctx)), None
+    except _SavedFilterBodyTooLarge:
+        return None, _error('Request body is too large.', 'payload_too_large', status=413)
+    except ValidationError as exc:
+        return None, _validation_error(exc)
+
+
+def _json_body(ctx):
+    try:
+        content_type = ctx.request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
         if content_type != 'application/json' and not (
             content_type.startswith('application/') and content_type.endswith('+json')
         ):
             return {}
-        from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
-
-        raw_body = await read_bounded_body(request, _SAVED_FILTER_BODY_MAX_BYTES)
-        if raw_body is BODY_TOO_LARGE:
+        raw_body = ctx.body
+        if raw_body is BODY_TOO_LARGE or len(raw_body) > _SAVED_FILTER_BODY_MAX_BYTES:
             raise _SavedFilterBodyTooLarge
         import json
 

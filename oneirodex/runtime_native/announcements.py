@@ -7,9 +7,9 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
-from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
+from .json_routes import JsonRoutes
 from .csrf_compat import csrf_error_response
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
@@ -61,37 +61,28 @@ def create_announcements_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or AnnouncementData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+    )
+    router = routes.router
 
-    @router.api_route('/api/announcements', methods=['GET', 'HEAD'])
-    def list_announcements(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user,
-                find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                include_drafts = (
-                    first_query_value(request.query_params, 'include_drafts') == '1'
-                    and auth.has_scope('admin')
-                )
-                rows = data.list(include_drafts=include_drafts)
-                response = JSONResponse({
-                    'announcements': rows,
-                    'empty': len(rows) == 0,
-                })
-                if auth.should_set_session_cookie:
-                    _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
-            return response
+    def list_announcements(ctx):
+        include_drafts = (
+            first_query_value(ctx.request.query_params, 'include_drafts') == '1'
+            and ctx.auth.has_scope('admin')
+        )
+        rows = data.list(include_drafts=include_drafts)
+        return {'announcements': rows, 'empty': len(rows) == 0}
+
+    routes.add(
+        '/api/announcements', ['GET'], list_announcements, read_scope=None,
+        signed_out=lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, login_manager, auth),
+        envelope=False, no_store=False, errors='propagate',
+    )
 
     @router.post('/api/announcements')
     async def create_announcement(request: Request):

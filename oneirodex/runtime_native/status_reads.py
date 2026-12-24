@@ -7,9 +7,9 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import Response
 
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
-from .off_loop import run_blocking
 
 
 class StorageStatusData:
@@ -165,35 +165,18 @@ def create_status_reads_router(
     def rtc_status(request: Request):
         return response_for(request, rtc, admin_only=False)
 
-    @router.post('/api/rtc/token')
-    async def rtc_token(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            from .csrf_compat import csrf_error_response
-            auth = await run_blocking(auth_context, request)
-            response = (
-                None if auth.token is not None
-                else csrf_error_response(request, auth.session_data, flask_app.config)
-            )
-            if response is None:
-                assert auth is not None
-                if auth.user is None:
-                    response = _login_redirect(flask_app, request, login_manager, auth)
-                elif auth.token is not None and not auth.has_scope('read:social'):
-                    response = _status_error(
-                        'Missing scope: read:social', 'forbidden', 403,
-                        detail={'required_scope': 'read:social'},
-                    )
-                else:
-                    response = await _rtc_token_request(
-                        request, flask_app, rtc, auth.user, auth=auth,
-                    )
-            if auth is not None and auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            return secure(response, request)
-
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+    )
+    routes.add(
+        '/api/rtc/token', ['POST'], lambda ctx: _rtc_token_request(ctx, flask_app, rtc),
+        write_scope='read:social', missing_scope=refuse_missing_scope_detail,
+        raw_body=True, oversize='handler', max_body=8 * 1024,
+        no_store=False, errors='propagate',
+    )
+    router.include_router(routes.router)
     return router
 
 
@@ -206,21 +189,22 @@ def _flag(value) -> bool:
     return str(value or '').lower() in {'1', 'true', 'yes', 'on'}
 
 
-async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=None):
+def _rtc_token_request(ctx, flask_app, data):
     import json
 
     from oneirodex.utils.api_contract import api_error_payload
     from oneirodex.utils.role_catalog import normalize_role
     from oneirodex.utils.livekit_rtc import livekit_enabled
-    from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+    from .bounded_request_body import BODY_TOO_LARGE
     from starlette.responses import JSONResponse
 
+    user, auth = ctx.user, ctx.auth
     if not livekit_enabled(config=flask_app.config):
         return _status_error('LiveKit is disabled', 'forbidden', 403)
-    config = await run_blocking(data.token_config)
+    config = data.token_config()
     if not (config['url'] and config['api_key'] and config['api_secret']):
         return _status_error('LiveKit is not configured', 'unavailable', 503)
-    raw_body = await read_bounded_body(request, 8 * 1024)
+    raw_body = ctx.body
     if raw_body is BODY_TOO_LARGE:
         payload, status = api_error_payload(
             'Request body is too large.', code='payload_too_large',
@@ -233,13 +217,13 @@ async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=No
     if not isinstance(body, dict):
         payload, status = api_error_payload('Expected a JSON object', code='bad_request')
         return JSONResponse(payload, status_code=status)
-    room = await run_blocking(data.normalize_room, body.get('room') or 'household:lobby')
-    if not await run_blocking(data.may_join, user, room):
+    room = data.normalize_room(body.get('room') or 'household:lobby')
+    if not data.may_join(user, room):
         return _status_error('Forbidden for this room', 'forbidden', 403)
     role = normalize_role(getattr(user, 'role', None))
     spectator = bool(body.get('spectator'))
     if (
-        auth is not None and auth.token is not None and not spectator
+        auth.token is not None and not spectator
         and not auth.has_scope('write:social')
     ):
         return _status_error(
@@ -249,7 +233,7 @@ async def _rtc_token_request(request: Request, flask_app, data, user, *, auth=No
     if role == 'child' and bool(body.get('video') or body.get('screenshare')):
         return _status_error('Camera/screenshare disabled for child accounts', 'forbidden', 403)
     try:
-        token = await run_blocking(data.mint,
+        token = data.mint(
             identity=f'user-{user.id}',
             name=getattr(user, 'name', None) or f'user-{user.id}',
             room=room,

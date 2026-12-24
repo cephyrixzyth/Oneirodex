@@ -2,17 +2,13 @@
 from __future__ import annotations
 
 import os
-from contextlib import nullcontext
-from typing import Any, Callable
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
-from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .oidc_status import _set_session_cookie
-from .request_auth import request_auth_context
+from .json_routes import ApiFailure, JsonRoutes, refuse_json
 
 
 class ImageQueueData:
@@ -107,56 +103,25 @@ def _image_status(image):
     return 'pending'
 
 
-def create_admin_image_queue_read_router(
-    flask_app, *, find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None], commit_token_touch: Callable[[Any], None],
-    load_user_id=None, login_manager=None, database_scope=None, data_access=None,
-) -> APIRouter:
-    router = APIRouter()
+def create_admin_image_queue_read_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or ImageQueueData()
+    routes = JsonRoutes(flask_app, **wiring)
 
-    @router.api_route('/admin/api/image_queue_list', methods=['GET', 'HEAD'])
-    def image_queue(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                from oneirodex.utils.role_catalog import normalize_role
-                if normalize_role(getattr(auth.user, 'role', '') or '') != 'admin':
-                    from oneirodex.utils.api_contract import api_error_payload
-                    payload, status = api_error_payload('Admin access required', code='forbidden')
-                    response = JSONResponse(payload, status_code=status)
-                elif auth.token is not None and not auth.has_scope('admin'):
-                    from oneirodex.utils.api_contract import api_error_payload
-                    payload, status = api_error_payload(
-                        'This token does not have the admin scope', code='forbidden',
-                    )
-                    response = JSONResponse(payload, status_code=status)
-                else:
-                    try:
-                        response = JSONResponse(
-                            data.list_queue(flask_app.config, request.query_params),
-                        )
-                    except ValueError as exc:
-                        from oneirodex.utils.api_contract import api_error_payload
-                        payload, status = api_error_payload(str(exc), code='bad_request')
-                        response = JSONResponse(payload, status_code=status)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    def image_queue(ctx):
+        try:
+            return data.list_queue(flask_app.config, ctx.request.query_params)
+        except ValueError as exc:
+            raise ApiFailure(str(exc), 'bad_request')
 
-    return router
+    routes.add(
+        '/admin/api/image_queue_list', ['GET'], image_queue, role='admin',
+        signed_out=lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+        below_role=refuse_json('Admin access required'),
+        missing_scope=refuse_json('This token does not have the admin scope'),
+        envelope=False, no_store=False, errors='propagate',
+    )
+    return routes.router
 
 
 def mount_admin_image_queue_read_routes(app: FastAPI, flask_app, **kwargs):

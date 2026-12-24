@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse, Response
 
 from .acquire_status import _set_session_cookie
 from .acquire_status import _login_redirect
+from .json_routes import JsonRoutes
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
@@ -116,8 +117,13 @@ def create_attract_mode_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or AttractModeData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+    )
+    router = routes.router
 
     def finish(response: Response, request: Request, auth=None):
         if auth is not None and auth.should_set_session_cookie:
@@ -130,22 +136,17 @@ def create_attract_mode_router(
             response.body = b''
         return response
 
-    @router.api_route('/api/attract-mode/settings', methods=['GET', 'HEAD'])
-    def public_attract_mode_settings(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            try:
-                payload = data.payload(auth.user)
-            except Exception as exc:  # noqa: BLE001 — the legacy public route degrades safely
-                _logger.error('Error fetching public Attract Mode settings: %s', type(exc).__name__)
-                payload = dict(_FALLBACK)
+    def public_attract_mode_settings(ctx):
+        try:
+            return data.payload(ctx.user)
+        except Exception as exc:  # noqa: BLE001 — the legacy public route degrades safely
+            _logger.error('Error fetching public Attract Mode settings: %s', type(exc).__name__)
+            return dict(_FALLBACK)
 
-            return finish(JSONResponse(payload), request, auth)
+    routes.add(
+        '/api/attract-mode/settings', ['GET'], public_attract_mode_settings,
+        anonymous=True, read_scope=None, envelope=False, no_store=False, errors='propagate',
+    )
 
     @router.post('/api/attract-mode/user-override')
     async def save_user_override(request: Request):

@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from typing import Any, Callable
-from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .request_auth import request_auth_context, require_bearer_scope
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail
+from .request_auth import request_auth_context
 from .off_loop import run_blocking
 
 
@@ -379,121 +379,48 @@ def create_library_reads_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or LibraryReadData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, login_manager, auth),
+            'missing_scope': refuse_missing_scope_detail,
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+    )
+    router = routes.router
 
-    @router.api_route('/api/get_libraries', methods=['GET', 'HEAD'])
-    def get_libraries(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = JSONResponse(data.list_for_user(auth.user))
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
+    def library_fields(ctx, *, watch=False):
+        library_uuid = ctx.path_params['library_uuid']
+        if not data.can_access(ctx.user, library_uuid):
+            return _api_error('Forbidden', 'forbidden')
+        library = data.library(library_uuid)
+        if library is None:
+            return _api_error('Library not found', 'not_found')
+        return data.watch_fields(library) if watch else data.public_fields(library)
 
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
+    def admin_library_detail(ctx):
+        from oneirodex.utils.api_contract import api_ok_payload
 
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+        library = data.library(str(ctx.path_params['library_uuid']))
+        if library is None:
+            return _api_error('Library not found.', 'not_found')
+        return api_ok_payload(data.public_fields(library))
 
-    def library_response(request: Request, library_uuid: str, *, watch=False):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None and not data.can_access(auth.user, library_uuid):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                payload, status = api_error_payload('Forbidden', code='forbidden')
-                response = JSONResponse(payload, status_code=status)
-            if response is None:
-                library = data.library(library_uuid)
-                if library is None:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    payload, status = api_error_payload(
-                        'Library not found', code='not_found',
-                    )
-                    response = JSONResponse(payload, status_code=status)
-                else:
-                    payload = data.watch_fields(library) if watch else data.public_fields(library)
-                    response = JSONResponse(payload)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/library/{library_uuid}', methods=['GET', 'HEAD'])
-    def get_library(library_uuid: str, request: Request):
-        return library_response(request, library_uuid)
-
-    @router.api_route('/api/admin/libraries/{library_uuid:uuid}', methods=['GET', 'HEAD'])
-    def admin_library_detail(library_uuid: UUID, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                from oneirodex.utils.role_catalog import normalize_role
-
-                if (
-                    normalize_role(getattr(auth.user, 'role', None)) != 'admin'
-                    or (auth.token is not None and not auth.has_scope('admin'))
-                ):
-                    response = _api_error('Admin required', 'forbidden')
-            if response is None:
-                library = data.library(str(library_uuid))
-                if library is None:
-                    response = _api_error('Library not found.', 'not_found')
-                else:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload(data.public_fields(library)))
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/library/{library_uuid}/watch', methods=['GET', 'HEAD'])
-    def get_library_watch(library_uuid: str, request: Request):
-        return library_response(request, library_uuid, watch=True)
+    routes.add('/api/get_libraries', ['GET'], lambda ctx: data.list_for_user(ctx.user))
+    routes.add('/api/library/{library_uuid}', ['GET'], library_fields)
+    routes.add(
+        '/api/admin/libraries/{library_uuid:uuid}', ['GET'], admin_library_detail,
+        role='admin', below_role=refuse_json('Admin required'),
+        missing_scope=refuse_json('Admin required'),
+    )
+    routes.add(
+        '/api/library/{library_uuid}/watch', ['GET'], lambda ctx: library_fields(ctx, watch=True),
+    )
 
     @router.put('/api/library/{library_uuid}/watch')
     async def update_library_watch(library_uuid: str, request: Request):

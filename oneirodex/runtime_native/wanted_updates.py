@@ -1,21 +1,13 @@
 """Native FastAPI routes for the member wanted-update list."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .csrf_compat import csrf_error_response
-from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
-from .route_plumbing import (
-    finish_response as _finish,
-    resolve_auth as _auth,
-    status_error as _error,
-)
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
+from .route_plumbing import status_error as _error
 
 
 class WantedUpdateData:
@@ -57,99 +49,52 @@ class WantedUpdateData:
         return True, bool(user_can_access_game(user, game))
 
 
-def create_wanted_updates_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_wanted_updates_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or WantedUpdateData()
     if getattr(data, 'uses_explicit_app', False):
         data.flask_app = flask_app
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'envelope': False, 'no_store': False, 'errors': 'propagate',
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+    })
+    # Writes check the token scope first, then CSRF, then that someone is signed
+    # in; the body is parsed leniently by ``_validated``.
+    write = {
+        'checks': ('scope', 'csrf', 'signed_in', 'role'),
+        'raw_body': True, 'oversize': 'handler',
+    }
 
-    @router.api_route('/api/updates/wanted', methods=['GET', 'HEAD'])
-    def list_wanted(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = JSONResponse({'items': data.list(auth.user.id)})
-            _finish(response, flask_app, request, auth)
+    def add_wanted(ctx):
+        body, response = _validated(ctx, 'add')
+        if response is not None:
             return response
+        found, allowed = data.game_access(ctx.user, body.game_uuid)
+        if not found:
+            return _error(404, 'not_found', 'Game not found')
+        if not allowed:
+            return _error(403, 'forbidden', 'You do not have access to that game')
+        try:
+            item = data.add(ctx.user.id, body)
+        except ValueError as exc:
+            return _error(400, 'bad_request', str(exc))
+        from oneirodex.utils.api_contract import api_ok_payload
 
-    @router.post('/api/updates/wanted')
-    async def add_wanted(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.token is not None and not auth.has_scope('write:library'):
-                response = _error(403, 'forbidden', 'Missing scope: write:library')
-            elif auth.token is None:
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-            else:
-                response = None
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                body, response = await _validated(request, 'add')
-                if response is None:
-                    found, allowed = await run_blocking(data.game_access, auth.user, body.game_uuid)
-                    if not found:
-                        response = _error(404, 'not_found', 'Game not found')
-                    elif not allowed:
-                        response = _error(403, 'forbidden', 'You do not have access to that game')
-                    else:
-                        try:
-                            item = await run_blocking(data.add, auth.user.id, body)
-                        except ValueError as exc:
-                            response = _error(400, 'bad_request', str(exc))
-                        else:
-                            from oneirodex.utils.api_contract import api_ok_payload
+        return JSONResponse(api_ok_payload({'item': item}), status_code=201)
 
-                            response = JSONResponse(
-                                api_ok_payload({'item': item}), status_code=201,
-                            )
-            _finish(response, flask_app, request, auth)
+    def fulfill_wanted(ctx):
+        body, response = _validated(ctx, 'fulfill')
+        if response is not None:
             return response
+        from oneirodex.utils.api_contract import api_ok_payload
 
-    @router.post('/api/updates/wanted/fulfill')
-    async def fulfill_wanted(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.token is not None and not auth.has_scope('write:library'):
-                response = _error(403, 'forbidden', 'Missing scope: write:library')
-            elif auth.token is None:
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-            else:
-                response = None
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                body, response = await _validated(request, 'fulfill')
-                if response is None:
-                    from oneirodex.utils.api_contract import api_ok_payload
+        return JSONResponse(api_ok_payload({'updated': data.fulfill(ctx.user.id, body)}))
 
-                    response = JSONResponse(api_ok_payload({
-                        'updated': await run_blocking(data.fulfill, auth.user.id, body),
-                    }))
-            _finish(response, flask_app, request, auth)
-            return response
-
-    return router
+    routes.add('/api/updates/wanted', ['GET'], lambda ctx: {'items': data.list(ctx.user.id)},
+               missing_scope=refuse_missing_scope_detail)
+    routes.add('/api/updates/wanted', ['POST'], add_wanted, **write)
+    routes.add('/api/updates/wanted/fulfill', ['POST'], fulfill_wanted, **write)
+    return routes.router
 
 
 def mount_wanted_updates_routes(app: FastAPI, flask_app, **kwargs):
@@ -157,7 +102,7 @@ def mount_wanted_updates_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-async def _validated(request, operation):
+def _validated(ctx, operation):
     import json
 
     from pydantic import ValidationError
@@ -168,20 +113,17 @@ async def _validated(request, operation):
 
     model = AddWantedBody if operation == 'add' else FulfillWantedBody
     try:
-        content_type = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+        content_type = ctx.request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
         is_json = content_type == 'application/json' or (
             content_type.startswith('application/') and content_type.endswith('+json')
         )
         if is_json:
-            from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
-
-            raw_body = await read_bounded_body(request, 64 * 1024)
-            if raw_body is BODY_TOO_LARGE:
+            if ctx.body is BODY_TOO_LARGE:
                 payload, status = api_error_payload(
                     'Request body is too large.', code='payload_too_large',
                 )
                 return None, JSONResponse(payload, status_code=status)
-            raw = json.loads(raw_body or b'{}')
+            raw = json.loads(ctx.body or b'{}')
         else:
             raw = {}
     except (TypeError, ValueError):

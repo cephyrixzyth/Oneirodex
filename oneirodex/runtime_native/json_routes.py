@@ -117,6 +117,7 @@ ROUTE_DEFAULTS: dict[str, Any] = {
     # the request body
     'max_body': DEFAULT_MAX_BODY,
     'raw_body': False,              # True: ctx.body is the bytes
+    'body_after_checks': False,     # True: nothing is read until the caller has passed the checks
     'oversize': 'refuse',           # 'handler': ctx.body is BODY_TOO_LARGE and the handler answers
     # the response
     'envelope': True,               # False: a returned dict is sent as it is
@@ -179,8 +180,8 @@ class JsonRoutes:
         async def endpoint(request: Request):
             from starlette.concurrency import run_in_threadpool
 
-            body = b''
-            if request.method in _WRITE_METHODS:
+            body = None if policy['body_after_checks'] else b''
+            if body is not None and request.method in _WRITE_METHODS:
                 # Stop reading at this route's limit: several routes here are
                 # anonymous, and nothing has checked the caller yet.
                 body = await read_bounded_body(request, max_body)
@@ -275,6 +276,10 @@ class JsonRoutes:
                 if response is not None:
                     break
             parsed = None
+            if response is None and is_write and body is None:
+                from anyio import from_thread
+
+                body = from_thread.run(read_bounded_body, request, max_body)
             if response is None and is_write:
                 too_large = body is BODY_TOO_LARGE or len(body) > max_body
                 if too_large and policy['oversize'] == 'handler':
