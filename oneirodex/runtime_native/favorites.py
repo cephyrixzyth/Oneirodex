@@ -1,16 +1,12 @@
 """Native FastAPI member favorites listing."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import FastAPI
 from werkzeug.datastructures import MultiDict
 
 from .acquire_status import _login_redirect
-from .batch_favorite import _finish
 from .browse import _flask_json_response
-from .request_auth import request_auth_context, require_bearer_scope
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 
 
 class FavoritesData:
@@ -107,42 +103,21 @@ class FavoritesData:
         }
 
 
-def create_favorites_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_favorites_router(flask_app, *, data_access=None, **wiring):
     data = data_access or FavoritesData()
+    routes = JsonRoutes(flask_app, **wiring)
 
-    @router.api_route('/api/favorites', methods=['GET', 'HEAD'])
-    def favorites(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user,
-                find_token=find_token, commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    args = MultiDict(request.query_params.multi_items())
-                    response = _flask_json_response(flask_app, data.payload(auth.user, args))
-                    if request.method == 'HEAD':
-                        response.body = b''
-            _finish(response, flask_app, auth)
-            return response
+    def favorites(ctx):
+        args = MultiDict(ctx.request.query_params.multi_items())
+        return _flask_json_response(flask_app, data.payload(ctx.user, args))
 
-    return router
+    routes.add(
+        '/api/favorites', ['GET'], favorites,
+        signed_out=lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+        missing_scope=refuse_missing_scope_detail, no_store=False, errors='propagate',
+    )
+    return routes.router
 
 
 def mount_favorites_routes(app: FastAPI, flask_app, **kwargs):
