@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button } from '@oneirodex/ui'
+import { Button, openWalkthrough } from '@oneirodex/ui'
 import { AdminLink } from '../components/AdminLink'
 import { Page } from '../components/Page'
 import { RailIcon } from '../components/railIcons'
@@ -291,6 +291,9 @@ export function AdminHelpPage() {
             Set up a library, manage access, and troubleshoot your server. Pick a topic and the
             answer opens underneath, or use Expand all to read the whole guide.
           </p>
+          <Button size="sm" onClick={openWalkthrough}>
+            Take the tour
+          </Button>
         </div>
       </header>
 

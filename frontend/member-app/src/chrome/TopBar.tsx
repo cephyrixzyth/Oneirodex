@@ -5,6 +5,7 @@ import {
   AccountModal,
   PreferencesModalHost,
   openPreferencesModal,
+  openWalkthrough,
   useShellConfig,
   showToast,
   signOut,
@@ -308,6 +309,19 @@ export function TopBar({
                 >
                   <ActionMenuIcon name="search" />
                   Search everything <kbd>{paletteHint}</kbd>
+                </button>
+                <button
+                  type="button"
+                  className="od-topnav__palette-hint od-walkthrough-launch"
+                  onClick={() => {
+                    setAccountOpen(false)
+                    // The menu closes with the tour, so focus returns to its button.
+                    accountButtonRef.current?.focus()
+                    openWalkthrough()
+                  }}
+                >
+                  <ActionMenuIcon name="info" />
+                  Take the tour
                 </button>
                 {ACCOUNT_LINKS.map((link) => {
                   if (link.id === 'logout') {

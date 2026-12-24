@@ -1,6 +1,7 @@
 ﻿import { lazy, useEffect, useState } from 'react'
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandPalette } from './chrome/CommandPalette'
+import { MemberWalkthrough } from './chrome/MemberWalkthrough'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
@@ -228,6 +229,7 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
         </RoutePane>
       </main>
       <OneiIdleScreen />
+      <MemberWalkthrough />
       {!hideDock ? (
         <>
           {/* Both mount without their own launchers (W27-A2): the rail carries
