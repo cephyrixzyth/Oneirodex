@@ -92,6 +92,28 @@ def test_windows_invalid_retained_config_stops_before_summary_without_repair(tmp
     assert not outcome['app_launched']
 
 
+@pytest.mark.skipif(os.name == 'nt' or not BASH, reason='POSIX file modes and bash required')
+def test_linux_connection_test_leaves_the_users_pgpass_alone(tmp_path):
+    home, tools = tmp_path / 'home', tmp_path / 'bin'
+    home.mkdir()
+    tools.mkdir()
+    pgpass = home / '.pgpass'
+    pgpass.write_text('db.example:5432:*:me:mine\n', encoding='utf-8')
+    for name, body in (('psql', 'exit 1'), ('sleep', 'exit 0')):
+        tool = tools / name
+        tool.write_text(f'#!/bin/sh\n{body}\n', encoding='utf-8')
+        tool.chmod(0o755)
+    source = (ROOT / 'install-linux.sh').read_text(encoding='utf-8')
+    start = source.index('test_database_connection() {')
+    function = source[start:source.index('\n}\n', start) + 3]
+    script = ('print_info() { :; }; print_error() { :; }; print_success() { :; }\n'
+              f'DB_PASSWORD=synthetic\n{function}\ntest_database_connection')
+    run = subprocess.run([BASH, '--noprofile', '--norc', '-c', script], capture_output=True, text=True, timeout=30,
+                         env={'HOME': str(home), 'PATH': f'{tools}:{os.environ["PATH"]}'})
+    assert run.returncode == 1, run.stderr
+    assert pgpass.read_text(encoding='utf-8') == 'db.example:5432:*:me:mine\n'
+
+
 @pytest.mark.skipif(not BASH or not Path(BASH).is_file(), reason='Bash required')
 @pytest.mark.parametrize('installer', ['install-linux.sh', 'install-macos.sh'])
 @pytest.mark.parametrize('mode', ['fresh', 'preserve', 'force'])
@@ -248,25 +270,3 @@ printf '%s' "$SKIP_DB" > "$SCRIPT_DIR/skip-database-probe"
         assert 'ALTER USER oneirodexuser' in (tmp_path / 'captured.sql').read_text()
         assert (tmp_path / 'password-after').read_text() == 'synthetic-new-password'
         assert (tmp_path / 'skip-database-probe').read_text() == 'false'
-
-
-@pytest.mark.skipif(os.name == 'nt' or not BASH, reason='POSIX file modes and bash required')
-def test_linux_connection_test_leaves_the_users_pgpass_alone(tmp_path):
-    home, tools = tmp_path / 'home', tmp_path / 'bin'
-    home.mkdir()
-    tools.mkdir()
-    pgpass = home / '.pgpass'
-    pgpass.write_text('db.example:5432:*:me:mine\n', encoding='utf-8')
-    for name, body in (('psql', 'exit 1'), ('sleep', 'exit 0')):
-        tool = tools / name
-        tool.write_text(f'#!/bin/sh\n{body}\n', encoding='utf-8')
-        tool.chmod(0o755)
-    source = (ROOT / 'install-linux.sh').read_text(encoding='utf-8')
-    start = source.index('test_database_connection() {')
-    function = source[start:source.index('\n}\n', start) + 3]
-    script = ('print_info() { :; }; print_error() { :; }; print_success() { :; }\n'
-              f'DB_PASSWORD=synthetic\n{function}\ntest_database_connection')
-    run = subprocess.run([BASH, '--noprofile', '--norc', '-c', script], capture_output=True, text=True, timeout=30,
-                         env={'HOME': str(home), 'PATH': f'{tools}:{os.environ["PATH"]}'})
-    assert run.returncode == 1, run.stderr
-    assert pgpass.read_text(encoding='utf-8') == 'db.example:5432:*:me:mine\n'
