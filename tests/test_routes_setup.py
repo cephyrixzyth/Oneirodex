@@ -105,8 +105,10 @@ def test_a_signed_out_visitor_cannot_change_mail_settings_mid_wizard(app, db_ses
     from tests.fixtures.native_client import build_native_client
 
     visitor = build_native_client(app, db_session)  # signed out
-    resp = visitor.post('/setup/smtp', data={'smtp_server': 'evil.example', 'smtp_enabled': 'true'})
-    assert resp.status_code == 302 and '/login' in resp.location
+    resp = visitor.post('/api/setup/step', json={
+        'step': 2, 'smtp_server': 'evil.example', 'smtp_enabled': True,
+    })
+    assert resp.status_code == 401
     db_session.expire_all()
     assert db_session.get(GlobalSettings, settings.id).smtp_server == 'mail.household.lan'
     for path, step in (('/setup/features', 3), ('/setup/igdb', 4), ('/setup/integrations', 5), ('/setup/library', 6)):
@@ -118,13 +120,13 @@ def test_igdb_can_be_skipped_and_setup_routes_through_api_and_first_library(clie
     """No API credential should block a fresh install from reaching library creation."""
     from oneirodex.utils.setup import get_current_setup_step
     _park_wizard_at(db_session, 4)
-    response = client.post('/setup/igdb', data={'skip_igdb': '1'})
+    response = client.post('/api/setup/step', json={'step': 4, 'skip': True})
 
-    assert response.status_code == 302
-    assert response.location.endswith('/setup/integrations')
+    assert response.status_code == 200
+    assert response.get_json()['next_url'] == '/setup/integrations'
     assert get_current_setup_step() == 5
-    response = client.post('/setup/integrations', data={'skip_integrations': '1'})
-    assert response.location.endswith('/setup/library')
+    response = client.post('/api/setup/step', json={'step': 5, 'skip': True})
+    assert response.get_json()['next_url'] == '/setup/library'
     assert get_current_setup_step() == 6
 
     monkeypatch.setattr('oneirodex.utils.setup.mark_setup_complete', lambda *a, **k: None)
@@ -134,8 +136,8 @@ def test_igdb_can_be_skipped_and_setup_routes_through_api_and_first_library(clie
         'initialize_allowed_file_types',
     ):
         monkeypatch.setattr(f'oneirodex.init_data.{name}', lambda *a, **k: None)
-    response = client.post('/setup/library', data={'skip_library': 'on'})
-    assert response.location.endswith('/libraries')
+    response = client.post('/api/setup/step', json={'step': 6, 'skip': True})
+    assert response.get_json()['next_url'] == '/libraries'
     with client.session_transaction() as session:
         assert session.get('_user_id') == admin_user.get_id()
 
@@ -198,22 +200,25 @@ class TestSetupRoute:
         assert response.status_code == 302
         assert '/login' in response.location
     
-class TestSetupSubmitRoute:
-    """Test the /setup/submit POST route."""
-    
-    def test_setup_submit_redirects_if_user_exists(self, client, admin_user):
-        """Test POST /setup/submit redirects to login if admin user already exists."""
-        form_data = {
+class TestSetupFirstAdminStep:
+    """The first-admin step once an administrator already exists."""
+
+    def test_first_admin_step_is_refused_if_user_exists(self, client, admin_user, db_session):
+        db_session.execute(delete(GlobalSettings))
+        db_session.commit()
+        before = db_session.execute(select(User)).scalars().all()
+
+        response = client.post('/api/setup/step', json={
+            'step': 1,
             'username': 'testadmin',
             'email': 'test@example.com',
             'password': 'password123',
-            'confirm_password': 'password123'
-        }
-        
-        response = client.post('/setup/submit', data=form_data)
-        
-        assert response.status_code == 302
-        assert '/login' in response.location
+            'confirm_password': 'password123',
+        })
+
+        assert response.status_code == 409
+        db_session.expire_all()
+        assert len(db_session.execute(select(User)).scalars().all()) == len(before)
 
 class TestSetupSmtpRoute:
     """Test the /setup/smtp route."""
@@ -266,16 +271,17 @@ class TestSetupFirstLibrary:
             'oneirodex.utils.scan_queue.start_or_queue_scan',
             return_value={'status': 'started'},
         ) as start_scan:
-            response = client.post('/setup/library', data={
-                'name': 'First NES library',
+            response = client.post('/api/setup/step', json={
+                'step': 6,
+                'library_name': 'First NES library',
                 'platform': 'NES',
                 'folder_path': str(folder),
                 'scan_mode': 'folders',
-                'scan_depth': '1',
+                'scan_depth': 1,
             })
 
-        assert response.status_code == 302
-        assert response.location.endswith('/libraries')
+        assert response.status_code == 200
+        assert response.get_json()['next_url'] == '/libraries'
         library = db_session.execute(
             select(Library).filter_by(name='First NES library')
         ).scalars().first()
@@ -312,13 +318,14 @@ class TestSetupFirstLibrary:
             raise OSError('synthetic queue failure')
 
         monkeypatch.setattr('oneirodex.utils.scan_queue.start_or_queue_scan', fail_scan)
-        response = client.post('/setup/library', data={
-            'name': 'Queue failure library', 'platform': 'NES',
-            'folder_path': str(folder), 'scan_mode': 'folders', 'scan_depth': '1',
+        response = client.post('/api/setup/step', json={
+            'step': 6, 'library_name': 'Queue failure library', 'platform': 'NES',
+            'folder_path': str(folder), 'scan_mode': 'folders', 'scan_depth': 1,
         })
 
-        assert response.status_code == 302
-        assert response.location.endswith('/libraries')
+        assert response.status_code == 200
+        assert response.get_json()['next_url'] == '/libraries'
+        assert response.get_json()['message_category'] == 'warning'
         assert get_current_setup_step() is None
         library = db_session.execute(
             select(Library).filter_by(name='Queue failure library')
@@ -346,17 +353,18 @@ class TestSetupApiConnections:
         assert b'id="member-auth-root"' in page.data
         assert b'existing-secret-value' not in page.data
 
-        response = client.post('/setup/integrations', data={
-            'configure_steam_web_api_key': 'on',
+        response = client.post('/api/setup/step', json={
+            'step': 5,
+            'configure_steam_web_api_key': True,
             'steam_web_api_key': 'new-steam-api-key',
             'steamgriddb_api_key': 'typed-but-unchecked',
-            'configure_oidc': 'on',
+            'configure_oidc': True,
             'oidc_issuer_url': 'https://sso.example.test',
             'oidc_client_id': 'oneirodex-stage',
             'oidc_client_secret': 'oidc-stage-secret',
         })
-        assert response.status_code == 302
-        assert response.location.endswith('/setup/library')
+        assert response.status_code == 200
+        assert response.get_json()['next_url'] == '/setup/library'
         db_session.expire_all()
         saved = db_session.execute(
             select(GlobalSettings).filter_by(id=settings.id)
@@ -378,12 +386,12 @@ class TestSetupApiConnections:
         settings.enable_hltb_integration = True
         settings.steam_web_api_key = 'existing-provider-key'
         db_session.commit()
-        response = client.post('/setup/integrations', data={
-            'skip_integrations': '1',
-            'configure_steam_web_api_key': 'on',
+        response = client.post('/api/setup/step', json={
+            'step': 5, 'skip': True,
+            'configure_steam_web_api_key': True,
             'steam_web_api_key': 'typed-but-skipped',
         })
-        assert response.location.endswith('/setup/library')
+        assert response.get_json()['next_url'] == '/setup/library'
         db_session.refresh(settings)
         assert settings.enable_hltb_integration is True
         assert settings.steam_web_api_key == 'existing-provider-key'

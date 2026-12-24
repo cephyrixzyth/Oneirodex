@@ -1,11 +1,9 @@
 import asyncio
 import json
 
-import pytest
-from starlette.formparsers import MultiPartException
 from starlette.requests import Request
 
-from oneirodex.runtime_native.setup_transition import _parse_setup_form, _validated_body
+from oneirodex.runtime_native.setup_transition import _validated_body
 
 
 def _request(body, content_type):
@@ -25,16 +23,6 @@ def _request(body, content_type):
         'headers': [(b'content-type', content_type)],
         'client': ('127.0.0.1', 1234), 'server': ('testserver', 80),
     }, receive=receive)
-
-
-def test_setup_form_rejects_field_over_16_kib():
-    request = _request(
-        b'username=' + (b'a' * (16 * 1024 + 1)),
-        b'application/x-www-form-urlencoded',
-    )
-
-    with pytest.raises(MultiPartException):
-        asyncio.run(_parse_setup_form(request))
 
 
 def test_setup_json_rejects_oversized_chunked_body_before_schema_validation():
