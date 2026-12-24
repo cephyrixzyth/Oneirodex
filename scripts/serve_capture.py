@@ -177,6 +177,8 @@ def seed() -> None:
             if u.preferences is None:
                 u.preferences = UserPreference()
             u.preferences.tile_size = "78"
+            # The first-load tour would cover every capture.
+            u.preferences.walkthroughs_done = ["member", "admin"]
         db.session.commit()
         print("users:", USER, "(admin) ·", MEMBER_USER, "(member)")
 

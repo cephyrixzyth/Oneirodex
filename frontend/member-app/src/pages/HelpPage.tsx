@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ContextBar } from '../chrome/ContextBar'
 import { RailIcon } from '../chrome/railIcons'
 import './HelpPage.css'
-import { useShellConfig } from '@oneirodex/ui'
+import { Button, openWalkthrough, useShellConfig } from '@oneirodex/ui'
 
 /**
  * Twelve topics is a strip you scroll, not a switcher you read (W29 human
@@ -407,6 +407,9 @@ export function HelpPage() {
                 Pick a topic — the answer opens underneath. Expand all in the bar above reads the
                 whole guide straight through.
               </p>
+              <Button size="sm" onClick={openWalkthrough}>
+                Take the tour
+              </Button>
             </div>
           </header>
         ) : null}

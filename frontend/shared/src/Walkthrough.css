@@ -1,0 +1,114 @@
+.od-walkthrough {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: color-mix(in srgb, var(--od-bg) 50%, transparent);
+}
+
+/* With something highlighted, the highlight's own shadow does the dimming. */
+.od-walkthrough.has-spot {
+  background: none;
+}
+
+.od-walkthrough__spot {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: var(--od-radius-sm);
+  outline: 2px solid var(--od-accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--od-bg) 50%, transparent);
+  pointer-events: none;
+}
+
+.od-walkthrough__card {
+  position: fixed;
+  box-sizing: border-box;
+  inline-size: min(26rem, calc(100vw - 1.5rem));
+  max-block-size: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-xl);
+  background: var(--od-surface);
+  color: var(--od-text);
+  box-shadow: var(--od-shadow-lg);
+}
+
+.od-walkthrough__mark svg {
+  display: block;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  margin-block-end: 0.75rem;
+}
+
+.od-walkthrough__section {
+  margin: 0 0 0.25rem;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-walkthrough__title {
+  margin: 0 0 0.5rem;
+  font-size: var(--od-font-lg);
+}
+
+.od-walkthrough__body,
+.od-walkthrough__hint {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.od-walkthrough__hint {
+  margin-block-start: 0.5rem;
+  color: var(--od-text-muted);
+}
+
+.od-walkthrough__progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  white-space: nowrap;
+}
+
+.od-walkthrough__bar {
+  flex: 1;
+  block-size: 0.25rem;
+  border-radius: var(--od-radius-pill);
+  background: var(--od-border);
+}
+
+.od-walkthrough__bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--od-accent);
+}
+
+.od-walkthrough__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+
+.od-walkthrough__spacer {
+  flex: 1;
+}
+
+/* Room for the highlight ring when the rail scrolls to an entry. */
+#od-primary-navigation .od-rail__link {
+  scroll-margin-block: 3rem;
+}
+
+/* The account menu's own rule spreads its children for the shortcut hint. */
+.od-topnav__palette-hint.od-walkthrough-launch {
+  justify-content: flex-start;
+}
+
+.od-help__hero-copy > .od-btn {
+  margin-block-start: 0.75rem;
+}
