@@ -113,6 +113,7 @@
     <script src="./constants.js"></script>
     <script src="./save-outbox.js"></script>
     <script src="./od-achievements.js"></script>
+    <script src="/static/js/od_play_session.js"></script>
     <script>
         (function () {
             function getQueryStringArgs() {
@@ -1177,6 +1178,19 @@
                 return frame;
             }
 
+            /* Playtime counts from the moment the core runs, however long the
+               member waits at the Start button. Stops asking once it does. */
+            function recordPlaytimeOnceRunning() {
+                if (!guid || !memberId) return;
+                var watch = window.setInterval(function () {
+                    callEmu('od-ping', {}, 2000).then(function (res) {
+                        if (!res.mainCompleted) return;
+                        window.clearInterval(watch);
+                        window.odPlaySession.start({ gameUuid: guid, client: 'webretro' });
+                    }).catch(function () {});
+                }, 3000);
+            }
+
             preloadPlayAssets();
             var path = location.protocol + '//' + location.host + '/static/vendor/webretro/standalone.html';
             initialMember.then(function (owner) {
@@ -1187,6 +1201,7 @@
                 // Defer cloud pull until after ROM/main — do not compete with core WASM download.
                 emuFrame.addEventListener('load', function () {
                     window.setTimeout(function () { pullCloudIntoEmu(); }, 500);
+                    recordPlaytimeOnceRunning();
                     window.setTimeout(function () {
                         callEmu('od-picture', { mode: pictureMode }, 2500).then(function (res) {
                             syncChromeLabels(res);

@@ -133,11 +133,6 @@ export function ServerFolderBrowser({
               })
               .sort((a, b) => b.path.length - a.path.length)[0]
           : undefined
-        if (absoluteStart && !matchingRoot) {
-          setBusy(false)
-          setError('This folder is outside the configured server locations.')
-          return
-        }
         const start =
           matchingRoot ||
           list.find((root) => root.id === initialRootId && usable(root)) ||
@@ -157,7 +152,12 @@ export function ServerFolderBrowser({
         // Open where the form already points; fall back to the location root
         // when that folder is gone or was typed by hand.
         if (wanted && (await openFolder(start.id, wanted))) return
-        if (!cancelled) await openFolder(start.id, '')
+        if (cancelled) return
+        await openFolder(start.id, '')
+        // Say why the picker did not open where the form points, but still show
+        // the configured locations so there is something to choose.
+        if (absoluteStart && !matchingRoot && !cancelled)
+          setError('This folder is outside the configured server locations. Choose one below.')
       })
       .catch((err) => {
         if (cancelled) return
@@ -239,13 +239,7 @@ export function ServerFolderBrowser({
           ))}
         </nav>
       ) : null}
-      {error ? (
-        <PageStatus
-          error={error}
-          className="od-library-browser__message"
-          errorMessage="Unable to browse server folders."
-        />
-      ) : null}
+      {error ? <PageStatus error={error} className="od-library-browser__message" /> : null}
       <div className="od-library-browser__list" aria-busy={busy}>
         {busy ? (
           <p className="od-admin-lede od-library-browser__lede">Loading folders…</p>

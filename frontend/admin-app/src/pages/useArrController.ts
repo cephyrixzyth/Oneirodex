@@ -165,6 +165,11 @@ export function useArrController() {
   function end() {
     setBusy(false)
   }
+  /** Replace the "Adding…" progress line with the error. */
+  function fail(text: string) {
+    setMessage('')
+    setError(text)
+  }
 
   async function saveModule(event: FormEvent) {
     event.preventDefault()
@@ -176,7 +181,7 @@ export function useArrController() {
       setMessage(`Saved. Effective status: ${data.enabled ? 'on' : 'off'}.`)
       setReload((value) => value + 1)
     } catch (err) {
-      setError(errorText(err) || 'Unable to save Arr module preference.')
+      fail(errorText(err) || 'Unable to save Arr module preference.')
     } finally {
       end()
     }
@@ -196,7 +201,7 @@ export function useArrController() {
       setSecretPresence(next.secrets)
       setMessage('Connector settings saved. Blank secret fields kept their saved values.')
     } catch (err) {
-      setError(errorText(err) || 'Unable to save connector settings.')
+      fail(errorText(err) || 'Unable to save connector settings.')
     } finally {
       end()
     }
@@ -227,7 +232,7 @@ export function useArrController() {
       await refreshIndexers()
       setMessage('Indexer added.')
     } catch (err) {
-      setError(errorText(err) || 'Unable to add indexer.')
+      fail(errorText(err) || 'Unable to add indexer.')
     } finally {
       end()
     }
@@ -252,7 +257,7 @@ export function useArrController() {
       await refreshIndexers()
       setMessage(`Imported ${result.count || 0} indexer(s).`)
     } catch (err) {
-      setError(errorText(err) || 'Unable to import indexers.')
+      fail(errorText(err) || 'Unable to import indexers.')
     } finally {
       end()
     }
@@ -274,7 +279,7 @@ export function useArrController() {
         `Enabled ${result.count || 0} preset(s). Add real URLs and API keys before searching.`,
       )
     } catch (err) {
-      setError(errorText(err) || 'Unable to enable presets.')
+      fail(errorText(err) || 'Unable to enable presets.')
     } finally {
       end()
     }
@@ -287,7 +292,7 @@ export function useArrController() {
       await refreshIndexers()
       setMessage('Indexer updated.')
     } catch (err) {
-      setError(errorText(err) || 'Unable to update indexer.')
+      fail(errorText(err) || 'Unable to update indexer.')
     } finally {
       end()
     }
@@ -309,7 +314,7 @@ export function useArrController() {
       await refreshIndexers()
       setMessage('Indexer deleted.')
     } catch (err) {
-      setError(errorText(err) || 'Unable to delete indexer.')
+      fail(errorText(err) || 'Unable to delete indexer.')
     } finally {
       end()
     }
@@ -335,7 +340,7 @@ export function useArrController() {
           : 'No results matched the active quality profile.',
       )
     } catch (err) {
-      setError(errorText(err) || 'Indexer search failed.')
+      fail(errorText(err) || 'Indexer search failed.')
     } finally {
       end()
     }
@@ -359,7 +364,7 @@ export function useArrController() {
       await postJson('/api/arr/download', { download_url: hit.download_url })
       setMessage('Result sent to qBittorrent.')
     } catch (err) {
-      setError(errorText(err) || 'Unable to send result to qBittorrent.')
+      fail(errorText(err) || 'Unable to send result to qBittorrent.')
     } finally {
       end()
     }

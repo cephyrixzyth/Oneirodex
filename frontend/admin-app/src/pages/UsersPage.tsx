@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
-import { getJson, putJson } from '../api/adminApi'
+import { deleteJson, getJson, putJson } from '../api/adminApi'
 import { useAdminDocumentTitle } from '../components/Page'
 import { CreateUserForm } from '../components/CreateUserForm'
 import { DataTable } from '../components/DataTable'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { MetricStrip } from '../components/opsWidgets'
 import { PM_IGNORE } from '../components/formIgnore'
 import { errorText } from '../utils/errorText'
@@ -23,6 +23,11 @@ interface AdminUser {
   role: string
   state?: boolean
   is_email_verified?: boolean
+}
+
+interface LibraryChoice {
+  uuid: string
+  name: string
 }
 
 /** Roster counts for the metric strip (GT-C2). Pure so it can be tested directly. */
@@ -50,8 +55,30 @@ function UserEditor({
   // edited, so a role-only save cannot clear a limit that never loaded.
   const [ageState, setAgeState] = useState<'loading' | 'loaded' | 'failed'>('loading')
   const [ageTouched, setAgeTouched] = useState(false)
+  const [email, setEmail] = useState(user.email || '')
+  const [canSignIn, setCanSignIn] = useState(Boolean(user.state))
+  const [verified, setVerified] = useState(Boolean(user.is_email_verified))
+  const [password, setPassword] = useState('')
+  const [libraries, setLibraries] = useState<LibraryChoice[]>([])
+  const [allowed, setAllowed] = useState<string[]>([])
+  const [allowedTouched, setAllowedTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (role !== 'child') return undefined
+    let live = true
+    getJson('/api/get_libraries')
+      .then((data) => {
+        if (live) setLibraries(Array.isArray(data) ? data : [])
+      })
+      .catch(() => {
+        if (live) setLibraries([])
+      })
+    return () => {
+      live = false
+    }
+  }, [role])
 
   useEffect(() => {
     let live = true
@@ -60,6 +87,9 @@ function UserEditor({
         if (!live) return
         setMaxAge(data?.max_age == null ? '' : String(data.max_age))
         setHideUnrated(Boolean(data?.hide_unrated))
+        setAllowed(
+          Array.isArray(data?.allowed_library_uuids) ? data.allowed_library_uuids.map(String) : [],
+        )
         setAgeState('loaded')
       })
       .catch(() => {
@@ -70,6 +100,37 @@ function UserEditor({
       live = false
     }
   }, [user.id])
+
+  function toggleLibrary(uuid: string) {
+    setAllowedTouched(true)
+    setAllowed((current) =>
+      current.includes(uuid) ? current.filter((item) => item !== uuid) : [...current, uuid],
+    )
+  }
+
+  async function handleDelete() {
+    if (
+      !(await confirmAction({
+        title: `Delete ${user.name}?`,
+        body: 'The account goes, along with its shelves, play history, saves and messages. This cannot be undone. To keep them, turn off “Can sign in” instead.',
+        confirmLabel: 'Delete account',
+        tone: 'danger',
+      }))
+    )
+      return
+    setBusy(true)
+    setError('')
+    try {
+      await deleteJson(`/admin/api/user/${user.id}`)
+      showToast(`Deleted ${user.name}.`, 'success')
+      onSaved?.()
+      onClose?.()
+    } catch (err) {
+      setError(errorText(err) || 'Could not delete that account.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -82,6 +143,12 @@ function UserEditor({
         body.max_age = maxAge === '' ? null : Number(maxAge)
         body.hide_unrated = maxAge !== '' && hideUnrated
       }
+      // Only what changed, so an untouched field never overwrites newer data.
+      if (role === 'child' && allowedTouched) body.allowed_library_uuids = allowed
+      if (email.trim() !== (user.email || '')) body.email = email.trim()
+      if (canSignIn !== Boolean(user.state)) body.state = canSignIn
+      if (verified !== Boolean(user.is_email_verified)) body.is_email_verified = verified
+      if (password) body.password = password
       await putJson(`/admin/api/user/${user.id}`, body)
       showToast(`Saved ${user.name}.`, 'success')
       onSaved?.()
@@ -148,14 +215,75 @@ function UserEditor({
             />
             Also hide games with no age rating
           </label>
+          <fieldset className="od-admin-fieldset">
+            <legend>Libraries this child can see</legend>
+            {libraries.length === 0 ? <p className="od-admin-lede">No libraries yet.</p> : null}
+            {libraries.map((library) => (
+              <label key={library.uuid} className="od-admin-check">
+                <input
+                  type="checkbox"
+                  checked={allowed.includes(library.uuid)}
+                  disabled={ageState === 'loading'}
+                  onChange={() => toggleLibrary(library.uuid)}
+                />
+                {library.name}
+              </label>
+            ))}
+            {ageState === 'loaded' && allowed.length === 0 ? (
+              <p className="od-admin-lede">Nothing is ticked, so this child sees no games.</p>
+            ) : null}
+          </fieldset>
         </>
       ) : null}
+      <label className="od-admin-field">
+        Email
+        <input
+          className="od-admin-input"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="off"
+          {...PM_IGNORE}
+        />
+      </label>
+      <label className="od-admin-field">
+        New password
+        <input
+          className="od-admin-input"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          placeholder="Leave empty to keep the current one"
+          {...PM_IGNORE}
+        />
+      </label>
+      <label className="od-admin-check">
+        <input
+          type="checkbox"
+          checked={canSignIn}
+          onChange={(event) => setCanSignIn(event.target.checked)}
+        />
+        Can sign in
+      </label>
+      <label className="od-admin-check">
+        <input
+          type="checkbox"
+          checked={verified}
+          onChange={(event) => setVerified(event.target.checked)}
+        />
+        Email verified
+      </label>
       <div className="od-admin-actions-row">
         <Button type="submit" disabled={busy || ageState === 'loading'}>
           Save
         </Button>
         <Button onClick={onClose} disabled={busy}>
           Cancel
+        </Button>
+        <Button variant="danger" onClick={() => void handleDelete()} disabled={busy}>
+          Delete account
         </Button>
       </div>
     </form>
@@ -191,7 +319,8 @@ export function UsersPage() {
       title="Users & access"
       lede={
         <>
-          Household accounts from <code>/admin/api/users</code>. Change a member&apos;s role here.
+          Everyone who can sign in. Edit an account to change its role, password or, for a child,
+          which libraries it sees.
         </>
       }
     >

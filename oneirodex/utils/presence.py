@@ -5,15 +5,21 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.models import ClientDevice, Game, PlaySession, User, UserFriendship, UserPreference
+from oneirodex.models import (
+    ClientDevice, Game, PersistentLoginSession, PlaySession, User, UserFriendship,
+    UserPreference,
+)
 from oneirodex.utils.client_presence import CLIENT_HEARTBEAT_TTL_SECONDS
 from oneirodex.utils.library_acl import user_can_access_game
 from oneirodex.utils.playtime import HEARTBEAT_TTL_SECONDS as PLAY_TTL
 
 AWAY_AFTER_SECONDS = 180
+# A browser session's last_seen_at is only written every five minutes, so a
+# member who is using the web app right now can look up to that old.
+WEB_SESSION_TTL_SECONDS = 7 * 60
 
 
 def _utcnow() -> datetime:
@@ -121,14 +127,26 @@ def presence_for_user(
         .first()
     )
     last_seen = _aware(getattr(device, 'last_seen_at', None)) if device else None
+    web_seen = _aware(db.session.execute(
+        select(func.max(PersistentLoginSession.last_seen_at)).where(
+            PersistentLoginSession.user_id == user_id,
+            PersistentLoginSession.revoked_at.is_(None),
+            PersistentLoginSession.last_seen_at >= now - timedelta(seconds=WEB_SESSION_TTL_SECONDS),
+        )
+    ).scalar())
 
     if session is not None and game_uuid:
         status = 'in-game'
     elif device is not None and last_seen is not None:
         age = (now - last_seen).total_seconds()
-        status = 'away' if age >= AWAY_AFTER_SECONDS else 'online'
+        status = 'away' if age >= AWAY_AFTER_SECONDS and web_seen is None else 'online'
+    elif web_seen is not None:
+        status = 'online'
     else:
         status = 'offline'
+
+    if web_seen is not None and (last_seen is None or web_seen > last_seen):
+        last_seen = web_seen
 
     return {
         'user_id': user_id,

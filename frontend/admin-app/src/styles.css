@@ -3309,3 +3309,17 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   font-size: var(--od-font-lg);
   font-weight: 700;
 }
+
+.od-support__body {
+  max-width: 60ch;
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.od-admin-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}

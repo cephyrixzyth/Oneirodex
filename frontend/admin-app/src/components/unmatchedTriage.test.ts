@@ -34,6 +34,24 @@ test('detectPlatformMismatch returns null when path aligns with assignment', () 
   ).toBeNull()
 })
 
+test.each([
+  ['/library/snes/Chrono Trigger.sfc', 'Consoles', 'SNES'],
+  ['/library/nes/Mega Man 2.nes', 'Consoles', 'NES'],
+  ['/library/psx/Tekken 3', 'Consoles', 'PSX'],
+  ['/library/genesis/Sonic.md', 'Consoles', 'SEGA_MD'],
+  ['/library/dreamcast/Shenmue', 'Consoles', 'SEGA_DC'],
+  ['/library/xbox360/Halo 3', 'Consoles', 'X360'],
+  ['/library/mame/dkong.zip', 'Consoles', 'ARCADE'],
+])('detectPlatformMismatch knows the short platform key for %s', (path, library, platform) => {
+  expect(detectPlatformMismatch(path, library, platform)).toBeNull()
+})
+
+test('detectPlatformMismatch still flags a short key that disagrees', () => {
+  expect(detectPlatformMismatch('/library/snes/foo.sfc', 'Consoles', 'NES')!.pathHint).toBe(
+    'super nintendo',
+  )
+})
+
 test('isGarbageScaffolding detects redistributable scaffolding', () => {
   expect(
     isGarbageScaffolding({

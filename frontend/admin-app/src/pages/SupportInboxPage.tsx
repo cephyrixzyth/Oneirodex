@@ -13,6 +13,7 @@ interface SupportTicket {
   severity?: string
   area?: string
   title?: string
+  body?: string
   status?: string
   github_issue_number?: number
   github_issue_url?: string
@@ -125,7 +126,19 @@ export function SupportInboxPage() {
               { key: 'id', label: 'ID', align: 'right' },
               { key: 'severity', label: 'Sev' },
               { key: 'area', label: 'Area' },
-              { key: 'title', label: 'Title' },
+              {
+                key: 'title',
+                label: 'Title',
+                render: (t) =>
+                  t.body ? (
+                    <details>
+                      <summary>{t.title}</summary>
+                      <p className="od-support__body">{t.body}</p>
+                    </details>
+                  ) : (
+                    t.title
+                  ),
+              },
               { key: 'status', label: 'Status' },
               {
                 key: 'github',

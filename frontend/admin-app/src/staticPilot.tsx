@@ -12,6 +12,7 @@ import {
 } from '@oneirodex/ui'
 import { App } from './App'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
+import { showToast } from './utils/toast'
 import './styles.css'
 
 interface RuntimeBootstrap {
@@ -167,6 +168,16 @@ function StaticPilot() {
 }
 
 installThemeFavicon()
+
+// Notices the server queued for this page (a saved form, a refused link) arrive
+// as plain markup beside the app root. Show them like every other admin notice.
+document.querySelectorAll('.od-admin-session-flashes').forEach((host) => {
+  host.querySelectorAll('[role="alert"], [role="status"]').forEach((notice) => {
+    const tone = notice.getAttribute('role') === 'alert' ? 'error' : 'info'
+    showToast(notice.textContent?.trim() || '', tone)
+  })
+  host.remove()
+})
 
 createRoot(document.getElementById('admin-app-root')!).render(
   <AuthSessionBoundary>

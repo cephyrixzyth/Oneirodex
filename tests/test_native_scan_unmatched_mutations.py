@@ -281,6 +281,18 @@ def test_auth_librarian_admin_and_csrf_order(runtime):
     assert not any(call[0] == 'clear' for call in data.calls)
 
 
+def test_reading_the_update_history_needs_no_csrf_token(runtime):
+    app, flask_app, data, _users, cookies = runtime
+    flask_app.config['WTF_CSRF_ENABLED'] = True
+    data.organize_updates_history = lambda library_uuid: {'moves': []}
+    data.organize_updates_mode = lambda library_uuid, value, actor_id: {'mode': value or 'off'}
+    history = _request(app, '/api/unmatched_folders/update_moves', cookie=cookies['admin'])
+    mode = _request(app, '/api/unmatched_folders/update_plan/mode?library_uuid=l1', cookie=cookies['admin'])
+    write = _request(app, '/api/unmatched_folders/update_plan/mode', cookie=cookies['admin'],
+                     method='POST', json={'library_uuid': 'l1', 'mode': 'plan'})
+    assert (history.status_code, mode.status_code, write.status_code) == (200, 200, 400)
+
+
 def test_legacy_unmatched_form_mutations_require_admin(runtime):
     app, _flask_app, data, _users, cookies = runtime
     requests = [

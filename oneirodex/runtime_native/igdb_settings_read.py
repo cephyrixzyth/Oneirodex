@@ -7,26 +7,11 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
+from oneirodex.utils.secret_store import secret_save_failure_message
+
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
-
-
-KEYRING_MISSING_MESSAGE = (
-    'The secret could not be saved because the credential key ring is not set up. '
-    'Oneirodex encrypts API secrets with that key ring: mount it at '
-    '/run/secrets/oneirodex-store-credential-keyring.json (Unraid: the "Store credential '
-    'key ring" path), restart, and save again.'
-)
-
-
-def _save_failure_message(exc: Exception) -> str:
-    """Name a missing key ring instead of a bare "Could not save"."""
-    from oneirodex.utils.store_credentials import StoreCredentialKeyUnavailable
-
-    if isinstance(exc, StoreCredentialKeyUnavailable):
-        return KEYRING_MISSING_MESSAGE
-    return 'Could not save IGDB settings'
 
 
 class IgdbSettingsData:
@@ -250,7 +235,7 @@ def create_igdb_settings_router(
                                     'IGDB settings form save failed (%s)', type(exc).__name__,
                                 )
                                 payload, status = api_error_payload(
-                                    _save_failure_message(exc), code='internal',
+                                    secret_save_failure_message(exc, 'Could not save IGDB settings'), code='internal',
                                 )
                                 response = JSONResponse(payload, status_code=status)
                 elif request.url.path == '/admin/integrations/igdb/save':
@@ -290,7 +275,7 @@ def create_igdb_settings_router(
                             from oneirodex.runtime_native.db_session import native_db as db
 
                             db.session.rollback()
-                            payload, status = api_error_payload(KEYRING_MISSING_MESSAGE, code='internal')
+                            payload, status = api_error_payload(secret_save_failure_message(exc, str(exc)), code='internal')
                         else:
                             payload, status = api_error_payload(str(exc), code='bad_request')
                         response = JSONResponse(payload, status_code=status)
@@ -379,7 +364,7 @@ def create_igdb_settings_router(
                                 'IGDB settings API save failed (%s)', type(exc).__name__,
                             )
                             error, status = api_error_payload(
-                                _save_failure_message(exc), code='internal'
+                                secret_save_failure_message(exc, 'Could not save IGDB settings'), code='internal'
                             )
                             response = JSONResponse(error, status_code=status)
                         else:

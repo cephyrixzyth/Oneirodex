@@ -188,6 +188,7 @@ class ManualIdentifyMutationData:
             resolved[relation_key] = rows
 
         from oneirodex.utils.functions import read_first_nfo_content, sanitize_string_input
+        from oneirodex.utils.helpers.fs import get_folder_size_in_bytes_updates
         from oneirodex.utils.item_kind import normalize_item_kind
         cover = None
         if is_custom_game:
@@ -203,6 +204,9 @@ class ManualIdentifyMutationData:
             video_urls=body.video_urls or None, aggregated_rating=body.aggregated_rating,
             library_uuid=library.uuid,
             match_locked=True,
+            size=get_folder_size_in_bytes_updates(
+                body.full_disk_path, allowed_bases=allowed_bases, logger=app.logger,
+            ),
             item_kind=normalize_item_kind(body.item_kind) if body.item_kind else ('game' if is_custom_game else None),
             nfo_content=read_first_nfo_content(
                 body.full_disk_path, allowed_bases=allowed_bases, logger=app.logger,

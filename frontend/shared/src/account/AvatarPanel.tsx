@@ -9,7 +9,7 @@ import { Note } from './AccountPanels'
 
 export interface AvatarPanelProps {
   summary: AccountSummary | null
-  onUpdated?: (path: string) => void
+  onUpdated?: (path: string, url?: string) => void
 }
 
 export function AvatarPanel({ summary, onUpdated }: AvatarPanelProps): ReactNode {
@@ -42,7 +42,7 @@ export function AvatarPanel({ summary, onUpdated }: AvatarPanelProps): ReactNode
       const data = await accountClient.account.uploadAvatar(file)
       setDone('Avatar updated.')
       setFile(null)
-      onUpdated?.(data.avatar_path)
+      onUpdated?.(data.avatar_path, data.avatar_url)
     } catch (err) {
       setError(messageOf(err, 'Could not upload that image.'))
     } finally {
@@ -59,7 +59,7 @@ export function AvatarPanel({ summary, onUpdated }: AvatarPanelProps): ReactNode
       const data = await chooseStockAvatar(id)
       setDone('Avatar updated.')
       setFile(null)
-      onUpdated?.(data.avatar_path)
+      onUpdated?.(data.avatar_path, data.avatar_url)
     } catch (err) {
       setError(messageOf(err, 'Could not set that avatar.'))
     } finally {

@@ -29,6 +29,7 @@ class AdminNewsletterData:
 
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import Newsletter, User
+        from oneirodex.utils.accounts import is_placeholder_email
 
         users = db.session.execute(select(User)).scalars().all()
         history = db.session.execute(
@@ -37,7 +38,7 @@ class AdminNewsletterData:
         return {
             **self.readiness(),
             'recipients': [{'id': user.id, 'email': user.email}
-                           for user in users if user.email],
+                           for user in users if not is_placeholder_email(user.email)],
             'newsletters': [_summary(row) for row in history],
         }
 
@@ -61,12 +62,13 @@ class AdminNewsletterData:
 
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import Newsletter, User
+        from oneirodex.utils.accounts import is_placeholder_email
         from oneirodex.utils.smtp import send_email_quiet
 
         if not self.readiness()['can_send']:
             return None, 'Enable newsletters and configure SMTP before sending.', 'conflict'
         allowed = {row.email for row in db.session.execute(select(User)).scalars().all()
-                   if row.email}
+                   if not is_placeholder_email(row.email)}
         if any(address not in allowed for address in recipients):
             return None, 'Select existing member recipients.', 'bad_request'
         recipients = list(dict.fromkeys(recipients))

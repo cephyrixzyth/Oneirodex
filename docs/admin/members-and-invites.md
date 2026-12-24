@@ -97,6 +97,10 @@ Consequences worth knowing:
 | `user` | Browse, download, play, chat |
 | `child` | Browse, play, and chat within the parental / library ACL. May save/delete own emulator progress for accessible games. No admin, general library writes, server-file downloads, Acquire search, or companion download/install |
 
+A child account sees no games until you choose its libraries. Open the account
+under **Admin → Users** and tick them in the list of libraries; the list only
+appears for child accounts.
+
 Library allowlists and content filters are per-user, under **Admin → Users**.
 Each genre or theme filter accepts up to 100 names, with each name limited to
 50 characters.

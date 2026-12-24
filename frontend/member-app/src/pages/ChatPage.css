@@ -15,7 +15,7 @@
 
 .od-chat-layout {
   display: grid;
-  grid-template-columns: minmax(168px, 228px) 1fr;
+  grid-template-columns: minmax(168px, 228px) minmax(0, 1fr);
   gap: 0;
   flex: 1;
   min-height: 0;
@@ -23,7 +23,7 @@
 }
 
 .od-chat-panel--expanded .od-chat-layout {
-  grid-template-columns: minmax(200px, 260px) 1fr;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
 }
 
 .od-chat-channels,
@@ -494,6 +494,7 @@
 
 .od-chat-composer textarea {
   flex: 1;
+  min-width: 0;
   min-height: 2.4rem;
   max-height: 6.5rem;
   resize: vertical;
@@ -651,8 +652,9 @@
 }
 
 @media (max-width: 900px) {
-  .od-chat-layout {
-    grid-template-columns: 1fr;
+  .od-chat-layout,
+  .od-chat-panel--expanded .od-chat-layout {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 

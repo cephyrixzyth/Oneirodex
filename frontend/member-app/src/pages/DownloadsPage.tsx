@@ -4,6 +4,7 @@ import { confirmAction } from '@oneirodex/ui'
 import { PageStatus } from '../components/PageStatus'
 import { showToast } from '../utils/toast'
 import { CompanionQueuePanel } from '../components/CompanionQueuePanel'
+import './DownloadsPage.css'
 
 const TERMINAL_STATUSES = new Set([
   'available',

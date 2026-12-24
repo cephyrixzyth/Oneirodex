@@ -768,13 +768,14 @@ async def _run(
         from .csrf_compat import csrf_error_response
 
         csrf_token = None
-        if auth.token is None and request.headers.get('X-CSRFToken') is None:
+        reads_only = request.method in ('GET', 'HEAD')
+        if not reads_only and auth.token is None and request.headers.get('X-CSRFToken') is None:
             try:
                 form = await request.form(max_files=0, max_fields=20, max_part_size=16 * 1024)
                 csrf_token = first_form_value(form, str(flask_app.config.get('WTF_CSRF_FIELD_NAME') or 'csrf_token'))
             except Exception:
                 pass
-        response = csrf_error_response(
+        response = None if reads_only else csrf_error_response(
             request, auth.session_data, flask_app.config, token=csrf_token,
         )
         if response is not None and csrf_html_for_form:

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { deleteJson, getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { CollapsibleAdminCard } from './CollapsibleAdminCard'
@@ -75,6 +75,15 @@ export function BackupsPanel() {
   }
 
   async function remove(name: string) {
+    if (
+      !(await confirmAction({
+        title: `Delete ${name}?`,
+        body: 'The backup file is removed from the server and cannot be brought back.',
+        confirmLabel: 'Delete backup',
+        tone: 'danger',
+      }))
+    )
+      return
     try {
       setSummary(asSummary(await deleteJson(`/api/admin/backups/${encodeURIComponent(name)}`)))
     } catch (cause) {

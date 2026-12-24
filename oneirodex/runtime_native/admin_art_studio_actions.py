@@ -357,6 +357,7 @@ def create_admin_art_studio_action_router(
                 elif isinstance(exc, (PermissionError, OSError)):
                     response = _storage_error('Failed to write cover art to disk', exc)
                 else:
+                    flask_app.logger.exception('Art studio pack could not be applied')
                     response = _api_error('Unexpected error applying pack', 'internal')
         return _finish(response, flask_app, auth, scope)
 

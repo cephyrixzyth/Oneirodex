@@ -12,11 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A guided tour of the app on first load, one for members and one for the admin side. It opens each page, highlights where it lives in the menu and says what it is for. Skip it from the first screen or at any point; the answer is kept with the account, so it is offered once and not again on another device. "Take the tour" in the account menu and on the Help pages replays it. Existing accounts are offered it once after the upgrade.
 - Disc games are identified by their serial number. A PlayStation, PlayStation 2, PSP, GameCube or Wii disc image carries its product code (`SLUS-00594`, `GALE01`), and a compressed or converted image (RVZ, WBFS, a re-ripped ISO) keeps it even though its checksums no longer match the reference dump. A scan reads the code from the image, or from the file or folder name (`Game [SLUS-00594].chd`, also for PlayStation 3 and PS Vita), and looks it up in the uploaded reference DATs for that system, then on ScreenScraper when its app credentials are set. Reference DATs that list serials (the libretro Redump sets do) are read for them on upload; upload a set again to add its serials. A serial two titles share is not an answer.
 - Console ROMs can be matched through Playmatch, a keyless community index from ROM checksums to IGDB ids. A ROM whose title search missed and that the reference DATs and the hash service don't know is asked of Playmatch by checksum, and takes the IGDB entry it names; games added earlier without IGDB move onto IGDB the same way. Only a checksum match counts, never a file-name match. The request carries the checksums, file name and size. Off by default; `ENABLE_PLAYMATCH=true` turns it on and `PLAYMATCH_API_URL` points at another instance.
+- Members: the edit panel now also covers email, a new password, whether the account can sign in, whether its email is verified, and deleting the account. For a child account it lists the libraries the child may see; without one ticked, a child sees no games.
+- Playtime is recorded for games played in the browser (EmulatorJS, WebRetro and Nostalgist).
 
 ### Changed
 
 - About 160 API routes in 45 server modules no longer carry their own copy of the sign-in, CSRF, role and token-scope checks; one shared route class runs them, and each route states only what differs (who may call it and how it refuses). Every route answers every kind of caller as before: the same status, message, redirect and cookies, compared call by call against the previous build.
 - Game servers: a server found on the network that is already on the list shows "Already added" in place of the Add button.
+- Backups: deleting a backup asks first.
 - Controller layouts: Clear asks before it removes the layout.
 - Play calendar: editing a session note has a Cancel button, and Escape cancels too.
 - The server stays responsive while it handles requests that send data. Sign-in checks and database work in those requests now run off the main loop, so one slow request no longer holds up chat, the library and everyone else.
@@ -46,6 +49,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop app on macOS: a game that was running when the Mac restarted no longer blocks playtime reporting for later games, and old launch folders are removed. Playtime reporting for a game can start again right after the previous report ends.
 - Moving a standalone install to a server: imported artwork and saves belong to the user the server runs as, a server in another time zone no longer fails verification, and an export that gives up on a slow database stops it.
 - macOS installer: a games folder with a space in its name no longer aborts the install. Windows installer: the newest installed PostgreSQL is used, so 17 is preferred over 9.6. Docker: an external `DATABASE_URL` whose password contains encoded characters connects. Windows: stopping the server ends open connections after five seconds, as on Linux (`UVICORN_GRACEFUL_TIMEOUT`).
+- Deleting a library works when a scan of it left unmatched folders behind. It used to fail with a database error.
+- A full reset, or a reset of member accounts, keeps you signed in as it promises.
+- Saving an API secret or mail password without the credential key ring says what is missing and where to mount it, in the setup wizard as well as the settings pages. The setup wizard refuses incomplete mail settings instead of saving them.
+- Cover Art Studio: applying artwork to a game that already has some no longer fails.
+- Unmatched folders: moving update folders and opening the row tools no longer fail with a security error, short system names (NES, SNES) are understood, and the search box starts from a cleaned-up name.
+- Identifying a game by hand records its size on disk.
+- A finished scan no longer shows the last folder as still processing, and the dashboard no longer counts a clean scan as failed.
+- A connection that is down (qBittorrent, the hardlink pipeline) gives a readable error instead of a server error, and the message area no longer keeps saying "Importing…" after a failure.
+- The folder browser shows the server's own error, and opens at the top folder when the typed path is outside the mounted folders.
+- Trailers play and move on to the next one under the app's security policy.
+- Chat rooms are listed once, with their unread and muted marks, and chat fits a phone screen. Friends who have the app open in a browser show as online.
+- Support inbox tickets can be opened to read the full text.
+- Newsletters are no longer addressed to accounts with a placeholder email.
+- Admin pages show the result of an action that reloads the page, such as sending a newsletter.
+- Your profile picture appears in the top bar and updates as soon as you change it.
+- The downloads list and the custom emoji name field are fixed.
 
 ## [1.7.9] - 2026-12-22
 

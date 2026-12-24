@@ -299,10 +299,7 @@ def preview_import_rows(
         'count': len(candidates),
         'error_count': len(errors),
         'create_hint': (
-            'Preview only — never auto-creates. Confirm in UI by creating each selected '
-            'row via POST /admin/library/add (name/platform/scan_depth) then '
-            'POST /api/admin/libraries/scan {library_uuid, folder: path, scan_mode} '
-            '(same confirm path as propose leaf libraries).'
+            'This is only a preview. Tick the libraries you want, then create them.'
         ),
     }
 

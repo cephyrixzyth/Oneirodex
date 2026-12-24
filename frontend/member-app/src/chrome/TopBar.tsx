@@ -72,7 +72,7 @@ export function TopBar({
   const shellConfig = useShellConfig() as LooseProps
   const {
     username = '',
-    avatar = '',
+    avatar: savedAvatar = '',
     showTrailers,
     showHelp,
     enableVr,
@@ -81,6 +81,9 @@ export function TopBar({
   const { pathname, search } = useLocation()
   const pageTitle = getPageTitle(pathname, { showTrailers, showHelp, enableVr, enableActivity })
   const showTileSize = hasTileSizeControl(pathname)
+  // A picture changed in this tab shows straight away, not after a reload.
+  const [newAvatar, setNewAvatar] = useState('')
+  const avatar = newAvatar || savedAvatar
   const [accountOpen, setAccountOpen] = useState(false)
   const [accountModal, setAccountModal] = useState<any>(null)
   const accountId = useId()
@@ -378,6 +381,7 @@ export function TopBar({
         panel={accountModal}
         onClose={() => setAccountModal(null)}
         returnFocusRef={accountButtonRef}
+        onAvatarChange={setNewAvatar}
       />
       <PreferencesModalHost />
     </>

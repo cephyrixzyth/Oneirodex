@@ -274,9 +274,16 @@ class TestResetApi:
 
     def test_user_reset_keeps_the_acting_admin(self, admin_client, db_session, admin_user):
         """Never lock the operator out of the install they just reset."""
-        from datetime import datetime, timezone
-        from oneirodex.models import User, SupportTicket, SupportDeliveryAttempt, SupportDeliveryCheckBudget
+        from datetime import datetime, timedelta, timezone
+        from oneirodex.models import (
+            PersistentLoginSession, SupportDeliveryAttempt, SupportDeliveryCheckBudget, SupportTicket, User,
+        )
 
+        now = datetime.now(timezone.utc)
+        login_times = {
+            'secret_hash': 'b' * 64, 'created_at': now, 'last_seen_at': now,
+            'expires_at': now + timedelta(days=1),
+        }
         admin_id = admin_user.id
         admin_name = admin_user.name
         ticket = SupportTicket(user_id=admin_id, title='Synthetic support receipt', body='Kept locally')
@@ -287,6 +294,8 @@ class TestResetApi:
                                    created_at=datetime.now(timezone.utc), repository='example/repo',
                                    payload_sha256='a' * 64, outcome='unknown'),
             SupportDeliveryCheckBudget(user_id=admin_id, window_started_at=datetime.now(timezone.utc), count=1),
+            PersistentLoginSession(id='kept-login', user_id=admin_id, **login_times),
+            PersistentLoginSession(id='ended-login', user_id=admin_id, revoked_at=now, **login_times),
         ])
         db_session.commit()
 
@@ -304,6 +313,9 @@ class TestResetApi:
         assert survivor is not None
         assert survivor.name == admin_name
         assert db_session.query(User).count() == 1
+        # The browser that asked for the reset has to stay signed in.
+        assert db_session.get(PersistentLoginSession, 'kept-login') is not None
+        assert db_session.get(PersistentLoginSession, 'ended-login') is None
         assert db_session.query(SupportTicket).count() == 0
         assert db_session.query(SupportDeliveryAttempt).count() == 0
         assert db_session.query(SupportDeliveryCheckBudget).count() == 0
