@@ -34,7 +34,7 @@ export function ArtStudioControls({
   setComposition: (value: string) => void
   applyFallback: () => Promise<void>
   applyToGame: () => Promise<void>
-  busy: string
+  busy: ReadonlySet<string>
   downloadZip: string | null
   gameUuid: string
   hasTitle: boolean
@@ -190,10 +190,10 @@ export function ArtStudioControls({
         <Button
           type="button"
           variant="primary"
-          disabled={!hasTitle || busy === 'generate'}
+          disabled={!hasTitle || busy.has('generate')}
           onClick={runGenerate}
         >
-          {busy === 'generate' ? 'Generating…' : 'Generate pack'}
+          {busy.has('generate') ? 'Generating…' : 'Generate pack'}
         </Button>
       </div>
 
@@ -205,7 +205,7 @@ export function ArtStudioControls({
         ) : (
           <Button disabled>Download ZIP</Button>
         )}
-        <Button disabled={!packId || busy === 'apply-fallback'} onClick={applyFallback}>
+        <Button disabled={!packId || busy.has('apply-fallback')} onClick={applyFallback}>
           Set as fallback
         </Button>
       </div>
@@ -223,7 +223,7 @@ export function ArtStudioControls({
       <Button
         type="button"
         variant="primary"
-        disabled={!packId || !gameUuid.trim() || busy === 'apply-game'}
+        disabled={!packId || !gameUuid.trim() || busy.has('apply-game')}
         onClick={applyToGame}
       >
         Apply cover to game

@@ -16,6 +16,7 @@ folder and the install folder can stay read-only.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import logging
 import os
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import IO
 
 from oneirodex_standalone.postgres import (
     BundleError,
@@ -39,6 +41,7 @@ from oneirodex_standalone.winjob import tie_children_to_this_process
 logger = logging.getLogger('oneirodex_standalone')
 REPO_ROOT = Path(__file__).resolve().parents[1]  # where asgi.py lives
 STATE_FILE = 'standalone.json'
+LOCK_FILE = 'standalone.lock'
 #: Give up restarting a database that keeps dying: more than this many
 #: restarts inside the window means something is wrong that a restart won't fix.
 MAX_RESTARTS, RESTART_WINDOW = 5, 600
@@ -67,6 +70,35 @@ def default_data_dir() -> Path:
     if sys.platform == 'darwin':
         return Path.home() / 'Library' / 'Application Support' / 'Oneirodex'
     return Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share') / 'oneirodex'
+
+
+def lock_data_dir(root: Path) -> IO[bytes] | None:
+    """Claim the data folder until the returned file is closed; ``None`` when taken.
+
+    A database that is already up may belong to a launcher that crashed or to one
+    that is still serving, and only the first may be stopped. The operating system
+    drops this lock when its process ends, however it ends, so holding it means any
+    database still running is a leftover.
+    """
+    make_private_dir(root)
+    handle = open(root / LOCK_FILE, 'ab')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK):
+            handle.close()
+            return None
+        # Some network filesystems have no locks; starting still has to work there.
+        logger.warning('could not lock the data folder: %s', exc)
+    return handle
 
 
 def load_state(root: Path) -> dict:
@@ -196,6 +228,17 @@ def main(argv=None) -> int:
     # end with the launcher even when it is killed outright (winjob.py).
     tie_children_to_this_process()
     root = (args.data_dir or default_data_dir()).resolve()
+    lock = lock_data_dir(root)
+    if lock is None:
+        logger.error('Oneirodex is already running from %s; stop it first', root)
+        print_startup_epilogue(False)
+        return 4
+    with lock:
+        return run(args, root)
+
+
+def run(args, root: Path) -> int:
+    """Start the database and the server, and supervise both until they stop."""
     state = load_state(root)
     pg = BundledPostgres(pg_home=args.pg_home.resolve(), data_dir=root / 'pgdata', log_file=root / 'logs' / 'postgres.log',
                          port=int(state['db_port']), password=state['db_password'])

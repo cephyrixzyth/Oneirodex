@@ -2613,6 +2613,7 @@ dependencies = [
  "tempfile",
  "url",
  "uuid",
+ "windows-registry",
  "zip",
 ]
 

@@ -7,12 +7,14 @@ import json
 import os
 import socket
 import stat
+import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from oneirodex_standalone import launcher
+from oneirodex_standalone import launcher, move
 from oneirodex_standalone.postgres import EXE, BundleError, BundledPostgres, find_bin_dir
 
 
@@ -250,3 +252,53 @@ def test_initdb_password_file_is_private_while_initdb_reads_it(tmp_path, open_um
     assert seen['text'].strip() == 's3cret-pw'
     assert seen['parent_mode'] == 0o700, 'the folder that holds pgdata is created owner-only'
     assert not os.path.exists(seen['path']), 'the password file is removed once initdb is done'
+
+
+# ------------------------------------------------------- one launcher at a time
+
+_HOLD = (
+    'import sys, time; from pathlib import Path; from oneirodex_standalone.launcher import lock_data_dir; '
+    "held = lock_data_dir(Path(sys.argv[1])); "
+    "print('held' if held else 'taken', flush=True); time.sleep(60)"
+)
+
+
+@pytest.fixture
+def running_launcher(tmp_path):
+    """Another process that holds the data folder, as a serving launcher does."""
+    proc = subprocess.Popen([sys.executable, '-c', _HOLD, str(tmp_path)], cwd=launcher.REPO_ROOT,
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        assert proc.stdout.readline().strip() == 'held'
+        yield proc
+    finally:
+        proc.kill()
+        proc.wait()
+        proc.stdout.close()
+
+
+def test_a_second_launcher_leaves_the_running_database_alone(tmp_path, running_launcher, monkeypatch):
+    def touched(*args, **kwargs):
+        raise AssertionError('the second launcher must not touch the database')
+
+    for name in ('init', 'start', 'stop'):
+        monkeypatch.setattr(BundledPostgres, name, touched)
+    monkeypatch.setattr(launcher, 'tie_children_to_this_process', lambda: None)
+    assert launcher.main(['--pg-home', str(tmp_path), '--data-dir', str(tmp_path)]) == 4
+    assert not (tmp_path / launcher.STATE_FILE).exists()
+
+
+def test_export_refuses_while_a_launcher_holds_the_data_folder(tmp_path, running_launcher):
+    launcher.save_state(tmp_path, {'db_password': 'p', 'secret_key': 'k', 'db_port': 54999})
+    args = SimpleNamespace(data_dir=tmp_path, to=str(tmp_path / 'out'), root=[], pg_home=tmp_path)
+    with pytest.raises(move.Refused, match='is running'):
+        move.export(args)
+
+
+def test_a_killed_launcher_does_not_block_the_next_one(tmp_path, running_launcher):
+    assert launcher.lock_data_dir(tmp_path) is None
+    running_launcher.kill()
+    running_launcher.wait()
+    held = launcher.lock_data_dir(tmp_path)
+    assert held is not None
+    held.close()

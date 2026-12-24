@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Starting the standalone version twice no longer stops the database under the copy that is already running. The second start says Oneirodex is already running and exits. A move export holds the same lock.
+- The Linux installer leaves your own `~/.pgpass` alone, and creates `.env` readable only by you from the start.
+- The Windows companion finds Steam when it is installed outside Program Files.
+- Health: the Refresh button no longer sticks when an automatic update starts at the same moment, and it now also reloads system details, recent events and the device list.
+- Cover Art Studio: one action finishing no longer re-enables the buttons of another that is still running.
 - PlayStation sync works in the Docker image: the `psnawp` client it needs is now installed, so setting `ENABLE_UNOFFICIAL_STORE_SYNC=psn` is the only server step.
 - The PlayStation token field accepts the whole `{"npsso":"..."}` answer from Sony's cookie page as well as the bare value, and the form links to the sign-in and token pages. The Xbox form links to xbl.io. An expired PlayStation token now says how to get a new one.
 - `--force-setup` works again on installs without the development packages. It empties the database, the next start rebuilds it and opens the setup wizard, and a failed reset exits with an error instead of reporting success.
