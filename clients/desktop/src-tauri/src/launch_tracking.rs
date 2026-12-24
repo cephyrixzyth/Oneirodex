@@ -113,14 +113,13 @@ pub(super) fn list(
     if !supported {
         return Ok(inventory);
     }
-    // macOS launches are cleaned up by launchd; elsewhere nothing else removes
-    // a launch folder, so this pass retires what can never be tracked again.
-    let tidy = !cfg!(target_os = "macos");
+    // Nothing else removes a launch folder, so this pass also retires what can
+    // never be tracked again.
     for (id, root) in launch_dirs(base)? {
         // Do not inspect or disclose another profile's processes. A malformed
         // binding cannot prove an account, so it is never eligible for recovery.
         if !matches!(read_binding(&root), Ok(binding) if binding.profile == profile) {
-            if tidy && older_than(&root, ABANDONED_AFTER) {
+            if older_than(&root, ABANDONED_AFTER) {
                 let _ = fs::remove_dir_all(&root);
             }
             continue;
@@ -130,7 +129,7 @@ pub(super) fn list(
                 inventory.launches.push(record)
             }
             Ok(None) => {
-                if tidy && older_than(&root.join("binding.json"), FINISHED_AFTER) {
+                if older_than(&root.join("binding.json"), FINISHED_AFTER) {
                     let _ = fs::remove_dir_all(&root);
                 }
             }
@@ -141,7 +140,7 @@ pub(super) fn list(
                 // it once, then stop offering it: left bound, it made every
                 // later game exit fail as "unverified" until sign-out. The
                 // age gate keeps a launch that is still being set up.
-                if tidy && older_than(&root.join("binding.json"), UNVERIFIED_GRACE) {
+                if older_than(&root.join("binding.json"), UNVERIFIED_GRACE) {
                     let _ = fs::remove_file(root.join("binding.json"));
                 }
             }
@@ -149,8 +148,14 @@ pub(super) fn list(
     }
     Ok(inventory)
 }
-/// A launch whose record could not be read may still be starting.
-const UNVERIFIED_GRACE: Duration = Duration::from_secs(120);
+/// A launch whose record could not be read may still be starting. On macOS the
+/// check asks the kernel and launchd, which can fail for a moment while a game
+/// runs, so a record there is only given up after a day.
+const UNVERIFIED_GRACE: Duration = if cfg!(target_os = "macos") {
+    Duration::from_secs(24 * 60 * 60)
+} else {
+    Duration::from_secs(120)
+};
 /// Finished launches are kept a day in case a reporter is still closing out.
 const FINISHED_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 /// Folders with no usable binding (signed out, retired, another account).
@@ -182,7 +187,15 @@ pub(super) fn forget(base: &Path) -> io::Result<()> {
 
 struct Claim {
     id: String,
-    _file: File,
+    file: File,
+}
+impl Drop for Claim {
+    fn drop(&mut self) {
+        // Closing the file is not enough: a game being launched on another
+        // thread briefly holds a copy of the descriptor between fork and exec,
+        // and the lock would live on with it.
+        let _ = FileExt::unlock(&self.file);
+    }
 }
 #[derive(Default)]
 struct ClientClaims {
@@ -259,7 +272,7 @@ impl TrackingClaims {
             key,
             Claim {
                 id: id.clone(),
-                _file: file,
+                file,
             },
         );
         Ok(Some(id))
@@ -408,7 +421,6 @@ mod tests {
         let file = OpenOptions::new().write(true).open(path).unwrap();
         file.set_modified(SystemTime::now() - by).unwrap();
     }
-    #[cfg(not(target_os = "macos"))]
     #[test]
     fn stale_unverified_launch_is_reported_once_and_old_finished_launches_are_removed() {
         let base = tempfile::tempdir().unwrap();
@@ -500,6 +512,35 @@ mod tests {
             .acquire(base.path(), A, "../arbitrary-game-id", &first_client)
             .unwrap()
             .is_some());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn released_claim_is_free_while_a_forked_child_still_holds_its_descriptor() {
+        let base = tempfile::tempdir().unwrap();
+        let first = TrackingClaims::default();
+        let client = first.begin_client().unwrap();
+        let id = first
+            .acquire(base.path(), A, "game", &client)
+            .unwrap()
+            .unwrap();
+        // A duplicate shares the open file, as a child does between fork and exec.
+        let inherited = first
+            .0
+            .lock()
+            .unwrap()
+            .claims
+            .values()
+            .next()
+            .unwrap()
+            .file
+            .try_clone()
+            .unwrap();
+        first.release(&id).unwrap();
+        assert!(first
+            .acquire(base.path(), A, "game", &client)
+            .unwrap()
+            .is_some());
+        drop(inherited);
     }
     #[test]
     fn replaced_webview_generation_cannot_acquire_or_release_its_successor() {

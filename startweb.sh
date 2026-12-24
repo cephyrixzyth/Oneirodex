@@ -38,25 +38,8 @@ if [[ "$FORCE_SETUP" == "true" ]]; then
     echo "🔄 Force setup mode - resetting database..."
 
     # Environment variables are already loaded from .env file above
-    python3 -c "
-from oneirodex import create_app, db
-from oneirodex.utils.setup import reset_setup_state
-
-# Create app and reset database
-app = create_app()
-with app.app_context():
-    print('Dropping all tables...')
-    db.drop_all()
-    print('Recreating all tables...')
-    db.create_all()
-    print('Database reset complete.')
-
-    reset_setup_state()
-    print('Setup state reset - setup wizard will run on next startup')
-
-print('Database reset complete. Run ./startweb.sh to start the server.')
-"
-    exit 0
+    python3 -m oneirodex.utils.force_setup
+    exit $?
 fi
 
 STARTUP_STORY_CLOSED=false
