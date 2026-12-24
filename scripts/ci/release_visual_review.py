@@ -157,6 +157,8 @@ def browser_review(base, username, password, output, report, room_fixture=None):
         browser = engine.chromium.launch(headless=True,args=['--enable-unsafe-swiftshader'])
         context = browser.new_context(viewport={'width':1600,'height':900},color_scheme='light')
         common.block_streams(context)
+        # The account is new, so the first-load tour would cover every page.
+        context.add_init_script("localStorage.setItem('od.walkthrough.done.member','1');localStorage.setItem('od.walkthrough.done.admin','1')")
         page = context.new_page()
         page.set_default_timeout(20_000)
         page.set_default_navigation_timeout(30_000)
