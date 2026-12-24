@@ -11,7 +11,7 @@ import requests
 from oneirodex.utils.arr_connectors import DEFAULT_TIMEOUT, get_arr_config
 from oneirodex.utils.event_logging import log_system_event
 from oneirodex.utils.hardlinks import apply_hardlink, preview_hardlink
-from oneirodex.utils.http_safe import safe_request
+from oneirodex.utils.http_safe import BlockedOutboundUrl, safe_request
 from oneirodex.utils.security import (
     get_allowed_base_directories,
     is_safe_path,
@@ -66,6 +66,9 @@ def _qb_request(session: requests.Session, method: str, url: str, **kwargs):
             method, url, validator=validate_connector_http_url, session=session,
             timeout=DEFAULT_TIMEOUT, **kwargs,
         )
+    except BlockedOutboundUrl:
+        # Refused on purpose, which is a different fault from a server that is down.
+        raise
     except requests.RequestException as exc:
         raise RuntimeError(
             'Could not reach qBittorrent. Check its address and that it is running.'

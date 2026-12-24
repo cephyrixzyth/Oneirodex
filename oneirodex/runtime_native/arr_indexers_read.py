@@ -115,8 +115,12 @@ class ArrIndexersData:
 
     def hardlink_preview(self, dest: str, *, limit: int, app):
         from oneirodex.utils.arr_hardlink_pipeline import propose_hardlinks
+        from oneirodex.utils.http_safe import BlockedOutboundUrl
 
-        return propose_hardlinks(dest, limit=limit, app=app)
+        try:
+            return propose_hardlinks(dest, limit=limit, app=app)
+        except BlockedOutboundUrl as exc:
+            raise ValueError(str(exc)) from exc
 
     def hardlink_apply(self, proposals: list[dict], *, only_ok: bool, app):
         from oneirodex.utils.arr_hardlink_pipeline import apply_proposals

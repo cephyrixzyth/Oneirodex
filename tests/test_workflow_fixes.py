@@ -128,3 +128,13 @@ def test_an_unreachable_qbittorrent_is_a_readable_error():
                side_effect=requests.ConnectionError('refused')):
         with pytest.raises(RuntimeError, match='Could not reach qBittorrent'):
             list_completed_torrents()
+
+
+def test_a_blocked_qbittorrent_address_is_refused_as_bad_input():
+    from oneirodex.runtime_native.arr_indexers_read import ArrIndexersData
+    from oneirodex.utils.http_safe import BlockedOutboundUrl
+
+    with patch('oneirodex.utils.arr_hardlink_pipeline.propose_hardlinks',
+               side_effect=BlockedOutboundUrl('http://169.254.169.254/', 'URL host is not allowed')):
+        with pytest.raises(ValueError, match='URL host is not allowed'):
+            ArrIndexersData().hardlink_preview('/library', limit=5, app=None)
