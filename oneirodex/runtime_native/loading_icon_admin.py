@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse, Response
 
 from .acquire_status import _login_redirect, _set_session_cookie
 from .csrf_compat import csrf_error_response
+from .json_routes import JsonRoutes, refuse_json, refuse_to_login
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
 
@@ -41,8 +42,14 @@ def create_loading_icon_admin_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or LoadingIconAdminData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+    )
+    router = routes.router
 
     @router.api_route('/api/loading-icon', methods=['GET', 'HEAD'])
     def public_loading_icon(request: Request):
@@ -140,24 +147,17 @@ def create_loading_icon_admin_router(
                         response = JSONResponse(api_ok_payload({'status': 'saved', **saved}))
             return finish(response, request, auth)
 
-    @router.api_route('/api/admin/themes/loading-icons', methods=['GET', 'HEAD'])
-    def admin_theme_loading_icons(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                response = admin_denial(auth, request)
-                if response is None:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload(data.get()))
-            return finish(response, request, auth)
+    routes.add(
+        '/api/admin/themes/loading-icons', ['GET'], lambda ctx: data.get(),
+        role='admin', no_store=False, errors='propagate',
+        signed_out=lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, login_manager, auth),
+        below_role=refuse_to_login(
+            message='You must be an admin to access this page.', category='danger',
+            include_next=False,
+        ),
+        missing_scope=refuse_json('This token does not have the admin scope'),
+    )
 
     return router
 

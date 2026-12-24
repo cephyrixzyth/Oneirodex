@@ -8,37 +8,30 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
+from .bounded_request_body import BODY_TOO_LARGE
 from .csrf_compat import csrf_error_response
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail, refuse_to_login
 from .oidc_status import _login_redirect, _set_session_cookie
 from .request_auth import request_auth_context
 from .response_compat import flask_route_not_found_response
-from .off_loop import run_blocking
 
 _LAYOUT_JSON_MAX_BYTES = 64 * 1024
 
 
-class _LayoutBodyTooLarge(ValueError):
-    pass
+def _layout_json(ctx):
+    """The body as a JSON object; anything else, or bad JSON, reads as empty.
 
-
-async def _read_layout_json(request: Request) -> Any:
-    """Read a small layout request without buffering an unbounded ASGI body."""
-    content_length = request.headers.get('content-length')
-    if content_length:
-        try:
-            declared_size = int(content_length)
-        except ValueError:
-            # A malformed Content-Length is handled like invalid JSON below.
-            raise
-        if declared_size > _LAYOUT_JSON_MAX_BYTES:
-            raise _LayoutBodyTooLarge
-
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > _LAYOUT_JSON_MAX_BYTES:
-            raise _LayoutBodyTooLarge
-        body.extend(chunk)
-    return json.loads(bytes(body) or b'{}')
+    Returns ``BODY_TOO_LARGE`` for a body over the limit.
+    """
+    try:
+        # A malformed Content-Length is handled like invalid JSON.
+        int(ctx.request.headers.get('content-length') or 0)
+        if ctx.body is BODY_TOO_LARGE:
+            return BODY_TOO_LARGE
+        payload = json.loads(ctx.body or b'{}')
+    except (TypeError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
 
 
 class LayoutData:
@@ -97,8 +90,23 @@ def create_layout_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or LayoutData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'read_scope': None, 'max_body': _LAYOUT_JSON_MAX_BYTES, 'raw_body': True,
+            'oversize': 'handler',
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    router = routes.router
+    # Member writes: a token without the write scope is refused first.
+    member_write = {
+        'checks': ('scope', 'csrf', 'signed_in', 'role'),
+        'missing_scope': refuse_missing_scope_detail,
+    }
 
     def finish(response, request, auth):
         if auth.should_set_session_cookie:
@@ -184,159 +192,89 @@ def create_layout_router(
             detail={'required_scope': 'write:library'},
         )
 
-    @router.api_route('/api/layouts/detail', methods=['GET', 'HEAD'])
-    def get_admin_layout(request: Request):
-        with auth_scope(request):
-            auth = make_auth(request)
-            response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    response = JSONResponse(data.get_admin())
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    response = error('Could not load detail layout', 'internal')
-            return finish(response, request, auth)
+    def too_large():
+        return error('Request body is too large.', 'payload_too_large')
 
-    @router.put('/api/layouts/detail')
-    async def put_admin_layout(request: Request):
-        with auth_scope(request):
-            auth = await run_blocking(make_auth, request)
-            response = csrf_first(request, auth)
-            if response is None:
-                response = auth_error(request, auth, write=False, admin=True)
-            if response is None:
-                try:
-                    payload = await _read_layout_json(request)
-                except _LayoutBodyTooLarge:
-                    response = error('Request body is too large.', 'payload_too_large')
-                    payload = {}
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                if response is None:
-                    try:
-                        response = JSONResponse(await run_blocking(data.save_admin, payload))
-                    except ValueError as exc:
-                        response = error(str(exc), 'bad_request')
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        response = error('Could not save detail layout', 'internal')
-            return finish(response, request, auth)
+    def get_admin_layout(ctx):
+        try:
+            return data.get_admin()
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not load detail layout', 'internal')
 
-    @router.api_route('/api/layouts/detail/mine', methods=['GET', 'HEAD'])
-    def get_my_layout(request: Request):
-        with auth_scope(request):
-            auth = make_auth(request)
-            response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    response = JSONResponse(data.get_mine(auth.user.id))
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    response = error('Could not load detail layout', 'internal')
-            return finish(response, request, auth)
+    def put_admin_layout(ctx):
+        payload = _layout_json(ctx)
+        if payload is BODY_TOO_LARGE:
+            return too_large()
+        try:
+            return data.save_admin(payload)
+        except ValueError as exc:
+            return error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not save detail layout', 'internal')
 
-    @router.put('/api/layouts/detail/mine')
-    async def put_my_layout(request: Request):
-        with auth_scope(request):
-            auth = await run_blocking(make_auth, request)
-            response = write_scope_error(auth)
-            if response is None:
-                response = csrf_first(request, auth)
-            if response is None:
-                response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    payload = await _read_layout_json(request)
-                except _LayoutBodyTooLarge:
-                    response = error('Request body is too large.', 'payload_too_large')
-                    payload = {}
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                if response is None:
-                    try:
-                        response = JSONResponse(await run_blocking(data.save_mine, auth.user.id, payload))
-                    except ValueError as exc:
-                        response = error(str(exc), 'bad_request')
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        response = error('Could not save detail layout', 'internal')
-            return finish(response, request, auth)
+    def get_my_layout(ctx):
+        try:
+            return data.get_mine(ctx.user.id)
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not load detail layout', 'internal')
 
-    @router.delete('/api/layouts/detail/mine')
-    def delete_my_layout(request: Request):
-        with auth_scope(request):
-            auth = make_auth(request)
-            response = write_scope_error(auth)
-            if response is None:
-                response = csrf_first(request, auth)
-            if response is None:
-                response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    response = JSONResponse(data.clear_mine(auth.user.id))
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    response = error('Could not reset detail layout', 'internal')
-            return finish(response, request, auth)
+    def put_my_layout(ctx):
+        payload = _layout_json(ctx)
+        if payload is BODY_TOO_LARGE:
+            return too_large()
+        try:
+            return data.save_mine(ctx.user.id, payload)
+        except ValueError as exc:
+            return error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not save detail layout', 'internal')
 
-    @router.api_route('/api/layouts/detail/presets', methods=['GET', 'HEAD'])
-    def get_layout_presets(request: Request):
-        with auth_scope(request):
-            auth = make_auth(request)
-            response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    response = JSONResponse(data.presets(auth.user.id))
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    response = error('Could not load detail presets', 'internal')
-            return finish(response, request, auth)
+    def delete_my_layout(ctx):
+        try:
+            return data.clear_mine(ctx.user.id)
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not reset detail layout', 'internal')
 
-    @router.post('/api/layouts/detail/presets')
-    async def create_layout_preset(request: Request):
+    def get_layout_presets(ctx):
+        try:
+            return data.presets(ctx.user.id)
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not load detail presets', 'internal')
+
+    def create_layout_preset(ctx):
         from pydantic import ValidationError
 
         from oneirodex.schemas.layouts import CreateLayoutPresetBody
         from oneirodex.utils.validation import format_validation_errors
 
-        with auth_scope(request):
-            auth = await run_blocking(make_auth, request)
-            response = write_scope_error(auth)
-            if response is None:
-                response = csrf_first(request, auth)
-            if response is None:
-                response = auth_error(request, auth, write=False, admin=False)
-            if response is None:
-                try:
-                    payload = await _read_layout_json(request)
-                except _LayoutBodyTooLarge:
-                    response = error('Request body is too large.', 'payload_too_large')
-                    payload = {}
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                if response is not None:
-                    return finish(response, request, auth)
-                try:
-                    body = CreateLayoutPresetBody.model_validate(payload)
-                except ValidationError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
+        payload = _layout_json(ctx)
+        if payload is BODY_TOO_LARGE:
+            return too_large()
+        try:
+            body = CreateLayoutPresetBody.model_validate(payload)
+        except ValidationError as exc:
+            return error('Invalid request.', 'unprocessable', detail=format_validation_errors(exc))
+        try:
+            return data.create_preset(ctx.user.id, body.name, body.layout), 201
+        except ValueError as exc:
+            return error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return error('Could not save detail preset', 'internal')
 
-                    result, status = api_error_payload(
-                        'Invalid request.', code='unprocessable',
-                        detail=format_validation_errors(exc),
-                    )
-                    response = JSONResponse(result, status_code=status)
-                else:
-                    try:
-                        response = JSONResponse(
-                            await run_blocking(data.create_preset, auth.user.id, body.name, body.layout),
-                            status_code=201,
-                        )
-                    except ValueError as exc:
-                        response = error(str(exc), 'bad_request')
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        response = error('Could not save detail preset', 'internal')
-            return finish(response, request, auth)
+    routes.add('/api/layouts/detail', ['GET'], get_admin_layout)
+    routes.add(
+        '/api/layouts/detail', ['PUT'], put_admin_layout, role='admin',
+        below_role=refuse_to_login(
+            message='You must be an admin to access this page.', category='danger',
+            include_next=False,
+        ),
+        missing_scope=refuse_json('This token does not have the admin scope'),
+    )
+    routes.add('/api/layouts/detail/mine', ['GET'], get_my_layout)
+    routes.add('/api/layouts/detail/mine', ['PUT'], put_my_layout, **member_write)
+    routes.add('/api/layouts/detail/mine', ['DELETE'], delete_my_layout, **member_write)
+    routes.add('/api/layouts/detail/presets', ['GET'], get_layout_presets)
+    routes.add('/api/layouts/detail/presets', ['POST'], create_layout_preset, **member_write)
 
     @router.delete('/api/layouts/detail/presets/{preset_id}')
     def delete_layout_preset(request: Request, preset_id: str):

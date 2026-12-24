@@ -9,6 +9,7 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
+from .json_routes import JsonRoutes
 from .request_auth import request_auth_context
 
 _logger = logging.getLogger(__name__)
@@ -65,45 +66,33 @@ def create_news_feeds_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or NewsFeedData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, login_manager, auth),
+        },
+    )
+    router = routes.router
 
-    @router.api_route('/api/news/gaming', methods=['GET', 'HEAD'])
-    def gaming_news(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user,
-                find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                limit = _int_query(request, 'limit', 12) or 12
-                try:
-                    items, sources = data.gaming(limit=max(1, min(limit, 30)))
-                except Exception as exc:
-                    _logger.warning('gaming news feed failed: %s', exc)
-                    items = []
-                    try:
-                        sources = data.sources()
-                    except Exception:
-                        sources = []
-                response = JSONResponse({
-                    'items': items,
-                    'sources': sources,
-                    'empty': len(items) == 0,
-                })
-                if auth.should_set_session_cookie:
-                    from .oidc_status import _set_session_cookie
+    def gaming_news(ctx):
+        limit = _int_query(ctx.request, 'limit', 12) or 12
+        try:
+            items, sources = data.gaming(limit=max(1, min(limit, 30)))
+        except Exception as exc:
+            _logger.warning('gaming news feed failed: %s', exc)
+            items = []
+            try:
+                sources = data.sources()
+            except Exception:
+                sources = []
+        return {'items': items, 'sources': sources, 'empty': len(items) == 0}
 
-                    _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
-            return response
+    routes.add('/api/news/gaming', ['GET'], gaming_news, read_scope=None)
 
     @router.api_route('/api/news/free-games', methods=['GET', 'HEAD'])
     def free_games_news(request: Request):
@@ -155,53 +144,30 @@ def create_news_feeds_router(
             _finalize(response, flask_app, request)
             return response
 
-    @router.post('/api/news/free-games/{offer_id:int}/claim-assist')
-    def free_games_claim_assist(offer_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            from .csrf_compat import csrf_error_response
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
+    def free_games_claim_assist(ctx):
+        if not bool(flask_app.config.get('ENABLE_FREE_GAMES', True)):
+            return _error('Free games are switched off', 'forbidden', 403)
+        try:
+            result = data.claim_assist(ctx.path_params['offer_id'], ctx.user.id)
+        except Exception:
+            _logger.exception('free games claim assist failed')
+            return _error('Ownership assist is unavailable', 'internal', 500)
+        if result is None:
+            return _error('Offer not found', 'not_found', 404)
+        if not result.get('ok'):
+            return _error(
+                result.get('error') or 'Ownership assist is not available',
+                'bad_request', 400,
             )
-            response = (
-                None if auth.token is not None
-                else csrf_error_response(request, auth.session_data, flask_app.config)
-            )
-            if response is None and auth.token is not None and not auth.has_scope('write:library'):
-                response = _error('Missing scope: write:library', 'forbidden', 403)
-            if response is None:
-                assert auth is not None
-                if auth.user is None:
-                    response = _login_redirect(flask_app, request, login_manager, auth)
-                elif not bool(flask_app.config.get('ENABLE_FREE_GAMES', True)):
-                    response = _error('Free games are switched off', 'forbidden', 403)
-                else:
-                    try:
-                        result = data.claim_assist(offer_id, auth.user.id)
-                    except Exception:
-                        _logger.exception('free games claim assist failed')
-                        response = _error('Ownership assist is unavailable', 'internal', 500)
-                    else:
-                        if result is None:
-                            response = _error('Offer not found', 'not_found', 404)
-                        elif not result.get('ok'):
-                            response = _error(
-                                result.get('error') or 'Ownership assist is not available',
-                                'bad_request', 400,
-                            )
-                        else:
-                            from oneirodex.utils.api_contract import api_ok_payload
+        from oneirodex.utils.api_contract import api_ok_payload
 
-                            response = JSONResponse(api_ok_payload(result))
-            if auth is not None and auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
+        return api_ok_payload(result)
 
-                _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
-            return response
+    # The body is never read: any content is accepted and ignored.
+    routes.add(
+        '/api/news/free-games/{offer_id:int}/claim-assist', ['POST'], free_games_claim_assist,
+        checks=('csrf', 'scope', 'signed_in', 'role'), raw_body=True, oversize='handler',
+    )
 
     return router
 

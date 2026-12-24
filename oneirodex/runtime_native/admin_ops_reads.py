@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 
-from fastapi import APIRouter, FastAPI, Request
-from starlette.responses import JSONResponse, Response
+from fastapi import FastAPI, Request
+from starlette.responses import Response
 
+from .json_routes import JsonRoutes, refuse_json, refuse_to_login
 from .query_compat import first_query_value
 from .request_auth import request_auth_context
 from .route_plumbing import json_error as _error
@@ -117,34 +118,101 @@ def create_admin_ops_reads_router(
     flask_app, *, find_user, find_token, commit_token_touch,
     load_user_id=None, login_manager=None, data_access=None, database_scope=None,
 ):
+    from oneirodex.utils.api_contract import api_ok_payload
+
     from .oidc_status import _login_redirect
 
-    router = APIRouter()
     data = data_access or AdminOpsReadData()
-    paths = {
-        '/admin/api/ops/logs': 'logs',
-        '/admin/api/ops/system': 'system',
-        '/admin/api/ops/summary': 'summary',
-        '/admin/api/ops/devices': 'devices',
-        '/admin/api/library/health': 'library_health',
-        '/check_image_refresh_progress': 'image_refresh_progress',
-        '/check_deletion_progress': 'library_delete_progress',
-        '/delete_library_progress': 'library_deletion_sse',
-        '/admin/api/system_logs/clear': 'clear_logs',
-        '/admin/clear_permission_errors': 'clear_permission_errors',
-    }
+    admin_denied = refuse_to_login(
+        message='You must be an admin to access this page.', category='danger',
+        include_next=False,
+    )
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'role': 'admin', 'below_role': admin_denied,
+            'missing_scope': refuse_json('This token does not have the admin scope', status=403),
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+            # The write routes here never read their body.
+            'raw_body': True,
+            'max_body': int(flask_app.config.get('MAX_CONTENT_LENGTH') or 128 * 1024 * 1024),
+            'body_after_checks': True,
+        },
+    )
+    router = routes.router
 
-    @router.api_route('/admin/api/ops/logs', methods=['GET', 'HEAD'])
-    @router.api_route('/admin/api/ops/system', methods=['GET', 'HEAD'])
-    @router.api_route('/admin/api/ops/summary', methods=['GET', 'HEAD'])
-    @router.api_route('/admin/api/ops/devices', methods=['GET', 'HEAD'])
-    @router.api_route('/admin/api/library/health', methods=['GET', 'HEAD'])
-    @router.api_route('/check_image_refresh_progress/{game_uuid}', methods=['GET', 'HEAD'])
-    @router.api_route('/check_deletion_progress/{job_id}', methods=['GET', 'HEAD'])
+    def read(path, unavailable, produce):
+        def handler(ctx):
+            try:
+                return produce(ctx)
+            except Exception:  # noqa: BLE001 — ops panels must fail safely
+                return _error(unavailable, 'unavailable')
+        routes.add(path, ['GET'], handler)
+
+    def logs(ctx):
+        limit = _bounded_limit(first_query_value(ctx.request.query_params, 'limit'), 50, 200)
+        return data.logs(limit)
+
+    def devices(ctx):
+        limit = _bounded_device_limit(first_query_value(ctx.request.query_params, 'limit'))
+        return api_ok_payload(data.devices(limit, flask_app))
+
+    def image_refresh_progress(ctx):
+        payload = data.image_refresh_progress(ctx.path_params['game_uuid'])
+        if payload is None:
+            payload = api_ok_payload({'status': 'not_found', 'progress': 0})
+        return payload
+
+    def library_delete_progress(ctx):
+        payload = data.library_delete_progress(ctx.path_params['job_id'])
+        if payload is None:
+            return _error('Job not found', 'not_found', body_status='not_found')
+        return payload
+
+    read('/admin/api/ops/logs', 'Recent events are unavailable', logs)
+    read('/admin/api/ops/system', 'System snapshot is unavailable',
+         lambda ctx: data.system(flask_app))
+    read('/admin/api/ops/summary', 'Ops summary is unavailable',
+         lambda ctx: data.summary(flask_app, database_scope))
+    read('/admin/api/ops/devices', 'Device list is unavailable', devices)
+    read('/admin/api/library/health', 'Library health is unavailable',
+         lambda ctx: data.library_health(flask_app))
+    read('/check_image_refresh_progress/{game_uuid}', 'Image refresh progress is unavailable',
+         image_refresh_progress)
+    read('/check_deletion_progress/{job_id}', 'Library deletion progress is unavailable',
+         library_delete_progress)
+
+    def clear_logs(ctx):
+        try:
+            return api_ok_payload(data.clear_logs(ctx.user))
+        except Exception as exc:  # noqa: BLE001 — ops panels must fail safely
+            data.rollback()
+            from oneirodex.utils.event_logging import log_system_event
+
+            try:
+                log_system_event(
+                    f'Failed to clear system logs: {str(exc)}',
+                    event_type='admin_action',
+                    event_level='error',
+                    audit_user=ctx.user.id,
+                )
+            except Exception:  # noqa: BLE001 — retain the operation failure response
+                pass
+            return _error('Internal server error', 'internal')
+
+    def clear_permission_errors(ctx):
+        for key in ('permission_check_failed', 'permission_errors', 'permission_check_path'):
+            ctx.auth.session_data.pop(key, None)
+        return api_ok_payload()
+
+    routes.add('/admin/api/system_logs/clear', ['DELETE'], clear_logs)
+    routes.add('/admin/clear_permission_errors', ['POST'], clear_permission_errors)
+
+    # A live event stream, so it stays written out by hand.
     @router.api_route('/delete_library_progress/{job_id}', methods=['GET', 'HEAD'])
-    @router.delete('/admin/api/system_logs/clear')
-    @router.post('/admin/clear_permission_errors')
-    def admin_ops_read(request: Request):
+    def library_deletion_sse(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             auth = request_auth_context(
@@ -152,163 +220,52 @@ def create_admin_ops_reads_router(
                 find_token=find_token, commit_token_touch=commit_token_touch,
                 load_user_id=load_user_id, login_manager=login_manager,
             )
-            if request.method in ('DELETE', 'POST') and auth.token is None:
-                from .csrf_compat import csrf_error_response
-
-                csrf_response = csrf_error_response(request, auth.session_data, flask_app.config)
-            else:
-                csrf_response = None
-            if csrf_response is not None:
-                response = csrf_response
-            elif auth.user is None:
+            if auth.user is None:
                 response = _login_redirect(flask_app, request, login_manager, auth)
             else:
                 from oneirodex.utils.role_catalog import normalize_role
 
                 if normalize_role(getattr(auth.user, 'role', None) or '') != 'admin':
-                    response = _login_redirect(
-                        flask_app, request, login_manager, auth,
-                        message='You must be an admin to access this page.',
-                        category='danger', include_next=False,
-                    )
+                    response = admin_denied(routes, request, auth)
                 elif auth.token is not None and not auth.has_scope('admin'):
                     response = _error('This token does not have the admin scope', 'forbidden', 403)
                 else:
-                    handler = (
-                        'image_refresh_progress'
-                        if request.url.path.startswith('/check_image_refresh_progress/')
-                            else (
-                                'library_delete_progress'
-                                if request.url.path.startswith('/check_deletion_progress/')
-                                else (
-                                    'library_deletion_sse'
-                                    if request.url.path.startswith('/delete_library_progress/')
-                                    else paths[request.url.path]
-                                )
-                            )
-                    )
                     try:
-                        if handler == 'logs':
-                            limit = _bounded_limit(
-                                first_query_value(request.query_params, 'limit'), 50, 200,
-                            )
-                            payload = data.logs(limit)
-                        elif handler == 'devices':
-                            limit_value = first_query_value(request.query_params, 'limit')
-                            limit = _bounded_device_limit(limit_value)
-                            from oneirodex.utils.api_contract import api_ok_payload
+                        import asyncio
+                        import json
 
-                            payload = api_ok_payload(data.devices(limit, flask_app))
-                        elif handler == 'summary':
-                            payload = data.summary(flask_app, database_scope)
-                        elif handler == 'image_refresh_progress':
-                            payload = data.image_refresh_progress(
-                                request.path_params['game_uuid'],
-                            )
-                            if payload is None:
-                                from oneirodex.utils.api_contract import api_ok_payload
+                        from starlette.responses import StreamingResponse
 
-                                payload = api_ok_payload({'status': 'not_found', 'progress': 0})
-                        elif handler == 'library_delete_progress':
-                            payload = data.library_delete_progress(request.path_params['job_id'])
-                            if payload is None:
-                                from oneirodex.utils.api_contract import api_error_payload
+                        job_id = request.path_params['job_id']
+                        progress = data.library_deletion_progress()
 
-                                body, status = api_error_payload(
-                                    'Job not found', code='not_found', body_status='not_found',
-                                )
-                                response = JSONResponse(body, status_code=status)
-                                payload = None
-                        elif handler == 'library_deletion_sse':
-                            import asyncio
-                            import json
+                        async def event_stream():
+                            yield 'data: {"status": "connected", "message": "Progress tracking connected"}\n\n'
+                            wait_count = 0
+                            while job_id not in progress and wait_count < 20:
+                                await asyncio.sleep(0.5)
+                                wait_count += 1
+                            if job_id not in progress:
+                                yield 'data: {"status": "error", "message": "Progress data not found"}\n\n'
+                                return
+                            while job_id in progress:
+                                progress_data = dict(progress[job_id])
+                                yield f'data: {json.dumps(progress_data)}\n\n'
+                                if progress_data.get('status') in {'completed', 'error'}:
+                                    await asyncio.sleep(1)
+                                    if job_id in progress:
+                                        del progress[job_id]
+                                    break
+                                await asyncio.sleep(0.3)
 
-                            from starlette.responses import StreamingResponse
-
-                            job_id = request.path_params['job_id']
-                            progress = data.library_deletion_progress()
-
-                            async def event_stream():
-                                yield 'data: {"status": "connected", "message": "Progress tracking connected"}\n\n'
-                                wait_count = 0
-                                while job_id not in progress and wait_count < 20:
-                                    await asyncio.sleep(0.5)
-                                    wait_count += 1
-                                if job_id not in progress:
-                                    yield 'data: {"status": "error", "message": "Progress data not found"}\n\n'
-                                    return
-                                while job_id in progress:
-                                    progress_data = dict(progress[job_id])
-                                    yield f'data: {json.dumps(progress_data)}\n\n'
-                                    if progress_data.get('status') in {'completed', 'error'}:
-                                        await asyncio.sleep(1)
-                                        if job_id in progress:
-                                            del progress[job_id]
-                                        break
-                                    await asyncio.sleep(0.3)
-
-                            response = StreamingResponse(
-                                event_stream(), media_type='text/event-stream',
-                            )
-                            response.headers['Cache-Control'] = 'no-cache'
-                            response.headers['Connection'] = 'keep-alive'
-                            response.headers['X-Accel-Buffering'] = 'no'
-                            payload = None
-                        elif handler == 'system':
-                            payload = data.system(flask_app)
-                        elif handler == 'clear_logs':
-                            from oneirodex.utils.api_contract import api_ok_payload
-
-                            payload = api_ok_payload(data.clear_logs(auth.user))
-                        elif handler == 'clear_permission_errors':
-                            from oneirodex.utils.api_contract import api_ok_payload
-
-                            for key in (
-                                'permission_check_failed', 'permission_errors',
-                                'permission_check_path',
-                            ):
-                                auth.session_data.pop(key, None)
-                            response = JSONResponse(api_ok_payload())
-                            payload = None
-                        else:
-                            payload = data.library_health(flask_app)
-                        if payload is not None:
-                            response = JSONResponse(payload)
-                    except Exception as exc:  # noqa: BLE001 — ops panels must fail safely
-                        if handler == 'clear_logs':
-                            data.rollback()
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        if handler == 'clear_logs':
-                            from oneirodex.utils.event_logging import log_system_event
-
-                            try:
-                                log_system_event(
-                                    f'Failed to clear system logs: {str(exc)}',
-                                    event_type='admin_action',
-                                    event_level='error',
-                                    audit_user=auth.user.id,
-                                )
-                            except Exception:  # noqa: BLE001 — retain the operation failure response
-                                pass
-                            body, status = api_error_payload(
-                                'Internal server error', code='internal',
-                            )
-                            response = JSONResponse(body, status_code=status)
-                        else:
-                            message = {
-                                'logs': 'Recent events are unavailable',
-                                'system': 'System snapshot is unavailable',
-                                'devices': 'Device list is unavailable',
-                                'summary': 'Ops summary is unavailable',
-                                'library_health': 'Library health is unavailable',
-                                'image_refresh_progress': 'Image refresh progress is unavailable',
-                                'library_delete_progress': 'Library deletion progress is unavailable',
-                                'library_deletion_sse': 'Library deletion progress is unavailable',
-                                'clear_logs': 'System logs could not be cleared',
-                            }[handler]
-                            body, status = api_error_payload(message, code='unavailable')
-                            response = JSONResponse(body, status_code=status)
+                        response = StreamingResponse(
+                            event_stream(), media_type='text/event-stream',
+                        )
+                        response.headers['Cache-Control'] = 'no-cache'
+                        response.headers['Connection'] = 'keep-alive'
+                        response.headers['X-Accel-Buffering'] = 'no'
+                    except Exception:  # noqa: BLE001 — ops panels must fail safely
+                        response = _error('Library deletion progress is unavailable', 'unavailable')
             if auth.should_set_session_cookie:
                 from .oidc_status import _set_session_cookie
 

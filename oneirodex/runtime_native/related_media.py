@@ -2,18 +2,14 @@
 from __future__ import annotations
 
 import json
-from contextlib import nullcontext
-from typing import Any, Callable
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
-from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
-from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail
+from .route_plumbing import json_error as _error
 
 MEDIA_KINDS = {
     'film': 'Film', 'series': 'TV series', 'anime': 'Anime', 'book': 'Book',
@@ -87,114 +83,71 @@ class RelatedMediaData:
         return True
 
 
-def create_related_media_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_related_media_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or RelatedMediaData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'no_store': False, 'errors': 'propagate', 'raw_body': True,
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+    })
+    # Editing is for librarians and admins; a token also needs the admin scope.
+    librarian = {
+        'role': 'librarian', 'below_role': refuse_json('Librarian or admin required'),
+        'write_scope': 'admin', 'missing_scope': refuse_json('Librarian or admin required'),
+    }
 
-    @router.api_route('/api/games/{game_uuid}/related_media', methods=['GET', 'HEAD'])
-    def related_media_list(game_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None:
-                game = data.game(game_uuid)
-                if game is None:
-                    response = _error('Game not found', 'not_found')
-                elif not data.can_access(auth.user, game):
-                    response = _error('Forbidden', 'forbidden')
-                else:
-                    items = data.items(game_uuid)
-                    counts = {}
-                    for item in items:
-                        kind = item['media_kind']
-                        counts[kind] = counts.get(kind, 0) + 1
-                    response = _success({
-                        'game_uuid': game_uuid,
-                        'items': items,
-                        'available_kinds': [kind for kind in MEDIA_KINDS if counts.get(kind)],
-                        'counts': counts,
-                        'kinds': [{'id': key, 'label': label} for key, label in MEDIA_KINDS.items()],
-                        'relations': [{'id': key, 'label': label} for key, label in RELATIONS.items()],
-                    })
-            _finish(response, flask_app, request, auth)
-            return response
+    def related_media_list(ctx):
+        game_uuid = ctx.path_params['game_uuid']
+        game = data.game(game_uuid)
+        if game is None:
+            return _error('Game not found', 'not_found')
+        if not data.can_access(ctx.user, game):
+            return _error('Forbidden', 'forbidden')
+        items = data.items(game_uuid)
+        counts = {}
+        for item in items:
+            kind = item['media_kind']
+            counts[kind] = counts.get(kind, 0) + 1
+        return _success({
+            'game_uuid': game_uuid,
+            'items': items,
+            'available_kinds': [kind for kind in MEDIA_KINDS if counts.get(kind)],
+            'counts': counts,
+            'kinds': [{'id': key, 'label': label} for key, label in MEDIA_KINDS.items()],
+            'relations': [{'id': key, 'label': label} for key, label in RELATIONS.items()],
+        })
 
-    @router.post('/api/games/{game_uuid}/related_media')
-    async def related_media_create(game_uuid: str, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None and not _is_librarian(auth):
-                response = _error('Librarian or admin required', 'forbidden')
-            if response is None:
-                try:
-                    from oneirodex.schemas.related_media import CreateRelatedMediaBody
-                    from oneirodex.utils.validation import format_validation_errors
+    def related_media_create(ctx):
+        from oneirodex.schemas.related_media import CreateRelatedMediaBody
+        from oneirodex.utils.validation import format_validation_errors
 
-                    raw_body = await read_bounded_body(request, _MAX_CREATE_BODY_BYTES)
-                    if raw_body is BODY_TOO_LARGE:
-                        response = _error('Request body is too large.', 'payload_too_large')
-                    else:
-                        body = CreateRelatedMediaBody.model_validate(_json_object(raw_body))
-                except ValidationError as exc:
-                    response = _error(
-                        'Invalid request.', 'unprocessable',
-                        detail=format_validation_errors(exc),
-                    )
-                if response is None:
-                    game = await run_blocking(data.game, game_uuid)
-                    if game is None:
-                        response = _error('Game not found', 'not_found')
-                    else:
-                        values, refusal = _create_values(body)
-                        if refusal is not None:
-                            response = refusal
-                        else:
-                            response = _success(
-                                {'item': await run_blocking(data.create, game_uuid, auth.user, values)}, status=201,
-                            )
-            _finish(response, flask_app, request, auth)
-            return response
+        game_uuid = ctx.path_params['game_uuid']
+        try:
+            body = CreateRelatedMediaBody.model_validate(_json_object(ctx.body))
+        except ValidationError as exc:
+            return _error(
+                'Invalid request.', 'unprocessable', detail=format_validation_errors(exc),
+            )
+        if data.game(game_uuid) is None:
+            return _error('Game not found', 'not_found')
+        values, refusal = _create_values(body)
+        if refusal is not None:
+            return refusal
+        return _success({'item': data.create(game_uuid, ctx.user, values)}, status=201)
 
-    @router.delete('/api/games/{game_uuid}/related_media/{item_id:int}')
-    def related_media_delete(game_uuid: str, item_id: int, request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            if response is None and not _is_librarian(auth):
-                response = _error('Librarian or admin required', 'forbidden')
-            if response is None:
-                response = (
-                    _success({'removed': item_id})
-                    if data.delete(game_uuid, item_id)
-                    else _error('Item not found', 'not_found')
-                )
-            _finish(response, flask_app, request, auth)
-            return response
+    def related_media_delete(ctx):
+        item_id = ctx.path_params['item_id']
+        if data.delete(ctx.path_params['game_uuid'], item_id):
+            return _success({'removed': item_id})
+        return _error('Item not found', 'not_found')
 
-    return router
+    routes.add('/api/games/{game_uuid}/related_media', ['GET'], related_media_list,
+               missing_scope=refuse_missing_scope_detail)
+    routes.add('/api/games/{game_uuid}/related_media', ['POST'], related_media_create,
+               max_body=_MAX_CREATE_BODY_BYTES, **librarian)
+    routes.add('/api/games/{game_uuid}/related_media/{item_id:int}', ['DELETE'],
+               related_media_delete, oversize='handler', **librarian)
+    return routes.router
 
 
 def mount_related_media_routes(app: FastAPI, flask_app, **kwargs):
@@ -252,22 +205,6 @@ def _json_object(raw_body):
     except (TypeError, ValueError, UnicodeDecodeError):
         return {}
     return payload if isinstance(payload, dict) else {}
-
-
-def _is_librarian(auth):
-    from oneirodex.utils.role_catalog import role_at_least
-
-    if not role_at_least(getattr(auth.user, 'role', None), 'librarian'):
-        return False
-    return auth.token is None or auth.has_scope('admin')
-
-
-def _csrf(request, auth, flask_app):
-    if auth.token is not None:
-        return None
-    from .csrf_compat import csrf_error_response
-
-    return csrf_error_response(request, auth.session_data, flask_app.config)
 
 
 def _success(payload, *, status=200):

@@ -8,6 +8,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
+from .json_routes import ApiFailure, JsonRoutes, refuse_missing_scope_detail
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
@@ -101,49 +102,25 @@ def create_chat_emoji_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or ChatEmojiData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+    )
+    router = routes.router
 
-    @router.api_route('/api/chat/emoji', methods=['GET', 'HEAD'])
-    def member_chat_emoji(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+    def member_chat_emoji(ctx):
+        try:
+            return data.member_read()
+        except Exception:  # noqa: BLE001 — preserve a safe API failure
+            raise ApiFailure('Could not load chat emoji', 'internal')
 
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                try:
-                    response = JSONResponse(data.member_read())
-                except Exception:  # noqa: BLE001 — preserve a safe API failure
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not load chat emoji', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    routes.add(
+        '/api/chat/emoji', ['GET'], member_chat_emoji, read_scope='read:social',
+        missing_scope=refuse_missing_scope_detail,
+        envelope=False, no_store=False, errors='propagate',
+    )
 
     @router.api_route('/api/admin/chat-emoji', methods=['GET', 'HEAD'])
     @router.api_route('/api/admin/chat-emoji/{slug}', methods=['DELETE'])

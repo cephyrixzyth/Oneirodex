@@ -8,8 +8,9 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse, Response
 
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .oidc_status import _login_redirect
-from .request_auth import request_auth_context, require_bearer_scope
+from .request_auth import request_auth_context
 from .response_compat import flask_redirect_response
 from .off_loop import run_blocking
 
@@ -148,12 +149,10 @@ def create_download_request_read_router(
     router = APIRouter()
     data = data_access or DownloadRequestReadData()
 
-    @router.api_route('/api/my_downloads', methods=['GET', 'HEAD'])
     @router.api_route('/api/admin/download-requests', methods=['GET', 'HEAD'])
     @router.delete('/api/delete_download/{request_id:int}')
     def download_requests(request: Request):
         is_delete = request.method == 'DELETE'
-        is_admin_route = is_delete or request.url.path.endswith('/admin/download-requests')
         scope = database_scope(flask_app) if database_scope else nullcontext()
         with scope:
             csrf_response = None
@@ -193,13 +192,13 @@ def create_download_request_read_router(
                     category=getattr(login_manager, 'login_message_category', 'message'),
                     include_next=True,
                 )
-            elif csrf_response is None and is_admin_route and not is_admin:
+            elif csrf_response is None and not is_admin:
                 response = _login_redirect(
                     flask_app, request, login_manager, auth,
                     message='You must be an admin to access this page.',
                     category='danger', include_next=False,
                 )
-            elif csrf_response is None and is_admin_route and auth.token is not None and not auth.has_scope('admin'):
+            elif csrf_response is None and auth.token is not None and not auth.has_scope('admin'):
                 payload, status = api_error_payload('This token does not have the admin scope', code='forbidden')
                 response = JSONResponse(payload, status_code=status)
             elif csrf_response is None and is_delete:
@@ -233,15 +232,8 @@ def create_download_request_read_router(
                 if auth.should_set_session_cookie:
                     from .oidc_status import _set_session_cookie
                     _set_session_cookie(response, flask_app, auth)
-            elif csrf_response is None and is_admin_route:
-                response = JSONResponse(api_ok_payload({'requests': data.admin_requests()}))
             elif csrf_response is None:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = JSONResponse(data.my_downloads(user))
-                    if auth.should_set_session_cookie:
-                        from .oidc_status import _set_session_cookie
-                        _set_session_cookie(response, flask_app, auth)
+                response = JSONResponse(api_ok_payload({'requests': data.admin_requests()}))
 
         from oneirodex.utils.security_headers import security_header_values
         response.headers.setdefault('Cache-Control', 'no-store')
@@ -251,70 +243,53 @@ def create_download_request_read_router(
             response.body = b''
         return response
 
-    @router.api_route('/check_download_status/{download_id}', methods=['GET', 'HEAD'])
-    def check_download_status(request: Request, download_id: str):
-        from .oidc_status import _set_session_cookie
+    # The member reads: signed in, and a token needs read:library.
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+        defaults={'missing_scope': refuse_missing_scope_detail, 'envelope': False,
+                  'errors': 'propagate'},
+    )
+
+    def check_download_status(ctx):
         from oneirodex.utils.api_contract import api_error_payload, api_ok_payload
         from oneirodex.utils.event_logging import log_system_event
-        from oneirodex.utils.security_headers import security_header_values
 
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+        download_id = ctx.path_params['download_id']
+        try:
+            request_id = int(download_id)
+        except (ValueError, TypeError):
+            log_system_event(
+                f'Invalid download_id parameter in status check: {download_id}',
+                event_type='security', event_level='warning',
             )
-            response = (
-                _login_redirect(
-                    flask_app, request, login_manager, auth,
-                    message=getattr(login_manager, 'login_message', None),
-                    category=getattr(login_manager, 'login_message_category', 'message'),
-                    include_next=True,
-                )
-                if auth.user is None else require_bearer_scope(auth, 'read:library')
+            payload, status = api_error_payload(
+                'Invalid download ID', code='bad_request',
+                body_status='invalid', downloadId=download_id, found=False,
             )
-            if response is None:
-                try:
-                    request_id = int(download_id)
-                except (ValueError, TypeError):
-                    log_system_event(
-                        f'Invalid download_id parameter in status check: {download_id}',
-                        event_type='security', event_level='warning',
-                    )
-                    payload, status = api_error_payload(
-                        'Invalid download ID', code='bad_request',
-                        body_status='invalid', downloadId=download_id, found=False,
-                    )
-                    response = JSONResponse(payload, status_code=status)
-                else:
-                    row = data.my_download_status(auth.user, request_id)
-                    if row is None:
-                        log_system_event(
-                            f'Unauthorized download status check: user {auth.user.id} tried to check download {request_id}',
-                            event_type='security', event_level='warning',
-                        )
-                        payload, status = api_error_payload(
-                            'Download request not found', code='not_found',
-                            body_status='not_found', downloadId=request_id, found=False,
-                        )
-                    else:
-                        payload = api_ok_payload({
-                            'status': row.status,
-                            'downloadId': row.id,
-                            'found': True,
-                        })
-                        status = 200
-                    response = JSONResponse(payload, status_code=status)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
+            return JSONResponse(payload, status_code=status)
+        row = data.my_download_status(ctx.user, request_id)
+        if row is None:
+            log_system_event(
+                f'Unauthorized download status check: user {ctx.user.id} tried to check download {request_id}',
+                event_type='security', event_level='warning',
+            )
+            payload, status = api_error_payload(
+                'Download request not found', code='not_found',
+                body_status='not_found', downloadId=request_id, found=False,
+            )
+            return JSONResponse(payload, status_code=status)
+        return JSONResponse(api_ok_payload({
+            'status': row.status,
+            'downloadId': row.id,
+            'found': True,
+        }))
 
-        response.headers.setdefault('Cache-Control', 'no-store')
-        for key, value in security_header_values(flask_app.config).items():
-            response.headers.setdefault(key, value)
-        if request.method == 'HEAD':
-            response.body = b''
-        return response
+    routes.add('/api/my_downloads', ['GET'], lambda ctx: JSONResponse(data.my_downloads(ctx.user)))
+    routes.add('/check_download_status/{download_id}', ['GET'], check_download_status)
+    router.include_router(routes.router)
 
     @router.post('/delete_download/{download_id:int}')
     async def delete_download_form(request: Request, download_id: int):

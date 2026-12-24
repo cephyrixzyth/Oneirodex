@@ -1,16 +1,11 @@
 """Native FastAPI notification inbox and preference APIs."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from starlette.responses import JSONResponse
 
-from .csrf_compat import csrf_error_response
-from .oidc_status import _login_redirect
-from .off_loop import run_blocking
-from .route_plumbing import finish_response as _finish, resolve_auth as _auth
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail, refuse_to_login
 
 _PREFERENCE_FIELDS = (
     'notify_friend_requests', 'notify_activity', 'notify_mentions',
@@ -19,7 +14,6 @@ _PREFERENCE_FIELDS = (
 )
 NOTIFICATION_READ_BODY_MAX_BYTES = 64 * 1024
 NOTIFICATION_READ_IDS_MAX = 500
-_BODY_TOO_LARGE = object()
 
 
 class NotificationData:
@@ -83,222 +77,120 @@ class NotificationData:
         return event.to_dict()
 
 
-def create_notifications_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_notifications_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or NotificationData()
+    # Bearer credentials do not ride ambient browser cookies. The legacy
+    # scope-guarded notification APIs therefore rely on write:social for token
+    # writes while browser sessions continue to require Flask-WTF CSRF.
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'read_scope': 'read:social', 'write_scope': 'write:social',
+        'missing_scope': refuse_missing_scope_detail,
+        'max_body': NOTIFICATION_READ_BODY_MAX_BYTES, 'raw_body': True, 'oversize': 'handler',
+        'envelope': False, 'no_store': False, 'errors': 'propagate',
+    })
 
-    @router.api_route('/api/notifications', methods=['GET', 'HEAD'])
-    def list_notifications(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                scope_response = _require_scope(auth, 'read:social')
-                if scope_response is not None:
-                    response = scope_response
-                else:
-                    unread_values = request.query_params.getlist('unread')
-                    limit_values = request.query_params.getlist('limit')
-                    unread = (unread_values[0] if unread_values else '').lower() in ('1', 'true', 'yes')
-                    try:
-                        limit = int(limit_values[0]) if limit_values and limit_values[0] else 40
-                    except (TypeError, ValueError):
-                        limit = 40
-                    limit = min(100, max(1, limit))
-                    response = JSONResponse(data.list(
-                        auth.user.id, limit=limit, unread_only=unread
-                    ))
-            _finish(response, flask_app, request, auth)
-            return response
+    def list_notifications(ctx):
+        unread_values = ctx.request.query_params.getlist('unread')
+        limit_values = ctx.request.query_params.getlist('limit')
+        unread = (unread_values[0] if unread_values else '').lower() in ('1', 'true', 'yes')
+        try:
+            limit = int(limit_values[0]) if limit_values and limit_values[0] else 40
+        except (TypeError, ValueError):
+            limit = 40
+        limit = min(100, max(1, limit))
+        return data.list(ctx.user.id, limit=limit, unread_only=unread)
 
-    @router.post('/api/notifications/read')
-    async def mark_notifications_read(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf_for_browser(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                scope_response = _require_scope(auth, 'write:social')
-                if scope_response is not None:
-                    response = scope_response
-                else:
-                    raw_body = await _bounded_request_body(
-                        request, NOTIFICATION_READ_BODY_MAX_BYTES,
-                    )
-                    if raw_body is _BODY_TOO_LARGE:
-                        response = _api_error(
-                            'Request body is too large.', 'payload_too_large',
-                            limit=NOTIFICATION_READ_BODY_MAX_BYTES,
-                        )
-                    else:
-                        payload = _notification_write_json_object(raw_body)
-                        if payload is None:
-                            response = _api_error(
-                                'Something went wrong on our end. The error has been logged.',
-                                'internal',
-                            )
-                        else:
-                            all_read = bool(payload.get('all'))
-                            ids = payload.get('ids') if isinstance(payload.get('ids'), list) else []
-                            if len(ids) > NOTIFICATION_READ_IDS_MAX:
-                                response = _api_error(
-                                    'Too many notification IDs.', 'payload_too_large',
-                                    limit=NOTIFICATION_READ_IDS_MAX,
-                                    requested=len(ids),
-                                )
-                            else:
-                                cleaned = []
-                                for value in ids:
-                                    try:
-                                        cleaned.append(int(value))
-                                    except (TypeError, ValueError, OverflowError):
-                                        continue
-                                from oneirodex.utils.api_contract import api_ok_payload
+    def mark_notifications_read(ctx):
+        from oneirodex.utils.api_contract import api_ok_payload
 
-                                response = JSONResponse(api_ok_payload(await run_blocking(data.mark_read,
-                                    auth.user.id, cleaned, all_read=all_read
-                                )))
-            _finish(response, flask_app, request, auth)
-            return response
+        if _too_large(ctx.body):
+            return _api_error(
+                'Request body is too large.', 'payload_too_large',
+                limit=NOTIFICATION_READ_BODY_MAX_BYTES,
+            )
+        payload = _notification_write_json_object(ctx.body)
+        if payload is None:
+            return _api_error(
+                'Something went wrong on our end. The error has been logged.', 'internal',
+            )
+        all_read = bool(payload.get('all'))
+        ids = payload.get('ids') if isinstance(payload.get('ids'), list) else []
+        if len(ids) > NOTIFICATION_READ_IDS_MAX:
+            return _api_error(
+                'Too many notification IDs.', 'payload_too_large',
+                limit=NOTIFICATION_READ_IDS_MAX, requested=len(ids),
+            )
+        cleaned = []
+        for value in ids:
+            try:
+                cleaned.append(int(value))
+            except (TypeError, ValueError, OverflowError):
+                continue
+        return api_ok_payload(data.mark_read(ctx.user.id, cleaned, all_read=all_read))
 
-    @router.api_route('/api/notifications/preferences', methods=['GET', 'HEAD', 'POST'])
-    async def notification_preferences(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if request.method == 'POST':
-                response = _csrf_for_browser(request, auth, flask_app)
-            else:
-                response = None
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                required_scopes = (
-                    ('read:social', 'write:social')
-                    if request.method == 'POST'
-                    else ('read:social',)
+    def notification_preferences(ctx):
+        from oneirodex.utils.api_contract import api_ok_payload
+
+        if ctx.method == 'POST':
+            # A write needs read:social (checked before this) and write:social.
+            response = _require_scope(ctx.auth, 'write:social')
+            if response is not None:
+                return response
+            if _too_large(ctx.body):
+                return _api_error(
+                    'Request body is too large.', 'payload_too_large',
+                    limit=NOTIFICATION_READ_BODY_MAX_BYTES,
                 )
-                for scope_name in required_scopes:
-                    scope_response = _require_scope(auth, scope_name)
-                    if scope_response is not None:
-                        response = scope_response
-                        break
-            if response is None:
-                if request.method == 'POST':
-                    raw_body = await _bounded_request_body(
-                        request, NOTIFICATION_READ_BODY_MAX_BYTES,
-                    )
-                    if raw_body is _BODY_TOO_LARGE:
-                        response = _api_error(
-                            'Request body is too large.', 'payload_too_large',
-                            limit=NOTIFICATION_READ_BODY_MAX_BYTES,
-                        )
-                    else:
-                        payload = _notification_write_json_object(
-                            raw_body, allow_membership_only=True,
-                        )
-                        if payload is None:
-                            response = _api_error(
-                                'Something went wrong on our end. The error has been logged.',
-                                'internal',
-                            )
-                        else:
-                            await run_blocking(data.update_preferences, auth.user, payload)
-                            from oneirodex.utils.api_contract import api_ok_payload
+            payload = _notification_write_json_object(ctx.body, allow_membership_only=True)
+            if payload is None:
+                return _api_error(
+                    'Something went wrong on our end. The error has been logged.', 'internal',
+                )
+            data.update_preferences(ctx.user, payload)
+            return api_ok_payload()
+        if ctx.method == 'HEAD':
+            # Flask's legacy handler only selected the preference projection
+            # for GET. Automatic HEAD called the view with method=HEAD, fell
+            # through the empty update branch, and returned the standard
+            # success envelope.
+            return api_ok_payload()
+        prefs = data.preferences(ctx.user)
+        return {
+            key: bool(getattr(prefs, key, True if key != 'email_digest_daily' else False))
+            for key in _PREFERENCE_FIELDS
+        }
 
-                            response = JSONResponse(api_ok_payload())
-                elif request.method == 'HEAD':
-                    # Flask's legacy handler only selected the preference
-                    # projection for GET. Automatic HEAD called the view with
-                    # method=HEAD, fell through the empty update branch, and
-                    # returned the standard success envelope.
-                    from oneirodex.utils.api_contract import api_ok_payload
+    def notify_bus_test(ctx):
+        from oneirodex.utils.api_contract import api_ok_payload
 
-                    response = JSONResponse(api_ok_payload())
-                else:
-                    prefs = await run_blocking(data.preferences, auth.user)
-                    response = JSONResponse({
-                        key: bool(getattr(prefs, key, True if key != 'email_digest_daily' else False))
-                        for key in _PREFERENCE_FIELDS
-                    })
-            _finish(response, flask_app, request, auth)
-            return response
+        status = data.bus_status()
+        if not status.get('configured'):
+            return _api_error(
+                'No notification endpoint configured (NOTIFY_APPRISE_URLS / NOTIFY_NTFY_URL).',
+                'bad_request', **status,
+            )
+        return api_ok_payload({'sent': data.emit_test(), **status})
 
-    @router.post('/api/admin/notify-bus/test')
-    def notify_bus_test(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf_for_browser(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                from oneirodex.utils.role_catalog import normalize_role
-
-                is_admin = normalize_role(getattr(auth.user, 'role', None) or '') == 'admin'
-                if not is_admin:
-                    response = _login_redirect(
-                        flask_app, request, login_manager, auth,
-                        message='You must be an admin to access this page.',
-                        category='danger', include_next=False,
-                    )
-                elif auth.token is not None and not auth.has_scope('admin'):
-                    response = _api_error('This token does not have the admin scope', 'forbidden')
-                else:
-                    status = data.bus_status()
-                    if not status.get('configured'):
-                        response = _api_error(
-                            'No notification endpoint configured (NOTIFY_APPRISE_URLS / NOTIFY_NTFY_URL).',
-                            'bad_request', **status,
-                        )
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload({
-                            'sent': data.emit_test(), **status,
-                        }))
-            _finish(response, flask_app, request, auth)
-            return response
-
-    @router.post('/api/events/publish_test')
-    def publish_test_event(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf_for_browser(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                from oneirodex.utils.role_catalog import normalize_role
-
-                is_admin = normalize_role(getattr(auth.user, 'role', None) or '') == 'admin'
-                if not is_admin or (auth.token is not None and not auth.has_scope('admin')):
-                    response = _api_error('Admin required', 'forbidden')
-                else:
-                    response = JSONResponse(data.publish_test_event(auth.user))
-            _finish(response, flask_app, request, auth)
-            return response
-
-    return router
+    routes.add('/api/notifications', ['GET'], list_notifications)
+    routes.add('/api/notifications/read', ['POST'], mark_notifications_read)
+    routes.add(
+        '/api/notifications/preferences', ['GET', 'POST'], notification_preferences,
+        write_scope='read:social',
+    )
+    routes.add(
+        '/api/admin/notify-bus/test', ['POST'], notify_bus_test, role='admin',
+        below_role=refuse_to_login(
+            message='You must be an admin to access this page.', category='danger',
+            include_next=False,
+        ),
+        missing_scope=refuse_json('This token does not have the admin scope'),
+    )
+    routes.add(
+        '/api/events/publish_test', ['POST'],
+        lambda ctx: data.publish_test_event(ctx.user), role='admin',
+        below_role=refuse_json('Admin required'), missing_scope=refuse_json('Admin required'),
+    )
+    return routes.router
 
 
 def mount_notifications_routes(app: FastAPI, flask_app, **kwargs):
@@ -326,40 +218,8 @@ def _api_error(message: str, code: str, **fields):
     return JSONResponse(payload, status_code=status)
 
 
-def _csrf_for_browser(request, auth, flask_app):
-    # Bearer credentials do not ride ambient browser cookies. The legacy
-    # scope-guarded notification APIs therefore rely on write:social for token
-    # writes while browser sessions continue to require Flask-WTF CSRF.
-    if auth.token is not None:
-        return None
-    return csrf_error_response(request, auth.session_data, flask_app.config)
-
-
-def _json_object(raw_body: bytes) -> dict:
-    import json
-
-    try:
-        payload = json.loads(raw_body or b'{}')
-    except (TypeError, ValueError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
-
-
-async def _bounded_request_body(request, max_bytes: int):
-    """Collect at most max_bytes, stopping as soon as a chunk exceeds the cap."""
-    content_length = request.headers.get('content-length')
-    if content_length:
-        try:
-            if int(content_length) > max_bytes:
-                return _BODY_TOO_LARGE
-        except ValueError:
-            pass
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > max_bytes:
-            return _BODY_TOO_LARGE
-        body.extend(chunk)
-    return bytes(body)
+def _too_large(body) -> bool:
+    return body is BODY_TOO_LARGE or len(body) > NOTIFICATION_READ_BODY_MAX_BYTES
 
 
 def _notification_write_json_object(

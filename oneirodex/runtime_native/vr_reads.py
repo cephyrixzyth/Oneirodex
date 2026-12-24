@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
 from .batch_favorite import _finish
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail
 from .request_auth import request_auth_context, require_bearer_scope
 from .off_loop import run_blocking
 
@@ -195,69 +196,79 @@ def create_vr_read_router(
     router = APIRouter()
     data = data_access or VrReadData()
 
-    @router.api_route('/api/vr/catalog', methods=['GET', 'HEAD'])
-    def vr_catalog(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user,
-                find_token=find_token, commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None and not data.enabled(flask_app):
-                response = _api_error('VR browse is disabled', 'forbidden')
-            if response is None:
-                try:
-                    page = max(1, int(_first(request, 'page') or 1))
-                    per_page = min(100, max(1, int(_first(request, 'per_page') or 24)))
-                except (TypeError, ValueError):
-                    response = _api_error('Invalid pagination', 'bad_request')
-                else:
-                    compatibility = str(_first(request, 'vr_compat') or '').strip().lower()
-                    try:
-                        response = JSONResponse(data.catalog(
-                            auth.user, page=page, per_page=per_page,
-                            compatibility=compatibility,
-                        ))
-                    except Exception:  # noqa: BLE001 — protect DB internals
-                        response = _api_error('Could not load the VR catalogue', 'internal')
-            _finish(response, flask_app, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'no_store': False, 'errors': 'propagate',
+            'missing_scope': refuse_missing_scope_detail,
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+        },
+    )
 
-    @router.api_route('/api/vr/games/{game_uuid}', methods=['GET', 'HEAD'])
-    def vr_game_detail(request: Request, game_uuid: str):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user,
-                find_token=find_token, commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
-            )
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None and not data.enabled(flask_app):
-                response = _api_error('VR browse is disabled', 'forbidden')
-            if response is None:
-                try:
-                    payload, refusal = data.detail(auth.user, game_uuid)
-                    if refusal:
-                        message = 'Forbidden' if refusal == 'forbidden' else 'Game not found'
-                        response = _api_error(message, refusal)
-                    else:
-                        response = JSONResponse(payload)
-                except Exception:  # noqa: BLE001 — protect DB internals
-                    response = _api_error('Could not load the VR game', 'internal')
-            _finish(response, flask_app, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    def vr_catalog(ctx):
+        if not data.enabled(flask_app):
+            return _api_error('VR browse is disabled', 'forbidden')
+        try:
+            page = max(1, int(_first(ctx.request, 'page') or 1))
+            per_page = min(100, max(1, int(_first(ctx.request, 'per_page') or 24)))
+        except (TypeError, ValueError):
+            return _api_error('Invalid pagination', 'bad_request')
+        compatibility = str(_first(ctx.request, 'vr_compat') or '').strip().lower()
+        try:
+            return JSONResponse(data.catalog(
+                ctx.user, page=page, per_page=per_page, compatibility=compatibility,
+            ))
+        except Exception:  # noqa: BLE001 — protect DB internals
+            return _api_error('Could not load the VR catalogue', 'internal')
 
+    def vr_game_detail(ctx):
+        if not data.enabled(flask_app):
+            return _api_error('VR browse is disabled', 'forbidden')
+        try:
+            payload, refusal = data.detail(ctx.user, ctx.path_params['game_uuid'])
+            if refusal:
+                message = 'Forbidden' if refusal == 'forbidden' else 'Game not found'
+                return _api_error(message, refusal)
+            return JSONResponse(payload)
+        except Exception:  # noqa: BLE001 — protect DB internals
+            return _api_error('Could not load the VR game', 'internal')
+
+    def get_game_vr_profiles(ctx):
+        game, refusal = data.accessible_game(ctx.user, ctx.path_params['game_uuid'])
+        if refusal:
+            return _api_error('Game not found' if refusal == 'not_found' else 'Forbidden', refusal)
+        return _ok(data.profiles_payload(game))
+
+    def delete_game_vr_profile(ctx):
+        game, refusal = data.accessible_game(ctx.user, ctx.path_params['game_uuid'])
+        if refusal:
+            return _api_error('Game not found' if refusal == 'not_found' else 'Forbidden', refusal)
+        try:
+            if not data.delete_profile(game, (ctx.path_params['kind'] or '').strip().lower()):
+                return _api_error('Profile not found', 'not_found')
+            return _ok(data.profiles_payload(game))
+        except Exception:  # noqa: BLE001 — do not expose persistence details
+            data.rollback()
+            flask_app.logger.warning('VR profile delete failed')
+            return _api_error("Couldn't remove the VR profile.", 'internal')
+
+    routes.add('/api/vr/catalog', ['GET'], vr_catalog)
+    routes.add('/api/vr/games/{game_uuid}', ['GET'], vr_game_detail)
+    routes.add('/api/games/{game_uuid}/vr_profiles', ['GET'], get_game_vr_profiles)
+    # Removing a profile is for librarians and admins; a token also needs the
+    # admin scope. The request body is not used.
+    routes.add(
+        '/api/games/{game_uuid}/vr_profiles/{kind}', ['DELETE'], delete_game_vr_profile,
+        role='librarian', below_role=refuse_json('Librarian or admin required'),
+        write_scope='admin', missing_scope=refuse_json('Librarian or admin required'),
+        raw_body=True, oversize='handler',
+    )
+
+    # The two writes below parse a JSON body with no limit of their own, after
+    # the caller is authorised, so they stay written out.
     def authorize(
         request: Request, *, write=False, librarian=False, required_scope=None,
     ):
@@ -286,24 +297,6 @@ def create_vr_read_router(
             if not permitted:
                 response = _api_error('Librarian or admin required', 'forbidden')
         return auth, response
-
-    @router.api_route('/api/games/{game_uuid}/vr_profiles', methods=['GET', 'HEAD'])
-    def get_game_vr_profiles(request: Request, game_uuid: str):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth, response = authorize(request, required_scope='read:library')
-            if response is None:
-                game, refusal = data.accessible_game(auth.user, game_uuid)
-                if refusal:
-                    response = _api_error(
-                        'Game not found' if refusal == 'not_found' else 'Forbidden', refusal,
-                    )
-                else:
-                    response = _ok(data.profiles_payload(game))
-            _finish(response, flask_app, auth)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
 
     @router.put('/api/games/{game_uuid}/vr_profiles/{kind}')
     async def put_game_vr_profile(request: Request, game_uuid: str, kind: str):
@@ -349,30 +342,6 @@ def create_vr_read_router(
             _finish(response, flask_app, auth)
             return response
 
-    @router.delete('/api/games/{game_uuid}/vr_profiles/{kind}')
-    def delete_game_vr_profile(request: Request, game_uuid: str, kind: str):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth, response = authorize(request, write=True, librarian=True)
-            if response is None:
-                game, refusal = data.accessible_game(auth.user, game_uuid)
-                if refusal:
-                    response = _api_error(
-                        'Game not found' if refusal == 'not_found' else 'Forbidden', refusal,
-                    )
-                else:
-                    try:
-                        if not data.delete_profile(game, (kind or '').strip().lower()):
-                            response = _api_error('Profile not found', 'not_found')
-                        else:
-                            response = _ok(data.profiles_payload(game))
-                    except Exception:  # noqa: BLE001 — do not expose persistence details
-                        data.rollback()
-                        flask_app.logger.warning('VR profile delete failed')
-                        response = _api_error("Couldn't remove the VR profile.", 'internal')
-            _finish(response, flask_app, auth)
-            return response
-
     @router.patch('/api/games/{game_uuid}/vr_compat')
     async def patch_game_vr_compat(request: Request, game_uuid: str):
         scope = database_scope(flask_app) if database_scope else nullcontext()
@@ -407,6 +376,7 @@ def create_vr_read_router(
             _finish(response, flask_app, auth)
             return response
 
+    router.include_router(routes.router)
     return router
 
 

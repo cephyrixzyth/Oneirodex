@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
+from .json_routes import JsonRoutes
 from .oidc_status import _set_session_cookie
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
@@ -63,43 +64,37 @@ def create_emulator_reads_router(
     router = APIRouter()
     data = data_access or EmulatorReadData()
 
-    def get_response(request, platform=None):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id, login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                try:
-                    if platform is None:
-                        response = JSONResponse(data.all())
-                    elif len(platform) > 50:
-                        response = _error(400, 'bad_request', 'Invalid platform parameter')
-                    else:
-                        try:
-                            response = JSONResponse(data.platform(platform))
-                        except KeyError:
-                            response = _error(404, 'not_found', 'Platform not supported')
-                    if auth.should_set_session_cookie:
-                        _set_session_cookie(response, flask_app, auth)
-                except Exception:
-                    flask_app.logger.exception('Emulator choices could not be retrieved')
-                    response = _error(500, 'internal', 'Unable to retrieve emulators')
-            return _finish(response, flask_app, request)
+    def emulators(ctx):
+        platform = ctx.path_params.get('platform')
+        try:
+            if platform is None:
+                return JSONResponse(data.all())
+            if len(platform) > 50:
+                return _error(400, 'bad_request', 'Invalid platform parameter')
+            try:
+                return JSONResponse(data.platform(platform))
+            except KeyError:
+                return _error(404, 'not_found', 'Platform not supported')
+        except Exception:
+            flask_app.logger.exception('Emulator choices could not be retrieved')
+            return _error(500, 'internal', 'Unable to retrieve emulators')
 
-    @router.api_route('/api/emulators', methods=['GET', 'HEAD'])
-    def emulators(request: Request):
-        return get_response(request)
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+            'read_scope': None, 'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    routes.add('/api/emulators', ['GET'], emulators)
+    routes.add('/api/emulators/{platform}', ['GET'], emulators)
+    router.include_router(routes.router)
 
-    @router.api_route('/api/emulators/{platform}', methods=['GET', 'HEAD'])
-    def emulators_for_platform(platform: str, request: Request):
-        return get_response(request, platform)
-
+    # The two admin settings routes read a body of any size once the caller is
+    # known to be an admin; the shared class would read it before that check.
     @router.api_route('/api/emulator-profiles', methods=['GET', 'HEAD', 'POST', 'PUT'])
     async def emulator_profiles(request: Request):
         scope = database_scope(flask_app) if database_scope else nullcontext()

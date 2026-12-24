@@ -1,18 +1,15 @@
 """Native FastAPI friend-request, accept, reject, block and remove APIs."""
 from __future__ import annotations
 
-from contextlib import nullcontext
 from datetime import datetime, timezone
-from typing import Any, Callable
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .csrf_compat import csrf_error_response
-from .oidc_status import _set_session_cookie
-from .off_loop import run_blocking
-from .route_plumbing import resolve_auth as _auth, status_error as _error
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
+from .route_plumbing import status_error as _error
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -127,115 +124,45 @@ class SocialWriteData:
         return None, None
 
 
-def create_social_writes_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_social_writes_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or SocialWriteData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'write_scope': 'write:social', 'missing_scope': refuse_missing_scope_detail,
+        'raw_body': True, 'oversize': 'handler', 'max_body': _MAX_JSON_BODY_BYTES,
+        'no_store': False, 'errors': 'propagate',
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+    })
 
-    @router.post('/api/social/friends')
-    async def request_friend(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _csrf_for_browser(request, auth, flask_app)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                response = _scope_error(auth, 'write:social')
-                if response is None:
-                    from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+    def request_friend(ctx):
+        if ctx.body is BODY_TOO_LARGE:
+            return _error(413, 'payload_too_large', 'Request body is too large.')
+        payload = _json_object(ctx.body)
+        if payload is None:
+            return _error(
+                500, 'internal',
+                'Something went wrong on our end. The error has been logged.',
+            )
+        result, status, refusal = data.request(ctx.user, payload)
+        return _error(*refusal) if refusal else _success(result, status=status)
 
-                    raw_body = await read_bounded_body(request, _MAX_JSON_BODY_BYTES)
-                    if raw_body is BODY_TOO_LARGE:
-                        response = _error(413, 'payload_too_large', 'Request body is too large.')
-                    else:
-                        payload = _json_object(raw_body)
-                        if payload is None:
-                            response = _error(
-                                500, 'internal',
-                                'Something went wrong on our end. The error has been logged.',
-                            )
-                        else:
-                            result, status, refusal = await run_blocking(data.request, auth.user, payload)
-                            response = _error(*refusal) if refusal else _success(result, status=status)
-            _finish(response, flask_app, request, auth)
-            return response
+    def mutate(operation):
+        def handler(ctx):
+            result, refusal = getattr(data, operation)(ctx.user, ctx.path_params['friendship_id'])
+            return _error(*refusal) if refusal else _success(result or {})
+        return handler
 
-    @router.post('/api/social/friends/{friendship_id:int}/reject')
-    def reject_friend(friendship_id: int, request: Request):
-        return _mutate(request, friendship_id, 'reject', flask_app, find_user, find_token,
-                       commit_token_touch, load_user_id, login_manager, data, database_scope)
-
-    @router.post('/api/social/friends/{friendship_id:int}/block')
-    def block_friend(friendship_id: int, request: Request):
-        return _mutate(request, friendship_id, 'block', flask_app, find_user, find_token,
-                       commit_token_touch, load_user_id, login_manager, data, database_scope)
-
-    @router.post('/api/social/friends/{friendship_id:int}/accept')
-    def accept_friend(friendship_id: int, request: Request):
-        return _mutate(request, friendship_id, 'accept', flask_app, find_user, find_token,
-                       commit_token_touch, load_user_id, login_manager, data, database_scope)
-
-    @router.delete('/api/social/friends/{friendship_id:int}')
-    def remove_friend(friendship_id: int, request: Request):
-        return _mutate(request, friendship_id, 'delete', flask_app, find_user, find_token,
-                       commit_token_touch, load_user_id, login_manager, data, database_scope)
-
-    return router
+    routes.add('/api/social/friends', ['POST'], request_friend)
+    routes.add('/api/social/friends/{friendship_id:int}/reject', ['POST'], mutate('reject'))
+    routes.add('/api/social/friends/{friendship_id:int}/block', ['POST'], mutate('block'))
+    routes.add('/api/social/friends/{friendship_id:int}/accept', ['POST'], mutate('accept'))
+    routes.add('/api/social/friends/{friendship_id:int}', ['DELETE'], mutate('delete'))
+    return routes.router
 
 
 def mount_social_writes_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_social_writes_router(flask_app, **kwargs))
     return app
-
-
-def _mutate(request, friendship_id, operation, flask_app, find_user, find_token,
-            commit_token_touch, load_user_id, login_manager, data, database_scope=None):
-    scope = database_scope(flask_app) if database_scope else nullcontext()
-    with scope:
-        auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                     load_user_id, login_manager)
-        response = _csrf_for_browser(request, auth, flask_app)
-        if response is None and auth.user is None:
-            response = _login_redirect(flask_app, request, login_manager, auth)
-        elif response is None:
-            response = _scope_error(auth, 'write:social')
-            if response is None:
-                result, refusal = getattr(data, operation)(auth.user, friendship_id)
-                if refusal:
-                    response = _error(*refusal)
-                else:
-                    response = _success(result or {})
-        _finish(response, flask_app, request, auth)
-        return response
-
-
-def _scope_error(auth, scope):
-    if auth.has_scope(scope):
-        return None
-    from oneirodex.utils.api_contract import api_error_payload
-
-    payload, status = api_error_payload(
-        f'Missing scope: {scope}', code='forbidden',
-        detail={'required_scope': scope},
-    )
-    return JSONResponse(payload, status_code=status)
-
-
-def _csrf_for_browser(request, auth, flask_app):
-    if auth.token is not None:
-        return None
-    return csrf_error_response(request, auth.session_data, flask_app.config)
 
 
 def _json_object(raw_body: bytes) -> dict | None:
@@ -258,11 +185,3 @@ def _success(payload, *, status=200):
 
     return JSONResponse(api_ok_payload(payload), status_code=status)
 
-
-def _finish(response, flask_app, request, auth):
-    if auth.should_set_session_cookie:
-        _set_session_cookie(response, flask_app, auth)
-    from oneirodex.utils.security_headers import security_header_values
-
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)

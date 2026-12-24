@@ -1,17 +1,12 @@
 """Native FastAPI read routes for member filter catalogues."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from .acquire_status import _login_redirect
-from .request_auth import require_bearer_scope
-from .off_loop import run_blocking
-from .route_plumbing import finish_response as _finish, resolve_auth as _auth
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 
 
 class FilterReadData:
@@ -71,99 +66,65 @@ class FilterReadData:
         return taxonomy_list(model)
 
 
-def create_filter_reads_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_filter_reads_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access if data_access is not None else FilterReadData(flask_app)
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+            flask_app, request, routes.login_manager, auth),
+        'missing_scope': refuse_missing_scope_detail,
+        'envelope': False, 'no_store': False, 'errors': 'propagate',
+    })
 
-    @router.api_route('/api/filters/bundle', methods=['GET', 'HEAD'])
-    def filters_bundle(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None:
-                try:
-                    response = JSONResponse(data.bundle(auth.user))
-                except Exception:  # noqa: BLE001 — keep filter failures private
-                    response = _api_error('Database error retrieving filters', 'internal')
-            _finish(response, flask_app, request, auth)
-            return response
+    def filters_bundle(ctx):
+        try:
+            return data.bundle(ctx.user)
+        except Exception:  # noqa: BLE001 — keep filter failures private
+            return _api_error('Database error retrieving filters', 'internal')
 
-    @router.api_route('/api/library_platforms', methods=['GET', 'HEAD'])
-    def library_platforms(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-            if response is None:
-                response = require_bearer_scope(auth, 'read:library')
-            if response is None:
-                raw = _first_query_value(request, 'include_completion') or '0'
-                include_completion = raw in ('1', 'true', 'yes')
-                try:
-                    response = JSONResponse(data.library_platforms(
-                        auth.user, include_completion=include_completion,
-                    ))
-                except Exception:  # noqa: BLE001 — keep filter failures private
-                    response = _api_error('Database error retrieving library platforms', 'internal')
-            _finish(response, flask_app, request, auth)
-            return response
+    def library_platforms(ctx):
+        raw = _first_query_value(ctx.request, 'include_completion') or '0'
+        include_completion = raw in ('1', 'true', 'yes')
+        try:
+            return data.library_platforms(ctx.user, include_completion=include_completion)
+        except Exception:  # noqa: BLE001 — keep filter failures private
+            return _api_error('Database error retrieving library platforms', 'internal')
 
+    def taxonomy(catalogue):
+        def read(ctx):
+            try:
+                return JSONResponse(data.taxonomy(catalogue))
+            except SQLAlchemyError as exc:
+                from oneirodex.utils.event_logging import log_system_event
+
+                log_system_event(
+                    f'Database error fetching {catalogue}: {exc}',
+                    event_type='filters_api', event_level='error',
+                )
+                if catalogue == 'igdb_platforms':
+                    message = 'Database error retrieving igdb platforms'
+                else:
+                    message = f'Database error retrieving {catalogue}'
+                return _api_error(message, 'internal')
+            except Exception as exc:  # noqa: BLE001 — do not return DB driver details
+                from oneirodex.utils.event_logging import log_system_event
+
+                log_system_event(
+                    f'Unexpected error fetching {catalogue}: {exc}',
+                    event_type='filters_api', event_level='error',
+                )
+                message = (
+                    'Database error retrieving igdb platforms'
+                    if catalogue == 'igdb_platforms'
+                    else f'Error retrieving {catalogue}'
+                )
+                return _api_error(message, 'internal')
+        return read
+
+    routes.add('/api/filters/bundle', ['GET'], filters_bundle)
+    routes.add('/api/library_platforms', ['GET'], library_platforms)
     for catalogue in ('genres', 'themes', 'game_modes', 'player_perspectives', 'igdb_platforms'):
-        async def taxonomy(request: Request, _catalogue=catalogue):
-            scope = database_scope(flask_app) if database_scope else nullcontext()
-            with scope:
-                auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                             load_user_id, login_manager)
-                response = _login_redirect(flask_app, request, login_manager, auth) if auth.user is None else None
-                if response is None:
-                    try:
-                        response = JSONResponse(await run_blocking(data.taxonomy, _catalogue))
-                    except SQLAlchemyError as exc:
-                        from oneirodex.utils.event_logging import log_system_event
-
-                        log_system_event(
-                            f'Database error fetching {_catalogue}: {exc}',
-                            event_type='filters_api', event_level='error',
-                        )
-                        if _catalogue == 'igdb_platforms':
-                            message = 'Database error retrieving igdb platforms'
-                        else:
-                            message = f'Database error retrieving {_catalogue}'
-                        response = _api_error(message, 'internal')
-                    except Exception as exc:  # noqa: BLE001 — do not return DB driver details
-                        from oneirodex.utils.event_logging import log_system_event
-
-                        log_system_event(
-                            f'Unexpected error fetching {_catalogue}: {exc}',
-                            event_type='filters_api', event_level='error',
-                        )
-                        message = (
-                            'Database error retrieving igdb platforms'
-                            if _catalogue == 'igdb_platforms'
-                            else f'Error retrieving {_catalogue}'
-                        )
-                        response = _api_error(message, 'internal')
-                _finish(response, flask_app, request, auth)
-                return response
-
-        router.add_api_route(f'/api/{catalogue}', taxonomy, methods=['GET', 'HEAD'])
-
-    return router
+        routes.add(f'/api/{catalogue}', ['GET'], taxonomy(catalogue), read_scope=None)
+    return routes.router
 
 
 def mount_filter_reads_routes(app: FastAPI, flask_app, **kwargs):

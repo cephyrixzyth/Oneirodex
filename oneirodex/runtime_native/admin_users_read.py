@@ -1,14 +1,9 @@
 """FastAPI compatibility read for the React admin user roster."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
+from fastapi import APIRouter, FastAPI
 
-from fastapi import APIRouter, FastAPI, Request
-from starlette.responses import JSONResponse
-
-from .oidc_status import _login_redirect, _set_session_cookie
-from .request_auth import request_auth_context
+from .json_routes import ApiFailure, JsonRoutes, refuse_json, refuse_to_login
 
 
 class AdminUsersReadData:
@@ -52,67 +47,26 @@ class AdminUsersReadData:
         }
 
 
-def create_admin_users_read_router(
-    flask_app, *, find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None], commit_token_touch: Callable[[Any], None],
-    load_user_id=None, login_manager=None, data_access=None, database_scope=None,
-) -> APIRouter:
-    router = APIRouter()
+def create_admin_users_read_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or AdminUsersReadData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'role': 'admin', 'envelope': False, 'errors': 'propagate',
+        'below_role': refuse_to_login(
+            message='You must be an admin to access this page.', category='danger',
+            include_next=False,
+        ),
+        'missing_scope': refuse_json('This token does not have the admin scope'),
+    })
 
-    @router.api_route('/admin/api/users', methods=['GET', 'HEAD'])
-    @router.api_route('/admin/api/user/{user_id:int}', methods=['GET', 'HEAD'])
-    def admin_users(request: Request, user_id: int | None = None):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            from oneirodex.utils.role_catalog import normalize_role
-            user = auth.user
-            admin = (
-                user is not None and bool(getattr(user, 'is_authenticated', True))
-                and normalize_role(getattr(user, 'role', None) or '') == 'admin'
-            )
-            if user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif not admin:
-                response = _login_redirect(
-                    flask_app, request, login_manager, auth,
-                    message='You must be an admin to access this page.',
-                    category='danger', include_next=False,
-                )
-            elif auth.token is not None and not auth.has_scope('admin'):
-                from oneirodex.utils.api_contract import api_error_payload
-                payload, status = api_error_payload(
-                    'This token does not have the admin scope', code='forbidden',
-                )
-                response = JSONResponse(payload, status_code=status)
-            else:
-                if user_id is None:
-                    payload = data.list()
-                else:
-                    payload = data.detail(user_id)
-                    if payload is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-                        body, status = api_error_payload('User not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                        payload = None
-                if payload is not None:
-                    response = JSONResponse(payload)
-            if auth.should_set_session_cookie:
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            response.headers.setdefault('Cache-Control', 'no-store')
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    def user_detail(ctx):
+        payload = data.detail(ctx.path_params['user_id'])
+        if payload is None:
+            raise ApiFailure('User not found', 'not_found')
+        return payload
 
-    return router
+    routes.add('/admin/api/users', ['GET'], lambda ctx: data.list())
+    routes.add('/admin/api/user/{user_id:int}', ['GET'], user_detail)
+    return routes.router
 
 
 def mount_admin_users_read_routes(app: FastAPI, flask_app, **kwargs):

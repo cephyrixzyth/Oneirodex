@@ -3,62 +3,41 @@ from __future__ import annotations
 
 from .form_compat import first_form_upload, first_form_value
 from contextlib import nullcontext
-from functools import partial
 from typing import Any, Callable
 
 from fastapi import APIRouter, FastAPI, Request
-from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response
 
+from oneirodex.utils.api_contract import api_ok_payload
+
 from .acquire_status import _login_redirect
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import request_auth_context
 from .query_compat import first_query_value
 from .off_loop import run_blocking
+from .route_plumbing import json_error as _error
 
 _CHAT_MESSAGE_JSON_MAX_BYTES = 64 * 1024
 _CHAT_MESSAGE_MAX_ATTACHMENT_IDS = 5
 
 
-class _ChatMessageBodyTooLarge(Exception):
-    pass
+def _chat_payload(ctx):
+    """The JSON object a chat write sent, or the 413 answer for an oversized body.
 
-
-async def _read_chat_message_json(request: Request):
-    """Read a message payload without buffering or parsing an unbounded body."""
-    declared = request.headers.get('content-length')
-    if declared is not None:
-        try:
-            declared_size = int(declared)
-        except ValueError:
-            declared_size = None
-        if declared_size is not None and declared_size > _CHAT_MESSAGE_JSON_MAX_BYTES:
-            raise _ChatMessageBodyTooLarge
-
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > _CHAT_MESSAGE_JSON_MAX_BYTES:
-            raise _ChatMessageBodyTooLarge
-        body.extend(chunk)
+    A malformed or non-object body reads as empty. The limit is looked up per
+    request so a changed ``_CHAT_MESSAGE_JSON_MAX_BYTES`` applies at once.
+    """
+    body = ctx.body
+    if body is BODY_TOO_LARGE or len(body) > _CHAT_MESSAGE_JSON_MAX_BYTES:
+        return None, _error('Request body is too large.', 'payload_too_large', 413)
     import json
 
-    return json.loads(bytes(body) or b'{}')
-
-
-def _chat_body_too_large_response(flask_app, request, auth):
-    from oneirodex.utils.api_contract import api_error_payload
-    from oneirodex.utils.security_headers import security_header_values
-
-    body, status = api_error_payload(
-        'Request body is too large.', code='payload_too_large', status=413,
-    )
-    response = JSONResponse(body, status_code=status)
-    if auth.should_set_session_cookie:
-        from .oidc_status import _set_session_cookie
-
-        _set_session_cookie(response, flask_app, auth)
-    for key, value in security_header_values(flask_app.config).items():
-        response.headers.setdefault(key, value)
-    return response
+    try:
+        payload = json.loads(body or b'{}')
+    except (TypeError, ValueError):
+        payload = {}
+    return (payload if isinstance(payload, dict) else {}), None
 
 
 def _validated_attachment_ids(payload: dict) -> list[int]:
@@ -476,322 +455,383 @@ def create_chat_reads_router(
     data_access=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
     data = data_access or ChatReadData()
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        defaults={
+            'csrf': 'always', 'read_scope': 'read:social', 'write_scope': 'write:social',
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, login_manager, auth),
+            'missing_scope': refuse_missing_scope_detail,
+            # Each handler answers for its own body, after its own checks.
+            'raw_body': True, 'oversize': 'handler', 'max_body': _CHAT_MESSAGE_JSON_MAX_BYTES,
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
+    router = routes.router
 
-    @router.api_route('/api/chat/channels', methods=['GET', 'HEAD'])
-    def chat_channels(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+    def admin_only(handler):
+        def guarded(ctx):
+            denied = _admin_auth_error(flask_app, ctx.request, login_manager, ctx.auth)
+            return denied if denied is not None else handler(ctx)
+        return guarded
+
+    def chat_channels(ctx):
+        try:
+            channels = data.channels(ctx.user)
+            return JSONResponse({'channels': channels, 'rooms': channels})
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not load chat channels', 'internal')
+
+    def chat_channels_create(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            created = data.create_channel(ctx.user, payload)
+            return JSONResponse(api_ok_payload({
+                'channel': created, 'room': created,
+            }), status_code=201)
+        except PermissionError as exc:
+            return _error(str(exc), 'forbidden')
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not create chat channel', 'internal')
+
+    def chat_channel_mute(ctx):
+        from pydantic import ValidationError
+        from oneirodex.schemas.chat import MuteChannelBody
+        from oneirodex.utils.validation import format_validation_errors
+
+        channel_id = ctx.path_params['channel_id']
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            body = MuteChannelBody.model_validate(payload)
+        except ValidationError as exc:
+            return _error(
+                'Invalid request.', 'unprocessable', detail=format_validation_errors(exc),
             )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+        try:
+            muted = data.mute_channel(ctx.user, channel_id, body.muted)
+        except PermissionError:
+            muted = None
+        if muted is None:
+            return _error('Not found', 'not_found')
+        return JSONResponse(api_ok_payload({'channel_id': channel_id, 'muted': muted}))
 
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                try:
-                    channels = data.channels(auth.user)
-                    response = JSONResponse({'channels': channels, 'rooms': channels})
-                except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                    from oneirodex.utils.api_contract import api_error_payload
+    def channel_action(action: str):
+        def handler(ctx):
+            try:
+                payload = data.channel_action(ctx.user, ctx.path_params['channel_id'], action)
+            except PermissionError as exc:
+                if action == 'leave':
+                    return _error('Not found', 'not_found')
+                return _error(str(exc), 'forbidden')
+            except ValueError as exc:
+                return _error(str(exc), 'bad_request')
+            except Exception:  # noqa: BLE001 — keep persistence detail private
+                return _error('Could not update chat channel', 'internal')
+            if payload is None:
+                return _error('Not found', 'not_found')
+            return JSONResponse(api_ok_payload(payload))
+        return handler
 
-                    body, status = api_error_payload(
-                        'Could not load chat channels', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
+    def chat_open_dm(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            channel = data.open_dm(ctx.user, payload)
+            if channel is None:
+                return _error('User not found', 'not_found')
+            return JSONResponse(api_ok_payload({'channel': channel}))
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not open chat conversation', 'internal')
 
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
+    def chat_emoji_delete(ctx):
+        try:
+            if not data.delete_emoji(
+                ctx.path_params['slug'], upload_folder=flask_app.config.get('UPLOAD_FOLDER'),
+            ):
+                return _error('Not found', 'not_found')
+            return JSONResponse(api_ok_payload())
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep storage detail private
+            return _error('Could not delete chat emoji', 'internal')
 
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
+    def chat_message_post(ctx):
+        from oneirodex.runtime_native.db_session import native_db as db
 
-    @router.post('/api/chat/channels')
-    async def chat_channels_create(request: Request):
-        from .csrf_compat import csrf_error_response
+        channel_id = ctx.path_params['channel_id']
+        try:
+            channel_visible = data.channel_visible(ctx.user, channel_id)
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            db.session.rollback()
+            return _error('Could not post chat message', 'internal')
+        if not channel_visible:
+            return _error('Not found', 'not_found')
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            attachment_ids = _validated_attachment_ids(payload)
+            if 'attachment_ids' in payload:
+                payload['attachment_ids'] = attachment_ids
+            message = data.post_message(ctx.user, channel_id, payload)
+            if message is None:
+                return _error('Not found', 'not_found')
+            return JSONResponse(api_ok_payload({'message': message}), status_code=201)
+        except (ValueError, PermissionError) as exc:
+            db.session.rollback()
+            code = 'forbidden' if isinstance(exc, PermissionError) else 'bad_request'
+            return _error(str(exc), code)
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            db.session.rollback()
+            return _error('Could not post chat message', 'internal')
 
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+    def chat_message_reaction(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            result = data.toggle_reaction(
+                ctx.user, ctx.path_params['message_id'], payload.get('emoji') or '',
             )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+            if result is None:
+                return _error('Not found', 'not_found')
+            return JSONResponse(api_ok_payload(result))
+        except PermissionError as exc:
+            return _error(str(exc), 'forbidden')
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not update message reaction', 'internal')
 
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    created = await run_blocking(data.create_channel, auth.user, payload)
-                    from oneirodex.utils.api_contract import api_ok_payload
+    def chat_space_create(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        visibility = payload.get('visibility') or 'household'
+        if not isinstance(visibility, str) or visibility.strip().lower() not in {
+            'household', 'invite',
+        }:
+            return _error('visibility must be household or invite', 'bad_request')
+        payload['visibility'] = visibility.strip().lower()
+        try:
+            space = data.create_space(ctx.user, payload)
+            return JSONResponse(api_ok_payload({'space': space}), status_code=201)
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not create chat space', 'internal')
 
-                    response = JSONResponse(api_ok_payload({
-                        'channel': created, 'room': created,
-                    }), status_code=201)
-                except PermissionError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_channel_create(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            channel = data.create_space_channel(ctx.user, ctx.path_params['space_id'], payload)
+            if channel is None:
+                return _error('Space not found', 'not_found')
+            return JSONResponse(api_ok_payload({'channel': channel}), status_code=201)
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not create space channel', 'internal')
 
-                    body, status = api_error_payload(str(exc), code='forbidden')
-                    response = JSONResponse(body, status_code=status)
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_members(ctx):
+        try:
+            members = data.space_members(ctx.user, ctx.path_params['space_id'])
+            if members is None:
+                return _error('Space not found', 'not_found')
+            return JSONResponse(api_ok_payload({'members': members}))
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not load space members', 'internal')
 
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_member_add(ctx):
+        from pydantic import ValidationError
+        from oneirodex.schemas.chat_spaces import AddSpaceMemberBody
+        from oneirodex.utils.validation import format_validation_errors
 
-                    body, status = api_error_payload(
-                        'Could not create chat channel', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/channels/{channel_id:int}/mute')
-    async def chat_channel_mute(request: Request, channel_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            body = AddSpaceMemberBody.model_validate(payload)
+        except ValidationError as exc:
+            return _error(
+                'Invalid request.', 'unprocessable', detail=format_validation_errors(exc),
             )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+        member = data.add_space_member(ctx.path_params['space_id'], body.user_id, body.role)
+        if member is None:
+            return _error('Space not found', 'not_found')
+        return JSONResponse(api_ok_payload(member))
 
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                from pydantic import ValidationError
-                from oneirodex.schemas.chat import MuteChannelBody
-                from oneirodex.utils.validation import format_validation_errors
-
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    body = MuteChannelBody.model_validate(payload)
-                except ValidationError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    detail = format_validation_errors(exc)
-                    result, status = api_error_payload(
-                        'Invalid request.', code='unprocessable', detail=detail,
-                    )
-                    response = JSONResponse(result, status_code=status)
-                else:
-                    try:
-                        muted = await run_blocking(data.mute_channel, auth.user, channel_id, body.muted)
-                    except PermissionError:
-                        muted = None
-                    if muted is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        result, status = api_error_payload('Not found', code='not_found')
-                        response = JSONResponse(result, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload({
-                            'channel_id': channel_id, 'muted': muted,
-                        }))
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    def channel_action(request: Request, channel_id: int, action: str):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+    def chat_space_member_remove(ctx):
+        try:
+            removed = data.remove_space_member(
+                ctx.path_params['space_id'], ctx.path_params['user_id'],
             )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+            if removed is None:
+                return _error('Space not found', 'not_found')
+            return JSONResponse(api_ok_payload({'removed': removed}))
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not remove space member', 'internal')
 
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    payload = data.channel_action(auth.user, channel_id, action)
-                except PermissionError as exc:
-                    code = 'not_found' if action == 'leave' else 'forbidden'
-                    message = 'Not found' if action == 'leave' else str(exc)
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_invites(ctx):
+        try:
+            invites = data.space_invites(ctx.path_params['space_id'])
+            if invites is None:
+                return _error('Space not found', 'not_found')
+            return JSONResponse(api_ok_payload({'invites': invites}))
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not load space invites', 'internal')
 
-                    body, status = api_error_payload(message, code=code)
-                    response = JSONResponse(body, status_code=status)
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_invite_create(ctx):
+        from datetime import datetime, timedelta, timezone
 
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not update chat channel', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-                else:
-                    if payload is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload(payload))
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/channels/{channel_id:int}/archive')
-    def chat_channel_archive(channel_id: int, request: Request):
-        return channel_action(request, channel_id, 'archive')
-
-    @router.post('/api/chat/channels/{channel_id:int}/leave')
-    def chat_channel_leave(channel_id: int, request: Request):
-        return channel_action(request, channel_id, 'leave')
-
-    @router.post('/api/chat/dm')
-    async def chat_open_dm(request: Request):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        expires_at = None
+        raw_expiry = payload.get('expires_at')
+        if raw_expiry:
+            try:
+                expires_at = datetime.fromisoformat(str(raw_expiry).replace('Z', '+00:00'))
+            except ValueError:
+                return _error('expires_at must be an ISO timestamp', 'bad_request')
+        elif payload.get('expires_in_hours'):
+            try:
+                hours = float(payload['expires_in_hours'])
+            except (TypeError, ValueError):
+                return _error('expires_in_hours must be a number', 'bad_request')
+            expires_at = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=hours)
+        try:
+            invite = data.create_space_invite(
+                ctx.path_params['space_id'], ctx.user.id, expires_at, payload.get('max_uses'),
             )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
+            if invite is None:
+                return _error('Space not found', 'not_found')
+            return JSONResponse(api_ok_payload({'invite': invite}), status_code=201)
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not create space invite', 'internal')
 
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    channel = await run_blocking(data.open_dm, auth.user, payload)
-                    if channel is None:
-                        from oneirodex.utils.api_contract import api_error_payload
+    def chat_space_invite_revoke(ctx):
+        if not data.revoke_space_invite(ctx.path_params['invite_id']):
+            return _error('Invite not found', 'not_found')
+        return JSONResponse(api_ok_payload())
 
-                        body, status = api_error_payload('User not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
+    def chat_space_join(ctx):
+        payload, refused = _chat_payload(ctx)
+        if refused is not None:
+            return refused
+        try:
+            space, error = data.join_space(ctx.user, payload.get('token') or '')
+            if error:
+                return _error(error, 'bad_request')
+            return JSONResponse(api_ok_payload({'space': space}))
+        except Exception:  # noqa: BLE001 — keep persistence detail private
+            return _error('Could not join chat space', 'internal')
 
-                        response = JSONResponse(api_ok_payload({'channel': channel}))
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_spaces(ctx):
+        try:
+            return JSONResponse(api_ok_payload({'spaces': data.spaces(ctx.user)}))
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not load chat spaces', 'internal')
 
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
+    def chat_messages(ctx):
+        channel_id = ctx.path_params['channel_id']
+        query_params = ctx.request.query_params
+        if not data.channel_visible(ctx.user, channel_id):
+            return _error('Not found', 'not_found')
+        try:
+            from oneirodex.utils.chat import parse_chat_limit
 
-                    body, status = api_error_payload(
-                        'Could not open chat conversation', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
+            limit = parse_chat_limit(
+                first_query_value(query_params, 'limit'), default=50, maximum=100,
+            )
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        before = first_query_value(query_params, 'before')
+        since = first_query_value(query_params, 'since')
+        before_id = int(before) if before and str(before).isdigit() else None
+        since_id = int(since) if since and str(since).isdigit() else None
+        try:
+            payload = data.messages(
+                ctx.user, channel_id, limit=limit, before_id=before_id, since_id=since_id,
+            )
+            if payload is None:
+                return _error('Not found', 'not_found')
+            return JSONResponse(payload)
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not load chat messages', 'internal')
 
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
+    def chat_search(ctx):
+        query = (first_query_value(ctx.request.query_params, 'q') or '').strip()
+        try:
+            from oneirodex.utils.chat import parse_chat_limit
 
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
+            limit = parse_chat_limit(
+                first_query_value(ctx.request.query_params, 'limit'), default=20, maximum=50,
+            )
+            return JSONResponse({
+                'results': data.search(ctx.user, query, limit=limit), 'q': query,
+            })
+        except ValueError as exc:
+            return _error(str(exc), 'bad_request')
+        except Exception:  # noqa: BLE001 — keep the legacy read failure private
+            return _error('Could not search chat messages', 'internal')
 
+    routes.add('/api/chat/channels', ['GET'], chat_channels)
+    routes.add('/api/chat/channels', ['POST'], chat_channels_create)
+    routes.add('/api/chat/channels/{channel_id:int}/mute', ['POST'], chat_channel_mute)
+    routes.add('/api/chat/channels/{channel_id:int}/archive', ['POST'], channel_action('archive'))
+    routes.add('/api/chat/channels/{channel_id:int}/leave', ['POST'], channel_action('leave'))
+    routes.add('/api/chat/dm', ['POST'], chat_open_dm)
+    routes.add('/api/chat/emoji/{slug}', ['DELETE'], admin_only(chat_emoji_delete))
+    routes.add('/api/chat/channels/{channel_id:int}/messages', ['POST'], chat_message_post)
+    routes.add('/api/chat/messages/{message_id:int}/reactions', ['POST'], chat_message_reaction)
+    routes.add('/api/chat/spaces', ['POST'], admin_only(chat_space_create))
+    routes.add(
+        '/api/chat/spaces/{space_id:int}/channels', ['POST'],
+        admin_only(chat_space_channel_create),
+    )
+    routes.add('/api/chat/spaces/{space_id:int}/members', ['GET'], chat_space_members)
+    routes.add(
+        '/api/chat/spaces/{space_id:int}/members', ['POST'], admin_only(chat_space_member_add),
+    )
+    routes.add(
+        '/api/chat/spaces/{space_id:int}/members/{user_id:int}', ['DELETE'],
+        admin_only(chat_space_member_remove),
+    )
+    routes.add(
+        '/api/chat/spaces/{space_id:int}/invites', ['GET'], admin_only(chat_space_invites),
+    )
+    routes.add(
+        '/api/chat/spaces/{space_id:int}/invites', ['POST'],
+        admin_only(chat_space_invite_create),
+    )
+    routes.add(
+        '/api/chat/spaces/invites/{invite_id:int}/revoke', ['POST'],
+        admin_only(chat_space_invite_revoke),
+    )
+    routes.add('/api/chat/spaces/join', ['POST'], chat_space_join)
+    routes.add('/api/chat/spaces', ['GET'], chat_spaces)
+    routes.add('/api/chat/channels/{channel_id:int}/messages', ['GET'], chat_messages)
+    routes.add('/api/chat/search', ['GET'], chat_search)
+
+    # Uploads, file downloads and the voice room (whose typed path values
+    # FastAPI validates) stay written out by hand.
     @router.post('/api/chat/emoji')
     async def chat_emoji_upload(request: Request):
         from .csrf_compat import csrf_error_response
@@ -985,236 +1025,6 @@ def create_chat_reads_router(
                 response.headers.setdefault(key, value)
             return response
 
-    @router.delete('/api/chat/emoji/{slug}')
-    def chat_emoji_delete(request: Request, slug: str):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    if not data.delete_emoji(
-                        slug, upload_folder=flask_app.config.get('UPLOAD_FOLDER'),
-                    ):
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload())
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep storage detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not delete chat emoji', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/channels/{channel_id:int}/messages')
-    async def chat_message_post(request: Request, channel_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_in_threadpool(partial(
-                request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            ))
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    channel_visible = await run_in_threadpool(data.channel_visible, auth.user, channel_id)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.runtime_native.db_session import native_db as db
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    db.session.rollback()
-                    body, status = api_error_payload(
-                        'Could not post chat message', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-                if response is None and not channel_visible:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload('Not found', code='not_found')
-                    response = JSONResponse(body, status_code=status)
-                elif response is None:
-                    try:
-                        payload = await _read_chat_message_json(request)
-                    except _ChatMessageBodyTooLarge:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'Request body is too large.', code='payload_too_large',
-                        )
-                        response = JSONResponse(body, status_code=status)
-                    except (TypeError, ValueError):
-                        payload = {}
-                if response is None:
-                    if not isinstance(payload, dict):
-                        payload = {}
-                    try:
-                        attachment_ids = _validated_attachment_ids(payload)
-                        if 'attachment_ids' in payload:
-                            payload['attachment_ids'] = attachment_ids
-                        message = await run_in_threadpool(data.post_message, auth.user, channel_id, payload)
-                        if message is None:
-                            from oneirodex.utils.api_contract import api_error_payload
-
-                            body, status = api_error_payload('Not found', code='not_found')
-                            response = JSONResponse(body, status_code=status)
-                        else:
-                            from oneirodex.utils.api_contract import api_ok_payload
-
-                            response = JSONResponse(
-                                api_ok_payload({'message': message}), status_code=201,
-                            )
-                    except (ValueError, PermissionError) as exc:
-                        from oneirodex.runtime_native.db_session import native_db as db
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        db.session.rollback()
-                        code = 'forbidden' if isinstance(exc, PermissionError) else 'bad_request'
-                        body, status = api_error_payload(str(exc), code=code)
-                        response = JSONResponse(body, status_code=status)
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        from oneirodex.runtime_native.db_session import native_db as db
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        db.session.rollback()
-                        body, status = api_error_payload(
-                            'Could not post chat message', code='internal',
-                        )
-                        response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/messages/{message_id:int}/reactions')
-    async def chat_message_reaction(request: Request, message_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_in_threadpool(partial(
-                request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            ))
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    result = await run_in_threadpool(
-                        data.toggle_reaction,
-                        auth.user, message_id, payload.get('emoji') or '',
-                    )
-                    if result is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload(result))
-                except PermissionError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='forbidden')
-                    response = JSONResponse(body, status_code=status)
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not update message reaction', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
     @router.api_route('/api/chat/attachments/{file_name}', methods=['GET', 'HEAD'])
     def chat_attachment(request: Request, file_name: str):
         from starlette.responses import FileResponse
@@ -1259,571 +1069,6 @@ def create_chat_reads_router(
 
                     body, status = api_error_payload(
                         'Could not load chat attachment', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/spaces')
-    async def chat_space_create(request: Request):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                visibility = payload.get('visibility') or 'household'
-                if not isinstance(visibility, str) or visibility.strip().lower() not in {
-                    'household', 'invite',
-                }:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'visibility must be household or invite', code='bad_request',
-                    )
-                    response = JSONResponse(body, status_code=status)
-                else:
-                    payload['visibility'] = visibility.strip().lower()
-                    try:
-                        space = await run_blocking(data.create_space, auth.user, payload)
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(
-                            api_ok_payload({'space': space}), status_code=201,
-                        )
-                    except ValueError as exc:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(str(exc), code='bad_request')
-                        response = JSONResponse(body, status_code=status)
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'Could not create chat space', code='internal',
-                        )
-                        response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/spaces/{space_id:int}/channels')
-    async def chat_space_channel_create(request: Request, space_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    channel = await run_blocking(data.create_space_channel, auth.user, space_id, payload)
-                    if channel is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Space not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(
-                            api_ok_payload({'channel': channel}), status_code=201,
-                        )
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not create space channel', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.api_route('/api/chat/spaces/{space_id:int}/members', methods=['GET', 'HEAD'])
-    def chat_space_members(request: Request, space_id: int):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                try:
-                    members = data.space_members(auth.user, space_id)
-                    if members is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Space not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload({'members': members}))
-                except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not load space members', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.post('/api/chat/spaces/{space_id:int}/members')
-    async def chat_space_member_add(request: Request, space_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                from pydantic import ValidationError
-                from oneirodex.schemas.chat_spaces import AddSpaceMemberBody
-                from oneirodex.utils.validation import format_validation_errors
-
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    body = AddSpaceMemberBody.model_validate(payload)
-                except ValidationError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    result, status = api_error_payload(
-                        'Invalid request.', code='unprocessable',
-                        detail=format_validation_errors(exc),
-                    )
-                    response = JSONResponse(result, status_code=status)
-                else:
-                    member = await run_blocking(data.add_space_member, space_id, body.user_id, body.role)
-                    if member is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        result, status = api_error_payload('Space not found', code='not_found')
-                        response = JSONResponse(result, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload(member))
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.delete('/api/chat/spaces/{space_id:int}/members/{user_id:int}')
-    def chat_space_member_remove(request: Request, space_id: int, user_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                try:
-                    removed = data.remove_space_member(space_id, user_id)
-                    if removed is None:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload('Space not found', code='not_found')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload({'removed': removed}))
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not remove space member', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.api_route('/api/chat/spaces/{space_id:int}/invites', methods=['GET', 'HEAD'])
-    def chat_space_invites(request: Request, space_id: int):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-                if response is None:
-                    try:
-                        invites = data.space_invites(space_id)
-                        if invites is None:
-                            from oneirodex.utils.api_contract import api_error_payload
-
-                            body, status = api_error_payload('Space not found', code='not_found')
-                            response = JSONResponse(body, status_code=status)
-                        else:
-                            from oneirodex.utils.api_contract import api_ok_payload
-
-                            response = JSONResponse(api_ok_payload({'invites': invites}))
-                    except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'Could not load space invites', code='internal',
-                        )
-                        response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.post('/api/chat/spaces/{space_id:int}/invites')
-    async def chat_space_invite_create(request: Request, space_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                from datetime import datetime, timedelta, timezone
-
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                expires_at = None
-                raw_expiry = payload.get('expires_at')
-                if raw_expiry:
-                    try:
-                        expires_at = datetime.fromisoformat(str(raw_expiry).replace('Z', '+00:00'))
-                    except ValueError:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'expires_at must be an ISO timestamp', code='bad_request',
-                        )
-                        response = JSONResponse(body, status_code=status)
-                elif payload.get('expires_in_hours'):
-                    try:
-                        hours = float(payload['expires_in_hours'])
-                    except (TypeError, ValueError):
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'expires_in_hours must be a number', code='bad_request',
-                        )
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        expires_at = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=hours)
-                if response is None:
-                    try:
-                        invite = await run_blocking(data.create_space_invite,
-                            space_id, auth.user.id, expires_at, payload.get('max_uses'),
-                        )
-                        if invite is None:
-                            from oneirodex.utils.api_contract import api_error_payload
-
-                            body, status = api_error_payload('Space not found', code='not_found')
-                            response = JSONResponse(body, status_code=status)
-                        else:
-                            from oneirodex.utils.api_contract import api_ok_payload
-
-                            response = JSONResponse(
-                                api_ok_payload({'invite': invite}), status_code=201,
-                            )
-                    except ValueError as exc:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(str(exc), code='bad_request')
-                        response = JSONResponse(body, status_code=status)
-                    except Exception:  # noqa: BLE001 — keep persistence detail private
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'Could not create space invite', code='internal',
-                        )
-                        response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/spaces/invites/{invite_id:int}/revoke')
-    def chat_space_invite_revoke(request: Request, invite_id: int):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                response = _admin_auth_error(flask_app, request, login_manager, auth)
-            if response is None:
-                if not data.revoke_space_invite(invite_id):
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload('Invite not found', code='not_found')
-                    response = JSONResponse(body, status_code=status)
-                else:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload())
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            return response
-
-    @router.post('/api/chat/spaces/join')
-    async def chat_space_join(request: Request):
-        from .csrf_compat import csrf_error_response
-
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(request_auth_context,
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None and auth.token is not None and not auth.has_scope('write:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: write:social', code='forbidden',
-                    detail={'required_scope': 'write:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif response is None:
-                try:
-                    payload = await _read_chat_message_json(request)
-                except _ChatMessageBodyTooLarge:
-                    return _chat_body_too_large_response(flask_app, request, auth)
-                except (TypeError, ValueError):
-                    payload = {}
-                if not isinstance(payload, dict):
-                    payload = {}
-                try:
-                    space, error = await run_blocking(data.join_space, auth.user, payload.get('token') or '')
-                    if error:
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(error, code='bad_request')
-                        response = JSONResponse(body, status_code=status)
-                    else:
-                        from oneirodex.utils.api_contract import api_ok_payload
-
-                        response = JSONResponse(api_ok_payload({'space': space}))
-                except Exception:  # noqa: BLE001 — keep persistence detail private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not join chat space', code='internal',
                     )
                     response = JSONResponse(body, status_code=status)
             if auth.should_set_session_cookie:
@@ -1885,175 +1130,6 @@ def create_chat_reads_router(
 
                     body, status = api_error_payload(
                         'Could not load voice channel', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/chat/spaces', methods=['GET', 'HEAD'])
-    def chat_spaces(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                try:
-                    from oneirodex.utils.api_contract import api_ok_payload
-
-                    response = JSONResponse(api_ok_payload({'spaces': data.spaces(auth.user)}))
-                except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not load chat spaces', code='internal',
-                    )
-                    response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/chat/channels/{channel_id:int}/messages', methods=['GET', 'HEAD'])
-    def chat_messages(request: Request, channel_id: int):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            elif not data.channel_visible(auth.user, channel_id):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload('Not found', code='not_found')
-                response = JSONResponse(body, status_code=status)
-            else:
-                try:
-                    from oneirodex.utils.chat import parse_chat_limit
-
-                    limit = parse_chat_limit(
-                        first_query_value(request.query_params, 'limit'), default=50, maximum=100,
-                    )
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                else:
-                    before = first_query_value(request.query_params, 'before')
-                    since = first_query_value(request.query_params, 'since')
-                    before_id = int(before) if before and str(before).isdigit() else None
-                    since_id = int(since) if since and str(since).isdigit() else None
-                    try:
-                        payload = data.messages(
-                            auth.user, channel_id, limit=limit,
-                            before_id=before_id, since_id=since_id,
-                        )
-                        if payload is None:
-                            from oneirodex.utils.api_contract import api_error_payload
-
-                            body, status = api_error_payload('Not found', code='not_found')
-                            response = JSONResponse(body, status_code=status)
-                        else:
-                            response = JSONResponse(payload)
-                    except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                        from oneirodex.utils.api_contract import api_error_payload
-
-                        body, status = api_error_payload(
-                            'Could not load chat messages', code='internal',
-                        )
-                        response = JSONResponse(body, status_code=status)
-            if auth.should_set_session_cookie:
-                from .oidc_status import _set_session_cookie
-
-                _set_session_cookie(response, flask_app, auth)
-            from oneirodex.utils.security_headers import security_header_values
-
-            for key, value in security_header_values(flask_app.config).items():
-                response.headers.setdefault(key, value)
-            if request.method == 'HEAD':
-                response.body = b''
-            return response
-
-    @router.api_route('/api/chat/search', methods=['GET', 'HEAD'])
-    def chat_search(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = request_auth_context(
-                request, flask_app.config, find_user=find_user, find_token=find_token,
-                commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif auth.token is not None and not auth.has_scope('read:social'):
-                from oneirodex.utils.api_contract import api_error_payload
-
-                body, status = api_error_payload(
-                    'Missing scope: read:social', code='forbidden',
-                    detail={'required_scope': 'read:social'},
-                )
-                response = JSONResponse(body, status_code=status)
-            else:
-                query = (first_query_value(request.query_params, 'q') or '').strip()
-                try:
-                    from oneirodex.utils.chat import parse_chat_limit
-
-                    limit = parse_chat_limit(
-                        first_query_value(request.query_params, 'limit'), default=20, maximum=50,
-                    )
-                    response = JSONResponse({
-                        'results': data.search(auth.user, query, limit=limit), 'q': query,
-                    })
-                except ValueError as exc:
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(str(exc), code='bad_request')
-                    response = JSONResponse(body, status_code=status)
-                except Exception:  # noqa: BLE001 — keep the legacy read failure private
-                    from oneirodex.utils.api_contract import api_error_payload
-
-                    body, status = api_error_payload(
-                        'Could not search chat messages', code='internal',
                     )
                     response = JSONResponse(body, status_code=status)
             if auth.should_set_session_cookie:

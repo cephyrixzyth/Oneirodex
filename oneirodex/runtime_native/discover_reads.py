@@ -1,6 +1,7 @@
 """Native FastAPI read routes for Discover sections and row windows."""
 from __future__ import annotations
 
+import json
 from contextlib import nullcontext
 from typing import Any, Callable
 
@@ -9,8 +10,9 @@ from starlette.responses import Response
 from werkzeug.datastructures import MultiDict
 
 from .acquire_status import _login_redirect
+from .bounded_request_body import BODY_TOO_LARGE
+from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import request_auth_context, require_bearer_scope
-from .off_loop import run_blocking
 
 _MAX_JSON_BODY_BYTES = 64 * 1024
 
@@ -164,18 +166,6 @@ def create_discover_reads_router(
     def anonymous(request: Request, auth):
         return _login_redirect(flask_app, request, login_manager, auth)
 
-    @router.api_route('/api/discover/sections', methods=['GET', 'HEAD'])
-    def discover_sections(request: Request):
-        with request_scope():
-            auth = authenticate(request)
-            if auth.user is None:
-                response = anonymous(request, auth)
-            else:
-                response = require_bearer_scope(auth, 'read:library')
-                if response is None:
-                    response = _native_json_response(flask_app, data.sections(auth.user))
-            return secure(response, request, auth)
-
     @router.api_route('/api/discover/rows/{identifier}', methods=['GET', 'HEAD'])
     def discover_row(identifier: str, request: Request):
         with request_scope():
@@ -288,71 +278,59 @@ def create_discover_reads_router(
                 flask_app, data.surprise(auth.user, genre, exclude),
             ), request)
 
-    @router.api_route('/api/discover/pins', methods=['GET', 'HEAD', 'PUT'])
-    async def discover_pins(request: Request):
-        with request_scope():
-            auth = await run_blocking(authenticate, request)
-            if (
-                request.method == 'PUT'
-                and auth.token is not None
-                and not auth.has_scope('write:library')
-            ):
-                return secure(_api_error_response(
-                    flask_app, 'Forbidden', 'forbidden',
-                ), request, auth)
-            if request.method in ('GET', 'HEAD'):
-                response = require_bearer_scope(auth, 'read:library')
-                if response is not None:
-                    return secure(response, request, auth)
-            if request.method == 'PUT' and auth.token is None:
-                from .csrf_compat import csrf_error_response
+    # Sections and pins write the session cookie on every answer, so the shared
+    # class can finish them; the routes above leave it alone on their own answers.
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: anonymous(request, auth),
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
 
-                response = csrf_error_response(request, auth.session_data, flask_app.config)
-                if response is not None:
-                    return secure(response, request, auth)
-            if auth.user is None:
-                response = anonymous(request, auth)
-            elif request.method == 'HEAD':
-                from oneirodex.utils.api_contract import api_error_payload
-                from .runtime_context import native_json_response
+    def discover_sections(ctx):
+        return _native_json_response(flask_app, data.sections(ctx.user))
 
-                payload, status = api_error_payload(
-                    'Send pins, hidden, or both as lists of row identifiers.',
-                    code='bad_request',
-                )
-                response = native_json_response(
-                    payload, config=flask_app.config, status=status,
-                )
-            elif request.method == 'PUT':
-                from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
+    def pins_missing_scope(routes, request, auth, scope=None):
+        if request.method == 'PUT':
+            return _api_error_response(flask_app, 'Forbidden', 'forbidden')
+        return require_bearer_scope(auth, scope)
 
-                raw_body = await read_bounded_body(request, _MAX_JSON_BODY_BYTES)
-                if raw_body is BODY_TOO_LARGE:
-                    response = _api_error_response(
-                        flask_app, 'Request body is too large.', 'payload_too_large',
-                    )
-                else:
-                    try:
-                        import json
+    def discover_pins(ctx):
+        if ctx.method == 'HEAD':
+            return _api_error_response(
+                flask_app, 'Send pins, hidden, or both as lists of row identifiers.', 'bad_request',
+            )
+        if ctx.method == 'GET':
+            return _api_ok_response(flask_app, data.pins(ctx.user))
+        if ctx.body is BODY_TOO_LARGE:
+            return _api_error_response(flask_app, 'Request body is too large.', 'payload_too_large')
+        try:
+            payload = json.loads(ctx.body or b'{}')
+        except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        result = data.save_pins(ctx.user, payload)
+        error = result.get('error')
+        if error:
+            return _api_error_response(
+                flask_app, error[0], error[1],
+                **({'detail': error[2]} if len(error) > 2 else {}),
+            )
+        return _api_ok_response(flask_app, result)
 
-                        payload = json.loads(raw_body or b'{}')
-                    except Exception:
-                        payload = {}
-                    if not isinstance(payload, dict):
-                        payload = {}
-                    result = await run_blocking(data.save_pins, auth.user, payload)
-                    error = result.get('error')
-                    if error:
-                        response = _api_error_response(
-                            flask_app, error[0], error[1],
-                            **({'detail': error[2]} if len(error) > 2 else {}),
-                        )
-                    else:
-                        response = _api_ok_response(flask_app, result)
-            else:
-                response = _api_ok_response(flask_app, await run_blocking(data.pins, auth.user))
-            return secure(response, request, auth)
-
+    routes.add('/api/discover/sections', ['GET'], discover_sections,
+               missing_scope=refuse_missing_scope_detail)
+    routes.add(
+        '/api/discover/pins', ['GET', 'PUT'], discover_pins,
+        checks=('scope', 'csrf', 'signed_in', 'role'), missing_scope=pins_missing_scope,
+        max_body=_MAX_JSON_BODY_BYTES, raw_body=True, oversize='handler',
+    )
+    router.include_router(routes.router)
     return router
 
 

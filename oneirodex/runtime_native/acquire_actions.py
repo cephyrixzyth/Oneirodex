@@ -1,17 +1,13 @@
 """Native FastAPI Acquire search and send actions."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from typing import Any, Callable
-
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
 from .acquire_status import _login_redirect
-from .csrf_compat import csrf_error_response
-from .off_loop import run_blocking
-from .route_plumbing import finish_response as _finish, json_error as _error, resolve_auth as _auth
+from .json_routes import JsonRoutes, refuse_json, refuse_missing_scope_detail
+from .route_plumbing import json_error as _error
 
 
 class AcquireActionData:
@@ -71,103 +67,68 @@ class AcquireActionData:
         return client_error_message(exc, noun='indexer') if indexer else client_error_message(exc)
 
 
-def create_acquire_actions_router(
-    flask_app,
-    *,
-    find_user: Callable[[int], Any | None],
-    find_token: Callable[[str], Any | None],
-    commit_token_touch: Callable[[Any], None],
-    load_user_id: Callable[[str], Any | None] | None = None,
-    login_manager: Any | None = None,
-    data_access=None,
-    database_scope: Callable[[Any], Any] | None = None,
-) -> APIRouter:
-    router = APIRouter()
+def create_acquire_actions_router(flask_app, *, data_access=None, **wiring) -> APIRouter:
     data = data_access or AcquireActionData()
+    routes = JsonRoutes(flask_app, **wiring, defaults={
+        'signed_out': _signed_out, 'envelope': False, 'no_store': False, 'errors': 'propagate',
+    })
 
-    @router.api_route('/api/acquire/search', methods=['GET', 'HEAD'])
-    def acquire_search(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = _auth(request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                from oneirodex.utils.role_catalog import normalize_role
+    def acquire_search(ctx):
+        request = ctx.request
+        if not data.arr_enabled(config=flask_app.config):
+            return _error('Arr module disabled', 'forbidden')
+        query = (_first(request, 'q') or '').strip()
+        current_label = (_first(request, 'current') or '').strip()
+        if not query:
+            return _error('q required', 'bad_request')
+        try:
+            return JSONResponse(data.search(query, current_label=current_label))
+        except Exception as exc:
+            return _error(data.safe_error(exc, indexer=True), 'bad_gateway')
 
-                role = normalize_role(getattr(auth.user, 'role', None))
-                if role == 'child':
-                    response = _error('Acquire search is not available on child accounts', 'forbidden')
-                elif not auth.has_scope('read:library'):
-                    response = _error(
-                        'Missing scope: read:library', 'forbidden',
-                        detail={'required_scope': 'read:library'},
-                    )
-                elif not data.arr_enabled(config=flask_app.config):
-                    response = _error('Arr module disabled', 'forbidden')
-                else:
-                    query = (_first(request, 'q') or '').strip()
-                    current_label = (_first(request, 'current') or '').strip()
-                    if not query:
-                        response = _error('q required', 'bad_request')
-                    else:
-                        try:
-                            response = JSONResponse(data.search(query, current_label=current_label))
-                        except Exception as exc:
-                            response = _error(data.safe_error(exc, indexer=True), 'bad_gateway')
-            _finish(response, flask_app, request, auth)
+    def acquire_download(ctx):
+        body, response = _validated(ctx.body)
+        if response is not None:
             return response
+        url = (body.url or body.magnet or '').strip()
+        provider = (body.provider or 'qbittorrent').strip().lower()
+        ok, checked = data.validate_url(url)
+        if not ok:
+            return _error(checked, 'bad_request')
+        url = checked
+        if provider in ('qbittorrent', 'transmission', 'sabnzbd', 'nzbget', 'deluge'):
+            enabled = data.arr_enabled(config=flask_app.config)
+            unavailable_message = 'Arr module disabled'
+        elif provider in ('real_debrid', 'alldebrid', 'premiumize', 'torbox'):
+            enabled = data.debrid_enabled()
+            unavailable_message = 'Debrid disabled'
+        else:
+            return _error('Unknown provider', 'bad_request')
+        if not enabled:
+            return _error(unavailable_message, 'forbidden')
+        try:
+            result = data.send(url, provider)
+        except Exception as exc:
+            return _error(data.safe_error(exc), 'bad_gateway')
+        return _success({'provider': provider, 'result': result})
 
-    @router.post('/api/acquire/download')
-    async def acquire_download(request: Request):
-        scope = database_scope(flask_app) if database_scope else nullcontext()
-        with scope:
-            auth = await run_blocking(_auth, request, flask_app, find_user, find_token, commit_token_touch,
-                         load_user_id, login_manager)
-            response = csrf_error_response(request, auth.session_data, flask_app.config)
-            if response is None and auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif response is None:
-                from oneirodex.utils.role_catalog import role_at_least
-
-                if not _librarian(auth.user, auth.token, role_at_least):
-                    response = _error('Librarian or admin required', 'forbidden')
-                else:
-                    body, response = await _validated(request)
-                    if response is None:
-                        url = (body.url or body.magnet or '').strip()
-                        provider = (body.provider or 'qbittorrent').strip().lower()
-                        ok, checked = await run_blocking(data.validate_url, url)
-                        if not ok:
-                            response = _error(checked, 'bad_request')
-                        else:
-                            url = checked
-                        if response is None:
-                            if provider in ('qbittorrent', 'transmission', 'sabnzbd', 'nzbget', 'deluge'):
-                                enabled = await run_blocking(data.arr_enabled, config=flask_app.config)
-                                unavailable_message = 'Arr module disabled'
-                            elif provider in ('real_debrid', 'alldebrid', 'premiumize', 'torbox'):
-                                enabled = await run_blocking(data.debrid_enabled)
-                                unavailable_message = 'Debrid disabled'
-                            else:
-                                enabled = False
-                                unavailable_message = 'Unknown provider'
-                            if unavailable_message == 'Unknown provider':
-                                response = _error(unavailable_message, 'bad_request')
-                            elif not enabled:
-                                response = _error(unavailable_message, 'forbidden')
-                            else:
-                                try:
-                                    result = await run_blocking(data.send, url, provider)
-                                except Exception as exc:
-                                    response = _error(await run_blocking(data.safe_error, exc), 'bad_gateway')
-                                else:
-                                    response = _success({'provider': provider, 'result': result})
-            _finish(response, flask_app, request, auth)
-            return response
-
-    return router
+    routes.add(
+        '/api/acquire/search', ['GET'], acquire_search, role='user',
+        below_role=refuse_json('Acquire search is not available on child accounts'),
+        missing_scope=refuse_missing_scope_detail,
+    )
+    # A token needs the admin scope here; the old handler never capped the body
+    # below the app-wide ceiling and read a malformed one as empty.
+    routes.add(
+        '/api/acquire/download', ['POST'], acquire_download, role='librarian',
+        csrf='always', write_scope='admin',
+        below_role=refuse_json('Librarian or admin required'),
+        missing_scope=refuse_json('Librarian or admin required'),
+        raw_body=True,
+        max_body=int(flask_app.config.get('MAX_CONTENT_LENGTH') or 128 * 1024 * 1024),
+        body_after_checks=True,
+    )
+    return routes.router
 
 
 def mount_acquire_actions_routes(app: FastAPI, flask_app, **kwargs):
@@ -175,7 +136,11 @@ def mount_acquire_actions_routes(app: FastAPI, flask_app, **kwargs):
     return app
 
 
-async def _validated(request):
+def _signed_out(routes, request, auth, scope=None):
+    return _login_redirect(routes.flask_app, request, routes.login_manager, auth)
+
+
+def _validated(raw_body):
     import json
 
     from oneirodex.schemas.acquire import AcquireDownloadBody
@@ -183,7 +148,7 @@ async def _validated(request):
     from oneirodex.utils.validation import format_validation_errors
 
     try:
-        raw = json.loads(await request.body() or b'{}')
+        raw = json.loads(raw_body or b'{}')
     except (TypeError, ValueError):
         raw = {}
     try:
@@ -195,14 +160,6 @@ async def _validated(request):
         )
         return None, JSONResponse(payload, status_code=status)
     return body, None
-
-
-def _librarian(user, token, role_at_least):
-    return (
-        bool(getattr(user, 'is_authenticated', True))
-        and role_at_least(getattr(user, 'role', None), 'librarian')
-        and (token is None or token.has_scope('admin'))
-    )
 
 
 def _first(request, key):

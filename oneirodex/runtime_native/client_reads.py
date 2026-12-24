@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from .query_compat import first_query_value
 from .acquire_status import _companion_login_response as _login_redirect
 from .csrf_compat import csrf_error_response
+from .json_routes import JsonRoutes
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
 
@@ -241,38 +242,47 @@ def create_client_reads_router(
     def client_queue_retry(command_id: str, request: Request):
         return queue_response(request, command_id, retry=True)
 
-    @router.api_route('/api/client/capabilities', methods=['GET', 'HEAD'])
-    def client_capabilities(request: Request):
-        with open_database_scope():
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user,
-                find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            else:
-                device_kinds = request.query_params.getlist('device_kind')
-                capabilities = data.capabilities(device_kinds[0] if device_kinds else None, auth.token, auth.user)
-                if first_query_value(request.query_params, 'include_devices') == '1' and auth.has_scope('read:library'):
-                    from oneirodex.utils.client_presence import companion_targets
+    # The two plain reads. The other routes here each refuse in their own order
+    # and leave the session cookie alone on some refusals, so they stay written out.
+    routes = JsonRoutes(
+        flask_app, find_user=find_user, find_token=find_token,
+        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
+        login_manager=login_manager, database_scope=database_scope,
+        authenticate=lambda *a, **k: request_auth_context(*a, **k),
+        defaults={
+            'signed_out': lambda routes, request, auth, scope=None: _login_redirect(
+                flask_app, request, routes.login_manager, auth),
+            'envelope': False, 'no_store': False, 'errors': 'propagate',
+        },
+    )
 
-                    capabilities['devices'] = companion_targets(auth.user.id)
-                command_game = first_query_value(request.query_params, 'command_game')
-                if command_game and auth.has_scope('read:library'):
-                    from oneirodex.utils.client_commands import command_status_for_game
+    def client_capabilities(ctx):
+        request, auth = ctx.request, ctx.auth
+        device_kinds = request.query_params.getlist('device_kind')
+        capabilities = data.capabilities(device_kinds[0] if device_kinds else None, auth.token, auth.user)
+        if first_query_value(request.query_params, 'include_devices') == '1' and auth.has_scope('read:library'):
+            from oneirodex.utils.client_presence import companion_targets
 
-                    capabilities['commands'] = command_status_for_game(auth.user.id, command_game)
-                response = JSONResponse(capabilities)
-                if auth.should_set_session_cookie:
-                    from .oidc_status import _set_session_cookie
+            capabilities['devices'] = companion_targets(auth.user.id)
+        command_game = first_query_value(request.query_params, 'command_game')
+        if command_game and auth.has_scope('read:library'):
+            from oneirodex.utils.client_commands import command_status_for_game
 
-                    _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
+            capabilities['commands'] = command_status_for_game(auth.user.id, command_game)
+        return JSONResponse(capabilities)
+
+    def client_lifecycle(ctx):
+        from oneirodex.utils.client_lifecycle import clean_device_id
+
+        try:
+            device_id = clean_device_id(first_query_value(ctx.request.query_params, 'device_id'))
+        except ValueError as exc:
+            response, _ = api_error(str(exc), code='bad_request')
             return response
+        return JSONResponse(data.lifecycle(ctx.user.id, device_id))
+
+    routes.add('/api/client/capabilities', ['GET'], client_capabilities, read_scope=None)
+    routes.add('/api/client/lifecycle', ['GET'], client_lifecycle)
 
     @router.post('/api/client/heartbeat')
     async def client_heartbeat(request: Request):
@@ -540,42 +550,6 @@ def create_client_reads_router(
             database_scope=database_scope,
         )
 
-    @router.api_route('/api/client/lifecycle', methods=['GET', 'HEAD'])
-    def client_lifecycle(request: Request):
-        with open_database_scope():
-            auth = request_auth_context(
-                request, flask_app.config,
-                find_user=find_user,
-                find_token=find_token,
-                commit_token_touch=commit_token_touch,
-                load_user_id=load_user_id,
-                login_manager=login_manager,
-            )
-            if auth.user is None:
-                response = _login_redirect(flask_app, request, login_manager, auth)
-            elif not auth.has_scope('read:library'):
-
-                flask_response, status = api_error(
-                    'Missing scope: read:library', code='forbidden'
-                )
-                response = _from_flask_response(flask_response, status)
-            else:
-                from oneirodex.utils.client_lifecycle import clean_device_id
-
-                try:
-                    device_id = clean_device_id(first_query_value(request.query_params, 'device_id'))
-                except ValueError as exc:
-                    flask_response, status = api_error(str(exc), code='bad_request')
-                    response = _from_flask_response(flask_response, status)
-                else:
-                    response = JSONResponse(data.lifecycle(auth.user.id, device_id))
-                if auth.should_set_session_cookie:
-                    from .oidc_status import _set_session_cookie
-
-                    _set_session_cookie(response, flask_app, auth)
-            _finalize(response, flask_app, request)
-            return response
-
     @router.api_route('/api/client/identity', methods=['GET', 'HEAD'])
     def client_identity(request: Request):
         """Return only the stable account ID needed to bind an offline shelf."""
@@ -658,6 +632,7 @@ def create_client_reads_router(
             _finalize(response, flask_app, request)
             return response
 
+    router.include_router(routes.router)
     return router
 
 
