@@ -17,7 +17,7 @@ export function ArtStudioBatch({
   batchLog: string
   batchOpen: boolean
   batchSelected: Set<string>
-  busy: string
+  busy: ReadonlySet<string>
   loadMissing: () => Promise<void>
   missingCovers: MissingCoverGame[]
   setBatchOpen: (update: boolean | ((open: boolean) => boolean)) => void
@@ -40,13 +40,13 @@ export function ArtStudioBatch({
             Load titles missing covers, then select the ones that should get generated placeholders.
           </p>
           <div className="od-admin-actions-row">
-            <Button type="button" disabled={busy === 'missing'} onClick={loadMissing}>
+            <Button type="button" disabled={busy.has('missing')} onClick={loadMissing}>
               Load no-cover list
             </Button>
             <Button
               type="button"
               variant="primary"
-              disabled={busy === 'batch' || !batchSelected.size}
+              disabled={busy.has('batch') || !batchSelected.size}
               onClick={batchApplyPlaceholders}
             >
               Apply placeholders ({batchSelected.size})

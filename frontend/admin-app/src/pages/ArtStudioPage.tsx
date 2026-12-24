@@ -61,6 +61,14 @@ function useArtStudioFragments() {
   }, [navigate])
 }
 
+/** Running actions by name. They overlap, so one finishing must not clear another. */
+type BusyKeys = ReadonlySet<string>
+const started = (key: string) => (keys: BusyKeys) => new Set(keys).add(key)
+const ended = (key: string) => (keys: BusyKeys) => new Set([...keys].filter((k) => k !== key))
+/** Previews replace each other, so at most one preview key is held. */
+const previewing = (key: string | null) => (keys: BusyKeys) =>
+  new Set([...keys].filter((k) => !k.startsWith('preview')).concat(key ?? []))
+
 export function ArtStudioPage() {
   useArtStudioFragments()
   const [title, setTitle] = useState('')
@@ -72,7 +80,7 @@ export function ArtStudioPage() {
   const [gameUuid, setGameUuid] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState('')
+  const [busy, setBusy] = useState<BusyKeys>(() => new Set())
   const [missingCovers, setMissingCovers] = useState<MissingCoverGame[]>([])
   const [batchSelected, setBatchSelected] = useState<Set<string>>(() => new Set())
   const [batchLog, setBatchLog] = useState('')
@@ -101,7 +109,7 @@ export function ArtStudioPage() {
   const heroSrc =
     previews[activeVariant.key] || (activeVariant.key === 'md' ? previewUrl : '') || ''
   const hasTitle = Boolean(title.trim())
-  const previewBusy = busy === 'preview' || busy === 'preview-system' || busy === 'preview-live'
+  const previewBusy = busy.has('preview') || busy.has('preview-live')
 
   const onStockApplied = useCallback(() => {
     setFallbackBust(Date.now())
@@ -120,7 +128,7 @@ export function ArtStudioPage() {
       const trimmed = (titleOverride ?? title).trim()
       if (!trimmed) return
       const reqId = ++previewReqId.current
-      setBusy((current) => (current === 'rebrand' ? current : busyKey))
+      setBusy(previewing(busyKey))
       if (!soft) {
         setError('')
         setMessage('')
@@ -160,9 +168,7 @@ export function ArtStudioPage() {
           showToast(text, 'error')
         }
       } finally {
-        if (reqId === previewReqId.current) {
-          setBusy((b) => (b === busyKey ? '' : b))
-        }
+        if (reqId === previewReqId.current) setBusy(previewing(null))
       }
     },
     [title, systemForApi, headline, subtitle, titleScale, composition, referenceUrl],
@@ -180,7 +186,7 @@ export function ArtStudioPage() {
     if (!trimmed) {
       previewReqId.current += 1
       setPreviews({})
-      setBusy((b) => (b.startsWith('preview') ? '' : b))
+      setBusy(previewing(null))
       return undefined
     }
     const timer = window.setTimeout(() => {
@@ -197,7 +203,7 @@ export function ArtStudioPage() {
   useEffect(() => {
     generation.current++
     previewReqId.current++
-    setBusy((busy) => (busy.startsWith('preview') ? '' : busy))
+    setBusy(previewing(null))
     setPackId('')
     setPreviewUrl('')
     setPreviews({})
@@ -205,7 +211,7 @@ export function ArtStudioPage() {
 
   const runGenerate = useCallback(async () => {
     const id = ++generation.current
-    setBusy('generate')
+    setBusy(started('generate'))
     setError('')
     setMessage('')
     try {
@@ -232,7 +238,7 @@ export function ArtStudioPage() {
       setError(text)
       showToast(text || 'Generate failed', 'error')
     } finally {
-      setBusy('')
+      setBusy(ended('generate'))
     }
   }, [title, systemForApi, headline, subtitle, titleScale, composition, referenceUrl])
 
@@ -241,7 +247,7 @@ export function ArtStudioPage() {
       setError('Generate a pack and enter a game UUID first.')
       return
     }
-    setBusy('apply-game')
+    setBusy(started('apply-game'))
     setError('')
     try {
       const data = await postJson('/admin/api/art-studio/apply', {
@@ -256,7 +262,7 @@ export function ArtStudioPage() {
       setError(text)
       showToast(text || 'Apply failed', 'error')
     } finally {
-      setBusy('')
+      setBusy(ended('apply-game'))
     }
   }, [packId, gameUuid])
 
@@ -265,7 +271,7 @@ export function ArtStudioPage() {
       setError('Generate a pack first.')
       return
     }
-    setBusy('apply-fallback')
+    setBusy(started('apply-fallback'))
     setError('')
     try {
       await postJson('/admin/api/art-studio/apply', {
@@ -280,13 +286,13 @@ export function ArtStudioPage() {
       setError(text)
       showToast(text || 'Fallback apply failed', 'error')
     } finally {
-      setBusy('')
+      setBusy(ended('apply-fallback'))
     }
   }, [packId])
 
   const regenerateDefaults = useCallback(async () => {
     const seed = title.trim() || 'Oneirodex'
-    setBusy('regen-fallback')
+    setBusy(started('regen-fallback'))
     setError('')
     try {
       const data = await postJson('/admin/api/art-studio/generate', {
@@ -310,12 +316,12 @@ export function ArtStudioPage() {
       setError(text)
       showToast(text || 'Could not regenerate defaults', 'error')
     } finally {
-      setBusy('')
+      setBusy(ended('regen-fallback'))
     }
   }, [title, systemForApi])
 
   const loadMissing = useCallback(async () => {
-    setBusy('missing')
+    setBusy(started('missing'))
     setError('')
     try {
       const data = await getJson('/api/health/library?limit=200')
@@ -332,7 +338,7 @@ export function ArtStudioPage() {
     } catch (err) {
       setError(errorText(err))
     } finally {
-      setBusy('')
+      setBusy(ended('missing'))
     }
   }, [])
 
@@ -351,7 +357,7 @@ export function ArtStudioPage() {
       setError('Select at least one no-cover title.')
       return
     }
-    setBusy('batch')
+    setBusy(started('batch'))
     setError('')
     setBatchLog('')
     const lines = []
@@ -404,14 +410,15 @@ export function ArtStudioPage() {
       setMessage(`Applied placeholders to ${ok}/${targets.length} title(s).`)
       setBatchLog(lines.join('\n'))
     } finally {
-      setBusy('')
+      setBusy(ended('batch'))
     }
   }, [missingCovers, batchSelected, systemForApi, composition])
 
   async function regenerateGenerated() {
     if (!(await confirmAction(REBRAND_CONFIRM))) return
     previewReqId.current += 1
-    setBusy('rebrand')
+    setBusy(previewing(null))
+    setBusy(started('rebrand'))
     setRebrandStatus('Working through the generated images…')
     let after = 0
     let applied = 0
@@ -433,7 +440,7 @@ export function ArtStudioPage() {
     } catch (failure) {
       setRebrandStatus(`Updated ${applied} images. ${failed} failed. ${errorText(failure)}`)
     } finally {
-      setBusy('')
+      setBusy(ended('rebrand'))
     }
   }
 
@@ -455,7 +462,7 @@ export function ArtStudioPage() {
     >
       <ArtStudioSourceTools
         title={title}
-        busy={Boolean(busy)}
+        busy={busy.size > 0}
         referenceUrl={referenceUrl}
         setReferenceUrl={setReferenceUrl}
         regenerateGenerated={regenerateGenerated}
@@ -534,10 +541,10 @@ export function ArtStudioPage() {
                 <Button
                   type="button"
                   variant="primary"
-                  disabled={busy === 'regen-fallback'}
+                  disabled={busy.has('regen-fallback')}
                   onClick={regenerateDefaults}
                 >
-                  {busy === 'regen-fallback' ? 'Regenerating…' : 'Regenerate defaults'}
+                  {busy.has('regen-fallback') ? 'Regenerating…' : 'Regenerate defaults'}
                 </Button>
               </div>
               <div className="od-art-studio-fallbacks__grid">

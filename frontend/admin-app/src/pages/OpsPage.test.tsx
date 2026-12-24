@@ -738,6 +738,62 @@ test('OpsPage manual Refresh shows status; poll does not wipe content', async ()
   })
 })
 
+function jsonResponse(body: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    text: async () => JSON.stringify(body),
+    json: async () => body,
+  }
+}
+
+/** Summary call number `held` never answers; it only rejects when it is aborted. */
+function mockHeldSummary(held: number) {
+  const calls = { summary: 0, system: 0 }
+  globalThis.fetch = vi.fn(async (url, init) => {
+    if (String(url).includes('/admin/api/ops/system')) calls.system += 1
+    if (!String(url).includes('/admin/api/ops/summary')) {
+      const ancillary = ancillaryOpsResponse(url)
+      if (ancillary) return ancillary
+      throw new Error(`unexpected fetch ${url}`)
+    }
+    calls.summary += 1
+    if (calls.summary === held) {
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        )
+      })
+    }
+    return jsonResponse(mockOpsSummary())
+  }) as unknown as typeof globalThis.fetch
+  return calls
+}
+
+test('OpsPage Refresh is released when a poll replaces the manual request', async () => {
+  const user = userEvent.setup()
+  const calls = mockHeldSummary(2)
+  render(<OpsPage />)
+  await screen.findByText(/1\.2 ms/)
+
+  await user.click(screen.getByRole('button', { name: /^Refresh$/i }))
+  expect(screen.getByRole('button', { name: /Refreshing/i })).toBeDisabled()
+  expect(calls.system).toBe(2)
+
+  document.dispatchEvent(new Event('visibilitychange'))
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Refresh$/i })).toBeEnabled())
+})
+
+test('OpsPage finishes loading when a poll replaces the first request', async () => {
+  mockHeldSummary(1)
+  render(<OpsPage />)
+
+  document.dispatchEvent(new Event('visibilitychange'))
+  await screen.findByText(/1\.2 ms/)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Refresh$/i })).toBeEnabled())
+})
+
 /**
  * Ops is a Dashboard-style board now: drag/resize widgets, Reset in the centre
  * page slot, refresh in the trail with Updated as a hover tooltip.

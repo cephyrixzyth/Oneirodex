@@ -51,12 +51,30 @@ fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Where Steam says it is installed, which can be any drive.
+#[cfg(windows)]
+fn registry_steam_dirs() -> impl Iterator<Item = PathBuf> {
+    use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
+
+    [
+        (CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+        (LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+    ]
+    .into_iter()
+    .filter_map(|(hive, key, value)| hive.open(key).ok()?.get_string(value).ok())
+    .filter(|dir| !dir.trim().is_empty())
+    .map(PathBuf::from)
+}
+
 /// Every `userdata` folder a Steam install on this machine may use.
 fn userdata_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(dir) = std::env::var_os("ONEIRODEX_STEAM_DIR") {
         roots.push(PathBuf::from(dir).join("userdata"));
     }
+    #[cfg(windows)]
+    roots.extend(registry_steam_dirs().map(|dir| dir.join("userdata")));
     #[cfg(windows)]
     for var in ["ProgramFiles(x86)", "ProgramFiles"] {
         if let Some(base) = std::env::var_os(var) {

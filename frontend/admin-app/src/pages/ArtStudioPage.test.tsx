@@ -394,3 +394,49 @@ test('batch placeholders prefer art-studio/batch-generate', async () => {
     globalThis.fetch = originalFetch
   }
 })
+
+test('finishing one action leaves another running action busy', async () => {
+  const user = userEvent.setup()
+  const originalFetch = globalThis.fetch
+  let finishBatch: (() => void) | undefined
+  const batchHeld = new Promise<void>((resolve) => {
+    finishBatch = resolve
+  })
+  const answer = mockFetch({
+    '/api/health/library': {
+      worst: [{ uuid: 'g1', name: 'No Cover Game', score: 1, issues: [{ code: 'missing_cover' }] }],
+    },
+    '/admin/api/art-studio/batch-generate': { applied: 1, failed: 0, results: [], errors: [] },
+    '/admin/api/art-studio': { items: [] },
+  })
+  globalThis.fetch = vi.fn(async (url, init) => {
+    if (String(url).includes('/batch-generate')) await batchHeld
+    return answer(url, init)
+  }) as unknown as typeof globalThis.fetch
+  try {
+    render(
+      <MemoryRouter initialEntries={['/admin/art_studio']}>
+        <ArtStudioPage />
+      </MemoryRouter>,
+    )
+    await user.click(screen.getByRole('button', { name: /Batch placeholders/i }))
+    const load = screen.getByRole('button', { name: /Load no-cover list/i })
+    await user.click(load)
+    await screen.findByText('No Cover Game')
+    const apply = screen.getByRole('button', { name: /Apply placeholders \(1\)/i })
+    const rebrand = screen.getByRole('button', { name: /Rebrand generated artwork/i })
+    await user.click(apply)
+    expect(apply).toBeDisabled()
+
+    await user.click(load)
+    await waitFor(() => expect(load).toBeEnabled())
+    expect(apply).toBeDisabled()
+    expect(rebrand).toBeDisabled()
+
+    finishBatch!()
+    await waitFor(() => expect(apply).toBeEnabled())
+    expect(rebrand).toBeEnabled()
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
