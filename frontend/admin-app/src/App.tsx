@@ -3,6 +3,7 @@ import { useRailState } from '@oneirodex/ui'
 import { AdminSideRail } from './components/AdminSideRail'
 import { AdminTopNav } from './components/AdminTopNav'
 import { AdminRoutes } from './components/AdminRoutes'
+import { AdminWalkthrough } from './components/AdminWalkthrough'
 import { useAdminShellFrame } from './hooks/useAdminShellFrame'
 import { useLegacyContextbarPortal } from './hooks/useLegacyContextbarPortal'
 import { useLibrariesContextbarUnfurl } from './hooks/useLibrariesContextbarUnfurl'
@@ -113,6 +114,8 @@ export function App() {
           <AdminRoutes />
         </main>
       ) : null}
+      {/* The tour moves between routed pages, which legacy pages don't have. */}
+      {legacy ? null : <AdminWalkthrough />}
     </div>
   )
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A guided tour of the app on first load, one for members and one for the admin side. It opens each page, highlights where it lives in the menu and says what it is for. Skip it from the first screen or at any point; the answer is kept with the account, so it is offered once and not again on another device. "Take the tour" in the account menu and on the Help pages replays it. Existing accounts are offered it once after the upgrade.
 - Disc games are identified by their serial number. A PlayStation, PlayStation 2, PSP, GameCube or Wii disc image carries its product code (`SLUS-00594`, `GALE01`), and a compressed or converted image (RVZ, WBFS, a re-ripped ISO) keeps it even though its checksums no longer match the reference dump. A scan reads the code from the image, or from the file or folder name (`Game [SLUS-00594].chd`, also for PlayStation 3 and PS Vita), and looks it up in the uploaded reference DATs for that system, then on ScreenScraper when its app credentials are set. Reference DATs that list serials (the libretro Redump sets do) are read for them on upload; upload a set again to add its serials. A serial two titles share is not an answer.
 - Console ROMs can be matched through Playmatch, a keyless community index from ROM checksums to IGDB ids. A ROM whose title search missed and that the reference DATs and the hash service don't know is asked of Playmatch by checksum, and takes the IGDB entry it names; games added earlier without IGDB move onto IGDB the same way. Only a checksum match counts, never a file-name match. The request carries the checksums, file name and size. Off by default; `ENABLE_PLAYMATCH=true` turns it on and `PLAYMATCH_API_URL` points at another instance.
 
@@ -29,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Starting the standalone version twice no longer stops the database under the copy that is already running. The second start says Oneirodex is already running and exits. A move export holds the same lock.
+- The Linux installer leaves your own `~/.pgpass` alone, and creates `.env` readable only by you from the start.
+- The Windows companion finds Steam when it is installed outside Program Files.
+- Health: the Refresh button no longer sticks when an automatic update starts at the same moment, and it now also reloads system details, recent events and the device list.
+- Cover Art Studio: one action finishing no longer re-enables the buttons of another that is still running.
 - PlayStation sync works in the Docker image: the `psnawp` client it needs is now installed, so setting `ENABLE_UNOFFICIAL_STORE_SYNC=psn` is the only server step.
 - The PlayStation token field accepts the whole `{"npsso":"..."}` answer from Sony's cookie page as well as the bare value, and the form links to the sign-in and token pages. The Xbox form links to xbl.io. An expired PlayStation token now says how to get a new one.
 - `--force-setup` works again on installs without the development packages. It empties the database, the next start rebuilds it and opens the setup wizard, and a failed reset exits with an error instead of reporting success.

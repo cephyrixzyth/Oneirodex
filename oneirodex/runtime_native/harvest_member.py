@@ -52,6 +52,19 @@ def my_copies(ctx: JsonContext):
     return my_shelf(ctx.user.id)
 
 
+# -- app walkthroughs ---------------------------------------------------------
+
+def my_walkthroughs(ctx: JsonContext):
+    from oneirodex.utils.walkthroughs import finish_walkthrough, walkthrough_state
+
+    if ctx.method == 'PUT':
+        try:
+            finish_walkthrough(ctx.user, body_dict(ctx).get('done'))
+        except ValueError:
+            raise ApiFailure('Unknown walkthrough', 'bad_request') from None
+    return {'done': walkthrough_state(ctx.user)}
+
+
 # -- INSP-19 play heatmap and session notes ----------------------------------
 
 def play_heatmap(ctx: JsonContext):
@@ -570,6 +583,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/games/{game_uuid}/copies', ['GET', 'POST'], game_copies)
     routes.add('/api/games/{game_uuid}/copies/{copy_id}', ['PUT', 'DELETE'], game_copy)
     routes.add('/api/me/copies', ['GET'], my_copies)
+    routes.add('/api/me/walkthroughs', ['GET', 'PUT'], my_walkthroughs, max_body=1024)
     routes.add('/api/games/{game_uuid}/linux_compat', ['GET'], game_linux_compat)
     routes.add('/api/games/{game_uuid}/history', ['GET'], game_history)
     routes.add('/api/games/{game_uuid}/controller_profile', ['GET', 'PUT', 'DELETE'],

@@ -93,7 +93,6 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
     id: 0,
     controller: null,
   })
-  const hasSnapshotRef = useRef(false)
 
   const openFullLog = useCallback(() => {
     setFullLogOpen(true)
@@ -128,62 +127,46 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
   }, [])
 
   const refresh = useCallback((source = 'poll') => {
-    const isManual = source === 'manual'
-    const isBoot = source === 'boot'
     requestRef.current.controller?.abort()
     const controller = new AbortController()
     const id = requestRef.current.id + 1
     requestRef.current = { id, controller }
-    if (isManual) setManualRefreshing(true)
+    if (source === 'manual') setManualRefreshing(true)
     getJson('/admin/api/ops/summary', { signal: controller.signal })
       .then((data) => {
         if (requestRef.current.id !== id || controller.signal.aborted) return
         setSnapshot(data)
         setError(null)
-        hasSnapshotRef.current = true
-        if (isBoot) setBootLoading(false)
-        if (isManual) setManualRefreshing(false)
+        // A poll can replace the boot or manual request, so whichever request
+        // is current when it settles ends both states.
+        setBootLoading(false)
+        setManualRefreshing(false)
       })
       .catch((err) => {
         if (err?.name === 'AbortError') return
         if (requestRef.current.id !== id) return
         setError(err)
-        if (isBoot || !hasSnapshotRef.current) setBootLoading(false)
-        if (isManual) setManualRefreshing(false)
+        setBootLoading(false)
+        setManualRefreshing(false)
       })
+  }, [])
+
+  // The parts the poll leaves out. A failed reload keeps what is already shown.
+  const loadDetails = useCallback(() => {
+    const keep = () => {}
+    getJson('/admin/api/ops/system').then(setSystemDetail).catch(keep)
+    getJson('/admin/api/ops/logs?limit=50')
+      .then((data) => setRecentLogs(data?.events || []))
+      .catch(keep)
+    // TC-4: the device list behind the Companions tile.
+    getJson('/admin/api/ops/devices?limit=200')
+      .then((data) => setDevices(Array.isArray(data?.devices) ? data.devices : []))
+      .catch(keep)
   }, [])
 
   useEffect(() => {
-    let cancelled = false
-    getJson('/admin/api/ops/system')
-      .then((data) => {
-        if (!cancelled) setSystemDetail(data)
-      })
-      .catch(() => {
-        if (!cancelled) setSystemDetail(null)
-      })
-
-    getJson('/admin/api/ops/logs?limit=50')
-      .then((data) => {
-        if (!cancelled) setRecentLogs(data?.events || [])
-      })
-      .catch(() => {
-        if (!cancelled) setRecentLogs(null)
-      })
-
-    // TC-4: the device list behind the Companions tile.
-    getJson('/admin/api/ops/devices?limit=200')
-      .then((data) => {
-        if (!cancelled) setDevices(Array.isArray(data?.devices) ? data.devices : [])
-      })
-      .catch(() => {
-        if (!cancelled) setDevices(null)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    loadDetails()
+  }, [loadDetails])
 
   useEffect(() => {
     refresh('boot')
@@ -285,7 +268,10 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
         defaultLayout={defaultOpsLayout}
         minsFn={opsWidgetMins}
         asOf={snapshot?.as_of}
-        onRefresh={() => refresh('manual')}
+        onRefresh={() => {
+          refresh('manual')
+          loadDetails()
+        }}
         refreshing={manualRefreshing}
         refreshDisabled={bootLoading}
         layoutLabel="Ops layout"

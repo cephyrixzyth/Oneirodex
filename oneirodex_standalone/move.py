@@ -697,12 +697,24 @@ def _copy_checked(src: Path, dest: Path, sha256: str, *, library: Path | None = 
 # ---------------------------------------------------------------- export
 
 def export(args) -> int:
-    from oneirodex_standalone.launcher import STATE_FILE, default_data_dir, load_state
-    from oneirodex_standalone.postgres import DB_NAME, DB_USER, EXE, BundleError, BundledPostgres
+    from oneirodex_standalone.launcher import STATE_FILE, default_data_dir, lock_data_dir
 
     root = (args.data_dir or default_data_dir()).resolve()
     if not (root / STATE_FILE).is_file():
         raise Refused(f'no standalone install in {root}')
+    # Held throughout, so a launcher started meanwhile cannot stop the database
+    # that is being dumped.
+    lock = lock_data_dir(root)
+    if lock is None:
+        raise Refused('Oneirodex is running: stop it, then export')
+    with lock:
+        return _export(args, root)
+
+
+def _export(args, root: Path) -> int:
+    from oneirodex_standalone.launcher import load_state
+    from oneirodex_standalone.postgres import DB_NAME, DB_USER, EXE, BundleError, BundledPostgres
+
     out = Path(args.to).resolve()
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise Refused('the move folder must be new or empty')

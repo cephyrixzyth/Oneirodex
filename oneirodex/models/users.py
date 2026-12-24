@@ -354,6 +354,11 @@ class UserPreference(db.Model):
     # never touched this should keep tracking whatever the admin sets rather
     # than being frozen at whatever it happened to be on their first visit.
     detail_layout = db.Column(JSONEncodedDict, nullable=True)
+    # Which app walkthroughs this account finished or skipped, as a JSON list
+    # ('member', 'admin'). NULL means none, so the tour is offered on the next
+    # load. Kept here rather than in the browser so it is offered once per
+    # account, not once per device.
+    walkthroughs_done = db.Column(JSONEncodedDict, nullable=True)
 
     user = db.relationship('User', back_populates='preferences')
 
