@@ -12,7 +12,7 @@ from .bounded_request_body import BODY_TOO_LARGE
 from .csrf_compat import csrf_error_response
 from .request_auth import request_auth_context
 from .off_loop import run_blocking
-from .route_plumbing import finish_response
+from .route_plumbing import closes_scope_on_error, finish_response
 
 
 class CoverBatchData:
@@ -49,6 +49,7 @@ def create_admin_cover_batch_router(
     data = data_access or CoverBatchData()
 
     @router.post('/admin/api/covers/batch/apply')
+    @closes_scope_on_error
     async def batch_apply(request: Request):
         auth, scope, denied = await _authorize(request, flask_app, find_user, find_token,
                                     commit_token_touch, load_user_id, login_manager,
@@ -72,6 +73,7 @@ def create_admin_cover_batch_router(
         return _finish(JSONResponse(result), flask_app, auth, scope)
 
     @router.post('/admin/api/artwork/auto-pick')
+    @closes_scope_on_error
     async def auto_pick(request: Request):
         auth, scope, denied = await _authorize(request, flask_app, find_user, find_token,
                                     commit_token_touch, load_user_id, login_manager,
@@ -177,6 +179,7 @@ async def _authorize(request, app, find_user, find_token, commit_token_touch,
         import sys
         scope.__exit__(*sys.exc_info())
         raise
+    request.state.open_scope = scope
     from oneirodex.utils.api_contract import api_error_payload
     from oneirodex.utils.role_catalog import normalize_role
     if auth.user is None:

@@ -386,7 +386,8 @@ def run_browse_query(args, user) -> BrowseQueryResult:
 
 def _native_paginate(query, *, page: int, per_page: int, session=None):
     """Execute Flask-SQLAlchemy-compatible pagination without request state."""
-    page = page if page and page > 0 else 1
+    # The ceiling keeps the offset inside a bigint; no library has that many pages.
+    page = min(page, 1_000_000_000) if page and page > 0 else 1
     per_page = per_page if per_page and per_page > 0 else 20
     per_page = min(per_page, 1000)
     session = session or db.session

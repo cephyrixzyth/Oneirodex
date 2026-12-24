@@ -69,7 +69,7 @@ def create_library_health_router(
                     # the first duplicate value. Match that when adapting ASGI.
                     args = MultiDict(request.query_params.multi_items())
                     try:
-                        limit = min(int(args.get('limit') or 200), 2000)
+                        limit = max(0, min(int(args.get('limit') or 200), 2000))
                     except (TypeError, ValueError):
                         limit = 200
                     library_uuid = (args.get('library_uuid') or '').strip() or None

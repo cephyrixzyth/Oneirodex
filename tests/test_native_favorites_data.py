@@ -312,3 +312,35 @@ def test_favorites_adapter_multi_page_projection_matches_wsgi_route(
     assert wsgi_page_one.status_code == wsgi_page_two.status_code == 200
     assert wsgi_page_one.get_json() == page_one
     assert wsgi_page_two.get_json() == page_two
+
+
+def test_setting_the_same_favorite_twice_succeeds(db_session):
+    from sqlalchemy import func, select
+
+    from oneirodex.models import user_favorites
+    from oneirodex.runtime_native.batch_favorite import set_user_favorite
+
+    key = str(uuid4())
+    user = User(
+        name=f'fav-{key[:8]}', email=f'fav-{key[:8]}@example.com', password_hash='unused',
+        role='user', user_id=key, avatarpath='newstyle/avatar_default.jpg', state=True,
+    )
+    library = Library(name=f'fav-{key[:8]}', platform=LibraryPlatform.PCWIN)
+    db_session.add_all([user, library])
+    db_session.flush()
+    game = Game(name='Twice', library_uuid=library.uuid, full_disk_path=f'/games/{key}')
+    db_session.add(game)
+    db_session.flush()
+
+    def count():
+        return db_session.scalar(
+            select(func.count()).select_from(user_favorites)
+            .where(user_favorites.c.user_id == user.id),
+        )
+
+    set_user_favorite(user.id, game.uuid, True)
+    set_user_favorite(user.id, game.uuid, True)
+    assert count() == 1
+    set_user_favorite(user.id, game.uuid, False)
+    set_user_favorite(user.id, game.uuid, False)
+    assert count() == 0

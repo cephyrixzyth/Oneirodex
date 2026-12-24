@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+**After updating:** a child account shows no games until an admin ticks its libraries under Admin, Users. Reference DAT files uploaded before this version need to be uploaded again to match on disc serials and on every regional dump.
+
 ### Added
 
 - A guided tour of the app on first load, one for members and one for the admin side. It opens each page, highlights where it lives in the menu and says what it is for. Skip it from the first screen or at any point; the answer is kept with the account, so it is offered once and not again on another device. "Take the tour" in the account menu and on the Help pages replays it. Existing accounts are offered it once after the upgrade.
@@ -65,6 +69,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin pages show the result of an action that reloads the page, such as sending a newsletter.
 - Your profile picture appears in the top bar and updates as soon as you change it.
 - The downloads list and the custom emoji name field are fixed.
+- Clicking the favorite heart twice in quick succession no longer fails.
+- Members: if a child account's details do not load, its library boxes are locked. Before, ticking one and saving removed the rest of the child's libraries.
+- Quick match searches for the whole name of a folder such as `F.E.A.R`; the last letter was taken for a file extension.
+- Cover search, cover batches and Cover Art Studio release their database connection when a request fails partway.
+- A negative `limit` on the library health API and a very large page number in the library no longer return a server error.
 
 ## [1.7.9] - 2026-12-22
 

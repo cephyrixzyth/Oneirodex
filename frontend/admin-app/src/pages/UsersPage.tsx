@@ -223,12 +223,19 @@ function UserEditor({
                 <input
                   type="checkbox"
                   checked={allowed.includes(library.uuid)}
-                  disabled={ageState === 'loading'}
+                  // The save replaces the whole list, so it must have loaded first.
+                  disabled={ageState !== 'loaded'}
                   onChange={() => toggleLibrary(library.uuid)}
                 />
                 {library.name}
               </label>
             ))}
+            {ageState === 'failed' ? (
+              <p className="od-admin-lede">
+                The current choice did not load, so it cannot be changed here. Close this and open
+                it again.
+              </p>
+            ) : null}
             {ageState === 'loaded' && allowed.length === 0 ? (
               <p className="od-admin-lede">Nothing is ticked, so this child sees no games.</p>
             ) : null}

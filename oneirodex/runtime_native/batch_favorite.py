@@ -21,6 +21,28 @@ JSON_BODY_TOO_LARGE = object()
 _logger = logging.getLogger(__name__)
 
 
+def set_user_favorite(user_id, game_uuid, favorite):
+    """Add or remove one favorite. Two requests that ask for the same thing at
+    once (a double click on the heart) both succeed."""
+    from sqlalchemy import delete
+    from sqlalchemy.dialects.postgresql import insert
+
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.models import user_favorites
+
+    if favorite:
+        db.session.execute(
+            insert(user_favorites)
+            .values(user_id=user_id, game_uuid=game_uuid)
+            .on_conflict_do_nothing()
+        )
+    else:
+        db.session.execute(delete(user_favorites).where(
+            user_favorites.c.user_id == user_id,
+            user_favorites.c.game_uuid == game_uuid,
+        ))
+
+
 class BatchFavoriteData:
     def state(self, user, uuids):
         from sqlalchemy import select
@@ -48,10 +70,7 @@ class BatchFavoriteData:
         return bool(user_can_access_game(user, game))
 
     def set_favorite(self, user, game, favorite):
-        if favorite:
-            user.favorites.append(game)
-        else:
-            user.favorites.remove(game)
+        set_user_favorite(user.id, game.uuid, favorite)
 
     def commit(self):
         from oneirodex.runtime_native.db_session import native_db as db

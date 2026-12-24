@@ -9,6 +9,9 @@ once instead of as a private copy in each route module.
 """
 from __future__ import annotations
 
+from functools import wraps
+import sys
+
 from starlette.responses import JSONResponse
 
 from .request_auth import request_auth_context
@@ -51,3 +54,20 @@ def finish_response(response, flask_app, request=None, auth=None):
     if request is not None and request.method == 'HEAD':
         response.body = b''
     return response
+
+
+def closes_scope_on_error(handler):
+    """For handlers that open the database scope in ``_authorize`` and close it
+    in ``_finish``: an error between the two would leave the scope, and its
+    database connection, open. ``_authorize`` records it on
+    ``request.state.open_scope``."""
+    @wraps(handler)
+    async def wrapped(**kwargs):  # FastAPI passes every argument by name
+        try:
+            return await handler(**kwargs)
+        except BaseException:
+            scope = getattr(kwargs['request'].state, 'open_scope', None)
+            if scope is not None:
+                scope.__exit__(*sys.exc_info())
+            raise
+    return wrapped

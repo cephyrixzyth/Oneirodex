@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
 
 from fastapi import FastAPI
@@ -29,7 +29,7 @@ class FakeCoverBatch:
         }
 
 
-def _client():
+def _client(database_scope=lambda _app: nullcontext(), **client_options):
     flask_app = Flask(__name__)
     flask_app.config.update(
         SECRET_KEY='native-cover-batch', CSP_ENABLED=False, WTF_CSRF_ENABLED=True,
@@ -53,10 +53,10 @@ def _client():
         flask_app, find_user=lambda uid: user if uid == 10 else None,
         find_token=lambda _prefix: None, commit_token_touch=lambda _token: None,
         load_user_id=lambda value: user if value.split(':', 1)[0] == '10' else None,
-        login_manager=manager, database_scope=lambda _app: nullcontext(),
+        login_manager=manager, database_scope=database_scope,
         data_access=data,
     ))
-    client = TestClient(app)
+    client = TestClient(app, **client_options)
     client.cookies.set('session', dump_session_cookie(session, flask_app.config['SECRET_KEY']))
     client.headers['X-CSRFToken'] = csrf
     return client, data
@@ -100,3 +100,24 @@ def test_cover_batch_mutations_reject_oversized_json_before_data_work():
         assert response.status_code == 413
         assert response.json()['error_code'] == 'payload_too_large'
         assert data.calls == []
+
+
+def test_cover_batch_closes_the_database_scope_when_the_handler_fails():
+    events = []
+
+    @contextmanager
+    def scope(_app):
+        events.append('open')
+        try:
+            yield
+        finally:
+            events.append('closed')
+
+    client, data = _client(scope, raise_server_exceptions=False)
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError('broken')
+
+    data.apply = fail
+    assert client.post('/admin/api/covers/batch/apply', json={'game_uuids': 'g1'}).status_code == 500
+    assert events == ['open', 'closed']

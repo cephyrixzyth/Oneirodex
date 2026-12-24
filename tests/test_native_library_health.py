@@ -88,13 +88,6 @@ def test_query_limit_uuid_trim_invalid_fallback_cap_and_first_duplicate_value():
         assert data.calls[-1] == expected
 
 
-def test_negative_limit_keeps_legacy_value_without_lower_clamp():
-    data = FakeLibraryHealthData()
-    response = make_client(data=data).get('/api/health/library?limit=-3')
-    assert response.status_code == 200
-    assert data.calls == [(-3, None)]
-
-
 def test_non_admin_receives_existing_forbidden_envelope_and_data_is_not_called():
     data = FakeLibraryHealthData()
     response = make_client(role='user', data=data).get('/api/health/library')
@@ -151,3 +144,9 @@ def test_head_has_same_headers_and_content_length_but_empty_body():
     assert head_response.content == b''
     assert head_response.headers['content-length'] == str(len(get_response.content))
     assert data.calls == [(200, None), (200, None)]
+
+
+def test_negative_limit_is_not_passed_to_the_database():
+    data = FakeLibraryHealthData()
+    assert make_client(data=data).get('/api/health/library?limit=-5').status_code == 200
+    assert data.calls == [(0, None)]
