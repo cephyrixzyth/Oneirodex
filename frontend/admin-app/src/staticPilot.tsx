@@ -172,7 +172,7 @@ installThemeFavicon()
 // Notices the server queued for this page (a saved form, a refused link) arrive
 // as plain markup beside the app root. Show them like every other admin notice.
 document.querySelectorAll('.od-admin-session-flashes').forEach((host) => {
-  host.querySelectorAll('[role="alert"], [role="status"]').forEach((notice) => {
+  host.querySelectorAll('[role]').forEach((notice) => {
     const tone = notice.getAttribute('role') === 'alert' ? 'error' : 'info'
     showToast(notice.textContent?.trim() || '', tone)
   })
