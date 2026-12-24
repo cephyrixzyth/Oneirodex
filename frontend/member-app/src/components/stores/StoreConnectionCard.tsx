@@ -11,6 +11,7 @@ import {
   STATE_TONE,
   credentialNote,
   stateSentence,
+  type ConnectField,
 } from './storeCopy'
 
 export type CardMessage = { tone: 'good' | 'bad' | 'info'; text: string } | null
@@ -84,6 +85,13 @@ export function StoreConnectionCard({
     (state === 'reauth_required' && last?.outcome?.reason !== 'device_serial_missing') ||
     state === 'needs_credential' ||
     (state === 'not_connected' && !connection.credential.household_available)
+  // Xbox takes either of two sign-ins, so a filled one releases the other.
+  const needsSecret = (field: ConnectField) =>
+    Boolean(field.secret) &&
+    secretRequired &&
+    !connectFields.some(
+      (other) => other.secret && other.name !== field.name && (fields[other.name] ?? '').trim(),
+    )
 
   // Sync turns into Stop while it runs, Stop goes when it ends, a panel closes
   // after Save: the button a keyboard or D-pad user was on disappears. Focus
@@ -307,7 +315,7 @@ export function StoreConnectionCard({
                   rows={3}
                   autoComplete="off"
                   spellCheck={false}
-                  required={Boolean(field.secret && secretRequired)}
+                  required={needsSecret(field)}
                   value={fields[field.name] ?? ''}
                   placeholder={field.placeholder}
                   onChange={(event) =>
@@ -323,7 +331,7 @@ export function StoreConnectionCard({
                   autoComplete={field.kind === 'secret' ? 'one-time-code' : 'off'}
                   inputMode={field.kind === 'numeric' ? 'numeric' : undefined}
                   pattern={field.kind === 'numeric' ? '[0-9]+' : undefined}
-                  required={Boolean(field.required || (field.secret && secretRequired))}
+                  required={Boolean(field.required) || needsSecret(field)}
                   value={fields[field.name] ?? ''}
                   placeholder={field.placeholder}
                   onChange={(event) =>

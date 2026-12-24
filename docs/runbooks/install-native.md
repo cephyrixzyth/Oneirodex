@@ -415,8 +415,8 @@ Coming from **≤ 0.1.0**: `DATA_FOLDER_WAREZ` was removed. Rename it to
 ./startweb.sh --force-setup         # Windows: .\startweb_windows.cmd --force-setup
 ```
 
-Drops and recreates every table and re-runs the setup wizard. It destroys the
-library database — game *files* on disk are untouched.
+Drops every table and exits. Start Oneirodex again to rebuild the database and
+re-run the setup wizard. This destroys the library database — game *files* on disk are untouched.
 
 ## Troubleshooting
 

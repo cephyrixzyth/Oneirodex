@@ -126,6 +126,8 @@ docker compose run --rm --no-deps -v ./move:/move:ro \
   container running. The converter does not load `.env` or fall back to
   `TEST_DATABASE_URL`. Keep old-version writers stopped, and verify/migrate every
   row before depending on restored store links.
+- Imported files get the same owner as the library folder, so the app can read
+  them although the import itself runs as root.
 - Files go into the server's library folder (`LIBRARY_HOST_PATH`). If a file
   with the same name and different content is already there, the import stops
   before anything is written.

@@ -53,6 +53,12 @@ fn validate_receipt(r: &Receipt, id: &str, boot: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// A valid receipt from an earlier boot: the machine restarted, so the game it
+/// names cannot be running, whatever its phase file last said.
+fn ended_by_restart(receipt: &Receipt, id: &str, boot: &str) -> bool {
+    valid_boot(boot) && receipt.boot != boot && validate_receipt(receipt, id, &receipt.boot).is_ok()
+}
+
 fn read_json<T: DeserializeOwned>(path: &Path) -> io::Result<T> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 1024 {
@@ -421,10 +427,26 @@ mod native {
     pub(crate) fn status(root: &Path, pid: u32) -> io::Result<bool> {
         let request = crate::launch_supervisor::read_request(root)?;
         let receipt = read_receipt(root, &request.launch_id)?;
+        let boot = boot()?;
+        if ended_by_restart(&receipt, &request.launch_id, &boot) {
+            return match crate::launch_supervisor::read_phase(root)? {
+                crate::launch_supervisor::Phase::Finished { pid: recorded } if recorded == pid => {
+                    Ok(false)
+                }
+                crate::launch_supervisor::Phase::Started { pid: recorded } if recorded == pid => {
+                    crate::launch_supervisor::write_phase(
+                        root,
+                        &crate::launch_supervisor::Phase::Finished { pid },
+                    )?;
+                    Ok(false)
+                }
+                _ => Err(unavailable()),
+            };
+        }
         let running = observed_status(
             &receipt,
             &request.launch_id,
-            &boot()?,
+            &boot,
             || lease_held(root),
             count,
         )?;
@@ -530,6 +552,22 @@ mod tests {
             |_| panic!("invalid launch reached kernel")
         )
         .is_err());
+    }
+
+    #[test]
+    fn a_valid_receipt_from_an_earlier_boot_is_an_ended_game() {
+        let r = receipt();
+        let later = uuid::Uuid::new_v4().to_string();
+        assert!(ended_by_restart(&r, &r.launch_id, &later));
+        assert!(!ended_by_restart(&r, &r.launch_id, &r.boot));
+        // A damaged record or an unreadable boot id proves nothing.
+        assert!(!ended_by_restart(&r, &r.launch_id, "not-a-boot"));
+        assert!(!ended_by_restart(&r, "../another-launch", &later));
+        let damaged = Receipt {
+            coalition: 1,
+            ..r.clone()
+        };
+        assert!(!ended_by_restart(&damaged, &r.launch_id, &later));
     }
 
     #[test]

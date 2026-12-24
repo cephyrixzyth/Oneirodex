@@ -19,28 +19,8 @@ python3 -m scripts.startup_art splash
 if [[ "$FORCE_SETUP" == "true" ]]; then
     echo "🔄 Force setup mode - resetting database..."
 
-    # Load environment for standalone execution
-    python3 -c "
-from dotenv import load_dotenv
-load_dotenv()
-
-from oneirodex import create_app, db
-from oneirodex.utils.setup import reset_setup_state
-
-# Create app and reset database
-app = create_app()
-with app.app_context():
-    print('Dropping all tables...')
-    db.drop_all()
-    print('Recreating all tables...')
-    db.create_all()
-    print('Database reset complete.')
-
-    reset_setup_state()
-    print('Setup state reset - setup wizard will run on next startup')
-
-print('Database reset complete. Restart the container to start the server.')
-"
+    # set -e stops here with the reset's own status when it fails.
+    python3 -m oneirodex.utils.force_setup
     exit 0
 fi
 

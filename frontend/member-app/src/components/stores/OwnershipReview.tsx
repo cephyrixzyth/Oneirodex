@@ -149,6 +149,7 @@ function ReviewRow({ title, onChange }: { title: Title; onChange: (title: Title)
   const id = useId()
   const [open, setOpen] = useState(false)
   const [candidates, setCandidates] = useState<Candidate[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [truncated, setTruncated] = useState(false)
   const [choice, setChoice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -180,14 +181,18 @@ function ReviewRow({ title, onChange }: { title: Title; onChange: (title: Title)
 
   async function openReview() {
     setOpen((v) => !v)
-    if (candidates === null) {
+    if (!open && candidates === null) {
+      if (loadFailed) {
+        setLoadFailed(false)
+        setMessage(null)
+      }
       try {
         const data = await fetchOwnershipCandidates(title.id)
         setCandidates(data.candidates || [])
         setTruncated(Boolean(data.truncated))
       } catch (err) {
         setMessage({ tone: 'bad', text: apiErrorInfo(err, 'Unable to load suggestions.').message })
-        setCandidates([])
+        setLoadFailed(true)
       }
     }
   }
@@ -377,7 +382,11 @@ function ReviewRow({ title, onChange }: { title: Title; onChange: (title: Title)
         <fieldset id={`${id}-panel`} className="od-review__panel">
           <legend>Which library game is this?</legend>
           {candidates === null ? (
-            <p className="od-review__lede">Looking for games with this name…</p>
+            <p className="od-review__lede">
+              {loadFailed
+                ? 'The suggestions did not load. Close this review and open it again to retry.'
+                : 'Looking for games with this name…'}
+            </p>
           ) : null}
           {candidates && candidates.length === 0 ? (
             <p className="od-review__lede">
