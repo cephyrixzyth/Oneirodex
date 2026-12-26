@@ -1,19 +1,21 @@
 """Database backups an admin can take, download and schedule from the app.
 
 ``pg_dump`` in custom format reads one consistent snapshot while Oneirodex
-keeps running, so a backup never needs downtime. Files land in
-``ONEIRODEX_BACKUP_DIR`` (default ``/config/backups``, the appdata share on
-Unraid and the single-container image) and the newest ``ONEIRODEX_BACKUP_KEEP``
-(default 7) are kept. A nightly backup runs unless ``ONEIRODEX_AUTO_BACKUP``
-is false.
+keeps running, so a backup never needs downtime. When and what to back up is
+set on Admin > Server (:mod:`oneirodex.utils.backup_settings`); the
+``ONEIRODEX_BACKUP_DIR``, ``ONEIRODEX_BACKUP_KEEP`` and
+``ONEIRODEX_AUTO_BACKUP`` variables are the defaults until an admin saves there.
 
-What is *not* in a dump: game files, covers and uploads under the library
-folder, and the key rings (``ONEIRODEX_*_KEYRING_FILE``). Store credentials
-and encrypted saves in the dump can only be read back with those key rings,
-so the page says to keep them backed up separately.
+A database-only backup is a ``.dump`` file. With saves and uploads included it
+is a ``.tar.gz`` holding ``database.dump`` and ``files/`` (see
+:data:`FILE_FOLDERS`).
 
-Restoring replaces the whole database, so it is a deliberate command run with
-Oneirodex stopped (see :func:`restore_command`), never a button.
+What is *not* in a backup: game files, covers, themes and the key rings
+(``ONEIRODEX_*_KEYRING_FILE``). Store credentials and encrypted saves can only
+be read back with those key rings, so the page says to keep them separately.
+
+Restoring replaces the whole database, so it happens while nothing else is
+using it: at the next start (:mod:`oneirodex.utils.backup_restore`).
 """
 from __future__ import annotations
 
@@ -22,15 +24,20 @@ import os
 import re
 import shutil
 import subprocess
+import tarfile
 import threading
-from datetime import datetime, timedelta, timezone
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-NAME_RE = re.compile(r'^oneirodex-\d{8}-\d{6}(?:-v[0-9][0-9A-Za-z.\-]*)?\.dump$')
-DEFAULT_KEEP = 7
-AUTO_EVERY = timedelta(hours=24)
+NAME_RE = re.compile(
+    r'^oneirodex-(?P<stamp>\d{8}-\d{6})(?:-v(?P<version>[0-9][0-9A-Za-z.\-]*?))?\.(?P<kind>dump|tar\.gz)$'
+)
+#: Path of the database inside a backup that also holds files.
+DUMP_MEMBER = 'database.dump'
+STALE_PARTIAL_SECONDS = 24 * 3600
 _lock = threading.Lock()
 
 
@@ -38,27 +45,28 @@ class BackupError(RuntimeError):
     """A sentence safe to show an admin (never a password or a raw stderr)."""
 
 
-def backup_dir() -> Path:
-    raw = (os.getenv('ONEIRODEX_BACKUP_DIR') or '').strip()
-    if raw:
-        return Path(raw)
-    config = (os.getenv('ONEIRODEX_CONFIG_DIR') or '/config').strip() or '/config'
-    return Path(config) / 'backups'
+def file_folders() -> dict[str, Path]:
+    """What "saves and uploads" means: archive name -> folder on this server.
+
+    Only things people made and nothing can download again.
+    """
+    from oneirodex.utils.library_paths import library_dir
+    from oneirodex.utils.pc_save_sync import pc_saves_root
+    from oneirodex.utils.runtime_config import get_runtime_config
+
+    config = get_runtime_config() or {}
+    library = Path(library_dir())
+    uploads = Path(config.get('UPLOAD_FOLDER') or library)
+    return {
+        'saves': Path(config.get('EMULATOR_SAVES_PATH') or library / 'saves'),
+        'pc_saves': pc_saves_root(),
+        'avatars': uploads / 'images' / 'avatars_users',
+        'chat-attachments': uploads / 'chat-attachments',
+        'chat-emoji': uploads / 'chat-emoji',
+    }
 
 
-def keep_count() -> int:
-    try:
-        return max(1, min(365, int(os.getenv('ONEIRODEX_BACKUP_KEEP') or DEFAULT_KEEP)))
-    except ValueError:
-        return DEFAULT_KEEP
-
-
-def auto_enabled() -> bool:
-    raw = (os.getenv('ONEIRODEX_AUTO_BACKUP') or '').strip().lower()
-    return raw not in ('0', 'false', 'no', 'off')
-
-
-def _database_url() -> str:
+def database_url() -> str:
     url = (os.getenv('DATABASE_URL') or '').strip()
     if not url:
         try:
@@ -72,7 +80,7 @@ def _database_url() -> str:
     return url
 
 
-def _pg_env_and_args(url: str) -> tuple[dict, list[str]]:
+def pg_env_and_args(url: str) -> tuple[dict, list[str]]:
     """Connection settings as environment, so the password never shows in ``ps``."""
     from sqlalchemy.engine import make_url
 
@@ -88,155 +96,171 @@ def _pg_env_and_args(url: str) -> tuple[dict, list[str]]:
         env['PGPORT'] = str(parsed.port)
     if parsed.username:
         env['PGUSER'] = str(parsed.username)
+    # The Linux standalone bundle keeps its libraries beside the programs.
+    libs = (os.getenv('ONEIRODEX_PG_LIB_DIR') or '').strip()
+    if libs:
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(filter(None, [libs, env.get('LD_LIBRARY_PATH')]))
     sslmode = (parsed.query or {}).get('sslmode')
     if sslmode:
         env['PGSSLMODE'] = str(sslmode if isinstance(sslmode, str) else sslmode[0])
     return env, ['--dbname', str(parsed.database or '')]
 
 
-def _pg_dump() -> str:
-    found = shutil.which('pg_dump')
+def pg_tool(name: str) -> str:
+    """A PostgreSQL client program: the bundled one when there is one, else PATH."""
+    bundled = (os.getenv('ONEIRODEX_PG_BIN_DIR') or '').strip()
+    found = (shutil.which(name, path=bundled) if bundled else None) or shutil.which(name)
     if not found:
-        raise BackupError('pg_dump is not installed in this container (postgresql-client).')
+        raise BackupError(f'{name} is not installed on this server (postgresql-client).')
     return found
 
 
-def _describe(path: Path) -> dict:
-    stat = path.stat()
+def taken_at(name: str) -> datetime:
+    """When a backup was made, from its name: copying a file changes its date."""
+    match = NAME_RE.match(name)
+    if not match:
+        raise LookupError('No such backup')
+    return datetime.strptime(match['stamp'], '%Y%m%d-%H%M%S').replace(tzinfo=timezone.utc)
+
+
+def describe(path: Path) -> dict:
     return {
         'name': path.name,
-        'size_bytes': stat.st_size,
-        'created_at': datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        'size_bytes': path.stat().st_size,
+        'created_at': taken_at(path.name).isoformat(),
+        'has_files': path.name.endswith('.tar.gz'),
     }
 
 
-def list_backups() -> list[dict]:
-    folder = backup_dir()
-    if not folder.is_dir():
+def list_backups(folder: Path) -> list[dict]:
+    try:
+        paths = [path for path in folder.iterdir() if NAME_RE.match(path.name) and path.is_file()]
+    except OSError:
         return []
-    rows = [_describe(path) for path in folder.iterdir() if path.is_file() and NAME_RE.match(path.name)]
+    rows = []
+    for path in paths:
+        try:
+            rows.append(describe(path))
+        except (OSError, ValueError):
+            continue  # removed meanwhile, or a name with an impossible date
     rows.sort(key=lambda row: row['name'], reverse=True)
     return rows
 
 
-def resolve(name: str) -> Path:
+def resolve(folder: Path, name: str) -> Path:
     """The backup file for a listed name; refuses anything else."""
     if not NAME_RE.match(str(name or '')):
         raise LookupError('No such backup')
-    path = backup_dir() / name
+    path = folder / name
     if not path.is_file():
         raise LookupError('No such backup')
     return path
 
 
-def delete_backup(name: str) -> None:
-    resolve(name).unlink()
-
-
-def _prune() -> list[str]:
+def prune(folder: Path, keep: int) -> list[str]:
     removed = []
-    for row in list_backups()[keep_count():]:
+    for row in list_backups(folder)[max(1, keep):]:
         try:
-            (backup_dir() / row['name']).unlink()
+            (folder / row['name']).unlink()
             removed.append(row['name'])
+        except OSError:
+            logger.warning('Could not remove the old backup %s', row['name'])
+    # Half-written files of a server that was stopped mid-backup.
+    for path in folder.glob('.oneirodex-*.partial'):
+        try:
+            if time.time() - path.stat().st_mtime > STALE_PARTIAL_SECONDS:
+                path.unlink()
         except OSError:
             pass
     return removed
 
 
-def create_backup(*, now: datetime | None = None, runner=None) -> dict:
-    """Dump the database now. Returns the new backup's description."""
+def ensure_folder(folder: Path) -> None:
+    """Create the folder private to this app. An existing one keeps its access."""
+    try:
+        if not folder.is_dir():
+            folder.mkdir(parents=True, exist_ok=True)
+            os.chmod(folder, 0o700)
+    except OSError as exc:
+        raise BackupError(f'Cannot write to the backup folder {folder}.') from exc
+
+
+def _dump_database(target: Path, runner) -> None:
+    env, args = pg_env_and_args(database_url())
+    command = [pg_tool('pg_dump'), '--format=custom', '--no-owner', '--no-privileges',
+               '--file', str(target), *args]
+    try:
+        result = (runner or subprocess.run)(command, env=env, capture_output=True, timeout=3600)
+    except subprocess.TimeoutExpired as exc:
+        raise BackupError('The backup took longer than an hour and was stopped.') from exc
+    if getattr(result, 'returncode', 1) != 0 or not target.is_file() or target.stat().st_size == 0:
+        # stderr can carry the host name; log the class of failure only.
+        logger.warning('Database backup failed (pg_dump exit %s)', getattr(result, 'returncode', None))
+        raise BackupError(
+            'pg_dump could not finish. Check that the database is up and the backup folder has free space.')
+
+
+def _add_folder(archive: tarfile.TarFile, label: str, root: Path) -> None:
+    """Add regular files only. One deleted while we read is left out, not fatal."""
+    for current, _dirs, names in os.walk(root):
+        for name in sorted(names):
+            path = Path(current, name)
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                handle = path.open('rb')
+            except FileNotFoundError:
+                continue
+            with handle:
+                info = archive.gettarinfo(fileobj=handle,
+                                          arcname=f'files/{label}/{path.relative_to(root).as_posix()}')
+                archive.addfile(info, handle)
+
+
+def _pack(dump: Path, target: Path) -> None:
+    with tarfile.open(target, 'w:gz', compresslevel=1) as archive:
+        archive.add(dump, arcname=DUMP_MEMBER)
+        for label, root in file_folders().items():
+            _add_folder(archive, label, root)
+
+
+def create_backup(folder: Path, *, include_files: bool = False, now: datetime | None = None,
+                  runner=None) -> dict:
+    """Back up now into ``folder``. Returns the new backup's description."""
     from oneirodex.runtime_info import app_version
 
     if not _lock.acquire(blocking=False):
         raise BackupError('A backup is already running.')
     try:
-        folder = backup_dir()
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            os.chmod(folder, 0o700)
-        except OSError as exc:
-            raise BackupError(f'Cannot write to the backup folder {folder}.') from exc
+        ensure_folder(folder)
         stamp = (now or datetime.now(timezone.utc)).strftime('%Y%m%d-%H%M%S')
         version = re.sub(r'[^0-9A-Za-z.\-]', '', str(app_version or ''))
-        name = f'oneirodex-{stamp}{"-v" + version if version else ""}.dump'
-        final = folder / name
-        partial = folder / f'.{name}.partial'
-        env, args = _pg_env_and_args(_database_url())
-        command = [_pg_dump(), '--format=custom', '--no-owner', '--no-privileges',
-                   '--file', str(partial), *args]
+        stem = f'oneirodex-{stamp}{"-v" + version if version else ""}'
+        dump = folder / f'.{stem}.dump.partial'
+        packed = folder / f'.{stem}.tar.gz.partial'
+        final = folder / f'{stem}{".tar.gz" if include_files else ".dump"}'
         try:
-            result = (runner or subprocess.run)(command, env=env, capture_output=True, timeout=3600)
-        except subprocess.TimeoutExpired as exc:
-            partial.unlink(missing_ok=True)
-            raise BackupError('The backup took longer than an hour and was stopped.') from exc
-        if getattr(result, 'returncode', 1) != 0 or not partial.is_file() or partial.stat().st_size == 0:
-            partial.unlink(missing_ok=True)
-            # stderr can carry the host name; log the class of failure only.
-            logger.warning('Database backup failed (pg_dump exit %s)', getattr(result, 'returncode', None))
-            raise BackupError('pg_dump could not read the database. Check the server log.')
-        os.chmod(partial, 0o600)
-        partial.replace(final)
-        removed = _prune()
-        return {**_describe(final), 'pruned': removed}
+            # Private from the first byte; pg_dump and tarfile reopen the file.
+            for path in (dump, packed) if include_files else (dump,):
+                path.touch(mode=0o600)
+            # The database first: a save written after it is an extra file, not
+            # a row pointing at a file the backup lacks.
+            _dump_database(dump, runner)
+            if include_files:
+                _pack(dump, packed)
+                packed.replace(final)
+            else:
+                dump.replace(final)
+        except OSError as exc:
+            logger.warning('Backup failed: %s', type(exc).__name__)
+            raise BackupError(
+                f'Cannot write to the backup folder {folder}. Check its free space and permissions.') from exc
+        finally:
+            for path in (dump, packed):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return describe(final)
     finally:
         _lock.release()
-
-
-def restore_command(name: str) -> str:
-    """What to run (with Oneirodex stopped) to put a backup back."""
-    return (
-        f'pg_restore --clean --if-exists --no-owner --dbname "$DATABASE_URL" '
-        f'{backup_dir() / name}'
-    )
-
-
-def summary() -> dict:
-    backups = list_backups()
-    return {
-        'folder': str(backup_dir()),
-        'keep': keep_count(),
-        'auto': auto_enabled(),
-        'backups': backups,
-        'restore_example': restore_command(backups[0]['name']) if backups else None,
-        'keyring_note': (
-            'Back up your key ring files separately: store sign-ins and encrypted saves in '
-            'a backup can only be read with them.'
-        ),
-    }
-
-
-def maybe_auto_backup(*, now: datetime | None = None) -> dict | None:
-    """The nightly backup: runs when the newest one is a day old."""
-    if not auto_enabled():
-        return None
-    now = now or datetime.now(timezone.utc)
-    newest = list_backups()[:1]
-    if newest:
-        created = datetime.fromisoformat(newest[0]['created_at'])
-        if now - created < AUTO_EVERY:
-            return None
-    try:
-        return create_backup(now=now)
-    except BackupError as exc:
-        logger.warning('Nightly backup skipped: %s', exc)
-        return None
-
-
-def start_auto_backup_scheduler(app):
-    """Check hourly; back up once a day. Off with ONEIRODEX_AUTO_BACKUP=false."""
-    if not auto_enabled():
-        logger.info('[BACKUP] Nightly backups off (ONEIRODEX_AUTO_BACKUP=false)')
-        return None
-    from oneirodex.utils.periodic_worker import PeriodicWorker
-
-    worker = PeriodicWorker('oneirodex-auto-backup')
-
-    def run_once():
-        try:
-            with app.app_context():
-                maybe_auto_backup()
-        except Exception as exc:  # noqa: BLE001 - a scheduler must not die
-            logger.warning('[BACKUP] Nightly backup check failed: %s', type(exc).__name__)
-
-    return worker.start(run_once, interval=3600, delay=600)

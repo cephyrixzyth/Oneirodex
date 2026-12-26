@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Any panel or Health widget can be opened in its own window, for a second screen.
 - A Search button in the top bar of both apps, and "Change theme" in Ctrl+K.
 - The browser tab is named after the page, and after the game on a game's page, so several open tabs can be told apart.
+- Automatic backups are set up on System › Server: every day or every week, the time, how many to keep, and the folder. They can include game saves, profile pictures, chat files and custom emoji as well as the database. The `ONEIRODEX_AUTO_BACKUP`, `ONEIRODEX_BACKUP_KEEP` and `ONEIRODEX_BACKUP_DIR` variables are the defaults until settings are saved there.
+- **Restore** on the Backups card puts a backup back the next time Oneirodex restarts. The current database is backed up first, and a backup that cannot be read changes nothing.
+- Admins get a notification when an automatic backup fails, and the card says why.
 - A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
 
 ### Changed
@@ -33,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Backups could fail in containers where `/config` belongs to root, because the app runs as another user. The backup folder is now prepared at start. The Compose file also mounts it (`BACKUP_HOST_PATH`), so backups outlive the container.
+- The standalone install makes backups with its own PostgreSQL programs, in its data folder.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.

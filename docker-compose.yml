@@ -168,6 +168,9 @@ services:
       - "${DATA_FOLDER_GAMES}:/storage:ro"
       # Library/uploads: host LIBRARY_HOST_PATH → covers, themes, uploads (RW)
       - "${LIBRARY_HOST_PATH:-./data/library}:/app/oneirodex/static/library"
+      # Backups made on Admin > Server. Without this line they would sit in an
+      # unnamed volume that is easy to lose. Another disk is a good choice.
+      - "${BACKUP_HOST_PATH:-./data/backups}:/config/backups"
       # Extra scan locations (second disk, NAS share, another appdata share).
       # Uncomment one line per location, mount it RO like /storage, and list the
       # container path in ONEIRODEX_LIBRARY_ROOTS above. The host side is mounted by

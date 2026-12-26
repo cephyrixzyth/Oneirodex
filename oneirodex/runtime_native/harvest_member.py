@@ -552,30 +552,64 @@ def admin_romm(ctx: JsonContext):
 
 
 def admin_backups(ctx: JsonContext):
-    from oneirodex.utils import db_backup
+    from oneirodex.utils import backup_settings
+    from oneirodex.utils.db_backup import BackupError
 
     if ctx.method == 'POST':
         try:
-            return {'backup': db_backup.create_backup(), **db_backup.summary()}, 201
-        except db_backup.BackupError as exc:
+            return {'backup': backup_settings.run_backup(automatic=False), **backup_settings.summary()}, 201
+        except BackupError as exc:
             raise ApiFailure(str(exc), 'unavailable') from None
-    return db_backup.summary()
+    if ctx.method == 'PUT':
+        try:
+            backup_settings.save(body_dict(ctx))
+        except ValueError as exc:
+            raise ApiFailure(str(exc), 'bad_request') from None
+        _audit_backups('Backup settings changed')
+    return backup_settings.summary()
+
+
+def _audit_backups(message: str) -> None:
+    from oneirodex.utils.event_logging import log_system_event
+
+    log_system_event(message, event_type='audit', event_level='information')
 
 
 def admin_backup(ctx: JsonContext):
     from starlette.responses import FileResponse
 
-    from oneirodex.utils import db_backup
+    from oneirodex.utils import backup_settings, db_backup
 
-    name = str(ctx.path_params.get('name') or '')
+    folder = backup_settings.folder_of(backup_settings.load())
     try:
-        if ctx.method == 'DELETE':
-            db_backup.delete_backup(name)
-            return {'deleted': name, **db_backup.summary()}
-        path = db_backup.resolve(name)
+        path = db_backup.resolve(folder, str(ctx.path_params.get('name') or ''))
     except LookupError:
         raise ApiFailure('Backup not found', 'not_found') from None
+    if ctx.method == 'DELETE':
+        path.unlink(missing_ok=True)
+        _audit_backups(f'Backup deleted: {path.name}')
+        return {'deleted': path.name, **backup_settings.summary()}
     return FileResponse(path, media_type='application/octet-stream', filename=path.name)
+
+
+def admin_backup_restore(ctx: JsonContext):
+    """Ask for a restore at the next start (POST), or call it off (DELETE)."""
+    from oneirodex.utils import backup_restore, backup_settings, db_backup
+
+    if ctx.method == 'DELETE':
+        backup_restore.cancel()
+        _audit_backups('Restore cancelled')
+        return backup_settings.summary()
+    folder = backup_settings.folder_of(backup_settings.load())
+    try:
+        path = db_backup.resolve(folder, str(body_dict(ctx).get('name') or ''))
+        backup_restore.request(path)
+    except LookupError:
+        raise ApiFailure('Backup not found', 'not_found') from None
+    except db_backup.BackupError as exc:
+        raise ApiFailure(str(exc), 'conflict') from None
+    _audit_backups(f'Restore requested for the next start: {path.name}')
+    return backup_settings.summary()
 
 
 def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
@@ -621,7 +655,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
                max_body=1024)
     routes.add('/api/handheld/manifest', ['GET'], handheld_manifest)
     routes.add('/api/admin/app-update', ['GET'], app_update, role='admin')
-    routes.add('/api/admin/backups', ['GET', 'POST'], admin_backups, role='admin', max_body=1024)
+    routes.add('/api/admin/backups', ['GET', 'POST', 'PUT'], admin_backups, role='admin', max_body=4096)
+    routes.add('/api/admin/backup-restore', ['POST', 'DELETE'], admin_backup_restore, role='admin',
+               max_body=1024)
     routes.add('/api/admin/backups/{name}', ['GET', 'DELETE'], admin_backup, role='admin')
     routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)

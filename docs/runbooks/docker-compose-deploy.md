@@ -354,13 +354,16 @@ A fresh install (no `db_data` volume yet) just takes the value from `.env`.
 2. Admin → Themes → **Reset Default Themes** (ensures `#2fd67b` tokens / `GENERATOR_VERSION` 9)
 3. Add library under `/storage/...`, run a small scan
 
-## Database backups
+## Backups
 
-Admin → System → Server → **Backups** takes a `pg_dump` of the database while Oneirodex keeps running, lists the copies with a Download link, and deletes old ones. One is made every night and the newest 7 are kept in `/config/backups` (inside the appdata volume).
+Admin → System → Server → **Backups** makes backups while Oneirodex keeps running, on a schedule or with **Back up now**. By default one is made every night at 3 AM (the container's `TZ`) and the newest 7 are kept in `/config/backups`, which Compose mounts from `BACKUP_HOST_PATH`.
 
-- `ONEIRODEX_BACKUP_DIR` puts them somewhere else; `ONEIRODEX_BACKUP_KEEP` changes how many are kept; `ONEIRODEX_AUTO_BACKUP=false` stops the nightly one.
-- Game files, covers and uploads are not in the dump. Back up the key ring files on their own: store sign-ins and encrypted saves in a dump can only be read with them.
-- Restore is a command, not a button, because it replaces the whole database. The Backups card shows the exact `pg_restore` line for the newest file; stop the app container first and leave the database running.
+- The card sets how often, the time, how many to keep, the folder, and whether saves and uploads (profile pictures, chat files, custom emoji) are included. A missed backup is made after the next start. A failed one is retried every hour and admins are notified.
+- To keep backups on another disk, mount it into the container and enter the container path as the folder. The app user (`PUID`/`PGID`) must be able to write there.
+- `ONEIRODEX_BACKUP_DIR`, `ONEIRODEX_BACKUP_KEEP` and `ONEIRODEX_AUTO_BACKUP=false` are the defaults until settings are saved on the card.
+- Game files, covers and themes are not included. Back up the key ring files on their own: store sign-ins and encrypted saves can only be read with them.
+
+**Restore:** press Restore next to a backup, then restart the app container. The restore runs before the app starts: it backs up the current database, replaces it in one transaction, and copies saves and uploads over the current ones without deleting newer files. If the backup cannot be read, the database is left as it was. The card shows the result. To restore on a new server, finish setup, copy the backup file into the backup folder and do the same. A backup from a newer version is refused until the server is updated.
 
 ## Rebuild after frontend/theme changes
 
