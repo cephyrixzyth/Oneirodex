@@ -17,16 +17,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Layouts on every panel page: save arrangements by name, switch between them, export them to a file and import them on another device. Panel titles can be hidden until you point at the panel.
 - Any panel or Health widget can be opened in its own window, for a second screen.
 - A Search button in the top bar of both apps, and "Change theme" in Ctrl+K.
+- The browser tab is named after the page, and after the game on a game's page, so several open tabs can be told apart.
+- A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
 
 ### Changed
 
 - The default theme is set in IBM Plex Sans, with IBM Plex Mono for paths and codes. Both ship with the app. The other themes keep their own lettering, and the font picker still overrides it.
 - Health: "Layout templates" and "Save layout" are now the Layouts button. A saved layout and the four templates are still there.
 - Text, accent and status colours meet a 4.5:1 contrast ratio in all ten themes.
+- Member pages: "nothing here yet" messages share one look with a soft backing, so they can be read over the theme's background scene. Plain text boxes and lists on Pair, Game servers, API tokens and Collections match the rest of the app.
+- Admin tables: a column's filter is a small funnel button until it is used, and a filter with no match says so in plain words.
+- Admin pages: section and connector names are written out (Game page, Downloads), file pickers match the other buttons, and tick boxes line up with their labels.
+- The two RetroAchievements cards are named for what they do: the account, and matching games.
+- Directions in messages name the menus as they are now, such as Connections › Metadata instead of Admin → Integrations.
 
 ### Fixed
 
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
+- A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
+- A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.
+- Desktop companion: "Proton Hotfix" and "Proton Experimental" are no longer taken for the newest Proton when a numbered version is installed.
+- Table names no longer appear as stray text beneath admin tables.
+- Phones: Updates, Big Picture, Arr, Noctiflux and Images no longer scroll sideways, and News no longer leaves a large gap between its sections. Big Picture has one Friends button instead of two.
+- The chat message box and its file picker have names for screen readers.
 
 ## [1.8.0] - 2026-12-24
 

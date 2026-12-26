@@ -4,7 +4,7 @@ from __future__ import annotations
 NEXT_ACTIONS = {
     'missing_game_file': 'Ask a librarian to attach the game file.',
     'unsupported_archive': 'Ask a librarian for a supported archive or extracted game.',
-    'no_browser_core': 'Check the installed cores in Admin → Emulators.',
+    'no_browser_core': 'Check the installed cores in Admin → Play → Emulators.',
     'catalog_only': 'Use a compatible companion or external player.',
     'missing_firmware': 'Ask an administrator to install the required firmware.',
     'unknown_platform': 'Check the library platform and available play methods.',

@@ -137,7 +137,8 @@ export function AcquirePage() {
       ) : noIndexersReady ? (
         <p role="status">
           No native indexers or Prowlarr/Jackett hubs are ready yet. Ask an admin to add
-          Torznab/Newznab entries (or enable presets and set API keys) under Admin → Arr.
+          Torznab/Newznab entries (or enable presets and set API keys) under Connections ›
+          Downloads.
         </p>
       ) : (
         <form className="od-updates__search-form" onSubmit={onSearch}>

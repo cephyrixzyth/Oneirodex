@@ -383,3 +383,21 @@
   color: inherit;
   font: inherit;
 }
+
+/* Fields no page rule dresses fell back to the browser's grey boxes. Zero
+   specificity, so any class rule still wins. */
+:where(.od-more-page)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']),
+    select,
+    textarea
+  ) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2.1rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background-color: var(--od-surface);
+  color: var(--od-text);
+}

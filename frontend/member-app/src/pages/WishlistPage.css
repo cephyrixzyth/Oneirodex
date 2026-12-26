@@ -76,12 +76,6 @@
   margin-bottom: 0.75rem;
 }
 
-.od-wishlist__empty {
-  margin: 0;
-  color: var(--od-text-muted);
-  font-size: var(--od-font-md);
-}
-
 .od-wishlist__section-head {
   display: flex;
   align-items: baseline;

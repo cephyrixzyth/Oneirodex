@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useResource, useShellConfig } from '@oneirodex/ui'
 import { fetchYearReview, yearReviewCardUrl, type ReviewGame } from '../api/yearReview'
 import { ContextBar } from '../chrome/ContextBar'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import './YearReviewPage.css'
@@ -225,10 +226,10 @@ export function YearReviewPage() {
                 ) : null}
               </>
             ) : (
-              <p className="od-review__muted">
+              <EmptyNote>
                 No play in {data.year} yet. Sessions from browser play, the companion and synced
                 store playtime fill this page in by themselves.
-              </p>
+              </EmptyNote>
             )}
           </>
         ) : null}

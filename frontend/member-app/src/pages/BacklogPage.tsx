@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button, useResource, useShellConfig } from '@oneirodex/ui'
 import { fetchBacklog, type BacklogGame } from '../api/backlog'
 import { ContextBar } from '../chrome/ContextBar'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { storeName } from '../utils/storeActivity'
 import './BacklogPage.css'
@@ -193,11 +194,11 @@ export function BacklogPage() {
                 ))}
               </div>
             ) : (
-              <p className="od-backlog__empty">
+              <EmptyNote className="od-backlog__empty">
                 {never.length
                   ? 'Nothing that length. Try another filter.'
                   : 'Nothing waiting. Games show up here when you mark them Unplayed, or when a linked store says you own one and never launched it.'}
-              </p>
+              </EmptyNote>
             )}
 
             {data.left_behind.length ? (

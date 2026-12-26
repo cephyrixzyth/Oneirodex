@@ -17,6 +17,7 @@ import {
 
 import { TOPBAR_LEAD_ID, TOPBAR_SLOT_ID, TOPBAR_TITLE_ID, TOPBAR_TRAIL_ID } from './ContextBar'
 import { IconMenu, IconUser } from './icons'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { TileSizeControl } from './TileSizeControl'
 import { getPageTitle, hasTileSizeControl } from './navConfig'
 
@@ -82,6 +83,8 @@ export function TopBar({
   } = shellConfig
   const { pathname, search } = useLocation()
   const pageTitle = getPageTitle(pathname, { showTrailers, showHelp, enableVr, enableActivity })
+  // The game page names the tab after the game once it has loaded.
+  useDocumentTitle(pageTitle, !pathname.startsWith('/game_details'))
   const showTileSize = hasTileSizeControl(pathname)
   // A picture changed in this tab shows straight away, not after a reload.
   const [newAvatar, setNewAvatar] = useState('')

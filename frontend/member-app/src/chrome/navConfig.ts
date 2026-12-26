@@ -239,6 +239,8 @@ export function getPageTitle(pathname: any, options: LooseProps = {}) {
 
   if (path.startsWith('/game_details')) return 'Game'
   if (path === '/user/invites') return 'Invites'
+  if (path === '/pair') return 'Pair a device'
+  if (path === '/tokens') return 'API tokens'
   // A member profile is reached from Friends / Activity / Chat, none of which
   // is a nav entry pointing at it, so the tables above can never name it — it
   // was the one route in the SPA that put no heading on the bar at all, and

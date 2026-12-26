@@ -5,6 +5,7 @@ import {
   fetchGameDetails,
   fetchGameVersions,
 } from '../../api/gameDetails'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { initiateGameDownload } from '../../api/downloads'
 import { honestyApiErrorMessage } from '../../utils/playHonesty'
 import { showToast } from '../../utils/toast'
@@ -21,6 +22,7 @@ export function useGameDetails(gameUuid: string | undefined) {
   const [error, setError] = useState<any>(null)
   const [retryCount, setRetryCount] = useState(0)
   const [versionsLoading, setVersionsLoading] = useState(true)
+  useDocumentTitle(game?.name || 'Game')
 
   useEffect(() => {
     if (!gameUuid) {

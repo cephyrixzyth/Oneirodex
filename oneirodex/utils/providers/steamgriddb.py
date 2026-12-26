@@ -42,7 +42,7 @@ class SteamGridDBProvider(MetadataImageProvider):
     description = 'Community-sourced grid covers and artwork from SteamGridDB.'
 
     def config_hint(self) -> str:
-        return 'Set STEAMGRIDDB_API_KEY in the environment or Admin → Integrations.'
+        return 'Set STEAMGRIDDB_API_KEY in the environment or add a key under Connections → Metadata.'
 
     def is_enabled(self) -> bool:
         return bool(get_steamgriddb_api_key())

@@ -278,7 +278,7 @@ class MetaQuestProvider(MetadataImageProvider):
                 'Using IGDB Quest platform filter. Ownership: CSV register-only. '
                 'Optional: META_GRAPH_ACCESS_TOKEN / META_QUEST_API_MODE.'
             )
-        return 'Configure IGDB client ID/secret under Integrations → IGDB'
+        return 'Configure IGDB client ID/secret under Connections → Metadata'
 
     def _require_enabled(self) -> None:
         if not self.is_enabled():

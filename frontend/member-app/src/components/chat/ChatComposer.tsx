@@ -143,6 +143,7 @@ export function ChatComposer({
             ref={fileInputRef}
             type="file"
             className="od-chat-sr-only"
+            aria-label="Attach files"
             tabIndex={-1}
             accept={ATTACH_ACCEPT}
             multiple
@@ -154,6 +155,7 @@ export function ChatComposer({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={active ? `Message ${active.name}` : 'Select a room first'}
+          aria-label={active ? `Message ${active.name}` : 'Message'}
           disabled={!activeId}
           rows={2}
           onKeyDown={(event) => {

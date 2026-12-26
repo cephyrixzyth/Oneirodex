@@ -14,6 +14,7 @@ import {
 } from '../api/updates'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { showToast } from '../utils/toast'
+import { EmptyNote } from '../components/EmptyNote'
 import { MemberBoard } from '../components/MemberBoard'
 import { PageStatus } from '../components/PageStatus'
 import { Button, useShellConfig } from '@oneirodex/ui'
@@ -315,20 +316,9 @@ export function UpdatesPage() {
                         Updated {lastUpdatedAt.toLocaleTimeString()}
                       </span>
                     ) : null}
-                    {/* One refresh control, not two.
-                This row used to carry a glyph that re-read the stored inbox and
-                a full-width button that ran a fresh probe — two controls that
-                both read as "refresh this list", sitting on the same rule, one
-                of which silently did less than the other. Nobody could be
-                expected to know which one they wanted.
-
-                They collapse into the glyph, wired to the probe, because the
-                probe was already the superset: `runLibraryScan` re-reads the
-                inbox itself once it finishes writing the freshness rows (see
-                the call at the end of it). So the surviving control does
-                everything the deleted one did and more, and "refresh" means one
-                thing on this page again. */}
-                    <span className="od-tip">
+                    {/* One refresh control, wired to the probe: `runLibraryScan` re-reads
+                the inbox itself once it has written the freshness rows. */}
+                    <span className="od-tip od-tip--end">
                       <button
                         type="button"
                         className="od-iconbtn od-updates__refresh-btn"
@@ -371,7 +361,7 @@ export function UpdatesPage() {
                 />
 
                 {!error && items && items.length === 0 ? (
-                  <p>No outdated titles detected. Nice.</p>
+                  <EmptyNote>Every game with a known version is up to date.</EmptyNote>
                 ) : null}
 
                 {!error && items && items.length > 0 ? (

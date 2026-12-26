@@ -104,7 +104,7 @@ def create_scan_job_reads_router(flask_app, *, database_scope=None, data_access=
             except Exception:  # best-effort safety drain, matching legacy poll
                 pass
             from oneirodex.utils.scan_job_timing import (
-                compute_scan_job_timing, parse_scan_job_status_filter,
+                compute_scan_job_timing, current_item, parse_scan_job_status_filter,
             )
 
             query = ctx.request.query_params
@@ -150,7 +150,7 @@ def create_scan_job_reads_router(flask_app, *, database_scope=None, data_access=
                     'setting_recheck_matches': getattr(job, 'setting_recheck_matches', None) is not False,
                     'setting_retry_unmatched': getattr(job, 'setting_retry_unmatched', None) is not False,
                     'setting_propose_only': getattr(job, 'setting_propose_only', None) is True,
-                    'current_processing': job.current_processing,
+                    'current_processing': current_item(job),
                     'error_message': job.error_message or '',
                     'last_run': job.last_run.strftime('%Y-%m-%d %H:%M:%S') if job.last_run else 'Not Available',
                     'last_update': job.last_progress_update.isoformat() if job.last_progress_update else None,

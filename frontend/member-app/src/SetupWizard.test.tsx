@@ -36,7 +36,7 @@ test('admin setup keeps the v1.1.8 welcome and sign-in guidance', async () => {
   ).toBeInTheDocument()
   expect(
     screen.getByText(
-      'Local username and password is enough for home installs. Authentik / OIDC SSO is optional and can be enabled later under Admin → Integrations.',
+      'Local username and password is enough for home installs. Authentik / OIDC SSO is optional and can be enabled later under Connections › Mail & SSO.',
     ),
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Admin Username')).toBeRequired()
@@ -77,7 +77,7 @@ test('feature setup keeps the legacy Library and Modules groups', async () => {
   expect(within(modules).getByLabelText('Malware scanner')).toBeInTheDocument()
   expect(
     screen.getByText(
-      'Authentication (OIDC/SSO) stays off — enable later under Admin → Integrations if needed.',
+      'Authentication (OIDC/SSO) stays off — enable later under Connections › Mail & SSO if needed.',
     ),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()

@@ -6,6 +6,7 @@ import {
   fetchTrailerFilters,
   saveAttractModePreferences,
 } from '../api/trailers'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { LoadingOverlay } from '../components/LoadingOverlay'
 import { showToast } from '../utils/toast'
@@ -408,9 +409,9 @@ export function TrailersPage() {
         ) : null}
 
         {!loading && !error && emptyMessage ? (
-          <p className="od-trailers__empty" role="status">
+          <EmptyNote className="od-trailers__empty" role="status">
             {emptyMessage}
-          </p>
+          </EmptyNote>
         ) : null}
 
         {!loading && !error && trailer && !videoId ? (

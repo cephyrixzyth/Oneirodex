@@ -10,6 +10,7 @@ from oneirodex import db
 from oneirodex.models import Library, ScanJob, User
 from oneirodex.platform import LibraryPlatform
 from oneirodex.utils.scan_job_timing import (
+    current_item,
     STALL_SECONDS,
     compute_scan_job_timing,
     format_duration_label,
@@ -24,6 +25,18 @@ def test_format_duration_label():
     assert format_duration_label(14) == '14s'
     assert format_duration_label(134) == '2m 14s'
     assert format_duration_label(3661) == '1h 1m 1s'
+
+
+@pytest.mark.parametrize(('status', 'shown'), [
+    ('Running', 'Processing: Night Ferry'),
+    ('Stopping', 'Processing: Night Ferry'),
+    ('Completed', None),
+    ('Failed', None),
+    ('Cancelled', None),
+])
+def test_current_item_only_while_a_scan_works(status, shown):
+    job = SimpleNamespace(status=status, current_processing='Processing: Night Ferry')
+    assert current_item(job) == shown
 
 
 def test_parse_scan_job_status_filter_comma_and_case():

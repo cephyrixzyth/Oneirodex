@@ -4,6 +4,17 @@ import { Page } from '../components/Page'
 import { LABELS, useArrController } from './useArrController'
 import './ArrPage.css'
 
+const CONNECTOR_NAMES: Record<string, string> = {
+  native_indexers: 'Native indexers',
+  prowlarr: 'Prowlarr',
+  jackett: 'Jackett',
+  qbittorrent: 'qBittorrent',
+  transmission: 'Transmission',
+  deluge: 'Deluge',
+  sabnzbd: 'SABnzbd',
+  nzbget: 'NZBGet',
+}
+
 export function ArrPage() {
   const {
     effectiveEnabled,
@@ -103,7 +114,8 @@ export function ArrPage() {
               <ul className="od-arr__connector-list">
                 {connectors.map((item) => (
                   <li key={item.id}>
-                    <strong>{item.id}</strong>: {item.configured ? 'configured' : 'not configured'}
+                    <strong>{CONNECTOR_NAMES[item.id] || item.id}</strong>:{' '}
+                    {item.configured ? 'configured' : 'not configured'}
                   </li>
                 ))}
               </ul>

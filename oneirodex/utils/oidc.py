@@ -188,7 +188,7 @@ def oidc_readiness_report(settings_record=None) -> dict[str, Any]:
     if not env_enabled:
         missing.append('OIDC_ENABLED env')
     if not db_enabled:
-        missing.append('Admin Integrations → Enable OIDC')
+        missing.append('Enable OIDC under Connections → Mail & SSO')
     if not issuer:
         missing.append('issuer_url')
     elif not is_secure_oidc_issuer(issuer):
