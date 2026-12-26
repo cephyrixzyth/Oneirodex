@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ONEI_IDLE_STORAGE_KEY } from '@oneirodex/ui'
+import { ONEI_IDLE_STORAGE_KEY, oneiIdlePreview } from '@oneirodex/ui'
 import { OneiIdleScreen } from './OneiIdleScreen'
 
 vi.mock('./oneiWorld', () => ({
@@ -124,4 +124,47 @@ test('controller input keeps the page awake and wakes the city', () => {
     if (original) Object.defineProperty(navigator, 'getGamepads', original)
     else delete (navigator as { getGamepads?: unknown }).getGamepads
   }
+})
+
+// jsdom has no PointerEvent, so fireEvent.pointerMove would lose the position.
+const moveTo = (screenX: number) =>
+  fireEvent(window, new MouseEvent('pointermove', { screenX, screenY: 10 }))
+
+test('Preferences can play it right away, and a hand still on the mouse does not end it', () => {
+  renderAt('/library')
+  act(() => {
+    oneiIdlePreview()?.()
+  })
+  expect(screen.getByTestId('onei-idle')).toBeInTheDocument()
+  moveTo(10)
+  expect(screen.getByTestId('onei-idle')).toBeInTheDocument()
+  act(() => {
+    vi.advanceTimersByTime(2000)
+  })
+  // The same spot again is the page changing under the pointer, not a hand.
+  moveTo(10)
+  expect(screen.getByTestId('onei-idle')).toBeInTheDocument()
+  moveTo(40)
+  expect(screen.queryByTestId('onei-idle')).toBeNull()
+})
+
+test('there is nothing to play on pages that stay awake', () => {
+  renderAt('/trailers')
+  expect(oneiIdlePreview()).toBeNull()
+})
+
+test('shows the still scene where the browser cannot draw the show', async () => {
+  vi.useRealTimers()
+  const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  renderAt('/library')
+  act(() => {
+    oneiIdlePreview()?.()
+  })
+  expect(
+    await screen.findByRole('img', { name: /^(Launch Gate|Harbor|Black|Archive)/ }),
+  ).toBeVisible()
+  await vi.waitFor(() =>
+    expect(screen.getByTestId('onei-idle').querySelector('[data-scene]')).toBeTruthy(),
+  )
+  draw.mockRestore()
 })

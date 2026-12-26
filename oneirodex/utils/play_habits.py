@@ -79,6 +79,45 @@ def heatmap(user, *, days: int = MAX_DAYS, offset_minutes=0, today: date | None 
     }
 
 
+USUAL_WEEKS = 8
+
+
+def week_summary(user, *, now: datetime | None = None) -> dict:
+    """The last seven days against this member's usual week.
+
+    "Usual" is the mean of up to eight earlier weeks, counted only from the
+    member's first recorded play, so a newcomer is not compared with weeks they
+    were not here for. Fewer than two earlier weeks gives no usual at all.
+    """
+    from oneirodex.utils.library_acl import apply_game_access_filters
+
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(tzinfo=None)
+    week_start = now - timedelta(days=7)
+    history_start = week_start - timedelta(weeks=USUAL_WEEKS)
+    rows = db.session.execute(apply_game_access_filters(
+        select(PlaySession.started_at, PlaySession.duration_seconds, Game.uuid, Game.name)
+        .join(Game, Game.uuid == PlaySession.game_uuid)
+        .where(PlaySession.user_id == user.id, PlaySession.duration_seconds > 0,
+               PlaySession.started_at >= history_start), user)).all()
+    week: dict[str, list] = {}
+    earlier = 0
+    first = now
+    for started_at, seconds, uuid, name in rows:
+        first = min(first, started_at)
+        if started_at >= week_start:
+            week.setdefault(uuid, [name, 0])[1] += int(seconds)
+        else:
+            earlier += int(seconds)
+    weeks = min(USUAL_WEEKS, int((week_start - first).total_seconds() // (7 * 86400)) + 1) if first < week_start else 0
+    top = max(week.items(), key=lambda item: item[1][1], default=None)
+    return {
+        'seconds': sum(row[1] for row in week.values()),
+        'games': len(week),
+        'usual_seconds': earlier // weeks if weeks >= 2 else None,
+        'top_game': {'uuid': top[0], 'name': top[1][0], 'seconds': top[1][1]} if top else None,
+    }
+
+
 def recent_sessions(user, *, limit: int = 30, game_uuid: str | None = None) -> list[dict]:
     from oneirodex.utils.library_acl import user_can_access_game
 

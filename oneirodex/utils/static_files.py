@@ -11,7 +11,7 @@ from oneirodex.utils.library_paths import STATIC_OVERRIDES, relocated_library_di
 #: serves with its own checks (saves, attachments, extracted ROMs, the
 #: companion's command queues). Never served as static files.
 PRIVATE_LIBRARY_FOLDERS = frozenset({
-    'saves', 'client_commands', 'client_lifecycle', 'wanted_updates', 'rom_cache',
+    'saves', 'pc_saves', 'client_commands', 'client_lifecycle', 'wanted_updates', 'rom_cache',
     'chat-attachments', 'mods', 'cheats', 'zips', 'assists', 'temp_theme', 'save_paths',
 })
 #: Served only to a signed-in member: operator-supplied firmware for browser play.

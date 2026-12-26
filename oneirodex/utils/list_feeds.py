@@ -11,7 +11,9 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from datetime import datetime, timezone
+import threading
+import time
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 from xml.sax.saxutils import escape
 
@@ -28,7 +30,11 @@ from oneirodex.models import (
     user_favorites,
 )
 
-KINDS = ('collection', 'favorites', 'wishlist')
+KINDS = ('collection', 'favorites', 'wishlist', 'releases')
+#: How far the release feed looks, the same reach as a long look at the Calendar page.
+RELEASE_DAYS_AHEAD = 180
+RELEASE_DAYS_BEHIND = 14
+RELEASE_LIMIT = 100
 MAX_FEEDS_PER_MEMBER = 20
 MAX_ITEMS = 200
 
@@ -114,6 +120,8 @@ def feed_items(feed: ListFeed, owner) -> tuple[str, list[dict]]:
         visible = {game.uuid for game in _visible(owner, [game for game, _when in rows])}
         return f"{owner.name}'s favorites", [
             _game_item(game, added) for game, added in rows if game.uuid in visible]
+    if feed.kind == 'releases':
+        return 'Game releases', _release_items()
     requests = db.session.execute(
         select(GameRequest).where(GameRequest.user_id == owner.id, GameRequest.status == 'pending')
         .order_by(GameRequest.created_at.desc()).limit(MAX_ITEMS)
@@ -121,6 +129,43 @@ def feed_items(feed: ListFeed, owner) -> tuple[str, list[dict]]:
     return f"{owner.name}'s wishlist", [
         {'id': f'request-{row.id}', 'title': row.title, 'year': None,
          'added_at': _iso(row.created_at)} for row in requests]
+
+
+class FeedUnavailable(RuntimeError):
+    """The release source did not answer, so the feed must not claim to be empty."""
+
+
+_release_lock = threading.Lock()
+_release_cache: tuple[float, list[dict]] | None = None
+RELEASE_CACHE_SECONDS = 3600
+
+
+def _release_items() -> list[dict]:
+    """Upcoming and recent releases, asked of IGDB at most once an hour.
+
+    Calendar apps drop every event when a subscription comes back empty, so a
+    failed lookup keeps the last good list, or says it is unavailable.
+    """
+    global _release_cache
+    from oneirodex.utils.release_calendar import fetch_release_calendar
+
+    with _release_lock:
+        if _release_cache and time.monotonic() - _release_cache[0] < RELEASE_CACHE_SECONDS:
+            return _release_cache[1]
+        status: dict = {}
+        rows = fetch_release_calendar(days_ahead=RELEASE_DAYS_AHEAD, days_behind=RELEASE_DAYS_BEHIND,
+                                      limit=RELEASE_LIMIT, status=status)
+        if status.get('reason'):
+            if _release_cache:
+                return _release_cache[1]
+            raise FeedUnavailable('Release dates are not available right now')
+        items = [
+            {'id': f"release-{row['igdb_id']}", 'title': row['name'], 'year': None, 'added_at': None,
+             'date': row['first_release_date']}
+            for row in rows if row.get('name') and row.get('first_release_date')
+        ]
+        _release_cache = (time.monotonic(), items)
+        return items
 
 
 def _iso(value):
@@ -150,6 +195,51 @@ def resolve_token(token: str):
     return feed, owner
 
 
+def _describe(item: dict) -> str:
+    return f"{item['title']}, out {item['date']}" if item.get('date') else item['title']
+
+
+def _ics_text(value: str) -> str:
+    value = value.replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,')
+    return ' '.join(value.split())
+
+
+def _ics_fold(line: str) -> str:
+    """RFC 5545 lines hold at most 75 bytes; a longer one continues after a space."""
+    out, current, size = [], '', 0
+    for char in line:
+        width = len(char.encode('utf-8'))
+        if size + width > 74:
+            out.append(current)
+            current, size = '', 0
+        current += char
+        size += width
+    out.append(current)
+    return '\r\n '.join(out)
+
+
+def render_ics(title: str, items: list[dict], *, now: datetime | None = None) -> str:
+    """An iCalendar subscription: one all-day event per dated item."""
+    stamp = (now or datetime.now(timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
+    lines = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oneirodex//Release calendar//EN',
+        'CALSCALE:GREGORIAN', f'X-WR-CALNAME:{_ics_text(title)}',
+        'REFRESH-INTERVAL;VALUE=DURATION:PT12H', 'X-PUBLISHED-TTL:PT12H',
+    ]
+    for item in items:
+        if not item.get('date'):
+            continue
+        day = date.fromisoformat(item['date'])
+        lines += [
+            'BEGIN:VEVENT', f"UID:{item['id']}@oneirodex", f'DTSTAMP:{stamp}',
+            f'DTSTART;VALUE=DATE:{day:%Y%m%d}',
+            f'DTEND;VALUE=DATE:{day + timedelta(days=1):%Y%m%d}',
+            f"SUMMARY:{_ics_text(item['title'])}", 'TRANSP:TRANSPARENT', 'END:VEVENT',
+        ]
+    lines.append('END:VCALENDAR')
+    return '\r\n'.join(_ics_fold(line) for line in lines) + '\r\n'
+
+
 def render_json(title: str, items: list[dict], *, base_url: str) -> str:
     return json.dumps({
         'version': 'https://jsonfeed.org/version/1.1',
@@ -157,7 +247,7 @@ def render_json(title: str, items: list[dict], *, base_url: str) -> str:
         'home_page_url': base_url,
         'items': [
             {'id': item['id'], 'title': item['title'] + (f" ({item['year']})" if item['year'] else ''),
-             'content_text': item['title'], 'date_published': item['added_at']}
+             'content_text': _describe(item), 'date_published': item['added_at']}
             for item in items
         ],
     }, ensure_ascii=False)
@@ -175,6 +265,8 @@ def render_rss(title: str, items: list[dict], *, base_url: str) -> str:
         label = item['title'] + (f" ({item['year']})" if item['year'] else '')
         parts.append('<item>')
         parts.append(f'<title>{escape(label)}</title>')
+        if item.get('date'):
+            parts.append(f'<description>{escape(_describe(item))}</description>')
         parts.append(f'<guid isPermaLink="false">{escape(item["id"])}</guid>')
         if item['added_at']:
             when = datetime.fromisoformat(item['added_at'])

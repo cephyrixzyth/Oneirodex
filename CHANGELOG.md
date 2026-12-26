@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Preferences has a **Play it now** button for Onei's night city, so there is no need to wait five minutes to see it.
 - Two themes. Daybreak Loft is a light theme, and Blackout is true black for OLED screens with coral accents. Both have their own room, covers, avatars and tile frames. The dark green theme stays the default.
 - The menu can be hidden completely. Ctrl+Shift+\ hides or shows it, Ctrl+\ switches between icons with labels and icons only, and both are listed in Ctrl+K. The choice is remembered in this browser.
 - Activity and Updates are made of panels, like the admin Health page. Drag a panel by its grip or move it with the arrow keys, change its width, collapse, pin or hide it.
@@ -22,9 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Restore** on the Backups card puts a backup back the next time Oneirodex restarts. The current database is backed up first, and a backup that cannot be read changes nothing.
 - Admins get a notification when an automatic backup fails, and the card says why.
 - A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
+- Library: an A to Z strip above Tile and Rows jumps to the first game with that letter.
+- Game pages: similar games from your own library, a soft tint taken from the cover, and a play timer with "Log a past session" for play Oneirodex did not start.
+- Playtime opens with your week in one sentence, compared with your usual week.
+- Saved states can be given to a friend, who gets their own copy.
+- A live controller test under "Play setup and diagnostics".
+- The release calendar can be followed from a phone or desktop calendar app.
+- For other tools: `/api/metrics` in the Prometheus format, `/api/playtime/feed` for play trackers, and event hooks that call a web address with a signed message. See the dashboard widgets and settings guides.
 
 ### Changed
 
+- Onei's night city, the screen that appears when a device sits idle, is now an animated show instead of one still picture. Onei walks the lantern route, lights the lamps and gets up to 22 routines on the way (fishing, juggling, hide and seek with Wick, tea with the Tram Keeper, a sneeze that blows the lights out), some of them rare or seasonal. The scene changes about every minute and the order is new each time; tonight's story scenes play in between, and the picture follows the theme, the weather and the time of night. Systems set to reduced motion get a calmer version.
 - The default theme is set in IBM Plex Sans, with IBM Plex Mono for paths and codes. Both ship with the app. The other themes keep their own lettering, and the font picker still overrides it.
 - Health: "Layout templates" and "Save layout" are now the Layouts button. A saved layout and the four templates are still there.
 - Text, accent and status colours meet a 4.5:1 contrast ratio in all ten themes.
@@ -38,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Backups could fail in containers where `/config` belongs to root, because the app runs as another user. The backup folder is now prepared at start. The Compose file also mounts it (`BACKUP_HOST_PATH`), so backups outlive the container.
 - The standalone install makes backups with its own PostgreSQL programs, in its data folder.
+- Onei's night city no longer stays on the first scene it picks.
+- A mouse lying still no longer dismisses it when the page changes underneath.
+- PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.

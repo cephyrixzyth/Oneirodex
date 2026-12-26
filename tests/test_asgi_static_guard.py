@@ -24,6 +24,7 @@ from oneirodex.utils.static_files import library_access
     ('/static/library/client_commands/user_1.json', 'private'),
     ('/static/library/client_lifecycle/user_1.json', 'private'),
     ('/static/library/rom_cache/uuid/play.zip', 'private'),
+    ('/static/library/pc_saves/2/uuid/1.zip', 'private'),
     ('/static/library/chat-attachments/abc.png', 'private'),
     ('/static//library/./SAVES/1/x', 'private'),
     ('/static/LIBRARY/Rom_Cache/x', 'private'),

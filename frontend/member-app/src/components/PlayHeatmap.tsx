@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, confirmAction } from '@oneirodex/ui'
 import {
   fetchPlayHeatmap,
   fetchRecentSessions,
+  removeLoggedPlay,
   saveSessionNote,
   type PlayHeatmap as Heatmap,
   type RecentSession,
@@ -56,7 +57,7 @@ export function heatmapWeeks(start: string, end: string): string[][] {
 }
 
 /** INSP-19: a year of play as a calendar, plus notes on recent sessions. */
-export function PlayHeatmap() {
+export function PlayHeatmap({ onChanged }: { onChanged?: () => void } = {}) {
   const [heat, setHeat] = useState<Heatmap | null>(null)
   const [sessions, setSessions] = useState<RecentSession[]>([])
   const [error, setError] = useState<unknown>(null)
@@ -94,6 +95,23 @@ export function PlayHeatmap() {
       setError(err)
     } finally {
       setSavingNote(false)
+    }
+  }
+
+  async function removeLogged(row: RecentSession) {
+    const confirmed = await confirmAction({
+      title: 'Remove this logged session?',
+      body: `${hours(row.duration_seconds)} of ${row.game_name} is taken off your play time.`,
+      confirmLabel: 'Remove session',
+    })
+    if (!confirmed) return
+    try {
+      await removeLoggedPlay(row.id)
+      setSessions((rows) => rows.filter((item) => item.id !== row.id))
+      onChanged?.()
+      setHeat(await fetchPlayHeatmap())
+    } catch (err) {
+      setError(err)
     }
   }
 
@@ -147,6 +165,7 @@ export function PlayHeatmap() {
                 </a>
                 <span className="od-playtime__meta">
                   {localDay(row.started_at)} · {hours(row.duration_seconds)}
+                  {row.client === 'manual' ? ' · logged by hand' : ''}
                   {row.note ? ` · ${row.note}` : ''}
                 </span>
                 {noteFor === row.id ? (
@@ -191,6 +210,16 @@ export function PlayHeatmap() {
                     {row.note ? 'Edit note' : 'Add note'}
                   </Button>
                 )}
+                {row.client === 'manual' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    aria-label={`Remove logged session of ${row.game_name}`}
+                    onClick={() => void removeLogged(row)}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

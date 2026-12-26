@@ -17,7 +17,8 @@ One container includes the web app and PostgreSQL. Point Games at your existing 
 Release __VERSION__ · Multi-architecture image for amd64 and arm64. Optional metadata, workstation artwork, ClamAV, and TRAWL connections are configured by you and off until enabled.&#xD;
 &#xD;
 Oneirodex does not include game files, BIOS, firmware, or encryption keys. Use only software you are authorized to access. Install, backup, and update guide: https://github.com/cephyrixzyth/Oneirodex/blob/main/docs/runbooks/unraid-community-apps.md</Overview>
-  <Category>Tools: Productivity: MediaApp:Other:</Category>
+  <Category>MediaApp:Other MediaServer:Other</Category>
+  <ExtraSearchTerms>games game library launcher retro gaming roms emulation emulator console steam playtime saves collection</ExtraSearchTerms>
   <WebUI>http://[IP]:[PORT:5006]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/cephyrixzyth/unraid-templates/main/oneirodex/oneirodex.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/cephyrixzyth/unraid-templates/main/icon.png</Icon>

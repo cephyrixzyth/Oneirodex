@@ -1,4 +1,4 @@
-"""Vault shelves of other titles from the same developer or publisher.
+"""Vault shelves of similar titles and of others from the same developer or publisher.
 
 Household presence only: ACL-filtered, finite, hidden when fewer than two
 other titles exist. Not a store "more from this publisher" conversion rail.
@@ -29,6 +29,19 @@ def _others(user, *, exclude_uuid: str, developer_id=None, publisher_id=None):
     return list(db.session.execute(stmt).scalars().all())
 
 
+def _similar(user, game_uuid: str) -> list:
+    """Owned titles closest to this one, best first, from the nightly neighbourhoods."""
+    from oneirodex.utils.discover_ml.similarity import neighbours_of
+
+    order = [uuid for uuid, _score in neighbours_of(game_uuid) if uuid != game_uuid]
+    if not order:
+        return []
+    stmt = apply_game_access_filters(select(Game).where(Game.uuid.in_(order)), user)
+    rank = {uuid: index for index, uuid in enumerate(order)}
+    rows = sorted(db.session.execute(stmt).scalars().all(), key=lambda row: rank[row.uuid])
+    return rows[:MORE_FROM_CAP]
+
+
 def _section(identifier: str, title: str, reason: str, games, hydration: DiscoverHydration) -> dict:
     serialized = [
         serialize_discover_game(
@@ -52,7 +65,7 @@ def _section(identifier: str, title: str, reason: str, games, hydration: Discove
 
 
 def build_more_from(game, user) -> dict:
-    """Assemble zero, one, or two finite shelves. Empty list is a hide, not a fail."""
+    """Assemble up to three finite shelves. Empty list is a hide, not a fail."""
     if game is None or user is None:
         return {'sections': []}
 
@@ -64,6 +77,19 @@ def build_more_from(game, user) -> dict:
     publisher = getattr(game, 'publisher', None)
     developer_id = getattr(game, 'developer_id', None)
     publisher_id = getattr(game, 'publisher_id', None)
+
+    rows = _similar(user, exclude)
+    if len(rows) >= MIN_OTHERS:
+        hydration.prime(rows)
+        sections.append(
+            _section(
+                f'similar:{exclude}',
+                'Similar games you have',
+                'Closest matches in this vault by genre, theme and play style.',
+                rows,
+                hydration,
+            )
+        )
 
     if developer_id is not None:
         rows = _others(user, exclude_uuid=exclude, developer_id=developer_id)

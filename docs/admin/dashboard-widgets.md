@@ -52,6 +52,26 @@ Use the `customapi` widget. Point `url` at the address Homepage can reach (often
           format: number
 ```
 
+## Prometheus
+
+`GET /api/metrics` gives the same numbers in the Prometheus text format, with the same token. Member names are left out.
+
+```yaml
+scrape_configs:
+  - job_name: oneirodex
+    metrics_path: /api/metrics
+    authorization:
+      credentials: <token>
+    static_configs:
+      - targets: ["oneirodex:5006"]
+```
+
+Every name starts with `oneirodex_`, such as `oneirodex_games`, `oneirodex_playing_now` and `oneirodex_scan_running`. `oneirodex_members` and `oneirodex_household_hours_7d` need an admin's token.
+
+## Play time for other trackers
+
+`GET /api/playtime/feed` lists the token owner's finished sessions, oldest first, so a tracker can copy them. Each has the game's name, platform, IGDB and Steam ids, start, end, seconds and note. Send `limit` (up to 500) and optionally `since` (an ISO 8601 time). Keep `next_cursor` and send it back as `cursor` next time to get only what ended after it. Play logged by hand for an earlier time sits before the cursor, so read again from `since` now and then to pick it up.
+
 ## Other dashboards
 
 Anything that can send a header and read JSON works the same way (Dashy, Glance, Homarr's custom API tiles where available, Home Assistant's RESTful sensor): send `Authorization: Bearer <token>` and read the fields above. Revoke the token under Account → Tokens to cut a dashboard off.

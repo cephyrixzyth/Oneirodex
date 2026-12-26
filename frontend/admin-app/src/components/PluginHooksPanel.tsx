@@ -8,6 +8,7 @@ type Hook = {
   events: string[]
   command: string[]
   timeout_s: number
+  webhook?: { host: string; signed: boolean } | null
   error: string | null
 }
 
@@ -87,7 +88,8 @@ export function PluginHooksPanel() {
       </h3>
       <p className="od-admin-lede">
         A hook is a folder with a <code>plugin.json</code> that names the events it wants and the
-        command to run. The event arrives as JSON on stdin. Server secrets are not passed on.
+        command to run or the web address to call. The event arrives as JSON. Server secrets are not
+        passed on.
       </p>
       <PageStatus error={error} errorMessage="Could not load event hooks." />
       {status ? (
@@ -106,7 +108,13 @@ export function PluginHooksPanel() {
                   {hook.error ? (
                     <span role="note"> · Not loaded: {hook.error}</span>
                   ) : (
-                    <span> · on {hook.events.join(', ')}</span>
+                    <span>
+                      {' '}
+                      · on {hook.events.join(', ')}
+                      {hook.webhook
+                        ? ` · sends to ${hook.webhook.host}${hook.webhook.signed ? ', signed' : ', not signed'}`
+                        : ''}
+                    </span>
                   )}{' '}
                   <Button
                     type="button"

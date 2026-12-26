@@ -9,7 +9,7 @@
 > (games, plays, a second member), capped at the chapter's last night; the
 > member app shows the scene on an idle screen after five untouched minutes
 > (off per device in Preferences; not on Trailers, VR or Chat, nor while
-> media plays) and on empty library, favorites and wishlist pages. Browsers
+> media plays; since then animated, see "The show" below) and on empty library, favorites and wishlist pages. Browsers
 > fall back to their own night count when the server cannot answer.
 > Phase 3 is implemented: a horizon glow at dusk and before dawn, and a
 > weather pass (clear, rain, fog, snow) laid over any scene. The weather is
@@ -141,6 +141,30 @@ route and lamps (lit state from the world record), Onei, residents and props,
 then the lighting and weather pass. Twelve plates and a modest sprite set can
 then produce thousands of distinct, consistent scenes.
 
+## The show (idle screen)
+
+The idle screen does not hold one scene: it plays a show, in
+`frontend/member-app/src/onei/show/`, loaded only when the screen goes idle.
+The still scenes above remain for empty pages, and for the idle screen where a
+browser cannot draw a canvas.
+
+- `director.ts` decides what plays: tonight's three story scenes in turn,
+  starting with the one for this part of the night, and between them a visit
+  to another place the story has opened. In a story scene Onei lights the
+  lamps one by one (a lamp the story keeps dark will not take) and the
+  scene's residents turn up. Every visit adds one or two routines.
+- `routines.ts` holds the routines. Each is a generator that reads like stage
+  directions and says where and in which weather it fits. They are drawn from
+  a shuffled bag, so none repeats until the others that fit have played;
+  those marked `rare` come up about one time in eight. To add one, write the
+  generator and list it in `ROUTINES`; the tests then play it in every place
+  it fits.
+- `stage.ts` is the state and the verbs (walk, reach, look, toss), with no
+  drawing, so the show runs in tests without a browser.
+- `scenery.ts`, `actors.ts` and `painter.ts` draw it on a canvas, with colors
+  from the theme tokens. Scenery is painted once per visit; on a slow machine
+  the canvas drops resolution to keep moving.
+
 ## Decisions for the owner
 
 1. **Where scenes appear first.**
@@ -186,6 +210,8 @@ then produce thousands of distinct, consistent scenes.
 ## Guardrails
 
 - Scenes are decoration: they never block a page, delay loading or carry
-  controls. Reduced motion shows a still frame.
+  controls. Reduced motion shows a still frame on pages, and a calmer show on
+  the idle screen (no shaking, flicker, fast weather or sweeping changes),
+  which only plays when nobody is using the page and ends on any input.
 - Captions are short and optional; screen readers get one line per scene.
 - No scene depicts a real game's characters or art.

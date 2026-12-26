@@ -128,9 +128,12 @@ def build_browse_payload(result: BrowseQueryResult) -> dict:
     Identical shape for a populated page and a guaranteed-empty one
     (``BrowseQueryResult.empty``): ``{games, total, pages, current_page}``.
     """
-    return {
+    payload = {
         "games": [serialize_browse_row(game, result) for game in result.games],
         "total": result.total,
         "pages": result.pages,
         "current_page": result.page,
     }
+    if result.letters is not None:
+        payload["letters"] = result.letters
+    return payload
