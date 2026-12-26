@@ -14,34 +14,46 @@ export interface NamedLayout extends BoardSnapshot {
 export const LAYOUT_NAME_MAX = 60
 const LAYOUTS_MAX = 50
 const FILE_KIND = 'oneirodex-board-layouts'
-const PREFERENCE_FIELDS = ['pinned', 'hidden', 'stack', 'collapsed'] as const
 /** The single unnamed layout older versions saved. */
 const LEGACY_NAME = 'My saved layout'
+
+type Fields = Record<string, unknown>
+/** The fields of an untrusted value; none when it is not an object. */
+const fieldsOf = (value: unknown): Fields =>
+  typeof value === 'object' && value !== null ? (value as Fields) : {}
 
 const isIdList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((id) => typeof id === 'string')
 
 /** A clean copy holding only the known fields, or null when it is not a layout. */
-function readSnapshot(value: any): BoardSnapshot | null {
-  if (!Array.isArray(value?.layout)) return null
-  if (!value.layout.every((item: any) => typeof item?.id === 'string')) return null
-  if (!PREFERENCE_FIELDS.every((field) => isIdList(value.preferences?.[field]))) return null
-  const { pinned, hidden, stack, collapsed } = value.preferences
-  return {
-    layout: value.layout.map(({ id, x, y, w, h }: any) => ({
+function readSnapshot(value: unknown): BoardSnapshot | null {
+  const { layout, preferences, quiet } = fieldsOf(value)
+  if (!Array.isArray(layout)) return null
+  const items: WidgetItem[] = []
+  for (const entry of layout) {
+    const { id, x, y, w, h } = fieldsOf(entry)
+    if (typeof id !== 'string') return null
+    items.push({
       id,
       x: Number(x) || 0,
       y: Number(y) || 0,
       w: Number(w) || 0,
       h: Number(h) || 0,
-    })),
+    })
+  }
+  const { pinned, hidden, stack, collapsed } = fieldsOf(preferences)
+  if (!isIdList(pinned) || !isIdList(hidden) || !isIdList(stack) || !isIdList(collapsed))
+    return null
+  return {
+    layout: items,
     preferences: { pinned, hidden, stack, collapsed },
-    quiet: value.quiet === true,
+    quiet: quiet === true,
   }
 }
 
-function readNamed(value: any): NamedLayout | null {
-  const name = typeof value?.name === 'string' ? value.name.trim().slice(0, LAYOUT_NAME_MAX) : ''
+function readNamed(value: unknown): NamedLayout | null {
+  const given = fieldsOf(value).name
+  const name = typeof given === 'string' ? given.trim().slice(0, LAYOUT_NAME_MAX) : ''
   const snapshot = name ? readSnapshot(value) : null
   return snapshot ? { name, ...snapshot } : null
 }
@@ -52,7 +64,7 @@ export function readLayouts(boardKey: string): NamedLayout[] {
   try {
     const stored = window.localStorage.getItem(`${boardKey}:layouts`)
     if (stored) {
-      const list = JSON.parse(stored)
+      const list: unknown = JSON.parse(stored)
       return Array.isArray(list) ? list.map(readNamed).filter((item) => item !== null) : []
     }
     const legacy = readSnapshot(
@@ -94,23 +106,23 @@ export function importLayouts(
   text: string,
   existing: NamedLayout[],
 ): { layouts: NamedLayout[]; added: number } {
-  let file: any
+  let file: Fields
   try {
-    file = JSON.parse(text)
+    file = fieldsOf(JSON.parse(text))
   } catch {
     throw new Error('That file is not a layout export.')
   }
-  if (file?.kind !== FILE_KIND || !Array.isArray(file.layouts))
+  if (file.kind !== FILE_KIND || !Array.isArray(file.layouts))
     throw new Error('That file is not a layout export.')
   if (file.version !== 1) throw new Error('That file comes from a newer version of Oneirodex.')
   if (file.board !== boardId) throw new Error('Those layouts belong to a different page.')
-  const incoming = file.layouts.map(readNamed).filter((item: NamedLayout | null) => item !== null)
+  const incoming = file.layouts.map(readNamed).filter((item) => item !== null)
   if (!incoming.length) throw new Error('That file has no layouts in it.')
   if (existing.length + incoming.length > LAYOUTS_MAX)
     throw new Error(`A page can keep ${LAYOUTS_MAX} layouts. Delete some first.`)
 
   let layouts = existing
-  for (const item of incoming as NamedLayout[]) {
+  for (const item of incoming) {
     let name = item.name
     for (let n = 2; layouts.some((other) => sameName(other.name, name)); n += 1) {
       const suffix = ` (${n})`

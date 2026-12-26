@@ -2,6 +2,7 @@
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandPalette } from './chrome/CommandPalette'
 import { MemberWalkthrough } from './chrome/MemberWalkthrough'
+import { ChatPopoutFrame, PanelWindowFrame } from './chrome/PopoutFrames'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
@@ -163,39 +164,8 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
     isAdmin: viewer.isAdmin,
     role: viewer.role,
   }
-  // Pop-out windows render the route alone (GT-B17): no rail, no top bar, no
-  // dock. They are small by definition, and the chrome is navigation for a
-  // session that already has a main window.
-  if (panelWindowId()) {
-    return (
-      <main id="main-content" className="od-popout-main" tabIndex={-1}>
-        <RoutePane>
-          <Outlet />
-        </RoutePane>
-      </main>
-    )
-  }
-  if (isPopoutWindow()) {
-    return (
-      /* A chat client, not the site with its chrome removed.
-         The pop-out was a bare <main>, which at 420px read as a panel but on a
-         maximised window simply became the normal page with no navigation —
-         "just another instance of the site". `od-popout` gives it its own
-         identity at any width: a titled surface that stays a chat client
-         rather than a page that lost its bars. */
-      <div className="od-popout" data-surface="chat">
-        <header className="od-popout__bar">
-          <span className="od-popout__mark od-brand-mark" aria-hidden="true" />
-          <span className="od-popout__title">Chat</span>
-        </header>
-        <main id="main-content" className="od-popout-main" tabIndex={-1}>
-          <RoutePane>
-            <Outlet />
-          </RoutePane>
-        </main>
-      </div>
-    )
-  }
+  if (panelWindowId()) return <PanelWindowFrame />
+  if (isPopoutWindow()) return <ChatPopoutFrame />
 
   // Chat is a client, not a page with controls: bar two has nothing to hold
   // there, so the shell drops its top bar row and gives the height to the

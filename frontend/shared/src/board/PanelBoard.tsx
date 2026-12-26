@@ -9,6 +9,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { PanelChrome } from './PanelChrome.js'
+import { PanelHandles } from './PanelHandles.js'
+import { fitsContent, useBoardFit, useStackedLayout } from './useBoardFit.js'
 import { useBoardPrefs } from './useBoardPrefs.js'
 import { BoardLayoutsDialog } from './BoardLayoutsDialog.js'
 import { followLinkInOpener, openPanelWindow, panelWindowId } from './panelWindow.js'
@@ -35,7 +37,6 @@ import {
   loadDashboardLayout,
   mergeBoardLayout,
   SIZE_PRESET_LABELS,
-  rowsForContentHeight,
   saveBoardLayout,
   saveDashboardLayout,
   widgetMins,
@@ -43,7 +44,7 @@ import {
   type WidgetMinsFn,
 } from './panelLayout.js'
 import type { BoardSnapshot } from './boardLayouts.js'
-import { alignRowNeeds, prettyId, resizeDims, type DragState } from './panelBoardHelpers.js'
+import { prettyId, resizeDims, type DragState } from './panelBoardHelpers.js'
 import './PanelBoard.css'
 
 export type BoardTemplateLayout = { id: string; label: string; layout: () => WidgetItem[] }
@@ -124,21 +125,7 @@ export function PanelBoard({
   const [preview, setPreview] = useState<WidgetItem | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
-  const [stackedLayout, setStackedLayout] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(max-width: 760px)').matches,
-  )
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return undefined
-    const media = window.matchMedia('(max-width: 760px)')
-    const update = () => setStackedLayout(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
+  const stackedLayout = useStackedLayout()
 
   const visibleKey = useMemo(
     () =>
@@ -185,81 +172,16 @@ export function PanelBoard({
     )
   }, [layout, hidden])
 
-  // Fixed-track boards measure growing metric and status content in an animation frame.
-  const fitKey = layout
-    .filter(
-      ({ id }) => widgets[id] && !hidden.includes(id) && (id === 'status' || id.startsWith('m-')),
-    )
-    .map(({ id }) => id)
-    .sort()
-    .join('|')
   const pinnedRef = useRef<string[]>(pinned)
   pinnedRef.current = pinned
-  useEffect(() => {
-    const board = boardRef.current
-    if (!board || stackedLayout || contentSized) return undefined
-    const hosts = Array.from(board.querySelectorAll('[data-fit="true"] > .od-dash__body'))
-    if (!hosts.length) return undefined
-
-    let raf = 0
-    let disposed = false
-
-    const measureAndCommit = () => {
-      raf = 0
-      if (disposed) return
-      const metrics = boardCellMetrics(board)
-      const needs = new Map<string, number>()
-      for (const host of hosts) {
-        const id = (host.parentElement as HTMLElement | null)?.dataset.widget
-        if (!id || pinnedRef.current.includes(id)) continue
-        const inner = host.firstElementChild
-        const height = Math.max(host.scrollHeight, inner ? inner.scrollHeight : 0)
-        needs.set(
-          id,
-          rowsForContentHeight(height + (metrics.rowGap ?? 0), metrics.rowPitch, minsFn(id).h),
-        )
-      }
-      setLayout((prev) => {
-        alignRowNeeds(prev, needs)
-        let next = prev
-        for (const [id, need] of needs) {
-          const current = next.find((item) => item.id === id)
-          if (!current || current.h >= need) continue
-          next = commitResize(next, id, current.w, need, minsFn, pinnedRef.current)
-        }
-        return next
-      })
-    }
-
-    const schedule = () => {
-      if (raf) return
-      const req =
-        typeof requestAnimationFrame === 'function'
-          ? requestAnimationFrame
-          : (cb: () => void) => window.setTimeout(cb, 0)
-      raf = req(measureAndCommit)
-    }
-
-    schedule()
-    if (typeof ResizeObserver === 'undefined') {
-      return () => {
-        disposed = true
-      }
-    }
-    const observer = new ResizeObserver(schedule)
-    hosts.forEach((host) => {
-      observer.observe(host)
-      // The grid host can keep the same one-row box while overflowing text
-      // makes a fit-enabled child taller. Observe that intrinsic child too so
-      // async status/metric content schedules a fresh measurement.
-      if (host.firstElementChild) observer.observe(host.firstElementChild)
-    })
-    return () => {
-      disposed = true
-      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
-      observer.disconnect()
-    }
-  }, [fitKey, minsFn, stackedLayout, contentSized])
+  useBoardFit({
+    boardRef,
+    pinnedRef,
+    fitIds: layout.map(({ id }) => id).filter((id) => widgets[id] && !hidden.includes(id)),
+    setLayout,
+    minsFn,
+    enabled: !stackedLayout && !contentSized,
+  })
 
   const byId = useMemo(() => {
     const map = new Map<string, WidgetItem>()
@@ -578,11 +500,7 @@ export function PanelBoard({
               }}
               data-widget={item.id}
               data-card={cards || undefined}
-              data-fit={
-                !contentSized && (item.id === 'status' || item.id.startsWith('m-'))
-                  ? 'true'
-                  : undefined
-              }
+              data-fit={!contentSized && fitsContent(item.id) ? 'true' : undefined}
               role="group"
               aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} ${noun}`}
               onKeyDown={(event) => onItemKeyDown(item.id, event)}
@@ -619,54 +537,12 @@ export function PanelBoard({
                 onHide={() => hideWidget(item.id)}
               />
               {isPinned || isCollapsed ? null : (
-                <>
-                  <button
-                    type="button"
-                    className="od-dash__grip"
-                    aria-label={
-                      contentSized
-                        ? `Move ${labelFor(item.id)}. Arrow keys reorder.`
-                        : `Move ${labelFor(item.id)}. Arrow keys move. Shift with arrow keys resizes.`
-                    }
-                    title={
-                      contentSized
-                        ? `Drag to swap ${noun}s. Arrow keys reorder.`
-                        : 'Drag to move. Arrow keys move. Shift with arrow keys resizes.'
-                    }
-                    onPointerDown={(event) => beginDrag(item.id, event)}
-                    onKeyDown={(event) => onItemKeyDown(item.id, event)}
-                  >
-                    <span aria-hidden="true">⠿</span>
-                  </button>
-                  {!contentSized && (
-                    <>
-                      <button
-                        type="button"
-                        className="od-dash__resize od-dash__resize--x"
-                        aria-label={`Resize ${labelFor(item.id)} width`}
-                        title="Drag to change width"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'x')}
-                      />
-                      <button
-                        type="button"
-                        className="od-dash__resize od-dash__resize--y"
-                        aria-label={`Resize ${labelFor(item.id)} height`}
-                        title="Drag to change height"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'y')}
-                      />
-                      <button
-                        type="button"
-                        className="od-dash__resize"
-                        aria-label={`Resize ${labelFor(item.id)}`}
-                        title="Drag corner to resize"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'both')}
-                      />
-                    </>
-                  )}
-                </>
+                <PanelHandles
+                  label={labelFor(item.id)}
+                  {...{ noun, contentSized }}
+                  onGrab={(event, axis) => beginDrag(item.id, event, axis)}
+                  onKeyDown={(event) => onItemKeyDown(item.id, event)}
+                />
               )}
             </div>
           )

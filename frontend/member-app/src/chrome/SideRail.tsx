@@ -98,8 +98,8 @@ export function SideRail({
   const collapsed = railState === 'collapsed'
   const { pathname } = useLocation()
   const [filtersHidden, setFiltersHidden] = useState(false)
-  const holdsPage = (link: any) =>
-    Boolean(link.to) && (pathname === link.to || pathname.startsWith(`${link.to}/`))
+  const holdsPage = (link: { to?: string } | undefined) =>
+    Boolean(link?.to) && (pathname === link?.to || pathname.startsWith(`${link?.to}/`))
   const activeGroup = primary.some(holdsPage)
     ? PRIMARY_GROUP.id
     : groups.find((group) => group.links.some(holdsPage))?.id || null

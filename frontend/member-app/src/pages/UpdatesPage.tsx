@@ -12,11 +12,11 @@ import {
   fetchUpdatesInbox,
   scanLibraryUpdates,
 } from '../api/updates'
-import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { showToast } from '../utils/toast'
 import { EmptyNote } from '../components/EmptyNote'
 import { MemberBoard } from '../components/MemberBoard'
 import { PageStatus } from '../components/PageStatus'
+import { UpdatesCalendarPanel } from './updates/UpdatesCalendarPanel'
 import { Button, useShellConfig } from '@oneirodex/ui'
 
 const INBOX_POLL_MS = 50000
@@ -581,43 +581,7 @@ export function UpdatesPage() {
                 ) : null}
               </section>
             ),
-            calendar: (
-              <section className="od-updates__calendar" aria-labelledby="updates-calendar-heading">
-                {/* Same head as Search stores and the inbox — it was the one section
-            with its own heading markup, so its title sat on a different
-            baseline and its link on a different line from the controls the
-            other two put there. */}
-                <div className="od-updates__section-head">
-                  <h2 id="updates-calendar-heading">Upcoming releases</h2>
-                  <Link className="od-updates__calendar-link" to="/calendar">
-                    Open calendar
-                  </Link>
-                </div>
-                {calendarTeaser === null ? (
-                  <p className="od-updates__calendar-empty">Loading releases…</p>
-                ) : null}
-                {calendarTeaser && calendarTeaser.length === 0 ? (
-                  <p className="od-updates__calendar-empty">
-                    No upcoming releases in the next window.{' '}
-                    <Link to="/calendar">Browse the full calendar</Link>
-                  </p>
-                ) : null}
-                {calendarTeaser && calendarTeaser.length > 0 ? (
-                  <ul className="od-updates__calendar-list">
-                    {calendarTeaser.map((item: any, index: any) => (
-                      <li
-                        key={`${item.igdb_id || item.slug || item.name}-${item.first_release_date || index}`}
-                      >
-                        <time dateTime={item.first_release_date || undefined}>
-                          {formatLocaleDate(item.first_release_date, { fallback: 'TBA' })}
-                        </time>
-                        <span>{item.name || 'Untitled'}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </section>
-            ),
+            calendar: <UpdatesCalendarPanel items={calendarTeaser} />,
           }}
         />
       </div>
