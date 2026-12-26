@@ -82,6 +82,17 @@ export function weatherFor(now: Date, caption = ''): OneiWeather {
   return winter ? 'snow' : 'rain'
 }
 
+/** The night to show: the household's when the server has answered, else this browser's own count. */
+export function resolveNight(
+  now: Date,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
+  householdNight: number | null,
+): number {
+  return householdNight !== null && Number.isFinite(householdNight)
+    ? Math.max(0, Math.min(STORY_NIGHTS - 1, Math.floor(householdNight)))
+    : nightIndex(now, storage)
+}
+
 export function currentScene(
   now: Date = new Date(),
   storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof window !== 'undefined'
@@ -90,10 +101,7 @@ export function currentScene(
   householdNight: number | null = null,
 ): { scene: OneiScene; light: OneiLight; weather: OneiWeather } {
   const { slot, light } = slotAndLight(now)
-  const night =
-    householdNight !== null && Number.isFinite(householdNight)
-      ? Math.max(0, Math.min(STORY_NIGHTS - 1, Math.floor(householdNight)))
-      : nightIndex(now, storage)
+  const night = resolveNight(now, storage, householdNight)
   const scene = sceneAt(night, slot)
   return { scene, light, weather: weatherFor(now, scene.caption) }
 }

@@ -1,11 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react'
 import { useLocation } from 'react-router-dom'
-import { oneiIdleEnabled } from '@oneirodex/ui'
+import { oneiIdleEnabled, registerOneiIdlePreview } from '@oneirodex/ui'
 import { chapterOf } from './chapters'
-import { NIGHTS_PER_CHAPTER, PLACE_NAMES } from './story'
+import { NIGHTS_PER_CHAPTER, PLACE_NAMES, storyNight } from './story'
 import { OneiSceneView } from './OneiScene'
 import { currentScene } from './oneiClock'
 import { useOneiNight } from './oneiWorld'
+import type { OneiShow as OneiShowType, ShowMoment } from './show/OneiShow'
 import './OneiIdleScreen.css'
 
 /** Minutes untouched before the city appears. */
@@ -43,12 +54,15 @@ function somethingIsPlaying(): boolean {
   )
 }
 
+/** After "Play it now" the hand is still on the mouse; moves this soon do not count. */
+const PREVIEW_GRACE_MS = 1200
+
 /**
- * After a few minutes untouched, the member app shows tonight's scene of
- * Onei's city over the page. Any touch, key or pointer move puts the page
- * back; the first press only dismisses, so it never clicks what is under it.
- * Off per device in Preferences. Decoration only: no controls, and reduced
- * motion keeps it still.
+ * After a few minutes untouched, the member app plays Onei's show over the
+ * page. Any touch, key or pointer move puts the page back; the first press
+ * only dismisses, so it never clicks what is under it. Off per device in
+ * Preferences, which can also play it right away. Decoration only: no
+ * controls, and reduced motion gets a calmer version.
  */
 export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
   const { pathname } = useLocation()
@@ -67,6 +81,8 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
     }
     let timer = 0
     let swallowClick = false
+    let ignoreMovesUntil = 0
+    let pointer = ''
     const arm = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
@@ -77,7 +93,19 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
         setShowing(true)
       }, idleMs)
     }
+    const stopPreview = registerOneiIdlePreview(() => {
+      ignoreMovesUntil = Date.now() + PREVIEW_GRACE_MS
+      setShowing(true)
+    })
     const onActivity = (event: Event) => {
+      if (event.type === 'pointermove') {
+        // Browsers send a move when the page changes under a pointer that is lying still.
+        const { screenX, screenY } = event as PointerEvent
+        const at = `${screenX},${screenY}`
+        const lyingStill = at === pointer
+        pointer = at
+        if (showingRef.current && (lyingStill || Date.now() < ignoreMovesUntil)) return
+      }
       if (showingRef.current) {
         // Swallow the waking press so it does not land on the page below.
         if (
@@ -121,6 +149,7 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
     window.addEventListener('click', onClick, { capture: true })
     arm()
     return () => {
+      stopPreview()
       window.clearTimeout(timer)
       window.clearInterval(padPoll)
       for (const name of WAKE_EVENTS) {
@@ -134,31 +163,80 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
   return <OneiIdleView />
 }
 
+/** How long to wait for the household's night before starting with this browser's own count. */
+const NIGHT_WAIT_MS = 1500
+
+type ShowProps = ComponentProps<typeof OneiShowType>
+
+/** Says the show cannot run, so the still scene takes its place. */
+function NoShow({ onUnavailable }: ShowProps) {
+  useEffect(onUnavailable, [onUnavailable])
+  return null
+}
+
+// Loaded only once the screen has gone idle; if it cannot be, the still scene shows.
+const OneiShow = lazy(() =>
+  import('./show/OneiShow')
+    .then((module) => ({ default: module.OneiShow as ComponentType<ShowProps> }))
+    .catch(() => ({ default: NoShow as ComponentType<ShowProps> })),
+)
+
 function OneiIdleView() {
   const night = useOneiNight()
-  // The idle screen can stay up for hours; re-read the clock so dusk becomes night.
+  const [waited, setWaited] = useState(false)
+  const [still, setStill] = useState(false)
+  const [moment, setMoment] = useState<ShowMoment | null>(null)
+  // The still scene can stay up for hours; re-read the clock so dusk becomes night.
   const [clock, setClock] = useState(0)
   useEffect(() => {
+    const wait = window.setTimeout(() => setWaited(true), NIGHT_WAIT_MS)
     const timer = window.setInterval(() => setClock((count) => count + 1), 10 * 60 * 1000)
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearTimeout(wait)
+      window.clearInterval(timer)
+    }
   }, [])
   const { scene, light, weather } = useMemo(
     () => currentScene(new Date(), undefined, night),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `clock` is the reason to recompute
     [night, clock],
   )
+  const showStill = useCallback(() => setStill(true), [])
+  const place = still ? scene.place : (moment?.place ?? scene.place)
+  const caption = moment?.caption ?? scene.caption
   return (
-    <div className="od-onei-idle" data-testid="onei-idle">
-      <OneiSceneView
-        scene={scene}
-        light={light}
-        weather={weather}
-        className="od-onei-idle__scene"
-      />
-      <p className="od-onei-idle__where" aria-hidden="true">
-        {PLACE_NAMES[scene.place]} · {chapterOf(scene.chapter).title} · Night {scene.night + 1} of{' '}
-        {NIGHTS_PER_CHAPTER}
-      </p>
+    <div
+      className={still ? 'od-onei-idle is-still' : 'od-onei-idle'}
+      data-testid="onei-idle"
+      {...(still ? {} : { role: 'img', 'aria-label': `${PLACE_NAMES[place]}. ${caption}` })}
+    >
+      {still ? (
+        <OneiSceneView
+          scene={scene}
+          light={light}
+          weather={weather}
+          className="od-onei-idle__scene"
+        />
+      ) : night !== null || waited ? (
+        <Suspense fallback={null}>
+          <OneiShow
+            night={storyNight(scene.chapter, scene.night)}
+            onMoment={setMoment}
+            onUnavailable={showStill}
+          />
+        </Suspense>
+      ) : null}
+      <div className="od-onei-idle__words" aria-hidden="true">
+        {still || !moment ? null : (
+          <p key={moment.caption} className="od-onei-idle__caption">
+            {moment.caption}
+          </p>
+        )}
+        <p className="od-onei-idle__where">
+          {PLACE_NAMES[place]} · {chapterOf(scene.chapter).title} · Night {scene.night + 1} of{' '}
+          {NIGHTS_PER_CHAPTER}
+        </p>
+      </div>
     </div>
   )
 }
