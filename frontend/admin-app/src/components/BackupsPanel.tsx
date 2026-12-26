@@ -148,7 +148,7 @@ export function BackupsPanel() {
       {summary ? (
         <>
           {summary.restore.pending ? (
-            <div role="status">
+            <PageStatus announcement="status">
               <p>
                 <strong>{summary.restore.pending}</strong> will be restored when Oneirodex restarts.
                 Restart the container or app now, or cancel.
@@ -156,22 +156,20 @@ export function BackupsPanel() {
               <Button size="sm" disabled={busy} onClick={() => void cancelRestore()}>
                 Cancel restore
               </Button>
-            </div>
+            </PageStatus>
           ) : null}
-          {last ? (
-            <p
-              className={last.ok ? 'od-admin-muted' : undefined}
-              role={last.ok ? undefined : 'alert'}
-            >
+          {last?.ok ? (
+            <p className="od-admin-muted">
               Last restore, {when(last.at)}: {last.message}
             </p>
           ) : null}
-          {summary.last_error ? (
-            <p role="alert">
-              The last backup failed
-              {summary.last_error_at ? ` (${when(summary.last_error_at)})` : ''}:{' '}
-              {summary.last_error}
-            </p>
+          {last && !last.ok ? (
+            <PageStatus error={`The restore on ${when(last.at)} did not work. ${last.message}`} />
+          ) : null}
+          {summary.last_error && summary.last_error_at ? (
+            <PageStatus
+              error={`The backup on ${when(summary.last_error_at)} failed. ${summary.last_error}`}
+            />
           ) : null}
           <p>
             {summary.next_run_at
