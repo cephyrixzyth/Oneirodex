@@ -44,10 +44,10 @@ import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
 import { MyCopiesPanel } from '../components/MyCopiesPanel'
-import { GameHistoryPanel } from '../components/GameHistoryPanel'
-import { PlayLogPanel } from '../components/PlayLogPanel'
 import { coverUrl } from '../utils/coverUrl'
 import { useCoverTint } from '../utils/coverTint'
+import { browserPlayHref } from './gameDetails/browserPlayHref'
+import { DetailsHistorySection } from './gameDetails/DetailsHistorySection'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsStatusChips } from './gameDetails/DetailsStatusChips'
@@ -104,7 +104,6 @@ export function GameDetailsPage() {
     })
   }, [])
   const [pathModal, setPathModal] = useState<any>(null)
-  const [historyTick, setHistoryTick] = useState(0)
   const coverTint = useCoverTint(game?.cover_url ? coverUrl(game.cover_url) : null)
 
   // The route reuses this page from one game to the next; nothing picked for
@@ -149,35 +148,7 @@ export function GameDetailsPage() {
     [baseAndUpdates],
   )
 
-  const playHref = useMemo(() => {
-    if (!game?.can_play_in_browser || isFirmwarePlayBlocked(game)) {
-      return null
-    }
-    const cores = Array.isArray(game.emulator_cores) ? game.emulator_cores : []
-    const core = selectedCore || game.emulator_core || cores[0]
-    // Prefer the server play_url (WebRetro or BP-1 Nostalgist NES host) and
-    // only rewrite query params when the member picks another core.
-    const base = game.play_url || null
-    if (!core || !game.uuid || (base && !supportsWebRetroSaves(base))) {
-      return base
-    }
-    try {
-      const url = new URL(base || '/static/vendor/webretro/webretro.html', window.location.origin)
-      url.searchParams.set('guid', game.uuid)
-      url.searchParams.set('core', core)
-      if (game.library_platform) {
-        url.searchParams.set('platform', game.library_platform)
-      }
-      if (showsRetroarchCheats(game)) {
-        url.searchParams.set('cheat_surface', 'retroarch')
-      } else {
-        url.searchParams.delete('cheat_surface')
-      }
-      return `${url.pathname}${url.search}`
-    } catch {
-      return base
-    }
-  }, [game, selectedCore])
+  const playHref = useMemo(() => browserPlayHref(game, selectedCore), [game, selectedCore])
 
   const firmwareBlocked = isFirmwarePlayBlocked(game)
   const firmwareMessage = firmwareBlocked ? firmwareBlockMessage(game) : null
@@ -555,17 +526,7 @@ export function GameDetailsPage() {
               // The game's timeline plus this member's own activity with it.
               id: 'history',
               label: 'History',
-              content: (
-                <>
-                  <PlayLogPanel
-                    key={game.uuid}
-                    gameUuid={game.uuid}
-                    gameName={game.name}
-                    onLogged={() => setHistoryTick((n) => n + 1)}
-                  />
-                  <GameHistoryPanel key={historyTick} gameUuid={game.uuid} />
-                </>
-              ),
+              content: <DetailsHistorySection game={game} />,
             },
             {
               id: 'specs',

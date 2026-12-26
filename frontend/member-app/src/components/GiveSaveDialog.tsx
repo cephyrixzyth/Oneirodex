@@ -6,6 +6,7 @@ import { showToast } from '../utils/toast'
 import { PageStatus } from './PageStatus'
 
 type Friend = { id: number; name: string }
+type FriendRow = { status?: string; user?: Friend | null }
 
 /** Pick a friend and send them a copy of one save state. */
 export function GiveSaveDialog({
@@ -27,10 +28,10 @@ export function GiveSaveDialog({
   useEffect(() => {
     const controller = new AbortController()
     fetchFriends({ signal: controller.signal })
-      .then((body: any) => {
-        const rows: Friend[] = (body?.friends || [])
-          .filter((row: any) => row.status === 'accepted' && row.user)
-          .map((row: any) => ({ id: row.user.id, name: row.user.name }))
+      .then((body: { friends?: FriendRow[] } | null) => {
+        const rows = (body?.friends ?? []).flatMap(({ status, user }) =>
+          status === 'accepted' && user ? [{ id: user.id, name: user.name }] : [],
+        )
         setFriends(rows)
         setChoice(rows.length ? String(rows[0].id) : '')
       })

@@ -14,7 +14,7 @@ export function LetterStrip({
 }: {
   letters: LetterPage[]
   onJump: (target: LetterPage) => void
-  t?: (key: string, vars?: any) => string
+  t?: (key: string, vars?: Record<string, string | number>) => string
 }) {
   const targets = new Map(letters.map((row) => [row.letter, row]))
   // Follow the list: Z comes first when it is sorted Z to A.
