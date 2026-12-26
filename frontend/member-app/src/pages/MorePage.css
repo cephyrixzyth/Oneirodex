@@ -231,6 +231,11 @@
 /* Glyph only. The label is on `aria-label`: beside a control already captioned
    by the timestamp it stands next to, the word "Refresh" is a third piece of
    text in a row that is meant to read at a glance. */
+/* Leave the panel's own corner controls clear. */
+.od-dash__item .od-updates__inbox .od-updates__section-head {
+  padding-inline-end: 1.75rem;
+}
+
 .od-updates__refresh-btn {
   display: inline-flex;
   align-items: center;

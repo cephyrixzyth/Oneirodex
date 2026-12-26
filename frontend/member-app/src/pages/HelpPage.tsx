@@ -35,6 +35,7 @@ const FAQ_SECTIONS = [
     items: [
       'Top nav: Discover, Game Catalog, Systems, Downloads, Favorites.',
       'Ctrl+K / ⌘K (or Search) opens the command palette. Type two letters to search titles from any page. An empty box shows titles you played or opened, plus household favourites — not store trends.',
+      'Ctrl+\\ switches the menu between labels and icons; Ctrl+Shift+\\ hides it. Activity and Updates are made of panels you can drag, resize, hide, save as named layouts or open in their own window.',
       'Discover shelves can be pinned or hidden per account (Rows in the top bar) — Pin and Hide take effect immediately. News See all opens the News page. Genre See all opens a hub (unplayed / newly added / loved) — not a store genre page.',
       'On long scrollable pages, Jump to top / Jump to bottom controls appear bottom-left (hide when the page does not scroll).',
       'More hubs Collections, Wishlist, Ownership, Big Picture, Ways to Play, and related tools.',

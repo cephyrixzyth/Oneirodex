@@ -159,7 +159,7 @@ then produce thousands of distinct, consistent scenes.
    plates (commissioned or drawn), with vector sprites on top. (c) A mix:
    painted plates for the 12 neighborhoods, vector for everything that moves.
    **Recommend (a) to start**: it matches the existing mark and placeholder
-   pipeline, follows all eight themes, and keeps files small. Move to (c) if
+   pipeline, follows all ten themes, and keeps files small. Move to (c) if
    the plates feel too flat.
 4. **What moves the story forward.** (a) The clock only: a beat per real night,
    paced like a visit-by-clock game. (b) Household activity: new games scanned

@@ -158,7 +158,6 @@
 .od-news__count {
   font-size: var(--od-font-xs);
   color: var(--od-text-muted);
-  opacity: 0.85;
 }
 
 .od-news__hint {

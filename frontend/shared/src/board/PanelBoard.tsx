@@ -114,7 +114,7 @@ export function PanelBoard({
     isCustom && storageKey ? storageKey : DASHBOARD_STORAGE_KEY,
     defaultHidden,
   )
-  const { pinned, hidden } = prefs
+  const { pinned, hidden, orderStack } = prefs
   const [addOpen, setAddOpen] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [layoutsOpen, setLayoutsOpen] = useState(false)
@@ -307,9 +307,7 @@ export function PanelBoard({
             const order = Array.from(
               boardRef.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [],
             ).map((item) => item.dataset.widget!)
-            prefs.orderStack(
-              order.map((id) => (id === target ? drag.id : id === drag.id ? target : id)),
-            )
+            orderStack(order.map((id) => (id === target ? drag.id : id === drag.id ? target : id)))
           }
         } else setLayout((current) => nextLayout(drag, pointer, current))
       }
@@ -330,7 +328,7 @@ export function PanelBoard({
       window.removeEventListener('lostpointercapture', finish)
       window.removeEventListener('keydown', finish)
     }
-  }, [layout, minsFn, contentSized, prefs.orderStack])
+  }, [layout, minsFn, contentSized, orderStack])
 
   const beginDrag = useCallback(
     (id: string, event: ReactPointerEvent<HTMLButtonElement>, axis?: 'x' | 'y' | 'both') => {

@@ -140,6 +140,8 @@ LIGHT_SCHEME_TOKENS = {
     'od-success': '#1b6e42', 'od-warning': '#7a4d08',
     'od-danger': '#a93325', 'od-info': '#1b5a9e',
     'od-focus-ring': 'var(--od-accent)',
+    # Systems tiles: paper with a hint of the room, dark ink for the name.
+    'od-room-tint': '8%', 'od-room-ink': '12%',
     'od-brand-epic': '#1c1c1c', 'od-brand-x': '#1c1c1c', 'od-brand-apple': '#3a3a3a',
     'od-brand-wikipedia': '#3a3a3a',
     'od-shadow-sm': '0 1px 2px rgba(52, 44, 28, 0.14)',

@@ -316,8 +316,13 @@
 .od-dash__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--od-space-2);
+}
+
+.od-dash__actions .od-dash__reorder {
+  margin-block-end: 0;
 }
 
 /* A panel on a page without its own card gets one here. */
@@ -326,6 +331,20 @@
   border: 1px solid var(--od-border);
   border-radius: var(--od-radius-md);
   background: var(--od-surface);
+}
+
+/* One frame per panel, and one title size, whatever the page's own section drew. */
+.od-dash__item[data-card] > .od-dash__body > section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.od-dash__item[data-card] > .od-dash__body > section > h2 {
+  margin: 0 0 var(--od-space-3);
+  padding-inline-end: 1.75rem;
+  font-size: var(--od-font-lg);
 }
 
 /* Quiet titles: gone from view until the pointer or keyboard is on the panel.

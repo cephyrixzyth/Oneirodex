@@ -425,7 +425,9 @@ export function CommandPalette({ open: openProp, onOpenChange, defaultOpen = fal
               <Command.Item
                 key={cmd.id}
                 value={`${cmd.label} ${cmd.id}`}
-                keywords={[cmd.label, cmd.id, cmd.to, cmd.href, ...(cmd.keywords || [])].filter(Boolean)}
+                keywords={[cmd.label, cmd.id, cmd.to, cmd.href, ...(cmd.keywords || [])].filter(
+                  Boolean,
+                )}
                 className="od-cmdk__item"
                 onSelect={() => {
                   void runCommand(cmd)

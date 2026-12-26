@@ -1150,6 +1150,9 @@ button.od-rail__link {
 
 .od-topbar__start ~ .od-topbar__actions {
   justify-content: flex-end;
+  /* Search and the account never slide under the view switcher: when the bar is
+     tight the centre gives way (it scrolls) instead. */
+  min-width: max-content;
 }
 
 .od-topbar__views {

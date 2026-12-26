@@ -6,7 +6,7 @@
 **Endpoint:** `GET /admin/api/ops/summary` (admin session)  
 **Health** opens with all available widgets expanded. The metric cards fill the top rows and the detail panels grow to fit their tables and other content. On a narrow screen the cards stack at full width.
 
-Choose **Default**, **Infrastructure first**, **Library first**, or **Full-width inspection** from **Layout template**. Drag a grip to swap widgets, or use **Reorder widgets** and its move buttons. The widget controls change width, collapse, pin, or hide a widget. **Add widget** restores a hidden widget. Choose **Save layout** to store an arrangement for your account in this browser. **My saved layout** restores it after trying another template. **Reset layout** brings back the default without replacing the saved arrangement.
+Open **Layouts** and choose **Default**, **Infrastructure first**, **Library first**, or **Full-width inspection**. Drag a grip to swap widgets, or use **Reorder widgets** and its move buttons. The widget controls change width, collapse, pin, or hide a widget. **Add widget** restores a hidden widget. **Open in its own window** shows one widget on a second screen. In **Layouts** you can also save the arrangement under a name, switch between saved ones, and **Export** or **Import** them as a file; they are kept for your account in this browser. **Reset layout** brings back the default without replacing the saved arrangements.
 
 The boards refresh about every 15 seconds. Use the refresh icon in the top bar to run a manual refresh. Hover or focus it to check when the snapshot was updated. If the first poll fails, use Retry.
 

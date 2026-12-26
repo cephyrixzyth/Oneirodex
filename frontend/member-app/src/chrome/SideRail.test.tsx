@@ -180,6 +180,9 @@ test('arriving on a page unfolds the group that lists it, and only that one', ()
   const stored = JSON.parse(window.localStorage.getItem('od.rail.collapsedGroups') || '[]')
   expect(stored).toEqual(['community'])
   fireEvent.click(screen.getByRole('button', { name: 'Oneirodex' }))
-  expect(screen.getByRole('button', { name: 'Oneirodex' })).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: 'Oneirodex' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
   window.localStorage.clear()
 })

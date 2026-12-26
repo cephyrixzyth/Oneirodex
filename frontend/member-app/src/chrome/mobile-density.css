@@ -1,7 +1,7 @@
 /**
  * Narrow-viewport density for the member SPA.
  * Caps library tiles, stacks Chat, tightens More-page chrome.
- * TopNav hamburger breakpoint stays in TopNav.css (aligned at 900px).
+ * Breakpoint matches the account menu in TopNav.css (900px).
  */
 
 .od-chat-layout {
@@ -39,10 +39,6 @@
   .od-chat-layout {
     grid-template-columns: 1fr;
     gap: 0.75rem;
-  }
-
-  .od-topnav__context {
-    display: none;
   }
 
   .od-systems-grid {

@@ -69,7 +69,13 @@ If you are an admin and the new member has no email at all — a child's console
 
 **Keyboard:** Tab to **Skip to main content** (first focusable control) to jump past the top nav into `#main-content`. Top nav and the **Ctrl/Cmd+K** command palette show a visible focus ring on keyboard focus. On long scrollable pages, **Jump to top** / **Jump to bottom** controls appear bottom-left (hide when the page doesn’t scroll).
 
-**Command palette:** press **Ctrl+K** (⌘K on Mac) or the top-nav **Search** hint to jump to any primary/More page, Preferences, Admin, or Help. On **Game Catalog**, Ctrl+K searches **library titles** first. Screenshot backlog for palette / Ops / health probes: [CAPTURE.md](../assets/readme/CAPTURE.md).
+**Command palette:** press **Ctrl+K** (⌘K on Mac) or the top-nav **Search** hint to jump to any primary/More page, Preferences, Admin, or Help. On **Game Catalog**, Ctrl+K searches **library titles** first.
+
+**Menu:** **Ctrl+\\** switches the side menu between icons with labels and icons only; **Ctrl+Shift+\\** hides it completely and brings it back. The account menu has **Hide menu** and **Show menu** too.
+
+**Panels:** Activity and Updates are made of panels. Drag one by its grip, or focus the grip and use the arrow keys. The controls in a panel's corner change its width, collapse, pin or hide it, or open it in its own window. **Layouts** saves arrangements by name and exports or imports them.
+
+Screenshot backlog for palette / Ops / health probes: [CAPTURE.md](../assets/readme/CAPTURE.md).
 
 Game Catalog **page size** options go up through **200–1000** (full allowlist 20/50/100/200/300/400/500/1000) — [preferences-themes.md](preferences-themes.md). Game Catalog Filters include **Signals** chips (UPDATE · MISSING · NEW · LANG). Filters open from a **Filters** button on the catalog bar.
 

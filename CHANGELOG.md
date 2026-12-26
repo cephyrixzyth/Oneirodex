@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**After updating:** themes rebuild themselves on the first start; no reset is needed. A theme you uploaded is left alone.
+
+### Added
+
+- Two themes. Daybreak Loft is a light theme, and Blackout is true black for OLED screens with coral accents. Both have their own room, covers, avatars and tile frames. The dark green theme stays the default.
+- The menu can be hidden completely. Ctrl+Shift+\ hides or shows it, Ctrl+\ switches between icons with labels and icons only, and both are listed in Ctrl+K. The choice is remembered in this browser.
+- Activity and Updates are made of panels, like the admin Health page. Drag a panel by its grip or move it with the arrow keys, change its width, collapse, pin or hide it.
+- Layouts on every panel page: save arrangements by name, switch between them, export them to a file and import them on another device. Panel titles can be hidden until you point at the panel.
+- Any panel or Health widget can be opened in its own window, for a second screen.
+- A Search button in the top bar of both apps, and "Change theme" in Ctrl+K.
+
+### Changed
+
+- The default theme is set in IBM Plex Sans, with IBM Plex Mono for paths and codes. Both ship with the app. The other themes keep their own lettering, and the font picker still overrides it.
+- Health: "Layout templates" and "Save layout" are now the Layouts button. A saved layout and the four templates are still there.
+- Text, accent and status colours meet a 4.5:1 contrast ratio in all ten themes.
+
+### Fixed
+
+- The Search button no longer covers the view buttons on Discover at medium window widths.
+
 ## [1.8.0] - 2026-12-24
 
 **After updating:** a child account shows no games until an admin ticks its libraries under Admin, Users. Reference DAT files uploaded before this version need to be uploaded again to match on disc serials and on every regional dump.
