@@ -67,6 +67,8 @@
 
 /* Wide tables scroll inside their own box rather than pushing the page sideways. */
 .od-table-scroll {
+  /* Holds the visually hidden caption, so it cannot widen the page. */
+  position: relative;
   width: 100%;
   overflow-x: auto;
   border-radius: var(--od-radius-md);
@@ -101,11 +103,15 @@
   font-size: var(--od-font-md);
 }
 
+/* The page or panel heading already names the table on screen; the caption is
+   there so assistive technology can name it too. */
 .od-table__caption {
-  padding: 0.4rem 0.6rem;
-  text-align: left;
-  font-size: var(--od-font-sm);
-  color: var(--od-text-muted);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .od-table th,
@@ -228,13 +234,33 @@
   min-width: 0;
 }
 
+.od-table__col-filter-box {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+/* Rest: a small icon chip until focus or a value is present. */
+.od-table__col-filter-icon {
+  position: absolute;
+  inset: 0;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: auto;
+  color: var(--od-text-muted);
+  pointer-events: none;
+}
+
+.od-table__col-filter:focus + .od-table__col-filter-icon,
+.od-table__col-filter:not(:placeholder-shown) + .od-table__col-filter-icon {
+  display: none;
+}
+
 .od-table__col-filter {
   appearance: none;
   box-sizing: border-box;
-  /* Rest: short chip on the right until focus or a value is present. */
-  margin-inline-start: auto;
   width: 2.75rem;
-  flex: 0 0 auto;
   min-width: 2.75rem;
   max-width: 2.75rem;
   height: 1.7rem;
@@ -258,6 +284,10 @@
 
 .od-table__col-filter::placeholder {
   color: var(--od-text-muted);
+  opacity: 0;
+}
+
+.od-table__col-filter:focus::placeholder {
   opacity: 0.85;
 }
 

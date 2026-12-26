@@ -1,3 +1,4 @@
+import { EmptyNote } from '../../components/EmptyNote'
 import { truncate } from './newsHelpers'
 import type { NewsItem } from './newsTypes'
 import { formatLocaleDate } from '../../utils/formatLocaleDate'
@@ -61,11 +62,11 @@ export function NewsHeadlinesSection({
           ) : null}
 
           {visibleHeadlines.length === 0 ? (
-            <p className="od-news__empty">
+            <EmptyNote className="od-news__empty">
               {mutedSources.size > 0 && headlines.length > 0
                 ? 'Every source is switched off — turn one back on above.'
                 : 'No external headlines available right now.'}
-            </p>
+            </EmptyNote>
           ) : layout === 'rss' ? (
             <div className="od-news__panel-body">
               <ul className="od-news__magazine">

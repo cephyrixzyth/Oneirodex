@@ -196,3 +196,11 @@ test('column filters offer typeahead values from the rows', () => {
   )
   expect(options).toEqual(['Zelda', 'Astro', 'Mario'])
 })
+
+test('a column filter with no match does not quote the word "filters"', () => {
+  render(<DataTable columns={COLUMNS} rows={ROWS} getRowKey={(r) => r.id} columnFilters />)
+  fireEvent.change(screen.getAllByRole('combobox', { name: /^Filter / })[0], {
+    target: { value: 'zzzz' },
+  })
+  expect(screen.getByText('No rows match these filters.')).toBeInTheDocument()
+})

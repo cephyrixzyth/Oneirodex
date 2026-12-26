@@ -4,6 +4,7 @@ import { useShellConfig } from '@oneirodex/ui'
 import { initiateGameDownload } from '../../api/downloads'
 import { queueClientCommand } from '../../api/clientCommands'
 import { SocialCompanionDock } from '../../components/SocialCompanionDock'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { PageStatus } from '../../components/PageStatus'
 import { coverUrl } from '../../utils/coverUrl'
 import { devicePlayHref } from '../../utils/deviceCores'
@@ -72,6 +73,7 @@ export function BigPicturePage() {
   const perPage = Number(shellConfig.perPage) || DEFAULT_PER_PAGE
   const thinSeat = isThinSeat()
   const clock = useClock()
+  useDocumentTitle('Big Picture')
 
   const [tab, setTab] = useState<BpTab>('home')
   const [retry, setRetry] = useState(0)
@@ -546,6 +548,7 @@ export function BigPicturePage() {
 
       <SocialCompanionDock
         mode="big-picture"
+        hideLauncher
         gameUuid={heroGame?.uuid || ''}
         open={socialOpen}
         onOpenChange={setSocialOpen}

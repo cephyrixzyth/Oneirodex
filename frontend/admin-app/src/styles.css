@@ -2513,6 +2513,8 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 
 .od-images-missing li {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   gap: 0.75rem;
   align-items: center;
 }
@@ -3078,7 +3080,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
    heading block keeps the hidden h1, the lede and any header actions, without
    the large title and divider it used to draw above every page. */
 .od-admin-main .od-admin-page__heading {
-  margin-block-end: 0;
+  margin-block-end: var(--od-space-3);
   padding-block: 0;
   border-block-end: 0;
 }
@@ -3171,7 +3173,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   cursor: pointer;
 }
 
-.od-admin-card-fold__summary > .od-admin-panel-title {
+.od-admin-card-fold__summary > h2 {
   display: inline;
   margin: 0;
 }
@@ -3322,4 +3324,45 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   align-items: center;
   gap: 0.5rem;
   margin: 0.25rem 0;
+}
+
+/* A tick box lines up with the first line of its label and never shrinks when
+   the label wraps on a phone. */
+.od-admin-main label > :is(input[type='checkbox'], input[type='radio']) {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* File pickers use the house button look instead of the browser's own. */
+.od-admin-main input[type='file'] {
+  margin-block-end: var(--od-space-2);
+  max-inline-size: 100%;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-admin-main input[type='file']::file-selector-button {
+  margin-inline-end: var(--od-space-3);
+  padding: var(--od-space-2) var(--od-space-3);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2);
+  color: var(--od-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.od-admin-main input[type='file']:not(:disabled)::file-selector-button:hover {
+  border-color: var(--od-accent);
+}
+
+/* Hand-rolled tables scroll in their own box, like the shared one. */
+.od-admin-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.od-admin-main .od-create-user {
+  margin-block-end: var(--od-space-3);
 }

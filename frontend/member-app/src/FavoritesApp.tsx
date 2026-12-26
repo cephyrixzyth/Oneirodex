@@ -4,6 +4,7 @@ import { ContextBar } from './chrome/ContextBar'
 import { GameGrid } from './components/GameGrid'
 import { ITEM_KIND_FILTER_CHIPS } from './components/ItemKindFilterChips'
 import { PaginationBar } from './components/PaginationBar'
+import { EmptyNote } from './components/EmptyNote'
 import { PageStatus } from './components/PageStatus'
 import { CATALOG_LAYOUTS, useCatalogLayout } from './utils/catalogLayout'
 
@@ -154,11 +155,11 @@ export function FavoritesApp({ initialConfig }: LooseProps = {}) {
     return (
       <>
         {bar}
-        <p className="od-favorites-empty">
+        <EmptyNote className="od-favorites-empty" page>
           {name || itemKind
             ? 'No favorites match that. Clear the filter to see them all.'
             : "You haven't added any favorites yet!"}
-        </p>
+        </EmptyNote>
       </>
     )
   }

@@ -234,7 +234,7 @@ def create_retroachievements_settings_router(
                         )
                         if not await run_blocking(data.configured):
                             payload, status = api_error_payload(
-                                'RetroAchievements is not configured — save the household username and web API key under Admin → Integrations.',
+                                'RetroAchievements is not configured — save the household username and web API key under Play → Achievements.',
                                 code='forbidden',
                             )
                             response = JSONResponse(payload, status_code=status)

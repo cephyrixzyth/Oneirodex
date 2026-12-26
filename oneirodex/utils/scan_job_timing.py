@@ -48,6 +48,15 @@ def format_duration_label(seconds: Optional[int]) -> Optional[str]:
     return f'{secs}s'
 
 
+def current_item(job) -> Optional[str]:
+    """What the job is working on, or None once it is not working.
+
+    Rows written by earlier versions kept their last "Processing: ..." line
+    after the scan ended, so a finished scan read as if it were still busy.
+    """
+    return job.current_processing if job.status in _ACTIVE else None
+
+
 def folders_processed(job) -> int:
     return int(job.folders_success or 0) + int(job.folders_failed or 0)
 

@@ -185,7 +185,7 @@ const FAQ_SECTIONS = [
     summary: 'Firmware honesty, extractors, missing paths',
     items: [
       'Some systems need BIOS/firmware on the host before Play in browser works (PS1, Sega CD, Saturn, and other hard rows). Cartridge NES / SNES / N64 / Genesis do not wait on optional add-on files. Details and tiles show a quiet blocker with the server hint - no Download BIOS button.',
-      'Admins upload legally obtained firmware under Admin → Emulators, scan a folder of dumps they already hold, or mount a private host BIOS folder. Oneirodex never ships or downloads copyrighted BIOS files.',
+      'Admins upload legally obtained firmware under Play › Emulators, scan a folder of dumps they already hold, or mount a private host BIOS folder. Oneirodex never ships or downloads copyrighted BIOS files.',
       'Browser Play covers NES, SNES, N64, Game Boy family, DS, Virtual Boy, PS1, Genesis family (including SG-1000), Saturn, Atari line, Lynx, Jaguar, WonderSwan, Neo Geo Pocket / Color, Coleco, Vectrex, 3DO, Neo Geo CD, Intellivision, Channel F, and Odyssey 2 — when the operator has provisioned that core. GameCube / Wii / Dreamcast / 3DS / PS2 / Vita play on the desktop companion. PS5 and Xbox Series stay catalog-only. No fake Play button for a core that is not there.',
       'Rewind stays off on heavy cores (N64, PS1, Saturn, Dreamcast, PSP). Picture cycles CRT · Sharp · Soft. Audio is clocked to the emulated system; the player measures your display refresh so 120/144Hz monitors do not run fast.',
       'Compressed ROMs extract on play. Prefer .zip when possible; .rar/.7z need host tools. Failures show the server hint (missing extractor) in the play shell.',

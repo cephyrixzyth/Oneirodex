@@ -8,6 +8,7 @@ import {
   saveNotificationPreferences,
 } from '../api/notifications'
 import { ContextBar } from '../chrome/ContextBar'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import './NotificationsPage.css'
 
@@ -248,11 +249,11 @@ export function NotificationsPage() {
             </div>
           ) : null}
           {visible.length === 0 ? (
-            <p className="od-more-page__lede">
+            <EmptyNote>
               {filter === 'archive'
                 ? 'Nothing archived yet — notifications land here once you have read them.'
                 : 'All caught up.'}
-            </p>
+            </EmptyNote>
           ) : (
             <ul className="od-notifications__list">
               {visible.map((row) => (

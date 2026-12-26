@@ -22,6 +22,24 @@ export interface DetailSection {
   visible: boolean
 }
 
+const SECTION_NAMES: Record<string, string> = {
+  hero: 'Title and cover',
+  actions: 'Play and download buttons',
+  summary: 'Summary',
+  metadata: 'Details',
+  screenshots: 'Screenshots',
+  videos: 'Videos',
+  downloads: 'Downloads',
+  updates: 'Updates',
+  extras: 'Extras',
+  playtime: 'Playtime',
+  related: 'Related games',
+}
+
+function sectionName(id: string) {
+  return SECTION_NAMES[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/_/g, ' ')
+}
+
 function normalize(raw: unknown): DetailSection[] {
   if (!Array.isArray(raw)) return []
   return raw
@@ -102,11 +120,11 @@ export function DetailLayoutPage() {
         <ul className="od-detail-layout__list" aria-label="Detail page sections">
           {sections.map((s, i) => (
             <li key={s.id} className="od-detail-layout__row">
-              <strong className="od-detail-layout__name">{s.id}</strong>
+              <strong className="od-detail-layout__name">{sectionName(s.id)}</strong>
               <label className="od-detail-layout__visibility">
                 <input
                   type="checkbox"
-                  aria-label={`Show ${s.id}`}
+                  aria-label={`Show ${sectionName(s.id)}`}
                   disabled={busy}
                   checked={s.visible}
                   onChange={(e) =>
@@ -115,14 +133,14 @@ export function DetailLayoutPage() {
                     )
                   }
                 />{' '}
-                visible
+                Shown
               </label>
               <Button
                 size="sm"
                 variant="secondary"
                 className="od-detail-layout__move"
                 disabled={i === 0 || busy}
-                aria-label={`Move ${s.id} up`}
+                aria-label={`Move ${sectionName(s.id)} up`}
                 onClick={() => setSections((prev) => swap(prev, i - 1, i))}
               >
                 Up
@@ -131,7 +149,7 @@ export function DetailLayoutPage() {
                 size="sm"
                 variant="secondary"
                 disabled={i >= sections.length - 1 || busy}
-                aria-label={`Move ${s.id} down`}
+                aria-label={`Move ${sectionName(s.id)} down`}
                 onClick={() => setSections((prev) => swap(prev, i, i + 1))}
               >
                 Down

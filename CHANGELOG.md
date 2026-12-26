@@ -10,15 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Preferences has a **Play it now** button for Onei's night city, so there is no need to wait five minutes to see it.
+- The browser tab is named after the page, and after the game on a game's page, so several open tabs can be told apart.
+- A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
 
 ### Changed
 
 - Onei's night city, the screen that appears when a device sits idle, is now an animated show instead of one still picture. Onei walks the lantern route, lights the lamps and gets up to 22 routines on the way (fishing, juggling, hide and seek with Wick, tea with the Tram Keeper, a sneeze that blows the lights out), some of them rare or seasonal. The scene changes about every minute and the order is new each time; tonight's story scenes play in between, and the picture follows the theme, the weather and the time of night. Systems set to reduced motion get a calmer version.
+- Member pages: "nothing here yet" messages share one look with a soft backing, so they can be read over the theme's background scene. Plain text boxes and lists on Pair, Game servers, API tokens and Collections match the rest of the app.
+- Admin tables: a column's filter is a small funnel button until it is used, and a filter with no match says so in plain words.
+- Admin pages: section and connector names are written out (Game page, Downloads), file pickers match the other buttons, and tick boxes line up with their labels.
+- The two RetroAchievements cards are named for what they do: the account, and matching games.
+- Directions in messages name the menus as they are now, such as Connections › Metadata instead of Admin → Integrations.
 
 ### Fixed
 
 - Onei's night city no longer stays on the first scene it picks.
 - A mouse lying still no longer dismisses it when the page changes underneath.
+- A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
+- A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.
+- Desktop companion: "Proton Hotfix" and "Proton Experimental" are no longer taken for the newest Proton when a numbered version is installed.
+- Table names no longer appear as stray text beneath admin tables.
+- Phones: Updates, Big Picture, Arr, Noctiflux and Images no longer scroll sideways, and News no longer leaves a large gap between its sections. Big Picture has one Friends button instead of two.
+- The chat message box and its file picker have names for screen readers.
 
 ## [1.8.0] - 2026-12-24
 
