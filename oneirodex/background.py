@@ -173,6 +173,18 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[STEAM-OS] Could not start: {exc}")
             try:
+                # Home Assistant sensors over MQTT: idle until an admin adds a broker.
+                from oneirodex.utils.home_assistant import start_home_assistant_publisher
+                _record_handle(start_home_assistant_publisher(app))
+            except Exception as exc:
+                logger.warning(f"[HOME ASSISTANT] Could not start: {exc}")
+            try:
+                # The LAN download cache's log: idle unless its folder is mounted.
+                from oneirodex.utils.download_cache import start_download_cache_reader
+                _record_handle(start_download_cache_reader(app))
+            except Exception as exc:
+                logger.warning(f"[DOWNLOAD CACHE] Could not start: {exc}")
+            try:
                 # Backups on the schedule set on Admin > Server.
                 from oneirodex.utils.backup_settings import start_backup_scheduler
                 _record_handle(start_backup_scheduler(app))

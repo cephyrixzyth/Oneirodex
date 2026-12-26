@@ -77,6 +77,11 @@ export function useCatalogNavigation(
   useLayoutEffect(() => {
     if (pendingIndex === null || loading || !result) return
     const frame = requestAnimationFrame(() => {
+      const spine = catalogRef.current?.querySelector(`[data-spine-index="${pendingIndex}"]`)
+      if (spine) {
+        spine.scrollIntoView({ block: 'center' })
+        ;(spine as HTMLElement).focus({ preventScroll: true })
+      }
       const grid = catalogRef.current?.querySelector('[data-library-virtual]')
       const columns = grid?.querySelector('.game-library-row')?.childElementCount
       if (grid && columns) {

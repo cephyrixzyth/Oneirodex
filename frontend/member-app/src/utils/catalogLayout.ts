@@ -6,6 +6,8 @@ export const CATALOG_LAYOUTS = [
   { id: 'tile', label: 'Tile' },
   { id: 'rows', label: 'Rows' },
   { id: 'grid', label: 'Grid' },
+  { id: 'spines', label: 'Spines' },
+  { id: 'carousel', label: 'Carousel' },
 ]
 
 /** Fallback Rows height when tile min is unknown. Equals catalogRowHeightPx(180). */
@@ -25,7 +27,7 @@ export function catalogRowHeightPx(tileMin: any) {
 }
 
 export function normalizeCatalogLayout(value: any) {
-  if (value === 'tile' || value === 'rows' || value === 'grid') return value
+  if (value === 'tile' || value === 'rows' || value === 'grid' || value === 'spines') return value
   return 'tile'
 }
 
@@ -50,7 +52,9 @@ export function persistCatalogLayout(value: any) {
 export function useCatalogLayout() {
   const [layout, setLayoutState] = useState(readCatalogLayout)
   function setLayout(next: any) {
-    setLayoutState(persistCatalogLayout(next))
+    // The carousel fills the screen, so it is a visit and not a preference:
+    // the next page load opens the layout underneath it.
+    setLayoutState(next === 'carousel' ? next : persistCatalogLayout(next))
   }
   return [layout, setLayout]
 }

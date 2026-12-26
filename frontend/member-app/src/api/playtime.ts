@@ -60,6 +60,60 @@ export async function fetchPlayWeek({ signal }: { signal?: AbortSignal } = {}): 
   return getJson('/api/playtime/week', { signal })
 }
 
+export interface PlayedGame {
+  uuid: string
+  name: string
+}
+
+export interface PlayInsights {
+  /** Seconds played in each hour of the day, midnight first. */
+  hours: number[]
+  longest_day: { date: string; seconds: number; top_game: PlayedGame } | null
+  longest_sitting: (PlayedGame & { seconds: number; date: string }) | null
+  usual_sitting: number | null
+  most_returned: (PlayedGame & { sessions: number }) | null
+  eras: { decade: number; seconds: number }[]
+}
+
+export async function fetchPlayInsights({
+  signal,
+}: { signal?: AbortSignal } = {}): Promise<PlayInsights> {
+  const offset = -new Date().getTimezoneOffset()
+  return getJson(`/api/playtime/insights?offset=${offset}`, { signal })
+}
+
+export interface RarestUnlock {
+  title: string
+  description: string
+  /** Part of the set's players who have it, 0 to 1. */
+  share: number
+  badge_url: string
+  game: PlayedGame
+}
+
+export async function fetchRarestUnlock({
+  signal,
+}: { signal?: AbortSignal } = {}): Promise<RarestUnlock | null> {
+  return (await getJson('/api/playtime/rarest-unlock', { signal }))?.unlock ?? null
+}
+
+export type TimeToPlay = 'short' | 'evening' | 'long'
+
+export interface PlayNextGame extends PlayedGame {
+  cover_url: string | null
+  reason: string
+}
+
+export async function fetchPlayNext(
+  time: TimeToPlay,
+  { exclude = [], signal }: { exclude?: string[]; signal?: AbortSignal } = {},
+): Promise<PlayNextGame[]> {
+  const params = new URLSearchParams({ time })
+  if (exclude.length) params.set('exclude', exclude.join(','))
+  const data = await getJson(`/api/me/play-next?${params}`, { signal })
+  return Array.isArray(data?.games) ? data.games : []
+}
+
 /** Record play the server did not time. Without a start, it ended just now. */
 export async function logPlay(
   gameUuid: string,

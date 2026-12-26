@@ -358,12 +358,12 @@ A fresh install (no `db_data` volume yet) just takes the value from `.env`.
 
 Admin → System → Server → **Backups** makes backups while Oneirodex keeps running, on a schedule or with **Back up now**. By default one is made every night at 3 AM (the container's `TZ`) and the newest 7 are kept in `/config/backups`, which Compose mounts from `BACKUP_HOST_PATH`.
 
-- The card sets how often, the time, how many to keep, the folder, and whether saves and uploads (profile pictures, chat files, custom emoji) are included. A missed backup is made after the next start. A failed one is retried every hour and admins are notified.
+- The card sets how often, the time, how many to keep, the folder, and whether saves and uploads (guides, profile pictures, chat files, custom emoji) are included. A missed backup is made after the next start. A failed one is retried every hour and admins are notified.
 - To keep backups on another disk, mount it into the container and enter the container path as the folder. The app user (`PUID`/`PGID`) must be able to write there.
 - `ONEIRODEX_BACKUP_DIR`, `ONEIRODEX_BACKUP_KEEP` and `ONEIRODEX_AUTO_BACKUP=false` are the defaults until settings are saved on the card.
-- Game files, covers and themes are not included. Back up the key ring files on their own: store sign-ins and encrypted saves can only be read with them.
+- Game files, covers and themes are not included. Back up the key ring files on their own: store sign-ins and encrypted saves can only be read with them. Keep `SECRET_KEY` too (`/config/secrets/secret_key` in the single container): two-factor sign-in needs it.
 
-**Restore:** press Restore next to a backup, then restart the app container. The restore runs before the app starts: it backs up the current database, replaces it in one transaction, and copies saves and uploads over the current ones without deleting newer files. If the backup cannot be read, the database is left as it was. The card shows the result. To restore on a new server, finish setup, copy the backup file into the backup folder and do the same. A backup from a newer version is refused until the server is updated.
+**Restore:** press Restore next to a backup, then restart the app container. The restore runs before the app starts: it backs up the current database, replaces it in one transaction, and copies saves and uploads over the current ones without deleting newer files. If the backup cannot be read, the database is left as it was. The card shows the result. To restore on a new server, give it the same `SECRET_KEY` and key rings, finish setup, copy the backup file into the backup folder and do the same. A backup from a newer version is refused until the server is updated.
 
 ## Rebuild after frontend/theme changes
 

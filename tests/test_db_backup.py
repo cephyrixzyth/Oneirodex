@@ -94,6 +94,13 @@ def test_resolve_refuses_other_paths(backup_folder):
             db_backup.resolve(backup_folder, bad)
 
 
+def test_every_personal_folder_is_included(app, tmp_path, monkeypatch):
+    monkeypatch.setenv('ONEIRODEX_LIBRARY_DIR', str(tmp_path))
+    folders = db_backup.file_folders()
+    assert {'saves', 'pc_saves', 'retroarch', 'guides'} <= set(folders)
+    assert folders['guides'] == tmp_path / 'guides'
+
+
 def test_version_is_read_from_the_name():
     for name in ('oneirodex-20261216-030000-v1.7.6.dump', 'oneirodex-20261216-030000-v1.7.6.tar.gz'):
         assert db_backup.NAME_RE.match(name)['version'] == '1.7.6'

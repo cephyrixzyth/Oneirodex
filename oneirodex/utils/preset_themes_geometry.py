@@ -34,6 +34,15 @@ def _system_geometry(slug: str) -> dict:
         'daybreak': {
             'od-space-5': '1rem', 'od-motion-base': '170ms',
         },
+        'beacon': {
+            'od-space-5': '1rem', 'od-shadow-md': '0 7px 22px rgba(2, 10, 26, 0.46)', 'od-motion-base': '160ms',
+        },
+        'hearth': {
+            'od-space-5': '1.05rem', 'od-shadow-md': '0 8px 24px rgba(4, 8, 20, 0.48)', 'od-motion-base': '210ms',
+        },
+        'lantern': {
+            'od-space-5': '1rem', 'od-shadow-md': '0 8px 24px rgba(14, 4, 20, 0.5)', 'od-motion-base': '190ms',
+        },
         'blackout': {
             'od-shadow-sm': 'none', 'od-shadow-md': 'none',
             'od-shadow-lg': '0 0 0 1px rgba(255, 255, 255, 0.14)', 'od-motion-base': '130ms',

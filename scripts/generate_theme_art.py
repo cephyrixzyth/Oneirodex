@@ -54,6 +54,9 @@ THEME_ICON_STYLE = {
     'tideglass': ('engraved', 'engraved'),
     'daybreak': ('hairline', 'hairline'),
     'blackout': ('outline', 'outline'),
+    'beacon': ('outline', 'outline'),
+    'hearth': ('bubble', 'bubble'),
+    'lantern': ('bubble', 'bubble'),
 }
 
 

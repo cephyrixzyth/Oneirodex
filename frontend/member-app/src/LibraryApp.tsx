@@ -30,7 +30,7 @@ import { useCatalogRematch } from './library/useCatalogRematch'
 import { useLibraryBatchActions } from './library/useLibraryBatchActions'
 import { useLibrarySelection } from './library/useLibrarySelection'
 import type { BrowseResult } from './library/libraryTypes'
-import { CATALOG_LAYOUTS, useCatalogLayout } from './utils/catalogLayout'
+import { CATALOG_LAYOUTS, readCatalogLayout, useCatalogLayout } from './utils/catalogLayout'
 import { readLibraryFilters, writeLibraryFilters } from './utils/cookies'
 import { EmptyState } from './library/LibraryEmptyState'
 
@@ -286,6 +286,9 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
     activePlatform: filters.library_platform || '',
     layout,
     filters,
+    onLeaveCarousel: () => setLayout(readCatalogLayout()),
+    onNextPage: page < pages ? () => changePage(page + 1) : undefined,
+    onPreviousPage: page > 1 ? () => changePage(page - 1) : undefined,
   }
 
   /* Grid does not page.

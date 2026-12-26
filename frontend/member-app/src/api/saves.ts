@@ -1,8 +1,23 @@
-import { createSavesApi, type GameSave, type GameSaveGeneration } from '@oneirodex/api-client'
+import {
+  createSavesApi,
+  type GameSave,
+  type GameSaveGeneration,
+  type SaveChoice,
+  type SaveChoiceSide,
+  type SavePlaythrough,
+  type SaveTimelineEntry,
+} from '@oneirodex/api-client'
 
 import { memberResource, withMemberError } from './client'
 
-export type { GameSave, GameSaveGeneration }
+export type {
+  GameSave,
+  GameSaveGeneration,
+  SaveChoice,
+  SaveChoiceSide,
+  SavePlaythrough,
+  SaveTimelineEntry,
+}
 
 const saves = memberResource(createSavesApi)
 
@@ -68,6 +83,53 @@ export async function deleteSavedState(gameUuid: string, slotName: string) {
 /** Copies one of this member's states to a friend's own saves. */
 export async function giveSave(gameUuid: string, slotName: string, friendId: number) {
   return withMemberError(saves.give(gameUuid, slotName, friendId), 'give save')
+}
+
+/** Every save kept for a game, from every device, and the member's playthroughs. */
+export async function fetchSaveOverview(
+  gameUuid: string,
+  { signal }: { signal?: AbortSignal } = {},
+) {
+  const [line, runs] = await withMemberError(
+    Promise.all([saves.timeline(gameUuid, signal), saves.playthroughs(gameUuid, signal)]),
+    'save timeline',
+  )
+  return {
+    entries: line.entries || [],
+    choices: line.choices || [],
+    playthroughs: runs.playthroughs || [],
+  }
+}
+
+export async function chooseSave(fileId: number, keep: 'device' | 'library' | 'both') {
+  return withMemberError(saves.choose(fileId, keep), 'choose a save')
+}
+
+/** Put an earlier version from the timeline back; what it replaces is kept. */
+export async function restoreFromTimeline(gameUuid: string, entry: SaveTimelineEntry) {
+  if (entry.file_id && entry.version) {
+    return withMemberError(saves.restoreFile(entry.file_id, entry.version), 'restore save')
+  }
+  if (entry.slot_name && entry.version_id && entry.revision !== undefined) {
+    return restoreSaveVersion(gameUuid, entry.slot_name, entry.version_id, entry.revision)
+  }
+  throw new Error('That version cannot be restored.')
+}
+
+export async function startPlaythrough(gameUuid: string, name: string) {
+  return withMemberError(saves.startPlaythrough(gameUuid, name), 'start a playthrough')
+}
+
+export async function updatePlaythrough(
+  gameUuid: string,
+  id: number,
+  changes: { name?: string; pinned?: boolean; active?: true },
+) {
+  return withMemberError(saves.updatePlaythrough(gameUuid, id, changes), 'change a playthrough')
+}
+
+export async function removePlaythrough(gameUuid: string, id: number) {
+  return withMemberError(saves.removePlaythrough(gameUuid, id), 'delete a playthrough')
 }
 
 export function supportsWebRetroSaves(href?: string | null): boolean {

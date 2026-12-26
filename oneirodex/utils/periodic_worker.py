@@ -33,6 +33,10 @@ class PeriodicWorker:
             self.thread.start()
         return self
 
+    @property
+    def stopping(self):
+        return self._stop.is_set()
+
     def request_stop(self):
         self._stop.set()
 

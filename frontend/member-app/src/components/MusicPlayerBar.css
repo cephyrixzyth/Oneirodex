@@ -1,0 +1,108 @@
+/* Shares the shell's content cell, pinned to its bottom edge. */
+.od-music-bar {
+  grid-area: main;
+  align-self: end;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-3);
+  margin: var(--od-space-2);
+  padding: var(--od-space-2) var(--od-space-3);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg);
+  background: var(--od-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
+  color: var(--od-text);
+}
+
+/* The end of the page stays reachable under the bar. */
+.od-shell:has(> .od-music-bar) .od-shell__main {
+  padding-bottom: 6rem;
+}
+
+.od-music-bar > img {
+  flex: none;
+  width: 2.25rem;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--od-radius-sm);
+  object-fit: cover;
+}
+
+.od-music-bar__name {
+  display: grid;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.od-music-bar__name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-music-bar__name > :not(strong) {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-music-bar__buttons {
+  display: flex;
+}
+
+.od-music-bar__button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--od-radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.od-music-bar__button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--od-accent) 18%, transparent);
+}
+
+.od-music-bar__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.od-music-bar__button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.od-music-bar__time {
+  display: flex;
+  flex: 2 1 14rem;
+  align-items: center;
+  gap: var(--od-space-2);
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.od-music-bar__time input {
+  flex: 1;
+  min-width: 0;
+}
+
+.od-music-bar__volume {
+  width: 5.5rem;
+}
+
+.od-music-bar input[type='range'] {
+  accent-color: var(--od-accent);
+}
+
+@media (max-width: 720px) {
+  .od-music-bar__time,
+  .od-music-bar__volume {
+    display: none;
+  }
+}

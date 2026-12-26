@@ -1,0 +1,128 @@
+.od-theme-editor__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.od-theme-editor__fields {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.od-theme-editor__colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.od-theme-editor__colours legend {
+  margin-bottom: 0.4rem;
+}
+
+.od-theme-editor__colours label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.od-theme-editor__colours input {
+  width: 2.4rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.od-theme-preview {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-lg);
+}
+
+.od-theme-preview__panel {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  padding: 0.85rem;
+  border-radius: var(--od-radius-md);
+}
+
+.od-theme-preview__button {
+  justify-self: start;
+  margin-top: 0.3rem;
+  padding: 0.3rem 1rem;
+  border-radius: var(--od-radius-md);
+  font-weight: 600;
+}
+
+.od-theme-editor__check {
+  margin: 1rem 0;
+}
+
+.od-theme-editor__check ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-theme-editor__paste {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin: 1.25rem 0;
+}
+
+.od-theme-editor__paste .od-field {
+  flex: 1;
+}
+
+.od-theme-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.od-theme-gallery li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+}
+
+.od-theme-gallery li > span:nth-child(2) {
+  flex: 1;
+}
+
+.od-theme-swatches {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+}
+
+.od-theme-swatches span {
+  width: 1rem;
+  height: 1.6rem;
+}
+
+@media (max-width: 760px) {
+  .od-theme-editor__work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

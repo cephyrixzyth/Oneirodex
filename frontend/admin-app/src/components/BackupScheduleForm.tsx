@@ -119,7 +119,8 @@ export function BackupScheduleForm({
             Include saves and uploads
           </label>
           <p id="backup-files-help" className="od-admin-hint">
-            Adds game saves, profile pictures, chat files and custom emoji. Backups get larger.
+            Adds game saves, guides, profile pictures, chat files and custom emoji. Backups get
+            larger.
           </p>
         </div>
         <div className="od-admin-field">

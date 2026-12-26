@@ -187,12 +187,52 @@ def resolve_cover_url(cover_image, title=None, *, app=None):
     return _resolve_from_parts(url, download_url, is_downloaded, title=title, app=app)
 
 
-def resolve_game_cover_url(game, cover_image=None, *, app=None):
+_LOOK_UP = object()
+
+
+def _cover_images(uuids) -> dict:
+    """Game uuid -> its cover ``Image``, the oldest where there are several."""
+    from sqlalchemy import select
+
+    from oneirodex.models import Image
+    from oneirodex.runtime_native.db_session import native_db as db
+
+    found: dict = {}
+    uuids = list(uuids)
+    for start in range(0, len(uuids), 500):
+        for image in db.session.execute(
+            select(Image).where(Image.game_uuid.in_(uuids[start:start + 500]), Image.image_type == 'cover')
+            .order_by(Image.id)
+        ).scalars():
+            found.setdefault(image.game_uuid, image)
+    return found
+
+
+def _is_stored_game(game) -> bool:
+    from sqlalchemy.orm import object_session
+
+    from oneirodex.models import Game
+
+    return isinstance(game, Game) and object_session(game) is not None
+
+
+def game_cover_urls(games) -> dict[str, str]:
+    """Cover addresses for a list of games, by uuid, with one lookup for all."""
+    games = list(games)
+    images = _cover_images(game.uuid for game in games)
+    return {game.uuid: resolve_game_cover_url(game, images.get(game.uuid)) for game in games}
+
+
+def resolve_game_cover_url(game, cover_image=_LOOK_UP, *, app=None):
     """Resolve cover for a game, falling back to legacy ``Game.cover`` string.
 
+    Without ``cover_image`` the game's cover is looked up. A page that lists
+    games uses ``game_cover_urls`` or passes covers it already loaded.
     Falls back to a titled placeholder (Pillow-rendered, cached on disk)
     rather than the static ``default_cover.jpg`` when the game has a name.
     """
+    if cover_image is _LOOK_UP:
+        cover_image = _cover_images([game.uuid]).get(game.uuid) if _is_stored_game(game) else None
     title = getattr(game, 'name', None) if game is not None else None
     primary = resolve_cover_url(cover_image, title=title, app=app)
     default = _fallback_cover_url(title, app)

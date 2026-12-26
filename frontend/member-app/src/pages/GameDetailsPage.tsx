@@ -1,12 +1,13 @@
 import { PlayDiagnostics } from '../components/PlayDiagnostics'
-import { supportsWebRetroSaves } from '../api/saves'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
+import { CanRunPanel } from '../components/CanRunPanel'
+import { GuidesPanel } from '../components/GuidesPanel'
+import { SoundtrackPanel } from '../components/SoundtrackPanel'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
 import { DetailsStoreSpecs } from '../components/DetailsStoreSpecs'
 import { CheatsPanel } from '../components/CheatsPanel'
-import { SavedStatesPanel } from '../components/SavedStatesPanel'
 import { AchievementsPanel } from '../components/AchievementsPanel'
 import { PcCheatsPanel } from '../components/PcCheatsPanel'
 import { ModsPanel } from '../components/ModsPanel'
@@ -47,6 +48,7 @@ import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { coverUrl } from '../utils/coverUrl'
 import { useCoverTint } from '../utils/coverTint'
 import { browserPlayHref } from './gameDetails/browserPlayHref'
+import { DetailsSavesSection } from './gameDetails/DetailsSavesSection'
 import { DetailsHistorySection } from './gameDetails/DetailsHistorySection'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
@@ -467,12 +469,7 @@ export function GameDetailsPage() {
               // into the room (which asks before loading). Self-gates on playHref.
               id: 'saves',
               label: 'Saved states',
-              content: (
-                <SavedStatesPanel
-                  gameUuid={game.uuid}
-                  playHref={supportsWebRetroSaves(playHref) ? playHref : null}
-                />
-              ),
+              content: <DetailsSavesSection gameUuid={game.uuid} playHref={playHref} />,
             },
             {
               // R1/R2: only renders for a matched set that carries achievements.
@@ -523,6 +520,16 @@ export function GameDetailsPage() {
               ) : null,
             },
             {
+              id: 'walkthroughs',
+              label: 'Walkthroughs',
+              content: <GuidesPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+            },
+            {
+              id: 'soundtrack',
+              label: 'Soundtrack',
+              content: <SoundtrackPanel gameUuid={game.uuid} />,
+            },
+            {
               // The game's timeline plus this member's own activity with it.
               id: 'history',
               label: 'History',
@@ -531,7 +538,12 @@ export function GameDetailsPage() {
             {
               id: 'specs',
               label: 'Specs',
-              content: <DetailsStoreSpecs storeSpecs={game.store_specs} />,
+              content: (
+                <>
+                  <CanRunPanel gameUuid={game.uuid} />
+                  <DetailsStoreSpecs storeSpecs={game.store_specs} />
+                </>
+              ),
             },
           ]}
         />

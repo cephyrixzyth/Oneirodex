@@ -10,6 +10,8 @@ user's browser.
 Filesystem-only — reads the tracked source theme, never the runtime output.
 """
 
+import itertools
+import math
 import os
 import re
 from pathlib import Path
@@ -120,13 +122,49 @@ class TestSemanticTokensExist:
             f'statically checkable.'
         )
 
-    def test_status_colours_come_in_two_sets_only(self):
-        """Red must stay red: one set for the dark themes, one for the light ones."""
+    def test_status_colours_come_in_shared_sets(self):
+        """Red must stay red: one set for the dark themes, one for the light ones.
+
+        Beacon is the exception on purpose: red and green are what it avoids.
+        """
         for preset in PRESET_THEMES:
             tokens = preset_tokens(preset)
+            if preset['slug'] == 'beacon':
+                continue
             own = {name: tokens[name] for name in SEMANTIC_TOKENS if name in tokens}
             light = {name: LIGHT_SCHEME_TOKENS[name] for name in SEMANTIC_TOKENS}
             assert own == (light if is_light_preset(preset) else {}), preset['slug']
+
+
+# Machado, Oliveira and Fernandes (2009), full severity, applied to linear RGB.
+COLOUR_BLINDNESS = {
+    'normal': ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    'protanopia': ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
+    'deuteranopia': ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.011820, 0.042940, 0.968881)),
+    'tritanopia': ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.303900)),
+}
+
+
+def _lab_as_seen(hex_colour, matrix):
+    linear = [_srgb_to_linear(c) for c in _rgb(hex_colour)]
+    r, g, b = (min(1, max(0, sum(m * c for m, c in zip(row, linear)))) for row in matrix)
+    xyz = (
+        (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505,
+        0.2126 * r + 0.7152 * g + 0.0722 * b,
+        (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089,
+    )
+    x, y, z = (v ** (1 / 3) if v > 0.008856 else 7.787 * v + 16 / 116 for v in xyz)
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+@pytest.mark.parametrize('sight', COLOUR_BLINDNESS)
+def test_beacon_status_colours_stay_apart(sight):
+    """The point of the theme: no two statuses look alike to any kind of sight."""
+    tokens = theme_palettes()['beacon']
+    seen = {name: _lab_as_seen(tokens[name], COLOUR_BLINDNESS[sight]) for name in SEMANTIC_TOKENS}
+    for first, second in itertools.combinations(SEMANTIC_TOKENS, 2):
+        distance = math.dist(seen[first], seen[second])
+        assert distance >= 20, (sight, first, second, round(distance, 1))
 
 
 @pytest.mark.parametrize('slug', theme_palettes())

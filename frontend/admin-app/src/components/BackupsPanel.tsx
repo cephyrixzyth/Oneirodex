@@ -136,8 +136,9 @@ export function BackupsPanel() {
     <CollapsibleAdminCard title="Backups">
       <p className="od-admin-muted">
         A copy of the database (members, play history, settings, collections), made while Oneirodex
-        keeps running. Game files, covers and themes are not included. Back up your key ring files
-        separately: saved store sign-ins and encrypted saves can only be read with them.
+        keeps running. Game files, covers and themes are not included. Keep your key ring files and
+        secret key separately: saved store sign-ins, two-factor sign-in and encrypted saves can only
+        be read with them.
       </p>
       <PageStatus error={error || null} loading={!summary && !error} loadingMessage="Loading…" />
       {message ? (

@@ -36,8 +36,9 @@ python scripts/reset_admin_password.py
 
 - With one administrator it picks that account; otherwise add `--user <name>`. `--list` prints the administrator usernames.
 - The password must be at least 8 characters. It is stored the same way as a password changed in the app, any pending reset link is cleared, and remembered browser sign-ins are signed out. API tokens keep working.
+- If the administrator also lost the phone with the authenticator app, add `--clear-two-factor`. It removes the app, the recovery codes and the passkeys from that account.
 - For automation without a terminal, pipe one line into `--password-stdin`; keep it out of shell history.
-- It only resets administrators. Members are reset from **Admin → Users**.
+- It only resets administrators. Members are reset from **Admin → Users**, where **Clear two-factor** does the same for a lost phone.
 - Like the other operator scripts it never reads `.env`. An external database needs `DATABASE_URL` in the process environment; the single container finds its embedded database by itself.
 
 ## Frontend dist missing

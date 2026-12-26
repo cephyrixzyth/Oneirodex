@@ -1,0 +1,52 @@
+/* The form for a copy or a piece of hardware, and the rows both are listed in. */
+.od-thing-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.6rem 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.od-thing-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--od-font-sm);
+}
+
+.od-thing-form__wide {
+  grid-column: 1 / -1;
+}
+
+.od-thing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.od-thing-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.od-thing-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--od-radius-md);
+  border: 1px solid color-mix(in srgb, var(--od-border) 80%, transparent);
+  background: color-mix(in srgb, var(--od-surface-2) 70%, transparent);
+}
+
+.od-thing-row__lent {
+  display: block;
+  font-size: var(--od-font-sm);
+  opacity: 0.8;
+}

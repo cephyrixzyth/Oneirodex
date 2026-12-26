@@ -625,6 +625,7 @@ def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] |
                 'description': str(entry.get('Description') or ''),
                 'points': int(entry.get('Points') or 0),
                 'badge_url': BADGE_URL.format(badge=str(entry.get('BadgeName') or '00000')),
+                'awarded': int(entry.get('NumAwarded') or 0),
                 'earned': bool(entry.get('DateEarned')),
                 'earned_hardcore': bool(entry.get('DateEarnedHardcore')),
                 'display_order': int(entry.get('DisplayOrder') or 0),
@@ -632,6 +633,8 @@ def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] |
     rows.sort(key=lambda r: (r['display_order'], r['id']))
     payload = {
         'username': name,
+        'players': int(raw.get('NumDistinctPlayers') or raw.get('NumDistinctPlayersCasual') or 0)
+        if isinstance(raw, dict) else 0,
         'total': int(raw.get('NumAchievements') or len(rows)) if isinstance(raw, dict) else len(rows),
         'earned': int(raw.get('NumAwardedToUser') or 0) if isinstance(raw, dict) else 0,
         'earned_hardcore': int(raw.get('NumAwardedToUserHardcore') or 0) if isinstance(raw, dict) else 0,

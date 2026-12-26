@@ -304,6 +304,7 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ENABLE_SCREENSCRAPER` | `false` turns ScreenScraper off without removing the credentials |
 | `ENABLE_PLAYMATCH` | `true` turns on Playmatch, the keyless community lookup from a ROM's checksums to its IGDB id (default off). It is asked when the IGDB title search, reference DATs and hash service miss, and needs IGDB set up for the title. The request carries the checksums, file name and size |
 | `PLAYMATCH_API_URL` | Another Playmatch instance (default `https://playmatch.retrorealm.dev/api/v2`) |
+| `LANCACHE_LOG_DIR` | Folder in the container with a LanCache's access log, mounted read-only (default `/lancache-logs`) — [home-assistant-and-lan-cache.md](home-assistant-and-lan-cache.md) |
 | `GAME_SERVER_DOCKER_HOST` | Docker endpoint (`tcp://socket-proxy:2375` or `unix:///var/run/docker.sock`) for Start, Stop and Restart on the Game servers page; unset shows status only |
 | `LAUNCHBOX_CACHE_DIR` | Where the dump and its search index live (default `static/library/launchbox/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |

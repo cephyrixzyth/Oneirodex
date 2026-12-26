@@ -132,6 +132,27 @@ function UserEditor({
     }
   }
 
+  async function handleClearTwoFactor() {
+    if (
+      !(await confirmAction({
+        title: `Clear two-factor sign-in for ${user.name}?`,
+        body: 'For someone who lost their phone. Their authenticator app, recovery codes and passkeys stop working, and their password alone signs them in until they set it up again.',
+        confirmLabel: 'Clear it',
+      }))
+    )
+      return
+    setBusy(true)
+    setError('')
+    try {
+      await deleteJson(`/api/admin/users/${user.id}/second-factor`)
+      showToast(`${user.name} can sign in with the password alone.`, 'success')
+    } catch (err) {
+      setError(errorText(err) || 'Could not clear two-factor sign-in.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -288,6 +309,9 @@ function UserEditor({
         </Button>
         <Button onClick={onClose} disabled={busy}>
           Cancel
+        </Button>
+        <Button onClick={() => void handleClearTwoFactor()} disabled={busy}>
+          Clear two-factor
         </Button>
         <Button variant="danger" onClick={() => void handleDelete()} disabled={busy}>
           Delete account

@@ -6,51 +6,18 @@ import {
   resetPassword,
   confirmEmail,
   signIn,
-  setCsrfToken,
   Button,
   type RegistrationResult,
   errorFromResponse,
 } from '@oneirodex/ui'
+import { PasskeyButton, SecondFactorForm } from './SecondFactorForm'
+import { loadBootstrap, pageForPath, tokenForPath, type RuntimeBootstrap } from './authPage'
 import { AuthServerNotices } from './AuthServerNotices'
 import { SetupWizard } from './SetupWizard'
 
-interface RuntimeBootstrap {
-  csrf_token: string
-  oidc_enabled: boolean
-  oidc_display_name: string
-}
-
-type Page = 'login' | 'register' | 'reset-request' | 'reset-confirm' | 'confirm-email' | 'setup'
 type ConfirmationState =
   'loading' | 'ready' | 'confirmed' | 'already' | 'expired' | 'invalid' | 'not-found' | 'error'
 const navigateWindow = (url: string) => window.location.assign(url)
-
-function pageForPath(path: string): Page {
-  if (path === '/setup' || path.startsWith('/setup/')) return 'setup'
-  if (path === '/register') return 'register'
-  if (path === '/reset_password_request') return 'reset-request'
-  if (path.startsWith('/reset_password/')) return 'reset-confirm'
-  if (path.startsWith('/confirm/')) return 'confirm-email'
-  return 'login'
-}
-
-function tokenForPath(path: string): string {
-  const parts = path.split('/').filter(Boolean)
-  if (parts.length <= 1) return ''
-  try {
-    return decodeURIComponent(parts[1])
-  } catch {
-    return ''
-  }
-}
-
-async function loadBootstrap(): Promise<RuntimeBootstrap> {
-  const response = await apiFetch('/api/auth/runtime-bootstrap', { credentials: 'same-origin' })
-  if (!response.ok) throw await errorFromResponse(response, 'Load account page')
-  const payload = (await response.json()) as RuntimeBootstrap
-  setCsrfToken(payload.csrf_token)
-  return payload
-}
 
 export function AuthApp({
   navigate = navigateWindow,
@@ -69,6 +36,7 @@ export function AuthApp({
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [registered, setRegistered] = useState<RegistrationResult | null>(null)
+  const [codeStep, setCodeStep] = useState(params.get('step') === 'code')
   const [confirmationState, setConfirmationState] = useState<ConfirmationState>('loading')
 
   const load = () => {
@@ -173,6 +141,16 @@ export function AuthApp({
       </section>
     ) : page === 'setup' ? (
       <SetupWizard navigate={navigate} />
+    ) : page === 'login' && codeStep ? (
+      <SecondFactorForm
+        next={params.get('next') || undefined}
+        onSignedIn={navigate}
+        onError={setError}
+        onBack={() => {
+          setError('')
+          setCodeStep(false)
+        }}
+      />
     ) : page === 'login' ? (
       <>
         <h1 className="auth-pilot__title">Sign in to Oneirodex</h1>
@@ -209,7 +187,8 @@ export function AuthApp({
                   },
                   { next: params.get('next') || undefined },
                 )
-                navigate(result.next_url)
+                if (result.next_url) navigate(result.next_url)
+                else setCodeStep(true)
               },
               true,
             )
@@ -233,6 +212,11 @@ export function AuthApp({
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
+        <PasskeyButton
+          next={params.get('next') || undefined}
+          onSignedIn={navigate}
+          onError={setError}
+        />
         <nav className="auth-pilot__links auth-pilot__links--login" aria-label="Account actions">
           <a href="/register">Create account</a>
           <a href="/reset_password_request">Forgot password?</a>

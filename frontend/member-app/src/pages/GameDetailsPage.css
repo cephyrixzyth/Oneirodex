@@ -153,6 +153,19 @@
   border-radius: var(--od-radius-lg);
 }
 
+.od-details-page__box-button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+.od-details-page__box {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(640px, calc(100vw - 32px));
+}
+
 .od-details-page__hero-main h1 {
   margin: 0 0 8px;
   font-size: clamp(var(--od-font-2xl), 2.4vw, var(--od-font-4xl));

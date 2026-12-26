@@ -187,7 +187,7 @@ def request_auth_context(
     # Themed server-side art (avatars, placeholder covers) follows this member.
     from oneirodex.utils.request_theme import set_request_theme_from_user
 
-    set_request_theme_from_user(context.user)
+    set_request_theme_from_user(context.user, cookies)
     # Native projections can read the signed-in member without a Flask-Login proxy.
     from oneirodex.runtime_native.db_session import native_db, native_session_scope_key
 

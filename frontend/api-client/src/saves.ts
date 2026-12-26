@@ -40,6 +40,65 @@ export interface GameSavesResponse {
   saves: GameSave[]
 }
 
+/** Where a save came from: a state, a battery save, a RetroArch file or a PC save. */
+export type SaveTimelineKind = 'state' | 'battery' | 'retroarch' | 'pc'
+
+export interface SaveTimelineEntry {
+  kind: SaveTimelineKind
+  at: string | null
+  size_bytes: number
+  /** The device that sent it, or null when it was not recorded. */
+  device: string | null
+  /** False for an earlier version that is still kept. */
+  current: boolean
+  /** Playtime on record when it was saved, or null when unknown. */
+  played_seconds: number | null
+  /** State and battery saves; `version_id` is null for the current one. */
+  slot_name?: string
+  revision?: number
+  version_id?: number | null
+  /** RetroArch files. */
+  path?: string
+  file_id?: number
+  version?: number
+}
+
+/** One side of a choice between two saves. */
+export interface SaveChoiceSide {
+  device: string | null
+  at: string | null
+  size_bytes: number
+  played_seconds: number | null
+}
+
+/** A device's save and the library's save that nobody has chosen between yet. */
+export interface SaveChoice {
+  file_id: number
+  path: string
+  device: SaveChoiceSide
+  library: SaveChoiceSide
+}
+
+export interface SaveTimelineResponse {
+  /** Newest first. */
+  entries: SaveTimelineEntry[]
+  truncated: boolean
+  choices: SaveChoice[]
+}
+
+/** One run through a game, with its own battery save and state. */
+export interface SavePlaythrough {
+  id: number
+  name: string
+  active: boolean
+  pinned: boolean
+  updated_at: string | null
+}
+
+export interface SavePlaythroughsResponse {
+  playthroughs: SavePlaythrough[]
+}
+
 /**
  * Emulator save states — per member, per game. Upload happens from the play
  * shell (multipart from the WebRetro bridge), so only list, delete, history
@@ -94,6 +153,56 @@ export function createSavesApi(request: Requester) {
       return request(
         `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slotName)}/share`,
         { method: 'POST', body: JSON.stringify({ user_id: friendId }) },
+      )
+    },
+
+    timeline(gameUuid: string, signal?: AbortSignal): Promise<SaveTimelineResponse> {
+      return request(`/api/games/${encodeURIComponent(gameUuid)}/save-timeline`, { signal })
+    },
+
+    /** Settle a choice. The save that loses stays in its history. */
+    choose(fileId: number, keep: 'device' | 'library' | 'both'): Promise<{ link: string }> {
+      return request(`/api/me/retroarch/files/${encodeURIComponent(String(fileId))}`, {
+        method: 'POST',
+        body: JSON.stringify({ keep }),
+      })
+    },
+
+    /** Make a kept version of a RetroArch file current; devices get it on their next sync. */
+    restoreFile(fileId: number, version: number): Promise<{ link: string }> {
+      return request(`/api/me/retroarch/files/${encodeURIComponent(String(fileId))}`, {
+        method: 'POST',
+        body: JSON.stringify({ restore: version }),
+      })
+    },
+
+    playthroughs(gameUuid: string, signal?: AbortSignal): Promise<SavePlaythroughsResponse> {
+      return request(`/api/games/${encodeURIComponent(gameUuid)}/playthroughs`, { signal })
+    },
+
+    /** Start another playthrough from the current saves and switch to it. */
+    startPlaythrough(gameUuid: string, name: string): Promise<SavePlaythroughsResponse> {
+      return request(`/api/games/${encodeURIComponent(gameUuid)}/playthroughs`, {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      })
+    },
+
+    updatePlaythrough(
+      gameUuid: string,
+      id: number,
+      changes: { name?: string; pinned?: boolean; active?: true },
+    ): Promise<SavePlaythroughsResponse> {
+      return request(
+        `/api/games/${encodeURIComponent(gameUuid)}/playthroughs/${encodeURIComponent(String(id))}`,
+        { method: 'PUT', body: JSON.stringify(changes) },
+      )
+    },
+
+    removePlaythrough(gameUuid: string, id: number): Promise<SavePlaythroughsResponse> {
+      return request(
+        `/api/games/${encodeURIComponent(gameUuid)}/playthroughs/${encodeURIComponent(String(id))}`,
+        { method: 'DELETE' },
       )
     },
   }

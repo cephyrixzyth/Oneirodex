@@ -52,6 +52,7 @@ def file_folders() -> dict[str, Path]:
     """
     from oneirodex.utils.library_paths import library_dir
     from oneirodex.utils.pc_save_sync import pc_saves_root
+    from oneirodex.utils.retroarch_sync import storage_root as retroarch_root
     from oneirodex.utils.runtime_config import get_runtime_config
 
     config = get_runtime_config() or {}
@@ -60,6 +61,8 @@ def file_folders() -> dict[str, Path]:
     return {
         'saves': Path(config.get('EMULATOR_SAVES_PATH') or library / 'saves'),
         'pc_saves': pc_saves_root(),
+        'retroarch': retroarch_root(),
+        'guides': library / 'guides',
         'avatars': uploads / 'images' / 'avatars_users',
         'chat-attachments': uploads / 'chat-attachments',
         'chat-emoji': uploads / 'chat-emoji',

@@ -2,9 +2,13 @@ import { apiFetch } from './apiFetch.js'
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { notifyAuthBoundary } from './authBoundary.js'
+import { askForPasskey } from './passkeys.js'
 
 export interface LoginResult {
-  next_url: string
+  /** Where to go next. Missing when the account also needs a code. */
+  next_url?: string
+  /** The password was right; ask for a code and call {@link signInWithCode}. */
+  second_factor?: boolean
 }
 
 /** End the current browser session using the server's CSRF-protected logout route. */
@@ -89,8 +93,39 @@ export async function signIn(
   })
   if (!response.ok) throw await errorFromResponse(response, 'Sign in')
   const result = (await response.json()) as LoginResult
+  if (!result.second_factor) notifyAuthBoundary()
+  return result
+}
+
+async function finishSignIn(path: string, body: unknown, next?: string): Promise<LoginResult> {
+  const query = next ? `?next=${encodeURIComponent(next)}` : ''
+  const response = await apiFetch(`${path}${query}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw await errorFromResponse(response, 'Sign in')
+  const result = (await response.json()) as LoginResult
   notifyAuthBoundary()
   return result
+}
+
+/** The second step: a code from the authenticator app, or a recovery code. */
+export function signInWithCode(code: string, next?: string): Promise<LoginResult> {
+  return finishSignIn('/api/auth/second-factor', { code }, next)
+}
+
+/** Ask this device for a passkey and sign in with it. */
+export async function signInWithPasskey(next?: string): Promise<LoginResult> {
+  const response = await apiFetch('/api/auth/passkey/options', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+    body: '{}',
+  })
+  if (!response.ok) throw await errorFromResponse(response, 'Passkey')
+  return finishSignIn('/api/auth/passkey', await askForPasskey(await response.json()), next)
 }
 
 /** Register by a valid invite link or an allow-listed email address. */

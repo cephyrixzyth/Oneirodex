@@ -36,3 +36,7 @@ Related: [getting-started.md](getting-started.md) · admin scan docs [libraries-
 - If no native/hub indexers are ready, the page shows an empty state pointing admins to **Admin → Arr**.
 - Sending to qBit / Transmission / SABnzbd / NZBGet / debrid is **librarian or admin** only.
 - Before forwarding a magnet, Oneirodex removes tracker, web-seed, source, explicit-peer, and unrecognized query fields. Some private-tracker magnets may not resolve through Acquire; add those directly in the configured client when needed. This input filter does not replace network egress controls for the client container.
+
+## Download speed
+
+An admin can limit how fast downloads go under **System › Server › Download speed**: one limit for all downloads together, a different one at certain hours, and what happens while someone is playing (nothing, slow down, or pause). A paused download keeps its connection and carries on by itself when the last player stops. Games played in the browser are never slowed down.

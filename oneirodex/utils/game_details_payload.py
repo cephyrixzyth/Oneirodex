@@ -218,6 +218,9 @@ def local_image_on_disk(raw: str) -> bool:
 # gameplay reads as atmosphere rather than as a mistake.
 BACKDROP_KINDS = ('hero', 'fanart')
 
+# Scans the 3D game case can wear.
+CASE_ART_KINDS = ('box', 'disc', 'cart', 'logo')
+
 
 def _servable_image_url(img) -> str | None:
     """A URL for an image row, or None when we cannot actually serve it.
@@ -356,8 +359,13 @@ def build_game_details_payload(game, user) -> dict:
     # Wide art for the page background — see `_servable_image_url` and the
     # BACKDROP_KINDS note below.
     backdrop_candidates: dict[str, str] = {}
+    case_art: dict[str, str] = {}
     for img in game.images.all():
         image_type = getattr(img, 'image_type', None)
+        if image_type in CASE_ART_KINDS and image_type not in case_art:
+            url = _servable_image_url(img)
+            if url:
+                case_art[image_type] = url
         if image_type in BACKDROP_KINDS and image_type not in backdrop_candidates:
             url = _servable_image_url(img)
             if url:
@@ -619,6 +627,8 @@ def build_game_details_payload(game, user) -> dict:
         # title, and a title rendered huge and blurred behind the same title in
         # readable type is the page arguing with itself.
         'backdrop_url': _pick_backdrop(backdrop_candidates, screenshots),
+        # Scans for the game's case: box front, disc, cartridge label, logo.
+        'case_art': case_art,
         'screenshot_count': len(screenshots),
         'is_favorite': is_favorite,
         'user_status': user_status,
