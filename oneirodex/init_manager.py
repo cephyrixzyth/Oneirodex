@@ -147,6 +147,12 @@ class InitializationManager:
             # Import config after environment is loaded
             from config import Config
 
+            # A restore an admin asked for: before the schema step, so an older
+            # backup is then migrated like any older database.
+            from oneirodex.utils.backup_restore import announce, apply_pending
+
+            announce(apply_pending(), _safe_print)
+
             engine = create_engine(Config.SQLALCHEMY_DATABASE_URI)
             try:
                 self._ensure_alembic_current(engine)

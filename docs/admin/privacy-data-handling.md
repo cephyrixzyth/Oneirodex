@@ -174,6 +174,9 @@ library/game files, shared chat spaces, shared emojis, and reference
 sets must not be removed merely because an account is deleted; uploader/author references are
 cleared where supported. Full server restart/redeployment, deployed-schema comparison, and
 restore reapplication remain open work.
+Backups made on System › Server hold every account as it was that day, and saves and uploads
+when those are included. A deleted account stays in them until they are replaced by newer ones
+(the number kept is set there) or deleted, and restoring one brings the account back.
 The verified offline backup flow currently covers standalone installs only; see
 [Backup and restore](../runbooks/backup-restore.md) for its inclusion and exclusion boundary.
 Deleting a game removes its

@@ -185,9 +185,9 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[DOWNLOAD CACHE] Could not start: {exc}")
             try:
-                # Nightly pg_dump to ONEIRODEX_BACKUP_DIR (default /config/backups).
-                from oneirodex.utils.db_backup import start_auto_backup_scheduler
-                _record_handle(start_auto_backup_scheduler(app))
+                # Backups on the schedule set on Admin > Server.
+                from oneirodex.utils.backup_settings import start_backup_scheduler
+                _record_handle(start_backup_scheduler(app))
             except Exception as exc:
                 logger.warning(f"[BACKUP] Could not start: {exc}")
             try:

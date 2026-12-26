@@ -151,10 +151,19 @@ def server_env(pg: BundledPostgres, state: dict, root: Path) -> dict:
         # Themes, artwork, saves, caches: into the data folder, never the
         # install folder (oneirodex/utils/library_paths.py).
         'ONEIRODEX_LIBRARY_DIR': str(root / 'library'),
+        # Backups: beside the library, made with the bundled PostgreSQL's own tools.
+        'ONEIRODEX_BACKUP_DIR': os.environ.get('ONEIRODEX_BACKUP_DIR') or str(root / 'backups'),
         # Served on 127.0.0.1 over plain HTTP: secure-only cookies would never be sent.
         'SESSION_COOKIE_SECURE': 'false',
         'REMEMBER_COOKIE_SECURE': 'false',
     })
+    try:
+        env['ONEIRODEX_PG_BIN_DIR'] = str(pg.bin_dir)
+    except BundleError:
+        pass  # no bundle to point at; backups look on PATH
+    libs = pg.pg_home / 'libs'
+    if sys.platform.startswith('linux') and libs.is_dir():
+        env['ONEIRODEX_PG_LIB_DIR'] = str(libs)
     return env
 
 

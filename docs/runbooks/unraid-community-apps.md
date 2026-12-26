@@ -26,11 +26,16 @@ and nothing changes.
 - `docker stop` stops the app first and PostgreSQL second (set `stop_grace_period: 60s` or more).
   If PostgreSQL dies, the container exits and the restart policy brings it back.
 - Layout under `/config`: `pgdata/`, `secrets/` (0600), `logs/postgres.log`, `library/`
-  (themes, covers, saves). Mounting a separate folder at `/app/oneirodex/static/library`
+  (themes, covers, saves), `backups/`. Mounting a separate folder at `/app/oneirodex/static/library`
   still wins, which keeps a Compose-style layout working.
 
 **Back up `/config`** (stop the container first, or use Unraid's appdata backup plugin
 with the container stopped). Losing `secrets/` makes the database unreadable.
+
+Oneirodex also makes its own backups while it runs, in `/config/backups`. Set the schedule on
+System › Server › Backups. To keep them on the array instead of the cache disk, add a Path to
+the container (for example `/backups` → `/mnt/user/backups/oneirodex`, read/write) and enter
+`/backups` as the folder there. See [Backups](docker-compose-deploy.md#backups) for what they hold and how to restore.
 
 ## Moving between modes
 
