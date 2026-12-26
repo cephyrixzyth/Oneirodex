@@ -357,7 +357,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
             <PrefsSection
               id="prefs-look-heading"
               title="Look & density"
-              description="Each design pairs a dark room, distinct controls, and its own icon language. Theme and icons are independent; tile size is continuous."
+              description="Each theme is a room with its own colours, controls and icons. Daybreak Loft is the light one, Blackout is true black. Theme and icons are independent; tile size is continuous."
               collapsed={collapsedSections.includes('prefs-look-heading')}
               onToggle={toggleSection}
             >

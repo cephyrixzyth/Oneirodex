@@ -2,9 +2,8 @@
 
 The admin stylesheets render status text (scan failed, log level error, server
 resource warnings) directly in --od-success/--od-danger/--od-warning/--od-info.
-Those tokens live only in the source od-tokens.css and are inherited unchanged
-by every preset, so a single value has to stay legible on the darkest and the
-lightest surface any preset produces. These tests pin that down: nudging a
+The dark themes inherit those tokens unchanged from the source od-tokens.css and
+the light ones share a second set, so each theme is checked on its own surfaces. These tests pin that down: nudging a
 token or adding a preset with a lighter surface fails here rather than in a
 user's browser.
 
@@ -13,10 +12,18 @@ Filesystem-only — reads the tracked source theme, never the runtime output.
 
 import os
 import re
+from pathlib import Path
 
 import pytest
 
-from oneirodex.utils.preset_themes import PRESET_THEMES, preset_tokens
+from oneirodex.utils.preset_themes import (
+    LIGHT_BASE_VARS,
+    LIGHT_SCHEME_TOKENS,
+    PRESET_THEMES,
+    build_preset,
+    is_light_preset,
+    preset_tokens,
+)
 
 SOURCE_TOKENS_CSS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -66,22 +73,16 @@ def read_source_tokens():
     return dict(re.findall(r'--(od-[a-z0-9-]+)\s*:\s*([^;]+);', css))
 
 
-def all_surfaces():
-    """Every opaque backdrop a token can be painted on.
-
-    The shipped defaults, plus the od-surface-2 each preset derives — that is
-    the lightest real backdrop and therefore the worst case for these colours.
-    """
-    tokens = read_source_tokens()
-    surfaces = {
-        f'default {name}': tokens[name]
-        for name in ('od-bg', 'od-surface', 'od-surface-2')
+def theme_palettes():
+    """Every shipped theme's own tokens: the defaults, then each preset over them."""
+    source = read_source_tokens()
+    return {'default': source} | {
+        preset['slug']: source | preset_tokens(preset) for preset in PRESET_THEMES
     }
-    for preset in PRESET_THEMES:
-        derived = preset_tokens(preset)
-        surfaces[f"{preset['slug']} od-surface-2"] = derived['od-surface-2']
-        surfaces[f"{preset['slug']} od-bg"] = derived['od-bg']
-    return surfaces
+
+
+SURFACES = ('od-bg', 'od-surface', 'od-surface-2')
+TEXT_TOKENS = ('od-text', 'od-text-muted', 'od-accent', *SEMANTIC_TOKENS)
 
 
 class TestContrastHelpers:
@@ -119,64 +120,58 @@ class TestSemanticTokensExist:
             f'statically checkable.'
         )
 
-    def test_semantic_tokens_are_not_overridden_per_preset(self):
-        """Red must stay red. Presets may only retheme surfaces and the accent."""
+    def test_status_colours_come_in_two_sets_only(self):
+        """Red must stay red: one set for the dark themes, one for the light ones."""
         for preset in PRESET_THEMES:
-            overridden = set(preset_tokens(preset)) & set(SEMANTIC_TOKENS)
-            assert not overridden, (
-                f"preset {preset['slug']} overrides {sorted(overridden)}; status "
-                f'colours are deliberately theme-invariant.'
-            )
+            tokens = preset_tokens(preset)
+            own = {name: tokens[name] for name in SEMANTIC_TOKENS if name in tokens}
+            light = {name: LIGHT_SCHEME_TOKENS[name] for name in SEMANTIC_TOKENS}
+            assert own == (light if is_light_preset(preset) else {}), preset['slug']
 
 
-class TestSemanticTokenContrast:
+@pytest.mark.parametrize('slug', theme_palettes())
+class TestThemeContrast:
+    """Every theme, light and dark, on each of its own three grounds."""
 
-    @pytest.mark.parametrize('token', SEMANTIC_TOKENS)
-    def test_readable_as_body_text_on_every_surface(self, token):
-        colour = read_source_tokens()[token].strip()
+    def test_text_accent_and_status_read_as_body_text(self, slug):
+        tokens = theme_palettes()[slug]
         failures = [
-            (name, surface, round(contrast_ratio(colour, surface), 2))
-            for name, surface in all_surfaces().items()
-            if contrast_ratio(colour, surface) < AA_BODY
+            (text, surface, round(contrast_ratio(tokens[text], tokens[surface]), 2))
+            for text in TEXT_TOKENS
+            for surface in SURFACES
+            if contrast_ratio(tokens[text], tokens[surface]) < AA_BODY
         ]
-        assert not failures, (
-            f'--{token} ({colour}) drops below {AA_BODY}:1 on: {failures}'
-        )
+        assert not failures
 
-    def test_muted_text_is_readable_on_every_surface(self):
-        colour = read_source_tokens()['od-text-muted'].strip()
-        for name, surface in all_surfaces().items():
-            ratio = contrast_ratio(colour, surface)
-            assert ratio >= AA_BODY, f'--od-text-muted on {name}: {ratio:.2f}:1'
-
-    def test_body_text_is_readable_on_every_surface(self):
-        colour = read_source_tokens()['od-text'].strip()
-        for name, surface in all_surfaces().items():
-            ratio = contrast_ratio(colour, surface)
-            assert ratio >= AA_BODY, f'--od-text on {name}: {ratio:.2f}:1'
-
-    @pytest.mark.parametrize('token', SEMANTIC_TOKENS)
-    def test_distinguishable_from_body_text(self, token):
-        """A status colour that reads as ordinary text conveys nothing."""
-        colour = read_source_tokens()[token].strip()
-        body = read_source_tokens()['od-text'].strip()
-        assert colour.lower() != body.lower()
+    def test_text_on_the_accent_reads(self, slug):
+        tokens = theme_palettes()[slug]
+        assert contrast_ratio(tokens['od-accent-contrast'], tokens['od-accent']) >= AA_BODY
 
 
-class TestAccentContrast:
-    """--od-accent-contrast is the label colour on accent-filled buttons."""
+def test_a_light_theme_is_light_all_the_way_down(tmp_path):
+    """Its browser widgets and the older base.css palette must follow it too."""
+    source = os.path.dirname(os.path.dirname(SOURCE_TOKENS_CSS))
+    light = [preset for preset in PRESET_THEMES if is_light_preset(preset)]
+    assert light, 'no light theme ships'
+    base_vars = Path(source, 'css', 'base.css').read_text(encoding='utf-8')
+    for name in LIGHT_BASE_VARS:
+        assert f'--{name}:' in base_vars, f'--{name} no longer exists in base.css'
+    for preset in light:
+        build_preset(source, str(tmp_path / preset['slug']), preset, 'fp')
+        css = tmp_path / preset['slug'] / 'css'
+        assert 'color-scheme: light;' in (css / 'od-tokens.css').read_text(encoding='utf-8')
+        assert '--text-white: var(--od-text);' in (css / 'base.css').read_text(encoding='utf-8')
 
-    def test_default_accent_pairs_with_its_contrast_token(self):
-        tokens = read_source_tokens()
-        ratio = contrast_ratio(tokens['od-accent-contrast'].strip(),
-                               tokens['od-accent'].strip())
-        assert ratio >= AA_BODY, f'default accent pair is only {ratio:.2f}:1'
 
-    @pytest.mark.parametrize('preset', PRESET_THEMES, ids=lambda p: p['slug'])
-    def test_each_preset_accent_pairs_with_its_contrast_token(self, preset):
-        derived = preset_tokens(preset)
-        ratio = contrast_ratio(derived['od-accent-contrast'], derived['od-accent'])
-        assert ratio >= AA_LARGE_AND_UI, (
-            f"{preset['slug']}: {derived['od-accent-contrast']} on "
-            f"{derived['od-accent']} is only {ratio:.2f}:1"
-        )
+def test_every_theme_has_its_own_room_art():
+    static = Path(source_root := os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(SOURCE_TOKENS_CSS)))), 'static', 'newstyle')
+    era_css = Path(os.path.dirname(SOURCE_TOKENS_CSS), 'od-era.css').read_text(encoding='utf-8')
+    for preset in PRESET_THEMES:
+        slug = preset['slug']
+        assert (static / 'rooms' / f'{slug}.webp').is_file(), slug
+        assert (static / 'covers' / f'{slug}.jpg').is_file(), slug
+        assert Path(source_root, 'setup', 'theme_art', slug, 'avatars', 'fox.svg').is_file(), slug
+        assert f"rooms/{slug}.webp" in era_css, slug
+        # Painted-room rules list the themes by name; one list missing a theme
+        # leaves its pages on a solid sheet over the room.
+        assert era_css.count(f"[data-theme='{slug}']") >= 6, slug

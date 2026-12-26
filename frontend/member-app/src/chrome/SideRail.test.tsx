@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -171,4 +171,18 @@ describe('rail groups fold away', () => {
 
     expect(screen.getByRole('link', { name: 'Wishlist' })).toBeInTheDocument()
   })
+})
+
+test('arriving on a page unfolds the group that lists it, and only that one', () => {
+  window.localStorage.setItem('od.rail.collapsedGroups', JSON.stringify(['oneirodex', 'community']))
+  renderRail()
+  expect(screen.getByRole('button', { name: 'Oneirodex' })).toHaveAttribute('aria-expanded', 'true')
+  const stored = JSON.parse(window.localStorage.getItem('od.rail.collapsedGroups') || '[]')
+  expect(stored).toEqual(['community'])
+  fireEvent.click(screen.getByRole('button', { name: 'Oneirodex' }))
+  expect(screen.getByRole('button', { name: 'Oneirodex' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  window.localStorage.clear()
 })

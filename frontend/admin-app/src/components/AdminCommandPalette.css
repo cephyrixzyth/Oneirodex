@@ -66,6 +66,15 @@
   text-decoration: none;
 }
 
+button.od-admin-palette__row {
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .od-admin-palette__row[data-active='true'] {
   background: color-mix(in srgb, var(--od-accent) 14%, transparent);
   color: var(--od-accent);

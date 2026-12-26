@@ -63,3 +63,15 @@ export { InvitesPanel } from './account/InvitesPanel.js'
 export { sharedIconAliases } from './generatedIconPaths.js'
 
 export * from './useTopBarReserve.js'
+export * from './board/PanelBoard.js'
+export type { BoardActionsHost } from './board/PanelBoardActions.js'
+export { panelWindowId } from './board/panelWindow.js'
+export {
+  DASHBOARD_COLS,
+  loadBoardLayout,
+  mergeBoardLayout,
+  resolveOverlaps,
+  type WidgetItem,
+  type WidgetMins,
+  type WidgetMinsFn,
+} from './board/panelLayout.js'

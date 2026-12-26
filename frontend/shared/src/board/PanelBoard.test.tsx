@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { DashboardBoard } from './DashboardBoard'
-import { defaultDashboardLayout } from './dashboardLayout'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { PanelBoard } from './PanelBoard.js'
+import { defaultDashboardLayout } from './panelLayout.js'
 
 const widgets = {
   status: (
@@ -15,7 +15,8 @@ const widgets = {
 
 function board() {
   return render(
-    <DashboardBoard
+    <PanelBoard
+      boardId="test"
       widgets={widgets}
       widgetLabels={{ 'm-games': 'Games', 'm-cpu': 'CPU' }}
       defaultHidden={['m-cpu']}
@@ -25,7 +26,7 @@ function board() {
   )
 }
 
-describe('DashboardBoard controls', () => {
+describe('PanelBoard controls', () => {
   beforeEach(() => window.localStorage.clear())
 
   test('remembers a collapsed widget without changing its saved dimensions', () => {
@@ -184,7 +185,8 @@ describe('DashboardBoard controls', () => {
       const withoutStatus = defaultDashboardLayout().filter((item) => item.id === 'm-games')
       const withStatus = defaultDashboardLayout().filter((item) => item.id in widgets)
       const { rerender } = render(
-        <DashboardBoard
+        <PanelBoard
+          boardId="test"
           widgets={{ 'm-games': widgets['m-games'] }}
           storageKey="delayed-board"
           defaultLayout={() => withoutStatus}
@@ -192,7 +194,8 @@ describe('DashboardBoard controls', () => {
       )
       expect(document.querySelector('[data-widget="status"]')).toBeNull()
       rerender(
-        <DashboardBoard
+        <PanelBoard
+          boardId="test"
           widgets={widgets}
           storageKey="delayed-board"
           defaultLayout={() => withStatus}
@@ -205,5 +208,59 @@ describe('DashboardBoard controls', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('PanelBoard layouts and windows', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => {
+    window.history.replaceState({}, '', '/')
+    vi.restoreAllMocks()
+  })
+
+  test('saves a layout by name, brings it back, and survives a reload', () => {
+    const first = board()
+    fireEvent.click(screen.getByRole('button', { name: 'Games: Full width' }))
+    const width = () =>
+      screen.getByRole('group', { name: 'Games widget', hidden: true }).style.gridColumn
+    expect(width()).toMatch(/span 12$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Layouts' }))
+    fireEvent.change(screen.getByLabelText('Name for the current layout'), {
+      target: { value: 'Big games' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }))
+    expect(width()).not.toMatch(/span 12$/)
+    first.unmount()
+
+    board()
+    fireEvent.click(screen.getByRole('button', { name: 'Layouts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use Big games' }))
+    expect(width()).toMatch(/span 12$/)
+  })
+
+  test('quiet titles are a board setting that is remembered', () => {
+    const first = board()
+    fireEvent.click(screen.getByRole('button', { name: 'Layouts' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Hide widget titles/ }))
+    first.unmount()
+    const { container } = board()
+    expect(container.querySelector('.od-dash__board--quiet')).not.toBeNull()
+  })
+
+  test('a panel opens in its own window, which shows only that panel', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const first = board()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Games in its own window' }))
+    const url = String(open.mock.calls[0][0])
+    expect(url).toContain('panel=m-games')
+    first.unmount()
+
+    window.history.replaceState({}, '', url)
+    board()
+    expect(screen.getByText('games tile')).toBeInTheDocument()
+    expect(screen.queryByText('health')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

@@ -202,8 +202,8 @@ def _layout(draw, title: str, slug: str, max_width: int, max_height: int, width:
     return font, floor, lines
 
 
-def _scrim(img: Image.Image, top: int) -> Image.Image:
-    """Darken the title band so the type never sits on busy art."""
+def _scrim(img: Image.Image, top: int, colour: tuple[int, int, int]) -> Image.Image:
+    """Quiet the title band so the type never sits on busy art."""
     width, height = img.size
     mask = Image.new('L', (1, height), 0)
     fade = max(1, int(height * 0.08))
@@ -213,7 +213,7 @@ def _scrim(img: Image.Image, top: int) -> Image.Image:
         elif y >= top - fade:
             mask.putpixel((0, y), int(150 * (y - (top - fade)) / fade))
     mask = mask.resize((width, height))
-    return Image.composite(Image.new('RGB', img.size, (6, 8, 12)), img, mask)
+    return Image.composite(Image.new('RGB', img.size, colour), img, mask)
 
 
 def render_themed_title_cover(title: str, theme: str) -> Image.Image | None:
@@ -223,8 +223,15 @@ def render_themed_title_cover(title: str, theme: str) -> Image.Image | None:
     slug = os.path.splitext(os.path.basename(path))[0]
     _fonts, colors = _meta()
     palette = colors.get(slug, {})
-    text_colour = _legible(_hex(palette.get('text', ''), (240, 245, 250)), 0.75)
-    muted_colour = _legible(_hex(palette.get('muted', ''), (170, 180, 190)), 0.4)
+    text_colour = _hex(palette.get('text', ''), (240, 245, 250))
+    muted_colour = _hex(palette.get('muted', ''), (170, 180, 190))
+    # A light theme sets dark ink on a pale band; the dark ones the reverse.
+    light = _luminance(text_colour) < 0.3
+    if light:
+        scrim = edge = (251, 249, 243)
+    else:
+        scrim, edge = (6, 8, 12), (8, 10, 14)
+        text_colour, muted_colour = _legible(text_colour, 0.75), _legible(muted_colour, 0.4)
 
     img = Image.open(path).convert('RGB')
     # Onei's night city along the foot of the cover, under the title scrim.
@@ -250,18 +257,19 @@ def render_themed_title_cover(title: str, theme: str) -> Image.Image | None:
     block = len(lines) * line_height + note_gap + note_height
     top = box_top + (box_bottom - box_top - block) // 2
 
-    img = _scrim(img, max(0, top - int(height * 0.03)))
+    img = _scrim(img, max(0, top - int(height * 0.03)), scrim)
     draw = ImageDraw.Draw(img)
     stroke = max(2, size // 16)
     shadow = max(2, size // 20)
     for i, line in enumerate(lines):
         x = (width - _width(draw, line, font)) / 2
         y = top + i * line_height
-        draw.text((x + shadow, y + shadow), line, font=font, fill=(0, 0, 0),
-                  stroke_width=stroke, stroke_fill=(0, 0, 0))
+        if not light:
+            draw.text((x + shadow, y + shadow), line, font=font, fill=(0, 0, 0),
+                      stroke_width=stroke, stroke_fill=(0, 0, 0))
         draw.text((x, y), line, font=font, fill=text_colour,
-                  stroke_width=stroke, stroke_fill=(8, 10, 14))
+                  stroke_width=stroke, stroke_fill=edge)
     note_y = top + len(lines) * line_height + note_gap
     draw.text(((width - _width(draw, note, note_font)) / 2, note_y), note,
-              font=note_font, fill=muted_colour, stroke_width=2, stroke_fill=(8, 10, 14))
+              font=note_font, fill=muted_colour, stroke_width=2, stroke_fill=edge)
     return img

@@ -31,4 +31,11 @@ def _system_geometry(slug: str) -> dict:
             'od-space-5': '1.1rem', 'od-space-6': '1.6rem',
             'od-shadow-md': '0 7px 24px rgba(0, 22, 44, 0.42)', 'od-motion-base': '190ms',
         },
+        'daybreak': {
+            'od-space-5': '1rem', 'od-motion-base': '170ms',
+        },
+        'blackout': {
+            'od-shadow-sm': 'none', 'od-shadow-md': 'none',
+            'od-shadow-lg': '0 0 0 1px rgba(255, 255, 255, 0.14)', 'od-motion-base': '130ms',
+        },
     }.get(slug, {})

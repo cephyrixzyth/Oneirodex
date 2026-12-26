@@ -7,6 +7,8 @@ import {
   PreferencesModalHost,
   openPreferencesModal,
   openWalkthrough,
+  railIsShown,
+  requestRail,
   type AccountPanelId,
   ActionMenuIcon,
   type ActionMenuIconName,
@@ -155,14 +157,15 @@ export function AdminTopNav({
               id="od-rail-toggle"
               aria-label="Toggle navigation"
               aria-controls="od-primary-navigation"
-              aria-expanded={isMobile ? railState === 'open' : railState !== 'collapsed'}
+              aria-expanded={railIsShown(railState, isMobile)}
+              title={isMobile ? undefined : 'Menu labels or icons (Ctrl+\\)'}
               onClick={onToggleRail}
             >
               <span aria-hidden="true">☰</span>
             </button>
           </div>
 
-          {railState === 'collapsed' ? (
+          {railState === 'collapsed' || railState === 'hidden' ? (
             <span className="od-topbar__section">{sectionLabel}</span>
           ) : null}
           {/* Left title/lede cluster (Ops, etc.) — beside the rail toggle. */}
@@ -182,10 +185,10 @@ export function AdminTopNav({
             aria-label="Find an admin tool"
             onClick={() => document.dispatchEvent(new Event('od-admin-palette:open'))}
           >
-            <span aria-hidden="true">⌕</span>
-            <span>Find tools</span>
+            <ActionMenuIcon name="search" />
+            <span className="od-workspace-search__label">Find tools</span>
             <kbd className="od-workspace-search__key" aria-hidden="true">
-              Ctrl K
+              {paletteHint}
             </kbd>
           </button>
           <div className="od-topnav__dropdown">
@@ -247,6 +250,20 @@ export function AdminTopNav({
                   <ActionMenuIcon name="info" />
                   Take the tour
                 </button>
+                {isMobile ? null : (
+                  <button
+                    type="button"
+                    className="od-topnav__palette-hint"
+                    onClick={() => {
+                      setAccountOpen(false)
+                      accountButtonRef.current?.focus()
+                      requestRail('hidden')
+                    }}
+                  >
+                    <ActionMenuIcon name="menu" />
+                    {railState === 'hidden' ? 'Show menu' : 'Hide menu'} <kbd>Ctrl+Shift+\</kbd>
+                  </button>
+                )}
                 {ACCOUNT_LINKS.map((link) => {
                   if (link.modal) {
                     return (

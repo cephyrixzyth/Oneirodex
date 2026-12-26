@@ -23,7 +23,7 @@ faces chosen to *evoke* each era:
 
 | Id | Face | Era | Licence |
 |---|---|---|---|
-| `system-ui` | System UI (default) | modern | uses the reader's own system fonts |
+| `system-ui` | Theme font (default) | modern | the theme's own font: IBM Plex Sans (SIL OFL 1.1) in the default theme, the reader's system fonts as fallback |
 | `press-start` | Press Start 2P | 8-bit | SIL OFL 1.1 |
 | `silkscreen` | Silkscreen | compact pixel | SIL OFL 1.1 |
 | `vt323` | VT323 | CRT terminal | SIL OFL 1.1 |

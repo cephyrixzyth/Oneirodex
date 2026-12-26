@@ -2975,15 +2975,6 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   letter-spacing: -0.035em;
   line-height: 1.08;
 }
-.od-workspace-search {
-  gap: 0.35rem;
-}
-@media (max-width: 44rem) {
-  .od-workspace-search span:nth-child(2) {
-    display: none;
-  }
-}
-
 .od-admin-main .od-admin-page__heading h1 {
   color: var(--od-text);
   text-transform: none;

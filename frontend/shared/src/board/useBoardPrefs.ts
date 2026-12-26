@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { loadIdSet, saveIdSet } from '../components/dashboardLayout'
+import { loadIdSet, saveIdSet } from './panelLayout.js'
 
 export type BoardPreferences = Record<'pinned' | 'hidden' | 'stack' | 'collapsed', string[]>
 
@@ -18,6 +18,16 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
   const [stack, setStack] = useState<string[]>(() => loadIdSet(stackKey) ?? [])
   const [pinned, setPinned] = useState<string[]>(() => loadIdSet(pinnedKey) ?? [])
   const [hidden, setHidden] = useState<string[]>(() => loadIdSet(hiddenKey) ?? [...defaultHidden])
+
+  const quietKey = `${layoutKey}:quiet`
+  const [quiet, setQuietState] = useState(() => loadIdSet(quietKey)?.includes('on') ?? false)
+  const setQuiet = useCallback(
+    (on: boolean) => {
+      setQuietState(on)
+      saveIdSet(quietKey, on ? ['on'] : [])
+    },
+    [quietKey],
+  )
 
   const togglePin = useCallback(
     (id: string) => {
@@ -106,5 +116,7 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     orderStack,
     collapsed,
     toggleCollapse,
+    quiet,
+    setQuiet,
   }
 }

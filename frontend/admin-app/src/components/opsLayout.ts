@@ -6,7 +6,7 @@ import {
   resolveOverlaps,
   type WidgetItem,
   type WidgetMins,
-} from './dashboardLayout'
+} from '@oneirodex/ui'
 
 export const OPS_STORAGE_KEY = 'od-admin-ops-layout-v1'
 

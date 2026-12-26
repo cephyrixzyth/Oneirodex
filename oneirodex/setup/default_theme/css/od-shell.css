@@ -72,6 +72,32 @@
   grid-template-columns: var(--od-rail-w-collapsed) minmax(0, 1fr);
 }
 
+/* Hidden gives the page the whole window. The top bar's menu button (or
+   `.od-rail-restore` on Chat, which has no top bar) brings the rail back. */
+@media (min-width: 901px) {
+  .od-shell[data-rail='hidden'],
+  .od-shell[data-surface='chat'][data-rail='hidden'],
+  body.od-shell-host[data-rail='hidden'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'main';
+  }
+
+  [data-rail='hidden'] .od-rail {
+    display: none;
+  }
+}
+
+.od-rail-restore {
+  position: absolute;
+  inset-block-start: var(--od-space-2);
+  inset-inline-start: var(--od-space-2);
+  z-index: 30;
+}
+
+.od-shell[data-surface='chat'][data-rail='hidden'] .od-shell__main {
+  padding-block-start: calc(var(--od-control-h) + var(--od-space-4));
+}
+
 /* The member SPA mounts three levels deep — body > #content.member-spa-content
    > #member-app-root > .od-shell — and those wrappers were sized for a chrome
    that scrolled with the page. A full-height rail needs them to contribute no
@@ -1042,6 +1068,47 @@ button.od-rail__link {
   z-index: 1;
 }
 
+/* One visible way into search, the same in both apps. */
+.od-topbar .od-workspace-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  min-inline-size: 11rem;
+  justify-content: flex-start;
+  padding-inline: var(--od-space-2);
+  border: 1px solid color-mix(in srgb, var(--od-text) 28%, var(--od-border));
+  border-radius: var(--od-radius-sm);
+  background: var(--od-surface-2);
+  color: var(--od-text-muted);
+}
+
+.od-topbar .od-workspace-search:is(:hover, :focus-visible) {
+  border-color: var(--od-accent);
+  color: var(--od-text);
+}
+
+.od-topbar .od-workspace-search__key {
+  margin-inline-start: auto;
+  padding: 0 0.3rem;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: var(--od-font-xs, 0.75rem);
+  color: var(--od-text-muted);
+}
+
+@media (max-width: 1200px) {
+  .od-topbar .od-workspace-search {
+    min-inline-size: 0;
+  }
+
+  .od-topbar .od-workspace-search :is(.od-workspace-search__key, .od-workspace-search__label) {
+    display: none;
+  }
+}
+
 /* A page-supplied title sits beside the cluster, with the same breathing room
    the bar's own section label gets. */
 .od-topbar__title-slot {
@@ -1083,6 +1150,9 @@ button.od-rail__link {
 
 .od-topbar__start ~ .od-topbar__actions {
   justify-content: flex-end;
+  /* Search and the account never slide under the view switcher: when the bar is
+     tight the centre gives way (it scrolls) instead. */
+  min-width: max-content;
 }
 
 .od-topbar__views {

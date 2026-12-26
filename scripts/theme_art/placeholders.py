@@ -25,6 +25,10 @@ THEME_ART = {
                        muted='#a5cdea', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='orbit'),
     'tideglass': dict(name='Tideglass Observatory', bg=('#0b3140', '#03121a'), accent='#81e1d2', accent2='#efc586', text='#effcfa',
                       muted='#a8d8d0', font="Georgia,'Times New Roman',serif", motif='tide'),
+    'daybreak': dict(name='Daybreak Loft', bg=('#fffdf8', '#e9e1d0'), accent='#1d6b47', accent2='#8a4b1c', text='#1c2a23',
+                     muted='#4b5a51', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='daylight'),
+    'blackout': dict(name='Blackout', bg=('#000000', '#000000'), accent='#ff8a6b', accent2='#8fd6e8', text='#f4f1ef',
+                     muted='#b5afab', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='outline'),
 }
 
 # The Oneirodex mark: a crescent dream-moon over a controller face — one glyph,
@@ -126,6 +130,20 @@ def _motif(kind, w, h, a, a2, seed):
             for cx in (w * 0.18, w * 0.82)
         )
         return ''.join(waves) + portholes
+    if kind == 'daylight':
+        # Window light falling across the wall.
+        panes = ''.join(
+            f'<path d="M{x:.0f} 0h{w * 0.13:.0f}l{-w * 0.3:.0f} {h}h{-w * 0.13:.0f}z" fill="#ffffff" fill-opacity="0.6"/>'
+            for x in (w * 0.45, w * 0.62, w * 0.95, w * 1.12)
+        )
+        return f'{panes}<circle cx="{w * 0.84:.0f}" cy="{h * 0.12:.0f}" r="{min(w, h) * 0.1:.0f}" fill="{a2}" fill-opacity="0.16"/>'
+    if kind == 'outline':
+        r = min(w, h)
+        return ''.join(
+            f'<rect x="{w / 2 - r * k:.0f}" y="{h / 2 - r * k * h / w:.0f}" width="{r * k * 2:.0f}" height="{r * k * 2 * h / w:.0f}" '
+            f'rx="{r * 0.03:.0f}" fill="none" stroke="{col}" stroke-opacity="{op}" stroke-width="2"/>'
+            for k, col, op in ((0.36, a, 0.16), (0.27, a2, 0.12))
+        )
     raise ValueError(kind)
 
 
