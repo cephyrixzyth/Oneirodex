@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
+**Please update soon:** this version fixes a privacy problem with PC saves uploaded by the companion. Updating is all that is needed; saves already on the server are covered and stay where they are.
+
 **After updating:** themes rebuild themselves on the first start; no reset is needed. A theme you uploaded is left alone.
+
+### Security
+
+- PC saves uploaded by the companion are private to the member who made them.
 
 ### Added
 
@@ -60,7 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Onei's night city, the screen that appears when a device sits idle, is now an animated show instead of one still picture. Onei walks the lantern route, lights the lamps and gets up to 22 routines on the way (fishing, juggling, hide and seek with Wick, tea with the Tram Keeper, a sneeze that blows the lights out), some of them rare or seasonal. The scene changes about every minute and the order is new each time; tonight's story scenes play in between, and the picture follows the theme, the weather and the time of night. Systems set to reduced motion get a calmer version.
 - The default theme is set in IBM Plex Sans, with IBM Plex Mono for paths and codes. Both ship with the app. The other themes keep their own lettering, and the font picker still overrides it.
 - Health: "Layout templates" and "Save layout" are now the Layouts button. A saved layout and the four templates are still there.
-- Text, accent and status colours meet a 4.5:1 contrast ratio in all ten themes.
+- Text, accent and status colours meet a 4.5:1 contrast ratio in every theme.
 - Member pages: "nothing here yet" messages share one look with a soft backing, so they can be read over the theme's background scene. Plain text boxes and lists on Pair, Game servers, API tokens and Collections match the rest of the app.
 - Admin tables: a column's filter is a small funnel button until it is used, and a filter with no match says so in plain words.
 - Admin pages: section and connector names are written out (Game page, Downloads), file pickers match the other buttons, and tick boxes line up with their labels.
@@ -74,7 +82,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Backlog, Year in review and Tier list show a game's real cover instead of a placeholder.
 - Onei's night city no longer stays on the first scene it picks.
 - A mouse lying still no longer dismisses it when the page changes underneath.
-- PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.
