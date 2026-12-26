@@ -786,6 +786,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.metadata_search_sources import mount_metadata_search_sources_routes
             from oneirodex.runtime_native.metadata_search import mount_metadata_search_routes
             from oneirodex.runtime_native.admin_themes_read import mount_admin_themes_read_routes
+            from oneirodex.runtime_native.theme_editor import mount_theme_editor_routes
             from oneirodex.runtime_native.ownership_providers import mount_ownership_provider_routes
             from oneirodex.runtime_native.ownership_actions import mount_ownership_actions_routes
             from oneirodex.runtime_native.ownership_admin_reads import mount_ownership_admin_read_routes
@@ -1790,6 +1791,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_admin_themes_read_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_theme_editor_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,

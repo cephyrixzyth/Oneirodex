@@ -339,7 +339,10 @@ def era_for_theme(slug: str | None) -> str:
     preset = PRESET_BY_SLUG.get(key)
     if preset:
         return str(preset.get('era') or DEFAULT_ERA)
-    return DEFAULT_ERA
+    from oneirodex.utils.custom_themes import custom_theme_room
+
+    room = PRESET_BY_SLUG.get(custom_theme_room(key) or '')
+    return str((room or {}).get('era') or DEFAULT_ERA)
 
 
 def theme_picker_groups(choices) -> list[dict]:
@@ -370,7 +373,7 @@ def theme_picker_groups(choices) -> list[dict]:
         'installed': {
             'id': 'installed',
             'label': 'Installed',
-            'hint': 'Themes uploaded on this server.',
+            'hint': 'Themes made or uploaded on this server.',
             'items': [],
         },
     }
@@ -400,11 +403,14 @@ def theme_picker_groups(choices) -> list[dict]:
                 **({'season': preset['season']} if preset.get('season') else {}),
             })
             continue
+        from oneirodex.utils.custom_themes import custom_theme_room
+
+        made = custom_theme_room(slug) is not None
         groups['installed']['items'].append({
             'slug': slug,
             'name': name,
-            'description': 'Uploaded theme.',
-            'era': DEFAULT_ERA,
+            'description': 'Made in the theme editor.' if made else 'Uploaded theme.',
+            'era': era_for_theme(slug),
             'icon_pack': '',
         })
     return [group for group in (groups['decade'], groups['console'], groups['cabinet'], groups['installed']) if group['items']]
@@ -929,7 +935,9 @@ def install_preset_themes(themes_path: str, default_source: str, *, force: bool 
             build_preset(default_source, target, preset, fingerprint)
             rebuilt += 1
 
-    return rebuilt
+    from oneirodex.utils.custom_themes import refresh_custom_themes
+
+    return rebuilt + refresh_custom_themes(themes_path, default_source, fingerprint)
 
 
 def sync_preset_themes(themes_path: str, default_source: str) -> int:

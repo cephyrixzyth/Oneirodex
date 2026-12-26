@@ -8,6 +8,7 @@ import { errorText } from '../utils/errorText'
 import { showToast } from '../utils/toast'
 import './ThemesPage.css'
 
+import { ThemeEditor } from '../components/themes/ThemeEditor'
 import { AdminLink } from '../components/AdminLink'
 
 type Theme = {
@@ -291,6 +292,8 @@ export function ThemesPage() {
               ) : null}
             </div>
           </CollapsibleAdminCard>
+
+          <ThemeEditor onSaved={() => setReload((n) => n + 1)} />
 
           <CollapsibleAdminCard title="Upload a theme pack" className="od-themes-upload">
             <div>

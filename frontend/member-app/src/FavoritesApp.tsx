@@ -6,7 +6,7 @@ import { ITEM_KIND_FILTER_CHIPS } from './components/ItemKindFilterChips'
 import { PaginationBar } from './components/PaginationBar'
 import { EmptyNote } from './components/EmptyNote'
 import { PageStatus } from './components/PageStatus'
-import { CATALOG_LAYOUTS, useCatalogLayout } from './utils/catalogLayout'
+import { CATALOG_LAYOUTS, readCatalogLayout, useCatalogLayout } from './utils/catalogLayout'
 
 export function FavoritesApp({ initialConfig }: LooseProps = {}) {
   // perPage rides in on initialConfig now (App builds it from useShellConfig()),
@@ -172,6 +172,9 @@ export function FavoritesApp({ initialConfig }: LooseProps = {}) {
         showPlayStatus={initialConfig.showPlayStatus}
         isAdmin={initialConfig.isAdmin}
         layout={layout}
+        onLeaveCarousel={() => setLayout(readCatalogLayout())}
+        onNextPage={page < pages ? () => setPage(page + 1) : undefined}
+        onPreviousPage={page > 1 ? () => setPage(page - 1) : undefined}
         onToggleFavorite={(gameUuid: any, isFavorite: any) => {
           if (!isFavorite) {
             if (games.length === 1 && page > 1) {
