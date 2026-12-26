@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
+**Please update soon:** this version fixes a privacy problem with PC saves uploaded by the companion. Updating is all that is needed; saves already on the server are covered and stay where they are.
+
 **After updating:** themes rebuild themselves on the first start; no reset is needed. A theme you uploaded is left alone.
+
+### Security
+
+- PC saves uploaded by the companion are private to the member who made them.
 
 ### Added
 
@@ -44,7 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Onei's night city no longer stays on the first scene it picks.
 - A mouse lying still no longer dismisses it when the page changes underneath.
-- PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.

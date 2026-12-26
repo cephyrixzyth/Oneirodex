@@ -33,5 +33,5 @@
   "overrides": {
     "minimatch": "11.0.10"
   },
-  "version": "1.8.0"
+  "version": "1.9.0"
 }
