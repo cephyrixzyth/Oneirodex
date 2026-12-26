@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -87,14 +88,16 @@ beforeEach(() => {
 
 function renderDetails(uuid = detailsPayload.uuid, role = 'user') {
   return render(
-    <ShellConfigProvider value={{ role }}>
-      <MemoryRouter initialEntries={[`/game_details/${uuid}`]}>
-        <Routes>
-          <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
-          <Route path="/library" element={<div>Library</div>} />
-        </Routes>
-      </MemoryRouter>
-    </ShellConfigProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ShellConfigProvider value={{ role }}>
+        <MemoryRouter initialEntries={[`/game_details/${uuid}`]}>
+          <Routes>
+            <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
+            <Route path="/library" element={<div>Library</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ShellConfigProvider>
+    </QueryClientProvider>,
   )
 }
 

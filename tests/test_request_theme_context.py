@@ -1,5 +1,6 @@
 """Member theme isolation without an app, database or filesystem fixture."""
 import asyncio
+from contextvars import Context
 from types import SimpleNamespace
 import unittest
 
@@ -47,3 +48,25 @@ class RequestThemeContextTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_device_theme_needs_the_right_member_and_an_installed_theme(tmp_path, monkeypatch):
+    from oneirodex.utils import library_paths
+    from oneirodex.utils.request_theme import theme_for_user
+
+    (tmp_path / 'themes' / 'daybreak').mkdir(parents=True)
+    monkeypatch.setattr(library_paths, 'library_dir', lambda *_a: str(tmp_path))
+
+    def shown(cookie):
+        user = SimpleNamespace(id=7, preferences=SimpleNamespace(theme='afterglow'))
+
+        def run():
+            set_request_theme_from_user(user, {'od_theme_now': cookie})
+            assert request_theme() == theme_for_user(user)
+            return request_theme()
+
+        return Context().run(run)
+
+    assert shown('7.daybreak') == 'daybreak'
+    for ignored in ('8.daybreak', '7.missing', '7.../themes/daybreak', '7.', 'daybreak', ''):
+        assert shown(ignored) == 'afterglow', ignored

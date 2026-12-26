@@ -1,0 +1,42 @@
+# Shelf
+
+**Shelf** in the menu keeps what the library folder does not: the copies and consoles you own, how complete your series are, and game keys the household has to spare.
+
+## Copies
+
+Record a copy on a game's page, under **My copies**: condition, what came in the box, what you paid, what it is worth today, where it lives and who borrowed it. The Shelf page lists them all and has three more lists:
+
+- **Doubles:** two or more physical copies of a game for the same system, also when they are in two libraries.
+- **Missing parts:** copies without their box or manual.
+- **Insurance:** physical copies and hardware with a total per currency. It uses what an item is worth today, or the price paid when that is not filled in, and says how many have neither.
+
+Each list can be downloaded as a spreadsheet (CSV), or printed. To get a PDF, choose **Print or save as PDF** and pick PDF as the printer.
+
+## Hardware
+
+Consoles, handhelds, controllers and other gear, with serial number, value and up to five receipts each (PDF, JPEG, PNG or WebP, 8 MB). Copies, hardware and receipts are visible to you alone.
+
+## Series
+
+A series shows which of its games are in the library, which are missing and which are not out yet. **Add to wishlist** asks for a missing one. The game page names the series a game is in.
+
+Series come from IGDB, so only games matched there have one. New games are looked up after a scan; a librarian can press **Look up now** for the rest. Child accounts see the games they have, and not what is missing.
+
+## Spare keys
+
+Add a key left over from a bundle, and anyone in the household can take it. Everyone sees the game, the store and the note. The key itself is shown to whoever takes it and to the member who added it. **Put back** returns a key you did not use. Child accounts do not see this page.
+
+## Download on a console
+
+A modified Switch, PS3, PS Vita or PSP can download games from this server by itself.
+
+1. Open the account menu, then **Consoles**. Name the console and choose **Create address**. The addresses are shown once.
+2. Enter the one for your console there:
+   - **Switch:** add it as a file source in an installer that reads a JSON index. The list holds NSP, NSZ, XCI and XCZ files.
+   - **PS3:** in PKGi's `config.txt`, as `url` followed by the address.
+   - **PSP:** in PKGi's `config.txt`, as `url_games` followed by the address.
+   - **PS Vita:** in PKGj's `config.txt`, as `url_games` for Vita games and `url_psp_games` for PSP games.
+
+   The PlayStation lists hold PKG files.
+
+The address works like a password: whoever has it can download what you can. Make one per console, and revoke it under **Account → API tokens** when the console leaves the house. Older consoles often cannot open `https://` addresses; use the server's `http://` address inside your own network.

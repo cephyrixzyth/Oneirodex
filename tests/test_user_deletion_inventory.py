@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import Enum, JSON, and_, inspect, insert, select
-from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, String
+from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, LargeBinary, String
 
 
 EXPECTED_USER_FKS = {
@@ -62,6 +62,16 @@ EXPECTED_USER_FKS = {
     'controller_profiles.user_id': 'CASCADE',
     'user_game_ratings.user_id': 'CASCADE',
     'pc_save_snapshots.user_id': 'CASCADE',
+    'retroarch_files.user_id': 'CASCADE',
+    'save_playthroughs.user_id': 'CASCADE',
+    'user_second_factors.user_id': 'CASCADE',
+    'user_passkeys.user_id': 'CASCADE',
+    'user_guide_places.user_id': 'CASCADE',
+    'music_playlists.user_id': 'CASCADE',
+    'user_pc_specs.user_id': 'CASCADE',
+    'user_hardware.user_id': 'CASCADE',
+    'spare_keys.added_by': 'SET NULL',
+    'spare_keys.redeemed_by': 'SET NULL',
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',
     'user_game_copies.user_id': 'CASCADE',
@@ -160,6 +170,8 @@ def _fixture_column_value(column, table_name, suffix):
         return datetime.now(timezone.utc)
     if isinstance(column_type, Integer):
         return 1
+    if isinstance(column_type, LargeBinary):
+        return f'fx-{suffix}-{table_name}-{column.name}'.encode()
     if isinstance(column_type, Float):
         return 1.0
     if isinstance(column_type, JSON) or column_type.__class__.__name__ == 'JSONEncodedDict':
@@ -179,6 +191,7 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         ChatMessage,
         ChatSpace,
         Game,
+        GameGuide,
         Library,
         ScanJob,
         User,
@@ -273,9 +286,13 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         'users.user_id': (departing.user_id, survivor.user_id),
     }
     parent_ticket = SupportTicket(user_id=survivor.id, title='Shared fixture parent', body='Synthetic')
-    db_session.add(parent_ticket)
+    parent_guide = GameGuide(
+        game_uuid=game.uuid, title='Shared fixture guide', kind='text', file_name=f'{suffix}.txt', size_bytes=1,
+    )
+    db_session.add_all([parent_ticket, parent_guide])
     db_session.flush()
     parent_refs = {
+        'game_guides.id': parent_guide.id,
         'support_tickets.id': parent_ticket.id,
         'games.uuid': game.uuid,
         'libraries.uuid': library.uuid,

@@ -1,5 +1,5 @@
 import { apiFetch } from '@oneirodex/ui'
-import { installThemeFavicon } from '@oneirodex/ui'
+import { installThemeAuto, installThemeFavicon } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -18,7 +18,14 @@ import './styles.css'
 interface RuntimeBootstrap {
   csrf_token: string
   user: { id: string; name: string; role: string; avatar_url: string }
-  theme: { name: string; era: string; icon_pack: string; stylesheets: string[]; scripts: string[] }
+  theme: {
+    name: string
+    saved?: string
+    era: string
+    icon_pack: string
+    stylesheets: string[]
+    scripts: string[]
+  }
   preferences_url: string
   rail_logo_url?: string
 }
@@ -100,6 +107,8 @@ async function prepareRuntime() {
   document.documentElement.dataset.theme = data.theme.name
   document.documentElement.dataset.era = data.theme.era
   document.documentElement.dataset.iconPack = data.theme.icon_pack
+  document.documentElement.dataset.themeSaved = data.theme.saved || data.theme.name
+  document.documentElement.dataset.themeOwner = String(data.user.id)
   document.documentElement.dataset.chrome = 'v2'
   const meta = document.createElement('meta')
   meta.name = 'csrf-token'
@@ -124,6 +133,7 @@ async function prepareRuntime() {
   })
   for (const url of eraStyles) await loadAsset(url, 'style')
   for (const url of data.theme.scripts) await loadAsset(url, 'script')
+  installThemeAuto()
 }
 
 function StaticPilot() {

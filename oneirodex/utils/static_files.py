@@ -13,6 +13,7 @@ from oneirodex.utils.library_paths import STATIC_OVERRIDES, relocated_library_di
 PRIVATE_LIBRARY_FOLDERS = frozenset({
     'saves', 'pc_saves', 'client_commands', 'client_lifecycle', 'wanted_updates', 'rom_cache',
     'chat-attachments', 'mods', 'cheats', 'zips', 'assists', 'temp_theme', 'save_paths',
+    'retroarch', 'guides',
 })
 #: Served only to a signed-in member: operator-supplied firmware for browser play.
 MEMBER_LIBRARY_FOLDERS = frozenset({'bios'})

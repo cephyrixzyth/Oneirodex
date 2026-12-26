@@ -7,6 +7,7 @@ import { ContextBar } from './chrome/ContextBar'
 import { DiscoverShelf, formatEventEnds, rowItems } from './components/DiscoverShelf'
 import { DiscoverRowSettings } from './components/DiscoverRowSettings'
 import { DiscoverSurprise } from './components/DiscoverSurprise'
+import { PlayNext } from './components/PlayNext'
 import { ALL_ZONES, rememberDiscoverZones, useDiscoverZoneViews } from './components/discoverZones'
 import { PageStatus } from './components/PageStatus'
 
@@ -255,7 +256,12 @@ export function DiscoverApp() {
           />
         ) : null
       }
-      actions={<DiscoverSurprise />}
+      actions={
+        <>
+          <PlayNext />
+          <DiscoverSurprise />
+        </>
+      }
     />
   )
 

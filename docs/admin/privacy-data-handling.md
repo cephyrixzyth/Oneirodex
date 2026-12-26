@@ -17,6 +17,11 @@ Related: [members-and-invites.md](members-and-invites.md) · [settings-modules.m
 
 | Kind | What | Notes |
 |---|---|---|
+| Two-factor sign-in | Authenticator secret, hashed recovery codes, passkey public keys | The secret is encrypted with a key derived from `SECRET_KEY`. Recovery codes are kept as SHA-256 digests. A passkey's private key never leaves the member's device. |
+| Own PC, reading places, playlists | The processor, graphics card, memory and disk space a member enters, where they stopped in a walkthrough, and their music playlists | Private to the member and removed with the account |
+| Shelf | Copies, hardware, serial numbers, values, who borrowed what, and receipt files | Private to the member, kept in the database and removed with the account |
+| Spare keys | Game, store, note, who added and who took it, and the key | The key is encrypted with a key derived from `SECRET_KEY` and shown only to the member who added it and the one who took it |
+| LAN download cache | Service, item, bytes and last use, read from a LanCache log you mounted | Client addresses in the log are not stored |
 | Accounts | Username, Argon2 password hash, role, optional email | Emailless accounts use an unroutable `.invalid` placeholder — [members-and-invites.md](members-and-invites.md). New password-reset tokens are stored as SHA-256 digests and expire after 15 minutes; tokens issued before this change remain accepted until their existing expiry. |
 | Sessions | Signed browser cookie, CSRF token, and a per-login server record with a hash of a random session secret plus created/last-seen/expiry/revocation times | Same-origin. Browser sessions expire after 7 inactive days and at 30 days absolute; members can revoke one or all from Account → API tokens → Browser sessions. The raw session secret is never stored. API tokens are separately **hashed** (SHA-256); the raw `gt_…` secret is shown once |
 | Library | Game metadata, paths, artwork you stored | Paths point at disks you mounted (`DATA_FOLDER_GAMES`, `ONEIRODEX_LIBRARY_ROOTS`); member freshness responses omit absolute install paths |
@@ -48,6 +53,7 @@ Confirmed sign-out and sign-in through the current web UI notify other open memb
 
 | Channel | When | What goes out |
 |---|---|---|
+| Home Assistant | You turn it on under System › Server | Who is playing what (names can be left out), scan state, and the number of games and waiting requests, to the MQTT broker you enter |
 | SMTP | You set a mailer | Invite links, optional social/digest mail — only to addresses you or members provided |
 | Store ownership sync | Member saves a Steam ID or a store token (or the operator sets a household token) | Store account ids and owned-title lists come back. Tokens stay on this host. Unofficial launcher APIs for GOG, Epic, Amazon, Xbox and PlayStation. **Household tokens:** a member who links a store *without* their own token syncs the household account, and that library is recorded in *their* register; the member's store card and the admin **Store connections** page say which sign-in each link uses. A member's own token, even an incomplete one, is never mixed with the household one. Replacing a household env token supersedes the copies refreshed into member rows. Copies stored by versions before LIB-04 were not marked, so on a server with a household token for GOG, Amazon or Xbox a pre-upgrade sign-in is reported as *unknown* (not as the member's own) until the member reconnects |
 | News feeds | `ONEIRODEX_NEWS_FEEDS` (http/https only) | The **server** fetches public destinations and checks each redirect under the same policy. Private-network feeds and responses above 512,000 decoded bytes are skipped; members can hide individual sources |

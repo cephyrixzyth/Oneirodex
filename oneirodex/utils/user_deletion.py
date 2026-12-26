@@ -92,6 +92,17 @@ def _user_file_candidates(session, user) -> list[tuple[str, str, str]]:
         if game_uuid and Path(game_uuid).name == game_uuid:
             candidates.add(('pc_save', str(pc_root), f'{int(user.id)}/{game_uuid}/{int(revision)}.zip'))
 
+    from oneirodex.models import RetroarchFile, RetroarchFileVersion
+    from oneirodex.utils.retroarch_sync import blob_name, storage_root
+
+    retroarch_root = str(storage_root())
+    for file_id, version in session.execute(
+        select(RetroarchFile.id, RetroarchFileVersion.version)
+        .join(RetroarchFileVersion, RetroarchFileVersion.file_id == RetroarchFile.id)
+        .where(RetroarchFile.user_id == user.id),
+    ).all():
+        candidates.add(('retroarch', retroarch_root, blob_name(user.id, file_id, version)))
+
     return sorted(candidates)
 
 
@@ -167,6 +178,16 @@ def _candidate_still_referenced(
                 PcSaveSnapshot.user_id == int(parts[0]),
                 PcSaveSnapshot.game_uuid == parts[1],
                 PcSaveSnapshot.revision == int(parts[2].removesuffix('.zip')),
+            ).limit(1),
+        ).first() is not None
+    if kind == 'retroarch':
+        from oneirodex.models import RetroarchFileVersion
+
+        file_id, _, version = Path(relative).stem.partition('-')
+        return file_id.isdigit() and version.isdigit() and session.execute(
+            select(RetroarchFileVersion.id).where(
+                RetroarchFileVersion.file_id == int(file_id),
+                RetroarchFileVersion.version == int(version),
             ).limit(1),
         ).first() is not None
     raise ValueError('Unknown user deletion file kind')

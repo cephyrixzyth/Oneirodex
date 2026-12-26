@@ -2,13 +2,22 @@
 
 > **Doc status:** Active
 
-Themes live on the **library volume** (`/app/oneirodex/static/library/themes/...`), not only in the image. Source of truth for defaults: `oneirodex/setup/default_theme/`. Preset generation uses **`GENERATOR_VERSION` 47** in `oneirodex/utils/preset_themes.py`; the catalogue includes seven dark presets plus the built-in default. On startup, only old folders carrying Oneirodex's own preset marker are retired; uploaded themes remain. **Reset Default Themes** installs the current designs on the volume.
+Themes live on the **library volume** (`/app/oneirodex/static/library/themes/...`), not only in the image. Source of truth for defaults: `oneirodex/setup/default_theme/`. Preset generation uses `GENERATOR_VERSION` in `oneirodex/utils/preset_themes.py`; the catalogue includes seven dark presets plus the built-in default. On startup, only old folders carrying Oneirodex's own preset marker are retired; uploaded themes remain. **Reset Default Themes** installs the current designs on the volume.
 
 For 1.3.3, rebuild/update the image and reset default themes so existing volume copies receive the new room artwork, themed stock avatars, cover frames and icon packs. The member/admin SPA bundles also need rebuilding; resetting theme files alone does not update the miniature theme picker. Per-title placeholder covers are cached separately by theme and artwork version.
 
 ## Uploading a theme
 
 Theme ZIP uploads are limited to 25 MiB compressed, 100 MiB total expanded content, and 1,024 archive entries. Unsafe or Windows-ambiguous archive paths, reserved device names, and special files are rejected before extraction. Each upload uses its own temporary directory; concurrent uploads cannot mix files. If two uploads use the same theme name, one is accepted and the other is refused without replacing the installed theme. Uploaded theme JavaScript is not executed; shell scripts load only from the shipped default theme. Uploaded CSS and other theme assets remain available.
+
+## Theme editor
+
+**Themes, Theme editor** makes a theme from a built-in room, a name and five colours (page, panels, text, quiet text, accent). Fonts, icons, the room's picture and its avatars come from the room. A light room needs a light page colour and a dark room a dark one.
+
+- The check under the preview compares every text colour with the page and the panels (4.5 to 1, the WCAG AA minimum) and offers the nearest colour that passes. It is advice; a theme can be saved without following it.
+- **Copy as text** gives one line starting with `oneirodex-theme?`. Paste it into **Theme text from someone else** on another server to open it there. It holds the name, the room and the colours, nothing about the server.
+- Saved themes are offered to every member in Preferences. Delete one under **Installed themes**; members using it return to the default.
+- The recipe is kept in the theme's `theme.json`. When an update changes the shared theme files, made themes are rebuilt from it at the next start.
 
 ## Admin theme management UI
 

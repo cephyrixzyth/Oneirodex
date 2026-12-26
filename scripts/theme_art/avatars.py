@@ -162,6 +162,30 @@ THEME_AVATAR_STYLE = {
         ],
         'frame': 'ring', 'bg': ('#000000', '#000000'),
     },
+    'beacon': {
+        'palettes': [
+            dict(fur='#6cb8ff', dark='#0a1526', lite='#dcedff', acc='#ffb454', eye='#ffffff'),
+            dict(fur='#ffb454', dark='#2b1a04', lite='#ffe9c9', acc='#6cb8ff', eye='#ffffff'),
+            dict(fur='#e8eef7', dark='#101c30', lite='#ffffff', acc='#ff8c5a', eye='#ffffff'),
+        ],
+        'frame': 'beam', 'bg': ('#1c3557', '#0a1424'),
+    },
+    'hearth': {
+        'palettes': [
+            dict(fur='#d9774a', dark='#241009', lite='#fbe6d3', acc='#8fd6b0', eye='#ffffff'),
+            dict(fur='#5fa583', dark='#0d2118', lite='#dcf3e6', acc='#ffc56b', eye='#ffffff'),
+            dict(fur='#dfe8f6', dark='#18233a', lite='#ffffff', acc='#e0584f', eye='#ffffff'),
+        ],
+        'frame': 'snow', 'bg': ('#2b3a5e', '#121a2e'),
+    },
+    'lantern': {
+        'palettes': [
+            dict(fur='#ff9d42', dark='#2a1205', lite='#ffe3c4', acc='#c3a0ff', eye='#ffffff'),
+            dict(fur='#9a78d8', dark='#180c28', lite='#e9deff', acc='#ff9d42', eye='#ffffff'),
+            dict(fur='#8fae5a', dark='#19210c', lite='#eaf3d2', acc='#ff9d42', eye='#ffffff'),
+        ],
+        'frame': 'moon', 'bg': ('#432a58', '#180d22'),
+    },
 }
 
 
@@ -220,6 +244,20 @@ def _frame(kind, bg, accent, body):
     if kind == 'ring':
         return (f'<circle cx="32" cy="32" r="32" fill="{a}"/><circle cx="32" cy="32" r="30.5" fill="none" stroke="{accent}" stroke-width="1.6"/>'
                 f'<g transform="translate(7 7) scale(0.78)">{body}</g>')
+    if kind == 'beam':
+        return (f'{defs}<circle cx="32" cy="32" r="31" fill="url(#g)"/><clipPath id="c"><circle cx="32" cy="32" r="31"/></clipPath>'
+                f'<g clip-path="url(#c)"><path d="M32 6L-8 -8V22zM32 6L72 -8V22z" fill="#ffb454" fill-opacity="0.35"/></g>'
+                f'<circle cx="32" cy="32" r="30.5" fill="none" stroke="{accent}" stroke-opacity="0.7" stroke-width="1.4"/>'
+                f'<g transform="translate(7 8) scale(0.78)">{body}</g>')
+    if kind == 'snow':
+        flakes = ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#ffffff" fill-opacity="0.85"/>'
+                         for x, y, r in ((10, 14, 1.4), (20, 6, 1), (45, 7, 1.3), (56, 17, 1.5), (59, 33, 1), (5, 32, 1.1)))
+        return (f'{defs}<rect width="64" height="64" rx="16" fill="url(#g)"/>{flakes}'
+                f'<g transform="translate(6 5) scale(0.8)">{body}</g><path d="M0 55c12-6 22-2 32-4s20-4 32 1v-4 0 12a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z" fill="#eef4ff"/>')
+    if kind == 'moon':
+        return (f'{defs}<circle cx="32" cy="32" r="31" fill="url(#g)"/><circle cx="46" cy="16" r="11" fill="#ffe2a8" fill-opacity="0.85"/>'
+                f'<path d="M6 20l4 3 3-3 3 3 4-3-3 6-4-2-4 2z" fill="#0f0716"/>'
+                f'<g transform="translate(6 8) scale(0.8)">{body}</g>')
     if kind == 'pixel':
         bulbs = ''.join(
             f'<rect x="{x}" y="{y}" width="4" height="4" fill="{accent if i % 2 else "#65eaff"}"/>'

@@ -116,6 +116,8 @@ oneirodex/static/library/images/
 oneirodex/static/library/zips/
 # Emulator progress belongs to household members.
 oneirodex/static/library/saves/
+oneirodex/static/library/retroarch/
+oneirodex/static/library/guides/
 oneirodex/static/library/themes/
 
 # Docker library host path (default mount point for persistent library data)
@@ -173,6 +175,7 @@ oneirodex/static/library/client_lifecycle/
 oneirodex/static/library/client_commands/
 oneirodex/static/.native-spas-stage-*/
 oneirodex/static/library/wanted_updates/
+oneirodex/static/library/linux_compat/
 
 # WebRetro libretro cores — operator-provisioned, not vendored (71MB of WASM).
 #

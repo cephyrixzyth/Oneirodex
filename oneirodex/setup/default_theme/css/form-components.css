@@ -588,4 +588,7 @@ input[type="checkbox"] {
 
 .theme-swatch-tideglass { --od-swatch-fill: #81e1d2; background: var(--od-swatch-fill); }
 .theme-swatch-daybreak { --od-swatch-fill: #1d6b47; background: var(--od-swatch-fill); }
+.theme-swatch-beacon { --od-swatch-fill: #6cb8ff; background: var(--od-swatch-fill); }
+.theme-swatch-hearth { --od-swatch-fill: #ffc56b; background: var(--od-swatch-fill); }
+.theme-swatch-lantern { --od-swatch-fill: #ff9d42; background: var(--od-swatch-fill); }
 .theme-swatch-blackout { --od-swatch-fill: #ff8a6b; background: var(--od-swatch-fill); }

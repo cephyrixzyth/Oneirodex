@@ -5,8 +5,10 @@ import { getPreferences, putPreferences, type PreferencesPayload } from './prefe
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { RailIcon } from './railIcons.js'
-import { oneiIdleEnabled, oneiIdlePreview, setOneiIdleEnabled } from './oneiIdle.js'
+import { OneiIdleFields } from './OneiIdleFields.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
+import { ThemeAutoFields } from './ThemeAutoFields.js'
+import { applyThemeAuto, readThemeAuto, saveThemeAuto, type ThemeAutoConfig } from './themeAuto.js'
 import './PreferencesModal.css'
 
 interface Props {
@@ -91,7 +93,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [installDismissed, setInstallDismissed] = useState(false)
   const [installed, setInstalled] = useState(false)
-  const [oneiIdle, setOneiIdle] = useState(() => oneiIdleEnabled())
+  const [themeAuto, setThemeAuto] = useState<ThemeAutoConfig>(() => readThemeAuto())
   const [collapsedSections, setCollapsedSections] = useState<string[]>(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem('od.prefs.collapsedSections') || '[]')
@@ -217,6 +219,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     if (!open) return undefined
     const controller = new AbortController()
     setError('')
+    setThemeAuto(readThemeAuto())
     getPreferences(controller.signal)
       .then((result) => {
         setData(result)
@@ -252,6 +255,8 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     try {
       const result = await putPreferences(values)
       setValues(result.preferences)
+      saveThemeAuto(themeAuto)
+      applyThemeAuto({ cookieOnly: true })
       setSaved(true)
       window.setTimeout(() => window.location.reload(), 650)
     } catch (reason) {
@@ -357,7 +362,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
             <PrefsSection
               id="prefs-look-heading"
               title="Look & density"
-              description="Each theme is a room with its own colours, controls and icons. Daybreak Loft is the light one, Blackout is true black. Theme and icons are independent; tile size is continuous."
+              description="Each theme is a room with its own colours, controls and icons. Daybreak Loft is the light one, Blackout is true black, and Beacon suits colour-blind eyes. Theme and icons are independent; tile size is continuous."
               collapsed={collapsedSections.includes('prefs-look-heading')}
               onToggle={toggleSection}
             >
@@ -409,6 +414,14 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                   </div>
                 </div>
               ))}
+              <ThemeAutoFields
+                value={themeAuto}
+                themes={data.choices.themes.flatMap((group) => group.items)}
+                onChange={(next) => {
+                  setThemeAuto(next)
+                  setSaved(false)
+                }}
+              />
               <span className="od-preferences__label">Icon pack</span>
               <div className="od-preferences__icon-packs" id="iconPackPreview">
                 {data.choices.icon_packs.map((pack) => (
@@ -461,26 +474,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                 />
                 Show titles under tiles
               </label>
-              <label className="od-preferences__check">
-                <input
-                  type="checkbox"
-                  checked={oneiIdle}
-                  onChange={(event) => {
-                    setOneiIdle(event.target.checked)
-                    setOneiIdleEnabled(event.target.checked)
-                  }}
-                />
-                Show Onei&rsquo;s night city when this device sits idle
-              </label>
-              {oneiIdlePreview() && (
-                <button
-                  type="button"
-                  className="od-preferences__secondary"
-                  onClick={() => oneiIdlePreview()?.()}
-                >
-                  Play it now
-                </button>
-              )}
+              <OneiIdleFields />
               {data.is_admin && (
                 <div className="od-preferences__hint">
                   <p>

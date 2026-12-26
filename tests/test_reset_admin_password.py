@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from oneirodex.models import PersistentLoginSession, User
+from oneirodex.models import PersistentLoginSession, User, UserPasskey, UserSecondFactor
 from scripts import reset_admin_password as script
 
 NEW_PASSWORD = 'correct horse battery'
@@ -19,6 +19,8 @@ def engine(tmp_path):
     engine = create_engine(f'sqlite:///{tmp_path / "reset.db"}')
     User.__table__.create(engine)
     PersistentLoginSession.__table__.create(engine)
+    UserSecondFactor.__table__.create(engine)
+    UserPasskey.__table__.create(engine)
     yield engine
     engine.dispose()
 
@@ -63,6 +65,25 @@ def test_reset_stores_argon2_hash_clears_link_and_revokes_only_active_logins(eng
             select(PersistentLoginSession).filter_by(user_id=other.id)
         ).scalar_one()
         assert member_login.revoked_at is None
+
+
+def test_two_factor_is_cleared_only_when_asked(engine):
+    with Session(engine) as session:
+        admin = _user(session, 'Admin_One')
+        other = _user(session, 'member', role='user')
+        for user in (admin, other):
+            session.add(UserSecondFactor(user_id=user.id, secret='x', recovery=[]))
+            session.add(UserPasskey(user_id=user.id, name='Phone', credential_id=user.name.encode(),
+                                    credential=b'x', rp_id='localhost'))
+        session.commit()
+
+        def owners():
+            return [set(session.execute(select(model.user_id)).scalars()) for model in (UserSecondFactor, UserPasskey)]
+
+        script.reset_password(session, admin, NEW_PASSWORD)
+        assert owners() == [{admin.id, other.id}] * 2
+        script.reset_password(session, admin, NEW_PASSWORD, clear_two_factor=True)
+        assert owners() == [{other.id}] * 2
 
 
 def test_short_password_is_refused_without_changing_anything(engine):

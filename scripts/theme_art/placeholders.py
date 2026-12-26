@@ -29,6 +29,12 @@ THEME_ART = {
                      muted='#4b5a51', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='daylight'),
     'blackout': dict(name='Blackout', bg=('#000000', '#000000'), accent='#ff8a6b', accent2='#8fd6e8', text='#f4f1ef',
                      muted='#b5afab', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='outline'),
+    'beacon': dict(name='Beacon', bg=('#1a3252', '#080f1b'), accent='#6cb8ff', accent2='#ffb454', text='#f2f7ff',
+                   muted='#b3c4db', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='beams'),
+    'hearth': dict(name='Winter Hearth', bg=('#26345a', '#0b101c'), accent='#ffc56b', accent2='#8fd6b0', text='#fdf6ea',
+                   muted='#c5c3cf', font="Georgia,'Times New Roman',serif", motif='snowfall'),
+    'lantern': dict(name='Lantern Night', bg=('#3d2550', '#110a18'), accent='#ff9d42', accent2='#c3a0ff', text='#fff4ea',
+                    muted='#d3bcd6', font="'Segoe UI Semibold','Segoe UI',sans-serif", motif='lanterns'),
 }
 
 # The Oneirodex mark: a crescent dream-moon over a controller face — one glyph,
@@ -144,6 +150,28 @@ def _motif(kind, w, h, a, a2, seed):
             f'rx="{r * 0.03:.0f}" fill="none" stroke="{col}" stroke-opacity="{op}" stroke-width="2"/>'
             for k, col, op in ((0.36, a, 0.16), (0.27, a2, 0.12))
         )
+    if kind == 'beams':
+        lx, ly = w * 0.5, h * 0.16
+        beams = ''.join(f'<path d="M{lx:.0f} {ly:.0f}L{x1:.0f} {y1:.0f}L{x2:.0f} {y2:.0f}z" fill="{a2}" fill-opacity="0.12"/>'
+                        for x1, y1, x2, y2 in ((0, -h * 0.02, 0, h * 0.2), (w, -h * 0.02, w, h * 0.2)))
+        sea = ''.join(f'<path d="M0 {h * y:.0f}q{w / 8:.0f} {-h * 0.02:.0f} {w / 4:.0f} 0t{w / 4:.0f} 0 {w / 4:.0f} 0 {w / 4:.0f} 0V{h}H0z" fill="{a}" fill-opacity="0.07"/>'
+                      for y in (0.76, 0.83, 0.9))
+        return beams + sea
+    if kind == 'snowfall':
+        flakes = ''.join(f'<circle cx="{rnd.uniform(0, w):.0f}" cy="{rnd.uniform(0, h * 0.86):.0f}" r="{rnd.uniform(0.8, 3.4) * w / 600:.1f}" fill="#ffffff" fill-opacity="{rnd.uniform(0.2, 0.65):.2f}"/>' for _ in range(70))
+        pines = ''.join(f'<path d="M{x:.0f} {h * 0.74:.0f}l{s:.0f} {s * 2.2:.0f}h{-2 * s:.0f}z" fill="{a2}" fill-opacity="0.16"/>'
+                        for x, s in ((w * 0.1, w * 0.06), (w * 0.2, w * 0.045), (w * 0.82, w * 0.055), (w * 0.92, w * 0.07)))
+        drift = f'<path d="M0 {h * 0.88:.0f}q{w * 0.25:.0f} {-h * 0.05:.0f} {w * 0.5:.0f} 0t{w * 0.5:.0f} 0V{h}H0z" fill="#ffffff" fill-opacity="0.1"/>'
+        return flakes + pines + drift
+    if kind == 'lanterns':
+        moon = f'<circle cx="{w * 0.8:.0f}" cy="{h * 0.14:.0f}" r="{min(w, h) * 0.12:.0f}" fill="#ffe2a8" fill-opacity="0.22"/>'
+        r = min(w, h) * 0.075
+        out = [moon]
+        for x, y in ((w * 0.14, h * 0.88), (w * 0.33, h * 0.91), (w * 0.67, h * 0.91), (w * 0.86, h * 0.88)):
+            out.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r * 0.8:.0f}" fill="{a}" fill-opacity="0.3"/>'
+                       f'<path d="M{x - r * 0.5:.0f} {y - r * 0.1:.0f}l{r * 0.2:.0f} {-r * 0.3:.0f} {r * 0.2:.0f} {r * 0.3:.0f}zM{x + r * 0.1:.0f} {y - r * 0.1:.0f}l{r * 0.2:.0f} {-r * 0.3:.0f} {r * 0.2:.0f} {r * 0.3:.0f}z'
+                       f'M{x - r * 0.5:.0f} {y + r * 0.15:.0f}h{r:.0f}l{-r * 0.25:.0f} {r * 0.25:.0f}h{-r * 0.5:.0f}z" fill="#ffe2a8" fill-opacity="0.6"/>')
+        return ''.join(out)
     raise ValueError(kind)
 
 

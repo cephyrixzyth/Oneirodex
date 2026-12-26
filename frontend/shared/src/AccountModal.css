@@ -399,3 +399,26 @@
   gap: var(--od-space-2);
   margin-top: var(--od-space-2);
 }
+
+/* Save sync: the values to type into a device. */
+.od-acct__note .od-acct__row {
+  margin-top: 0.5rem;
+}
+
+.od-acct__hint + form,
+.od-acct__hint + .od-acct__note,
+.od-acct__row-sub + .od-acct__list {
+  margin-top: 0.75rem;
+}
+
+/* Scanners need the light backing whatever the theme. */
+.od-acct__qr {
+  display: block;
+  width: 12rem;
+  max-width: 100%;
+  margin: 0.75rem 0;
+}
+
+pre.od-acct__link {
+  margin: 0.5rem 0;
+}

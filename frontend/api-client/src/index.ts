@@ -92,7 +92,11 @@ export type {
   GameSaveGeneration,
   GameSaveHistoryResponse,
   GameSavesResponse,
+  SaveChoice,
+  SaveChoiceSide,
+  SavePlaythrough,
   SavesApi,
+  SaveTimelineEntry,
 } from './saves.js'
 export { createTokensApi } from './tokens.js'
 export { createUpdatesApi } from './updates.js'

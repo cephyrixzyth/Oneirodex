@@ -13,6 +13,11 @@ minimum. The script stores it with the app's Argon2 hasher, clears any pending
 reset link and signs out remembered browser sessions, as a normal password
 change does. API tokens are left alone.
 
+``--clear-two-factor`` also removes the account's authenticator app, recovery
+codes and passkeys, for an administrator who lost the phone:
+
+    python scripts/reset_admin_password.py --clear-two-factor
+
 Like the other operator scripts it never loads ``.env``, never falls back to
 TEST_DATABASE_URL, and never prints the password, its hash, a database URL or
 a filesystem path. Single-container installs resolve the embedded database
@@ -31,10 +36,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from argon2 import PasswordHasher
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import create_engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from oneirodex.models import PersistentLoginSession, User
+from oneirodex.models import PersistentLoginSession, User, UserPasskey, UserSecondFactor
 from scripts.migrate_store_credentials import resolve_database_url
 
 MIN_PASSWORD_LENGTH = 8  # matches the account password form
@@ -73,7 +78,7 @@ def validate_password(password: str) -> None:
         raise ResetRefused('The password contains characters that cannot be typed at the sign-in page.')
 
 
-def reset_password(session: Session, user: User, password: str) -> int:
+def reset_password(session: Session, user: User, password: str, *, clear_two_factor: bool = False) -> int:
     """Store ``password`` for ``user``; return how many remembered sessions were revoked."""
     validate_password(password)
     user.password_hash = PasswordHasher().hash(password)
@@ -86,6 +91,9 @@ def reset_password(session: Session, user: User, password: str) -> int:
         )
         .values(revoked_at=datetime.now(timezone.utc))
     ).rowcount
+    if clear_two_factor:
+        for model in (UserSecondFactor, UserPasskey):
+            session.execute(delete(model).where(model.user_id == user.id))
     session.commit()
     return int(revoked or 0)
 
@@ -116,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--user', help='administrator username (case-sensitive)')
     parser.add_argument('--list', action='store_true', help='list administrator usernames and exit')
     parser.add_argument('--password-stdin', action='store_true', help='read the new password from one line of stdin')
+    parser.add_argument('--clear-two-factor', action='store_true',
+                        help='also remove the authenticator app, recovery codes and passkeys')
     args = parser.parse_args(argv)
 
     try:
@@ -132,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             user = choose_admin(session, args.user)
             username = user.name
             password = read_password(args.password_stdin, username)
-            revoked = reset_password(session, user, password)
+            revoked = reset_password(session, user, password, clear_two_factor=args.clear_two_factor)
     except ResetRefused as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -143,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
         engine.dispose()
 
     print(f'Password updated for {username}. Remembered browser sign-ins revoked: {revoked}.')
+    if args.clear_two_factor:
+        print('Two-factor sign-in and passkeys removed.')
     print('Sign in with the username exactly as shown; usernames are case-sensitive.')
     return 0
 

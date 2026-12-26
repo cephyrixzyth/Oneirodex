@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
@@ -113,6 +114,13 @@ def create_auth_form_post_router(
                 )
             except Exception:  # noqa: BLE001 — credential/storage details stay private
                 user, failure = None, ('internal', 'Could not sign in. Please try again.')
+            if failure and failure[0] == 'second_factor':
+                from .second_factor import remember_password_step
+
+                remember_password_step(auth.session_data, user)
+                wanted = first_query_value(request.query_params, 'next')
+                query = {'step': 'code', **({'next': wanted} if wanted else {})}
+                return _finish(flask_redirect_response(f'/login?{urlencode(query)}', status_code=302), flask_app, auth)
             if failure:
                 if failure[0] == 'forbidden':
                     category = (
@@ -124,18 +132,9 @@ def create_auth_form_post_router(
                 _flash(auth.session_data, category, failure[1])
                 return _finish(flask_redirect_response('/login', status_code=302), flask_app, auth)
 
-            from oneirodex.runtime_native.auth_resolver import session_identifier
-            from oneirodex.runtime_native.auth_login import _safe_next
-            from oneirodex.utils.trusted_proxy import trusted_forwarded_for
+            from oneirodex.runtime_native.auth_login import _safe_next, start_session
 
-            auth.session_data['_user_id'] = str(user.get_id())
-            auth.session_data['_fresh'] = True
-            auth.session_data['_id'] = session_identifier(
-                request.client.host if request.client else None,
-                request.headers.get('user-agent'),
-                trusted_forwarded_for(request, flask_app.config),
-            )
-            auth.session_data['_remember'] = 'set'
+            start_session(auth.session_data, user, request, flask_app.config)
             target = _safe_next(first_query_value(request.query_params, 'next'))
             return _finish(flask_redirect_response(target), flask_app, auth)
 

@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     JSON,
     MetaData,
     String,
@@ -48,6 +49,7 @@ class _ModelRegistry:
     Model = ModelBase
     metadata = ModelBase.metadata
     BigInteger = BigInteger
+    LargeBinary = LargeBinary
     Boolean = Boolean
     Column = Column
     DateTime = DateTime

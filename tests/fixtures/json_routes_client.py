@@ -19,6 +19,7 @@ class JsonRoutesClient:
         flask_app = Flask('json-routes-test')
         flask_app.config.update(SECRET_KEY=SECRET, SESSION_PROTECTION='none',
                                 SECURITY_HEADERS_ENABLED=True, WTF_CSRF_ENABLED=False)
+        self.flask_app = flask_app
         by_id = {user.id: user for user in users.values()}
         manager = LoginManager(flask_app)
         manager.login_view = 'login.login'

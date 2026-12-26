@@ -105,6 +105,29 @@ def play_week(ctx: JsonContext):
     return week_summary(ctx.user)
 
 
+def play_insights(ctx: JsonContext):
+    from oneirodex.utils.play_insights import build
+
+    return build(ctx.user, offset_minutes=ctx.query.get('offset'))
+
+
+def play_rarest_unlock(ctx: JsonContext):
+    from oneirodex.utils.play_insights import rarest_unlock
+
+    return {'unlock': rarest_unlock(ctx.user)}
+
+
+def play_next(ctx: JsonContext):
+    """Games that fit the time there is, each with the reason."""
+    from oneirodex.utils.play_next import pick
+
+    exclude = [part for part in str(ctx.query.get('exclude') or '').split(',') if part][:50]
+    try:
+        return {'games': pick(ctx.user, str(ctx.query.get('time') or ''), exclude=exclude)}
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+
+
 def play_log(ctx: JsonContext):
     from oneirodex.utils.play_log import log_play
 
@@ -681,6 +704,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
     routes.add('/api/playtime/week', ['GET'], play_week)
+    routes.add('/api/playtime/insights', ['GET'], play_insights)
+    routes.add('/api/playtime/rarest-unlock', ['GET'], play_rarest_unlock)
+    routes.add('/api/me/play-next', ['GET'], play_next)
     routes.add('/api/playtime/feed', ['GET'], play_feed)
     routes.add('/api/playtime/log', ['POST'], play_log, write_scope='write:presence', max_body=8192)
     routes.add('/api/playtime/log/{session_id:int}', ['DELETE'], play_log_entry,
@@ -715,8 +741,23 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .noctiflux_routes import register_noctiflux_routes
 
     register_noctiflux_routes(routes)
+    from .retroarch_dav import register_save_routes
+
+    register_save_routes(routes)
+    from .media_member import register_media_routes
+
+    register_media_routes(routes)
+    from .collecting_member import register_collecting_routes
+
+    register_collecting_routes(routes)
     return routes
 
 
 def mount_harvest_member_routes(app: FastAPI, flask_app, **kwargs):
+    from .retroarch_dav import mount_retroarch_dav
+
+    from .second_factor import mount_second_factor_routes
+
+    mount_retroarch_dav(app, flask_app, **kwargs)
+    mount_second_factor_routes(app, flask_app, **kwargs)
     return build_harvest_member_routes(flask_app, **kwargs).mount(app)
