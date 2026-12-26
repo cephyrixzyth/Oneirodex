@@ -1,7 +1,6 @@
 /**
  * Narrow-viewport density for the member SPA.
  * Caps library tiles, stacks Chat, tightens More-page chrome.
- * Breakpoint matches the account menu in TopNav.css (900px).
  */
 
 .od-chat-layout {

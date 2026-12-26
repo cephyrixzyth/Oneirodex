@@ -127,15 +127,6 @@
   margin-bottom: 0.15rem;
 }
 
-@media (max-width: 900px) {
-  .od-topnav__dropdown-panel {
-    position: static;
-    box-shadow: none;
-    margin-top: 0.2rem;
-    border-color: color-mix(in srgb, var(--od-border) 90%, transparent);
-  }
-}
-
 /* Search and its shortcut, listed in the account menu too. */
 .od-topnav__palette-hint {
   display: flex;

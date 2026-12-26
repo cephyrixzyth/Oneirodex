@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The Search button no longer covers the view buttons on Discover at medium window widths.
+- On a phone, the account menu opens below the top bar instead of pushing it apart.
 
 ## [1.8.0] - 2026-12-24
 
