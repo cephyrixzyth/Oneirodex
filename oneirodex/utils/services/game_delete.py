@@ -92,9 +92,6 @@ def delete_game(game_identifier, *, config=None, scan_job_id=None, disk_deletion
             disk_deletion.phase = 'committed'
         db.session.commit()
         logger.info(f'Deleted game with UUID: {game_uuid_str}')
-        from oneirodex.utils.game_guides import forget_game
-
-        forget_game(game_uuid_str)
     except Exception as e:
         db.session.rollback()
         logger.error(f'Error deleting game with UUID {game_uuid_str}: {e}')
@@ -108,6 +105,13 @@ def delete_game(game_identifier, *, config=None, scan_job_id=None, disk_deletion
         # Re-raise so the caller reports the real failure. Swallowing this made
         # /delete_game return "success" while the game was still in the library.
         raise
+    # The game is gone by now, so leftover files must not report it as not deleted.
+    try:
+        from oneirodex.utils.game_guides import forget_game
+
+        forget_game(game_uuid_str)
+    except Exception:
+        logger.warning('Could not remove the walkthroughs of a deleted game', exc_info=True)
     if urls:
         try:
             process_pending_file_jobs(db.session)

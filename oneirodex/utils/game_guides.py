@@ -31,11 +31,11 @@ class GuideError(ValueError):
 
 
 def _folder(game_uuid: str) -> Path:
-    from oneirodex.utils.library_paths import library_dir
+    from oneirodex.utils.library_paths import PACKAGE_ROOT, library_dir
 
     if not _UUID.fullmatch(game_uuid):
         raise GuideError('Unknown game')
-    return Path(library_dir()) / 'guides' / game_uuid
+    return Path(library_dir(PACKAGE_ROOT)) / 'guides' / game_uuid
 
 
 def file_path(guide: GameGuide) -> Path:
