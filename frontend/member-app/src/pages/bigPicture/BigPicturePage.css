@@ -544,8 +544,7 @@
   display: flex;
   align-items: center;
   gap: clamp(1rem, 2vw, 2.2rem);
-  /* Room on the right for the friends launcher, which sits fixed there. */
-  padding: 1.4rem calc(var(--od-bp-pad) + 9rem) 1rem var(--od-bp-pad);
+  padding: 1.4rem var(--od-bp-pad) 1rem;
   background: linear-gradient(transparent, color-mix(in srgb, var(--od-bg) 92%, transparent) 45%);
   color: var(--od-text-muted);
 }
@@ -743,5 +742,25 @@
 
   .od-bp__clock {
     display: none;
+  }
+}
+
+/* A phone has no pad, and the button legend ran off both edges of it. */
+@media (max-width: 640px) {
+  .od-bp__legend {
+    display: none;
+  }
+
+  .od-bp__shelves {
+    padding-bottom: 1.5rem;
+  }
+
+  .od-bp__tabs {
+    max-width: 100%;
+    gap: 0;
+  }
+
+  .od-bp__tab {
+    padding-inline: 0.65em;
   }
 }

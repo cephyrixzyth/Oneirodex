@@ -308,42 +308,44 @@ export function NoctifluxPanel() {
               />{' '}
               Remove finished jobs from the Noctiflux queue
             </label>
-            <table className="od-admin-table">
-              <caption>Blueprint for each recipe</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Recipe</th>
-                  <th scope="col">Works on</th>
-                  <th scope="col">Noctiflux blueprint id</th>
-                </tr>
-              </thead>
-              <tbody>
-                {settings.recipe_catalog.map((recipe) => (
-                  <tr key={recipe.key}>
-                    <th scope="row">{recipe.label}</th>
-                    <td>
-                      {recipe.kind === 'download'
-                        ? 'Finished downloads'
-                        : `${recipe.sources.join(', ')} → ${recipe.output}`}
-                    </td>
-                    <td>
-                      <input
-                        className="od-admin-input"
-                        aria-label={`Blueprint id for ${recipe.label}`}
-                        maxLength={64}
-                        value={draft.recipes[recipe.key] || ''}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            recipes: { ...draft.recipes, [recipe.key]: event.target.value },
-                          })
-                        }
-                      />
-                    </td>
+            <div className="od-admin-table-wrap">
+              <table className="od-admin-table">
+                <caption>Blueprint for each recipe</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Recipe</th>
+                    <th scope="col">Works on</th>
+                    <th scope="col">Noctiflux blueprint id</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {settings.recipe_catalog.map((recipe) => (
+                    <tr key={recipe.key}>
+                      <th scope="row">{recipe.label}</th>
+                      <td>
+                        {recipe.kind === 'download'
+                          ? 'Finished downloads'
+                          : `${recipe.sources.join(', ')} → ${recipe.output}`}
+                      </td>
+                      <td>
+                        <input
+                          className="od-admin-input"
+                          aria-label={`Blueprint id for ${recipe.label}`}
+                          maxLength={64}
+                          value={draft.recipes[recipe.key] || ''}
+                          onChange={(event) =>
+                            setDraft({
+                              ...draft,
+                              recipes: { ...draft.recipes, [recipe.key]: event.target.value },
+                            })
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </fieldset>
           <div className="od-admin-actions-row">
             <Button type="submit" variant="primary" disabled={disabled || !dirty}>
@@ -440,69 +442,72 @@ export function NoctifluxPanel() {
         </Button>
       </div>
       {jobs.length ? (
-        <table className="od-admin-table">
-          <caption className="visually-hidden">Noctiflux jobs</caption>
-          <thead>
-            <tr>
-              <th scope="col">File</th>
-              <th scope="col">Recipe</th>
-              <th scope="col">Status</th>
-              <th scope="col">Size</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((job) => (
-              <tr key={job.uuid}>
-                <th scope="row">
-                  {job.game_name ? `${job.game_name} · ` : ''}
-                  <code>{job.source_path.split(/[\\/]/).pop()}</code>
-                </th>
-                <td>
-                  {settings?.recipe_catalog.find((r) => r.key === job.recipe)?.label || job.recipe}
-                </td>
-                <td>
-                  {STATUS_LABEL[job.status] || job.status}
-                  {job.message ? <div className="od-admin-hint">{job.message}</div> : null}
-                </td>
-                <td>
-                  {formatBytes(job.bytes_before)}
-                  {job.bytes_after !== null ? ` → ${formatBytes(job.bytes_after)}` : ''}
-                </td>
-                <td>
-                  {['queued', 'sent', 'processing', 'finishing'].includes(job.status) ? (
-                    <Button
-                      variant="secondary"
-                      disabled={disabled}
-                      onClick={() =>
-                        void action(async () => {
-                          await postJson(`${ENDPOINT}/jobs/${job.uuid}/cancel`)
-                          setReload((value) => value + 1)
-                        })
-                      }
-                    >
-                      Cancel
-                    </Button>
-                  ) : null}
-                  {['failed', 'cancelled'].includes(job.status) ? (
-                    <Button
-                      variant="secondary"
-                      disabled={disabled}
-                      onClick={() =>
-                        void action(async () => {
-                          await postJson(`${ENDPOINT}/jobs/${job.uuid}/retry`)
-                          setReload((value) => value + 1)
-                        })
-                      }
-                    >
-                      Send again
-                    </Button>
-                  ) : null}
-                </td>
+        <div className="od-admin-table-wrap">
+          <table className="od-admin-table">
+            <caption className="visually-hidden">Noctiflux jobs</caption>
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Recipe</th>
+                <th scope="col">Status</th>
+                <th scope="col">Size</th>
+                <th scope="col">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {jobs.map((job) => (
+                <tr key={job.uuid}>
+                  <th scope="row">
+                    {job.game_name ? `${job.game_name} · ` : ''}
+                    <code>{job.source_path.split(/[\\/]/).pop()}</code>
+                  </th>
+                  <td>
+                    {settings?.recipe_catalog.find((r) => r.key === job.recipe)?.label ||
+                      job.recipe}
+                  </td>
+                  <td>
+                    {STATUS_LABEL[job.status] || job.status}
+                    {job.message ? <div className="od-admin-hint">{job.message}</div> : null}
+                  </td>
+                  <td>
+                    {formatBytes(job.bytes_before)}
+                    {job.bytes_after !== null ? ` → ${formatBytes(job.bytes_after)}` : ''}
+                  </td>
+                  <td>
+                    {['queued', 'sent', 'processing', 'finishing'].includes(job.status) ? (
+                      <Button
+                        variant="secondary"
+                        disabled={disabled}
+                        onClick={() =>
+                          void action(async () => {
+                            await postJson(`${ENDPOINT}/jobs/${job.uuid}/cancel`)
+                            setReload((value) => value + 1)
+                          })
+                        }
+                      >
+                        Cancel
+                      </Button>
+                    ) : null}
+                    {['failed', 'cancelled'].includes(job.status) ? (
+                      <Button
+                        variant="secondary"
+                        disabled={disabled}
+                        onClick={() =>
+                          void action(async () => {
+                            await postJson(`${ENDPOINT}/jobs/${job.uuid}/retry`)
+                            setReload((value) => value + 1)
+                          })
+                        }
+                      >
+                        Send again
+                      </Button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="od-admin-lede">
           Nothing sent yet. Open a game and use Send to Noctiflux in its ☰ menu.

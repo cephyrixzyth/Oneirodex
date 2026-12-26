@@ -15,6 +15,8 @@ class _RequestBodyLimitExceeded(BaseException):
 class ASGIBodyLimitMiddleware:
     """Enforce the configured request ceiling before native handlers buffer it.
 
+    Also refuses a URL that carries a NUL character, which no handler can use.
+
     Route helpers should still use ``read_bounded_body`` for smaller endpoint
     limits. This outer guard also covers older native handlers that call
     ``request.json()`` directly, including clients that omit Content-Length.
@@ -28,6 +30,12 @@ class ASGIBodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope.get('type') != 'http':
             await self.app(scope, receive, send)
+            return
+
+        from .unstorable_values import send_bad_request, url_has_nul
+
+        if url_has_nul(scope):
+            await send_bad_request(scope, receive, send, self.response_headers)
             return
 
         headers = {key.lower(): value for key, value in scope.get('headers', ())}

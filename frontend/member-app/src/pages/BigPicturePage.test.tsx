@@ -240,7 +240,9 @@ test('friends companion starts closed (SSE gated)', async () => {
   )
   await screen.findByRole('option', { name: 'Alpha Game' })
 
-  expect(screen.getByRole('button', { name: /open friends companion/i })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'false')
+  // The header button is the only way in: no second floating one over the shelves.
+  expect(screen.queryByRole('button', { name: /open friends companion/i })).not.toBeInTheDocument()
   expect(screen.queryByLabelText(/^Friends companion$/i)).not.toBeInTheDocument()
 })
 

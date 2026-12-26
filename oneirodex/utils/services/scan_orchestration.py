@@ -944,6 +944,8 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
         except (OSError, RuntimeError) as exc:
             logger.warning("Could not verify game path during scan: %s", type(exc).__name__)
 
+    _fill_missing_sizes(_tail_guard(games_in_library, scan_job_id), root, app)
+
     # Re-check games whose folder disagrees with their title and re-match the
     # ones a fresh identify gets clearly right (see utils/match_audit).
     if recheck_matches and not (settings_dict.get('propose_only_scan') or match_policy.get('propose_only_scan')):
@@ -1040,6 +1042,51 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
     # FIFO: promote next Queued scan once this job is no longer Running/Stopping.
     _drain_scan_queue_safe(app, database_scope)
     return scan_job_id
+
+
+#: Sizes one scan works out, so a big backlog is spread over several scans.
+MISSING_SIZES_PER_SCAN = 200
+
+
+def _fill_missing_sizes(games, root, app):
+    """Scan tail: give games under ``root`` that have no size on record one.
+
+    Games identified by hand in earlier versions were saved with size 0, and
+    nothing measured them again. New games are left alone: their size is
+    already being worked out in the background.
+    """
+    from pathlib import Path
+
+    from oneirodex.utils.helpers.fs import get_folder_size_in_bytes_updates
+    from oneirodex.utils.library_health import PATH_STATUS_OK
+    from oneirodex.utils.security import get_allowed_base_directories
+
+    settled = datetime.now(timezone.utc) - timedelta(days=1)
+    allowed_bases = None
+    measured = 0
+    for game in games:
+        if measured >= MISSING_SIZES_PER_SCAN:
+            break
+        if game.size or game.path_status != PATH_STATUS_OK:
+            continue
+        created = game.date_created
+        if created is not None:
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            if created > settled:
+                continue
+        try:
+            if root not in Path(game.full_disk_path).resolve().parents:
+                continue
+            if allowed_bases is None:
+                allowed_bases = get_allowed_base_directories(app)
+            measured += 1
+            size = get_folder_size_in_bytes_updates(game.full_disk_path, allowed_bases=allowed_bases)
+            if size:
+                game.size = size
+        except Exception as exc:  # noqa: BLE001 -- a size must never fail a scan
+            logger.warning("Could not measure a game folder: %s", type(exc).__name__)
+    db.session.commit()
 
 
 def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, settings, fetch_hltb=False, app=None, database_scope=None):

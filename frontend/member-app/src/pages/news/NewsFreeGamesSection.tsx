@@ -1,3 +1,4 @@
+import { EmptyNote } from '../../components/EmptyNote'
 import { formatEndsAt, storeLabel, truncate } from './newsHelpers'
 import type { NewsItem } from './newsTypes'
 import { Button } from '@oneirodex/ui'
@@ -38,9 +39,9 @@ export function NewsFreeGamesSection({
             claiming.
           </p>
           {freeGames.length === 0 ? (
-            <p className="od-news__empty">
+            <EmptyNote className="od-news__empty">
               No free offers cached yet. Check back after the next refresh.
-            </p>
+            </EmptyNote>
           ) : layout === 'rss' ? (
             <div className="od-news__panel-body">
               <ul className="od-news__magazine">

@@ -382,7 +382,7 @@ export function GameDetailsPage() {
                 {game.is_admin ? (
                   <>
                     {' '}
-                    · <a href={FIRMWARE_ADMIN_HREF}>Admin → Emulators</a>
+                    · <a href={FIRMWARE_ADMIN_HREF}>Play › Emulators</a>
                   </>
                 ) : null}
               </p>

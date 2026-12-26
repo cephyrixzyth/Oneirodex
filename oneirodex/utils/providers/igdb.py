@@ -36,7 +36,7 @@ class IgdbCoverProvider(MetadataImageProvider):
     def config_hint(self) -> str:
         if self.is_enabled():
             return 'Using GlobalSettings IGDB client credentials'
-        return 'Configure IGDB client ID/secret under Integrations → IGDB'
+        return 'Configure IGDB client ID/secret under Connections → Metadata'
 
     def _require_enabled(self) -> None:
         if not self.is_enabled():

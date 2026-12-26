@@ -22,11 +22,6 @@
 .od-backlog__stats span,
 .od-backlog__hint,
 .od-backlog__count,
-.od-backlog__empty {
-  color: var(--od-text-muted);
-  font-size: var(--od-font-sm);
-}
-
 .od-backlog__spin {
   display: flex;
   flex-wrap: wrap;

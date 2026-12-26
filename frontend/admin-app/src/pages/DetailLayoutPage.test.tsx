@@ -51,12 +51,12 @@ describe('DetailLayoutPage', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.querySelector('strong')!.textContent)
-    expect(ids()).toEqual(['summary', 'media', 'facts'])
-    expect(screen.getByRole('button', { name: 'Move summary up' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Move facts down' })).toBeDisabled()
+    expect(ids()).toEqual(['Summary', 'Media', 'Facts'])
+    expect(screen.getByRole('button', { name: 'Move Summary up' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move Facts down' })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Move summary down' }))
-    expect(ids()).toEqual(['media', 'summary', 'facts'])
+    await user.click(screen.getByRole('button', { name: 'Move Summary down' }))
+    expect(ids()).toEqual(['Media', 'Summary', 'Facts'])
   })
 
   test('save PUTs the edited order and visibility', async () => {
@@ -64,8 +64,8 @@ describe('DetailLayoutPage', () => {
     render(<DetailLayoutPage />)
     await screen.findByRole('list', { name: 'Detail page sections' })
 
-    await user.click(screen.getByRole('button', { name: 'Move facts up' }))
-    const mediaRow = screen.getByText('media').closest('li')!
+    await user.click(screen.getByRole('button', { name: 'Move Facts up' }))
+    const mediaRow = screen.getByText('Media').closest('li')!
     await user.click(within(mediaRow).getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -85,7 +85,7 @@ describe('DetailLayoutPage', () => {
     const user = userEvent.setup()
     render(<DetailLayoutPage />)
     await screen.findByRole('list', { name: 'Detail page sections' })
-    await user.click(screen.getByRole('button', { name: 'Move summary down' }))
+    await user.click(screen.getByRole('button', { name: 'Move Summary down' }))
     await user.click(screen.getByRole('button', { name: 'Reset defaults' }))
 
     expect(await screen.findByText('Reset')).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('DetailLayoutPage', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.querySelector('strong')!.textContent),
-    ).toEqual(['summary', 'media', 'facts'])
+    ).toEqual(['Summary', 'Media', 'Facts'])
   })
 
   test('a failed load offers retry', async () => {
@@ -115,11 +115,11 @@ describe('DetailLayoutPage', () => {
         : jsonOk(DEFAULT),
     ) as unknown as typeof fetch
     render(<DetailLayoutPage />)
-    const visible = await screen.findByRole('checkbox', { name: 'Show media' })
+    const visible = await screen.findByRole('checkbox', { name: 'Show Media' })
     await user.click(visible)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(visible).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Move media up' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move Media up' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Reset defaults' })).toBeDisabled()
     resolveSave(jsonOk({ error: 'Layout save unavailable' }, 500))
     expect(await screen.findByRole('alert')).toHaveTextContent('Layout save unavailable')
@@ -133,7 +133,7 @@ describe('DetailLayoutPage', () => {
       jsonOk(init?.method === 'PUT' ? {} : DEFAULT),
     ) as unknown as typeof fetch
     render(<DetailLayoutPage />)
-    await screen.findByRole('checkbox', { name: 'Show summary' })
+    await screen.findByRole('checkbox', { name: 'Show Summary' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('invalid response')
     expect(screen.getByRole('list', { name: 'Detail page sections' }).children).toHaveLength(3)

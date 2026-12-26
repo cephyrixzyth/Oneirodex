@@ -23,7 +23,7 @@ from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
 from oneirodex.utils.malware_scan import malware_scan_enabled, module_status
 from oneirodex.utils.ops_issues import derive_issues
 from oneirodex.utils.ops_network import get_network_stats
-from oneirodex.utils.scan_job_timing import compute_scan_job_timing
+from oneirodex.utils.scan_job_timing import compute_scan_job_timing, current_item
 from oneirodex.utils.scan_queue import maybe_drain_scan_queue
 from oneirodex.utils.status import get_config_values, get_system_info
 from oneirodex.utils.system_stats import (
@@ -129,7 +129,7 @@ def _scan_job_payload(job):
         'folders_failed': failed,
         'folders_processed': completed,
         'total_folders': total,
-        'current_processing': job.current_processing,
+        'current_processing': current_item(job),
         # Why a job failed (GT-B38).
         #
         # This payload already carried every other thing an operator needs to

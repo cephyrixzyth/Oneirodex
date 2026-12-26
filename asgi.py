@@ -240,6 +240,7 @@ _CLIENT_GONE = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
 def _install_native_api_error_handlers(native_app, config, logger, *, routing_app=None) -> None:
     """Keep native API failures in the shared envelope without Flask context."""
     from fastapi import Request
+    from sqlalchemy.exc import DataError
     from starlette.exceptions import HTTPException as StarletteHTTPException
     from starlette.responses import JSONResponse
     from werkzeug.exceptions import NotFound
@@ -317,7 +318,21 @@ def _install_native_api_error_handlers(native_app, config, logger, *, routing_ap
             response.headers.setdefault(key, value)
         return response
 
+    async def unstorable_value(request: Request, exc: Exception):
+        from oneirodex.runtime_native.unstorable_values import MESSAGE, is_unstorable
+
+        if not is_unstorable(exc):
+            raise exc
+        logger.warning('Request value refused by the database', exc_info=exc)
+        payload, status = api_error_payload(MESSAGE, code='bad_request')
+        response = JSONResponse(payload, status_code=status)
+        for key, value in security_header_values(config).items():
+            response.headers.setdefault(key, value)
+        return response
+
     native_app.add_exception_handler(StarletteHTTPException, http_error)
+    native_app.add_exception_handler(DataError, unstorable_value)
+    native_app.add_exception_handler(ValueError, unstorable_value)
     native_app.add_exception_handler(Exception, unexpected_error)
 
 

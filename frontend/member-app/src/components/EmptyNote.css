@@ -1,0 +1,26 @@
+/* One look for "there is nothing here yet" on the member pages.
+ *
+ * Still a plain sentence, with no box to press: the soft backing is there
+ * because these pages sit on the theme's room scene, and a muted line across
+ * its moon or window could not be read. */
+.od-empty-note,
+.od-more-page > .od-more-page__lede {
+  width: fit-content;
+  max-width: min(44rem, 100%);
+  padding: var(--od-space-3) var(--od-space-4);
+  border-radius: var(--od-radius-md);
+  background: color-mix(in srgb, var(--od-surface) 78%, transparent);
+  color: var(--od-text);
+}
+
+.od-empty-note {
+  /* Its own height, also inside a grid that stretches its children. */
+  align-self: start;
+  margin: var(--od-space-3) 0;
+  font-size: var(--od-font-md);
+  line-height: var(--od-line-base);
+}
+
+.od-empty-note--page {
+  margin-inline: var(--od-space-4);
+}

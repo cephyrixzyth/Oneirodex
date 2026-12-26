@@ -2,6 +2,7 @@
 import { fetchCalendar } from '../api/calendar'
 import { ContextBar } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import './CalendarPage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
@@ -151,7 +152,7 @@ function ReleaseTitle({ item }: LooseProps) {
  */
 export function calendarEmptyMessage(reason: any) {
   if (reason === 'not_configured') {
-    return 'No release data — IGDB is not set up. Add IGDB credentials under Admin → Integrations to fill this calendar.'
+    return 'No release data — IGDB is not set up. An admin can add its credentials under Connections › Metadata.'
   }
   if (reason === 'unavailable') {
     return 'Could not reach IGDB just now. The calendar will fill in once it responds.'
@@ -166,7 +167,7 @@ function ReleaseMeta({ item }: LooseProps) {
 
 function ListView({ releases, emptyReason }: LooseProps) {
   if (releases.length === 0) {
-    return <p className="od-calendar__empty">{calendarEmptyMessage(emptyReason)}</p>
+    return <EmptyNote className="od-calendar__empty">{calendarEmptyMessage(emptyReason)}</EmptyNote>
   }
   return (
     <ul className="od-calendar__list">
@@ -360,21 +361,21 @@ function MonthView({
 
       <div className="od-calendar__day-panel" aria-live="polite">
         {!monthHasCoverage ? (
-          <p className="od-calendar__empty">
+          <EmptyNote className="od-calendar__empty">
             {monthLabel(focusYear, focusMonth)} is outside the loaded calendar window. Adjust the
             Ahead or Behind setting to load dates in this month.
-          </p>
+          </EmptyNote>
         ) : selected ? (
           <>
             <h4 className="od-calendar__day-panel-title">
               {formatLocaleDate(selected.dateKey, { fallback: selected.dateKey })}
             </h4>
             {selectedReleases.length === 0 ? (
-              <p className="od-calendar__empty">
+              <EmptyNote className="od-calendar__empty">
                 {emptyReason
                   ? calendarEmptyMessage(emptyReason)
                   : 'No releases loaded for this day.'}
-              </p>
+              </EmptyNote>
             ) : (
               <ul className="od-calendar__day-list">
                 {selectedReleases.map((item: any, index: any) => (
@@ -387,17 +388,17 @@ function MonthView({
             )}
           </>
         ) : (
-          <p className="od-calendar__empty">
+          <EmptyNote className="od-calendar__empty">
             {releases.length === 0
               ? calendarEmptyMessage(emptyReason)
               : 'Select a day with a marker to see titles.'}
-          </p>
+          </EmptyNote>
         )}
       </div>
       {releases.length >= Number(limit) ? (
-        <p className="od-calendar__empty" role="note">
+        <EmptyNote className="od-calendar__empty" role="note">
           Showing up to {limit} releases in this window; the provider may have more.
-        </p>
+        </EmptyNote>
       ) : null}
     </div>
   )
