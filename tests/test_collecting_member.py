@@ -242,7 +242,9 @@ def consoles(world, db_session, tmp_path):
     (folder / 'updates' / 'Hollow [v1].nsz').write_bytes(b'patch')
     (folder / 'notes.txt').write_text('no')
     ps3 = _library(db_session, LibraryPlatform.PS3)
+    psp = _library(db_session, LibraryPlatform.PSP)
     games = {'switch': _game(db_session, switch, 'Hollow', full_disk_path=str(folder)),
+             'psp': _game(db_session, psp, 'Patapon', full_disk_path=str(_package(tmp_path / 'psp' / 'pata.pkg'))),
              'ps3': _game(db_session, ps3, 'Braid, HD', full_disk_path=str(_package(tmp_path / 'ps3' / 'braid.pkg')))}
     db_session.commit()
     made = client.request('POST', '/api/me/consoles', as_user='owner', json={'name': 'Living room'})
@@ -274,6 +276,11 @@ def test_playstation_lists_carry_the_package_id(consoles):
              if games['ps3'].uuid in line]
     fields = row.split(',')
     assert fields[:3] == ['UP0001-NPUB30000_00-0123456789ABCDEF', '1', 'Braid HD'] and len(fields) == 8
+    # A PSP reads the PS3 layout; a Vita that also lists PSP games wants tabs.
+    for file_name, comma, columns in (('psp.csv', ',', 8), ('psp.tsv', '\t', 11)):
+        [row] = [line for line in client.request('GET', f'{path}{file_name}').text.splitlines()
+                 if games['psp'].uuid in line]
+        assert len(row.split(comma)) == columns and 'Patapon' in row
     assert client.request('GET', f'{path}psvita.tsv').text.startswith('Title ID\tRegion\tName\t')
     assert client.request('GET', f'{path}other.txt').status_code == 404
 

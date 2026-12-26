@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, copyText } from '@oneirodex/ui'
+import { Button, copyText, PageStatus } from '@oneirodex/ui'
 import { getJson, postJson } from '../../api/adminApi'
 import { errorText } from '../../utils/errorText'
 import { showToast } from '../../utils/toast'
@@ -177,7 +177,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
         <Preview recipe={draft} />
       </div>
 
-      <div role="status" className="od-theme-editor__check">
+      <PageStatus announcement="status" className="od-theme-editor__check">
         {wrongLight ? (
           <p>
             {room.name} is a {room.light ? 'light' : 'dark'} room. Choose a{' '}
@@ -203,7 +203,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
         ) : (
           <p>Every text colour is easy to read on this page and its panels.</p>
         )}
-      </div>
+      </PageStatus>
 
       <div className="od-admin-actions-row">
         <Button disabled={busy || !draft.name.trim() || Boolean(wrongLight)} onClick={save}>

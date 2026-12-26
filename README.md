@@ -98,6 +98,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - **PC save sync** between computers (last 20 revisions per game), save history with preview and restore for browser play, and **handheld sync** for muOS and KNULLI — [handheld-sync.md](docs/user/handheld-sync.md)
 - **Two-factor sign-in** with any authenticator app and recovery codes, and **passkeys** — [account-security.md](docs/user/account-security.md)
 - **RetroArch cloud saves**: any device running RetroArch syncs with the browser through RetroArch's own Cloud Sync, with a timeline of every save and separate playthroughs — [retroarch-cloud-saves.md](docs/user/retroarch-cloud-saves.md)
+- **Shelf**: your physical copies and consoles with values and receipts, an insurance list, how complete each series is, spare keys to share, and download lists for modified consoles — [shelf.md](docs/user/shelf.md)
 - Add installed games to **Steam as non-Steam shortcuts**, publish them to **Apollo / Sunshine** for Moonlight, run Windows builds on Linux through **umu / Proton / Wine**, install shipped **runtimes** on Windows, and per-game **controller layouts** via AntiMicroX
 - **Native ports** (such as recompiled N64 games) installed and launched by the companion from a `Ports/` folder beside the ROMs
 - Browser **Achievements panel** for RetroAchievements sets, and **Play patched** for translation patches (IPS · BPS · UPS · xdelta · PPF)

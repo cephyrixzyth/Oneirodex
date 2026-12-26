@@ -24,11 +24,11 @@ function Cover({ url }: { url?: string | null }) {
       src={url}
       alt=""
       loading="lazy"
-      className="od-shelf__cover"
+      className="od-myshelf__cover"
       onError={() => setBroken(true)}
     />
   ) : (
-    <span className="od-shelf__cover" aria-hidden="true" />
+    <span className="od-myshelf__cover" aria-hidden="true" />
   )
 }
 
@@ -62,8 +62,8 @@ function LookUp({ waiting, onStep }: { waiting: number; onStep: () => Promise<vo
   }
 
   return (
-    <div className="od-shelf__bar">
-      <p className="od-shelf__quiet" role="status">
+    <div className="od-myshelf__bar">
+      <p className="od-myshelf__quiet" role="status">
         {left === null
           ? `${waiting} ${waiting === 1 ? 'game has' : 'games have'} not been looked up yet. New games are looked up after each scan.`
           : `Looking up series, ${left} to go…`}
@@ -94,15 +94,15 @@ export function SeriesList() {
       {data && data.series.length === 0 ? (
         <EmptyNote>No series yet. They come from IGDB, for games that are matched there.</EmptyNote>
       ) : null}
-      <ul className="od-shelf__grid">
+      <ul className="od-myshelf__grid">
         {data?.series.map((series) => (
           <li key={series.id}>
-            <Link to={`/shelf/series/${series.id}`} className="od-shelf__tile">
+            <Link to={`/shelf/series/${series.id}`} className="od-myshelf__tile">
               <Cover url={series.cover_url} />
-              <span className="od-shelf__name">{series.name}</span>
-              <span className="od-shelf__quiet">{progressText(series)}</span>
+              <span className="od-myshelf__name">{series.name}</span>
+              <span className="od-myshelf__quiet">{progressText(series)}</span>
               <meter
-                className="od-shelf__meter"
+                className="od-myshelf__meter"
                 min={0}
                 max={series.have + series.missing}
                 value={series.have}
@@ -149,21 +149,21 @@ function SeriesTile({
   const body = (
     <>
       <Cover url={game.cover_url} />
-      <span className="od-shelf__name">{game.name}</span>
-      <span className="od-shelf__quiet">
+      <span className="od-myshelf__name">{game.name}</span>
+      <span className="od-myshelf__quiet">
         {[game.date?.slice(0, 4), STATE[game.state]].filter(Boolean).join(' · ')}
       </span>
     </>
   )
   if (game.uuid) {
     return (
-      <Link to={`/game_details/${encodeURIComponent(game.uuid)}`} className="od-shelf__tile">
+      <Link to={`/game_details/${encodeURIComponent(game.uuid)}`} className="od-myshelf__tile">
         {body}
       </Link>
     )
   }
   return (
-    <div className="od-shelf__tile is-missing">
+    <div className="od-myshelf__tile is-missing">
       {body}
       <Button
         type="button"
@@ -202,10 +202,10 @@ export function SeriesDetail({ id }: { id: string }) {
       />
       {data ? (
         <>
-          <h2 className="od-shelf__heading">
-            {data.name} <span className="od-shelf__quiet">{progressText(data)}</span>
+          <h2 className="od-myshelf__heading">
+            {data.name} <span className="od-myshelf__quiet">{progressText(data)}</span>
           </h2>
-          <ul className="od-shelf__grid">
+          <ul className="od-myshelf__grid">
             {data.games.map((game) => (
               <li key={game.igdb_id}>
                 <SeriesTile

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { Button, confirmAction, copyText, useResource } from '@oneirodex/ui'
 import {
   addKey,
@@ -36,7 +36,11 @@ function AddKey({ stores, onAdded }: { stores: string[]; onAdded: () => Promise<
     }
   }
 
-  const input = (key: 'title' | 'key' | 'note', label: string, extra: LooseProps = {}) => (
+  const input = (
+    key: 'title' | 'key' | 'note',
+    label: string,
+    extra: InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
     <label>
       {label}
       <input
@@ -50,7 +54,7 @@ function AddKey({ stores, onAdded }: { stores: string[]; onAdded: () => Promise<
   )
 
   return (
-    <form className="od-thing-form od-shelf__card" onSubmit={(event) => void add(event)}>
+    <form className="od-thing-form od-myshelf__card" onSubmit={(event) => void add(event)}>
       {input('title', 'Game', { required: true, maxLength: 200 })}
       <label>
         Store
@@ -145,9 +149,9 @@ export function ShelfKeys() {
         <li key={row.id} className="od-thing-row">
           <div>
             <strong>{row.title}</strong>
-            <span className="od-shelf__quiet od-shelf__line">{details(row)}</span>
+            <span className="od-myshelf__quiet od-myshelf__line">{details(row)}</span>
             {secrets[row.id] ? (
-              <code className="od-shelf__secret" aria-label={`Key for ${row.title}`}>
+              <code className="od-myshelf__secret" aria-label={`Key for ${row.title}`}>
                 {secrets[row.id]}
               </code>
             ) : null}
@@ -225,7 +229,7 @@ export function ShelfKeys() {
           {free.length ? list(free) : <EmptyNote>No keys to spare right now.</EmptyNote>}
           {taken.length ? (
             <>
-              <h2 className="od-shelf__heading">Taken</h2>
+              <h2 className="od-myshelf__heading">Taken</h2>
               {list(taken)}
             </>
           ) : null}

@@ -79,7 +79,9 @@ const INSURANCE_COLUMNS: Column<InsuranceRow>[] = [
       row.worth ? (
         <>
           {money(row.worth, row.currency)}
-          {row.worth_is === 'price' ? <span className="od-shelf__quiet"> (price paid)</span> : null}
+          {row.worth_is === 'price' ? (
+            <span className="od-myshelf__quiet"> (price paid)</span>
+          ) : null}
         </>
       ) : null,
   },
@@ -87,8 +89,8 @@ const INSURANCE_COLUMNS: Column<InsuranceRow>[] = [
 
 function Table<T>({ label, columns, rows }: { label: string; columns: Column<T>[]; rows: T[] }) {
   return (
-    <div className="od-shelf__scroll">
-      <table className="od-shelf__table" aria-label={label}>
+    <div className="od-myshelf__scroll">
+      <table className="od-myshelf__table" aria-label={label}>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -125,9 +127,9 @@ export function ShelfReports({ shelf }: { shelf: Shelf }) {
   }
 
   return (
-    <section className="od-shelf-report">
-      <div className="od-shelf__bar">
-        <div className="od-shelf__chips" role="group" aria-label="List">
+    <section className="od-myshelf-report">
+      <div className="od-myshelf__bar">
+        <div className="od-myshelf__chips" role="group" aria-label="List">
           {(Object.keys(REPORTS) as Report[]).map((id) => (
             <button
               key={id}
@@ -151,14 +153,14 @@ export function ShelfReports({ shelf }: { shelf: Shelf }) {
           </div>
         ) : null}
       </div>
-      <h2 className="od-shelf__print-title">
+      <h2 className="od-myshelf__print-title">
         {title}, {new Date().toLocaleDateString()}
       </h2>
       {counts[report] === 0 ? <EmptyNote>{empty}</EmptyNote> : null}
       {counts[report] > 0 && report === 'insurance' ? (
         <>
           <Table label={title} columns={INSURANCE_COLUMNS} rows={rows} />
-          <p className="od-shelf__total">
+          <p className="od-myshelf__total">
             {totals.length ? (
               <strong>
                 Total {totals.map((total) => money(total.amount, total.currency)).join(' + ')}

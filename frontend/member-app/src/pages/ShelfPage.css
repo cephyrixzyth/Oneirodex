@@ -1,87 +1,87 @@
 /* Shelf: copies and their reports, hardware, series and spare keys. */
 
-.od-shelf .od-cbtn-group {
+.od-myshelf .od-cbtn-group {
   margin-bottom: var(--od-space-4);
 }
 
-.od-shelf__quiet {
+.od-myshelf__quiet {
   color: var(--od-text-muted);
   font-size: var(--od-font-sm);
   font-weight: 400;
 }
 
-.od-shelf__line {
+.od-myshelf__line {
   display: block;
   overflow-wrap: anywhere;
 }
 
-.od-shelf__bar,
-.od-shelf__chips {
+.od-myshelf__bar,
+.od-myshelf__chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--od-space-2);
 }
 
-.od-shelf__bar {
+.od-myshelf__bar {
   justify-content: space-between;
   margin-bottom: var(--od-space-4);
 }
 
-.od-shelf__bar p {
+.od-myshelf__bar p {
   margin: 0;
 }
 
-.od-shelf__card,
-.od-shelf__scroll {
+.od-myshelf__card,
+.od-myshelf__scroll {
   margin: 0 0 var(--od-space-4);
   border: 1px solid color-mix(in srgb, var(--od-border) 80%, transparent);
   border-radius: var(--od-radius-md);
   background: color-mix(in srgb, var(--od-surface) 88%, transparent);
 }
 
-.od-shelf__card {
+.od-myshelf__card {
   padding: var(--od-space-4);
 }
 
-.od-shelf__scroll {
+.od-myshelf__scroll {
   overflow-x: auto;
 }
 
-.od-shelf__table {
+.od-myshelf__table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--od-font-sm);
 }
 
-.od-shelf__table th,
-.od-shelf__table td {
+.od-myshelf__table th,
+.od-myshelf__table td {
   padding: var(--od-space-2) var(--od-space-3);
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid color-mix(in srgb, var(--od-border) 60%, transparent);
 }
 
-.od-shelf__table th {
+.od-myshelf__table th {
   color: var(--od-text-muted);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.od-shelf__table tr:last-child td {
+.od-myshelf__table tr:last-child td {
   border-bottom: 0;
 }
 
-.od-shelf__print-title {
+.od-myshelf__print-title {
   display: none;
 }
 
-.od-shelf__heading {
+.od-myshelf__heading {
   margin: var(--od-space-4) 0 var(--od-space-3);
   font-size: var(--od-font-lg);
 }
 
-.od-shelf__receipts {
+.od-myshelf__receipts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--od-space-1) var(--od-space-3);
@@ -91,7 +91,7 @@
   font-size: var(--od-font-sm);
 }
 
-.od-shelf__receipts li {
+.od-myshelf__receipts li {
   display: flex;
   align-items: center;
   gap: var(--od-space-1);
@@ -99,24 +99,24 @@
 }
 
 /* The file field covers its own label, so the button is the field. */
-.od-shelf__file {
+.od-myshelf__file {
   position: relative;
   overflow: hidden;
 }
 
-.od-shelf__file input {
+.od-myshelf__file input {
   position: absolute;
   inset: 0;
   opacity: 0;
   cursor: pointer;
 }
 
-.od-shelf__file:focus-within {
+.od-myshelf__file:focus-within {
   outline: 2px solid var(--od-focus-ring);
   outline-offset: 2px;
 }
 
-.od-shelf__secret {
+.od-myshelf__secret {
   display: inline-block;
   margin-top: var(--od-space-2);
   padding: var(--od-space-1) var(--od-space-2);
@@ -128,7 +128,7 @@
   user-select: all;
 }
 
-.od-shelf__grid {
+.od-myshelf__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: var(--od-space-4);
@@ -137,7 +137,7 @@
   list-style: none;
 }
 
-.od-shelf__tile {
+.od-myshelf__tile {
   display: grid;
   gap: var(--od-space-1);
   min-width: 0;
@@ -146,12 +146,12 @@
   border-radius: var(--od-radius-md);
 }
 
-.od-shelf__tile:focus-visible {
+.od-myshelf__tile:focus-visible {
   outline: 2px solid var(--od-focus-ring);
   outline-offset: 2px;
 }
 
-.od-shelf__cover {
+.od-myshelf__cover {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -160,53 +160,53 @@
   background: var(--od-surface-2);
 }
 
-.od-shelf__tile.is-missing .od-shelf__cover {
+.od-myshelf__tile.is-missing .od-myshelf__cover {
   opacity: 0.55;
   filter: grayscale(0.8);
 }
 
-.od-shelf__name {
+.od-myshelf__name {
   color: var(--od-text);
   font-size: var(--od-font-sm);
   font-weight: 600;
 }
 
-.od-shelf__meter {
+.od-myshelf__meter {
   width: 100%;
   height: 0.5rem;
 }
 
 /* On paper: only the list, in black on white. */
 @media print {
-  body:has(.od-shelf-report) :is(.od-rail, .od-topbar, .od-skip-link, .od-shelf__bar),
-  body:has(.od-shelf-report) .od-more-page__lede {
+  body:has(.od-myshelf-report) :is(.od-rail, .od-topbar, .od-skip-link, .od-myshelf__bar),
+  body:has(.od-myshelf-report) .od-more-page__lede {
     display: none;
   }
 
-  body:has(.od-shelf-report),
-  body:has(.od-shelf-report) * {
+  body:has(.od-myshelf-report),
+  body:has(.od-myshelf-report) * {
     background: none;
     color: black;
     box-shadow: none;
   }
 
-  body:has(.od-shelf-report) :is(.od-shell, .od-shell__main, .od-shelf__scroll) {
+  body:has(.od-myshelf-report) :is(.od-shell, .od-shell__main, .od-myshelf__scroll) {
     display: block;
     height: auto;
     overflow: visible;
     border: 0;
   }
 
-  .od-shelf__print-title {
+  .od-myshelf__print-title {
     display: block;
     font-size: var(--od-font-lg);
   }
 
-  .od-shelf__table thead {
+  .od-myshelf__table thead {
     display: table-header-group;
   }
 
-  .od-shelf__table tr {
+  .od-myshelf__table tr {
     break-inside: avoid;
   }
 }

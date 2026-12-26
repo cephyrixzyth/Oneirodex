@@ -74,7 +74,7 @@ function HardwareForm({
   }
 
   return (
-    <form className="od-thing-form od-shelf__card" onSubmit={(event) => void save(event)}>
+    <form className="od-thing-form od-myshelf__card" onSubmit={(event) => void save(event)}>
       <label>
         Name
         <input
@@ -206,16 +206,16 @@ export function ShelfHardware({
             <li key={item.id} className="od-thing-row">
               <div>
                 <strong>{item.name}</strong>
-                <span className="od-shelf__quiet od-shelf__line">{summary(item)}</span>
+                <span className="od-myshelf__quiet od-myshelf__line">{summary(item)}</span>
                 {item.lent_to ? (
                   <span className="od-thing-row__lent">
                     Lent to {item.lent_to}
                     {item.lent_on ? ` since ${item.lent_on}` : ''}
                   </span>
                 ) : null}
-                {item.notes ? <span className="od-shelf__line">{item.notes}</span> : null}
+                {item.notes ? <span className="od-myshelf__line">{item.notes}</span> : null}
                 {item.receipts.length ? (
-                  <ul className="od-shelf__receipts" aria-label={`Receipts for ${item.name}`}>
+                  <ul className="od-myshelf__receipts" aria-label={`Receipts for ${item.name}`}>
                     {item.receipts.map((receipt) => (
                       <li key={receipt.id}>
                         <a href={receiptHref(item.id, receipt.id)} target="_blank" rel="noreferrer">
@@ -237,7 +237,7 @@ export function ShelfHardware({
               </div>
               <div className="od-thing-actions">
                 {item.receipts.length < MAX_RECEIPTS ? (
-                  <label className="od-cbtn od-shelf__file">
+                  <label className="od-cbtn od-myshelf__file">
                     Add receipt
                     <input
                       type="file"

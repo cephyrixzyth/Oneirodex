@@ -34,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Music: soundtracks found in games' folders, with mixes, your own playlists and a player that stays while you move around.
 - "Will it run?" on a game's page compares your PC with the store's requirements.
 - Download speed under System, Server: a limit for all downloads, another at certain hours, and slowing or pausing downloads while someone is playing.
+- Shelf, a new page for what you own outside the library folder: every copy you recorded with lists of doubles, missing parts and an insurance total, and your consoles and other gear with serial numbers and receipts. Each list can be downloaded or printed.
+- Series: which games of a series are in the library, which are missing and which are not out yet, with a button to wish for the missing ones. A game's page names its series.
+- Spare keys: share leftover game keys with the household. Only the member who takes a key sees it.
+- Copies can hold what they are worth today beside the price paid.
+- Download lists that a modified Switch, PS3, PS Vita or PSP can read, made under Account, Consoles, with one address per console.
+- Home Assistant sensors over MQTT: who is playing, whether a scan is running, and how many games and waiting requests there are.
+- LanCache: with its log folder mounted, System, Server shows what the cache saved, and Steam games it has seen are marked.
 - Two-factor sign-in. Turn it on under Account, Security, with any authenticator app; ten recovery codes cover a lost phone. An admin can clear it for a member, and the password reset script can for an administrator.
 - Passkeys: sign in with a fingerprint, face or device PIN instead of a password, on servers opened over https.
 - RetroArch cloud saves. RetroArch's own Cloud Sync can use Oneirodex as its server, with a password per device made under Account, Save sync. Battery saves are shared with browser play and handheld sync. When a device and the library both have a save, nothing is replaced until you pick one.
@@ -57,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Backlog, Year in review and Tier list show a game's real cover instead of a placeholder.
 - PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.

@@ -64,7 +64,7 @@ export function ShelfPage() {
           summary={own ? shelfSummary(shelf.data) : null}
         />
       ) : null}
-      <div className="od-more-page od-shelf">
+      <div className="od-more-page od-myshelf">
         {useNewChrome ? null : (
           <>
             <div className="od-page-header">

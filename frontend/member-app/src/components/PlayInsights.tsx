@@ -138,9 +138,7 @@ export function PlayInsights() {
             {spell(sitting.seconds)} of <GameLink game={sitting} /> on {day(sitting.date)}
           </Fact>
         ) : null}
-        {data.usual_sitting ? (
-          <Fact label="Usual sitting">{spell(data.usual_sitting)}</Fact>
-        ) : null}
+        {data.usual_sitting ? <Fact label="Usual sitting">{spell(data.usual_sitting)}</Fact> : null}
         {returned ? (
           <Fact label="Came back to most">
             <GameLink game={returned} />, {returned.sessions} times

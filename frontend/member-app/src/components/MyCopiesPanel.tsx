@@ -22,7 +22,9 @@ function summary(copy: GameCopy) {
     copy.region,
     copy.completeness ? COMPLETENESS[copy.completeness] || copy.completeness : null,
     copy.condition ? CONDITIONS[copy.condition] || copy.condition : null,
-    money(copy.price_paid, copy.currency),
+    copy.value_now
+      ? `worth ${money(copy.value_now, copy.currency)}`
+      : money(copy.price_paid, copy.currency),
     copy.location ? `at ${copy.location}` : null,
   ]
   return parts.filter(Boolean).join(' · ')
@@ -163,6 +165,7 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
           <label>
             Edition
             <input
+              type="text"
               value={text('edition')}
               maxLength={120}
               onChange={(e) => field('edition', e.target.value)}
@@ -171,6 +174,7 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
           <label>
             Region
             <input
+              type="text"
               value={text('region')}
               maxLength={32}
               onChange={(e) => field('region', e.target.value)}

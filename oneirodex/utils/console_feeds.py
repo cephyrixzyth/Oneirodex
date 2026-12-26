@@ -5,7 +5,7 @@ sign in nowhere. It opens what its member can see and nothing else, and is
 revoked on the tokens page.
 
 Switch apps read a JSON index of ``{"url", "size"}``. The PlayStation apps read
-one line per package: comma separated on PS3, tab separated on Vita and PSP.
+one line per package: comma separated on PS3 and PSP, tab separated on Vita.
 Only packages can be listed there, because the apps install nothing else.
 """
 from __future__ import annotations
@@ -42,7 +42,9 @@ FEEDS = {
     'ps3': Feed('PlayStation 3', LibraryPlatform.PS3, frozenset({'.pkg'}), 'ps3.csv', 'text/csv'),
     'psvita': Feed('PlayStation Vita', LibraryPlatform.PSVITA, frozenset({'.pkg'}), 'psvita.tsv',
                    'text/tab-separated-values'),
-    'psp': Feed('PSP', LibraryPlatform.PSP, frozenset({'.pkg'}), 'psp.tsv', 'text/tab-separated-values'),
+    'psp': Feed('PSP', LibraryPlatform.PSP, frozenset({'.pkg'}), 'psp.csv', 'text/csv'),
+    'psp_on_vita': Feed('PSP games on a PS Vita', LibraryPlatform.PSP, frozenset({'.pkg'}), 'psp.tsv',
+                        'text/tab-separated-values'),
 }
 BY_FILE = {feed.file_name: key for key, feed in FEEDS.items()}
 
@@ -169,7 +171,7 @@ def render(key: str, found: list[Item], base: str) -> dict | str:
     if key == 'psvita':
         lines.append('Title ID\tRegion\tName\tPKG direct link\tzRIF\tContent ID\tLast Modification Date'
                      '\tOriginal Name\tFile Size\tSHA256\tRequired FW')
-    elif key == 'psp':
+    elif key == 'psp_on_vita':
         lines.append('Title ID\tRegion\tType\tName\tPKG direct link\tContent ID\tLast Modification Date'
                      '\tRAP\tDownload .RAP file\tFile Size\tSHA256')
     for item in found:
@@ -177,12 +179,12 @@ def render(key: str, found: list[Item], base: str) -> dict | str:
         name, url = _title(item, per_game[item.game.uuid] > 1), _url(base, item)
         region, title_id = _REGIONS.get(pkg_id[:1], ''), pkg_id[7:16]
         changed = datetime.fromtimestamp(item.modified, tz=timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
-        if key == 'ps3':
+        if key in ('ps3', 'psp'):
             kind = {'update': 6, 'dlc': 2}.get(_part(item.relative), 1)
             row = [pkg_id, kind, name, FEEDS[key].label, '', url, item.size, '']
         elif key == 'psvita':
             row = [title_id, region, name, url, '', pkg_id, changed, '', item.size, '', '']
         else:
             row = [title_id, region, 'PSP', name, url, pkg_id, changed, '', '', item.size, '']
-        lines.append((',' if key == 'ps3' else '\t').join(str(value) for value in row))
+        lines.append((',' if key in ('ps3', 'psp') else '\t').join(str(value) for value in row))
     return '\n'.join(lines) + '\n'

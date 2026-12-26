@@ -1,3 +1,4 @@
+import type { InputHTMLAttributes } from 'react'
 import { CONDITIONS } from './thingLabels'
 import './ThingFields.css'
 
@@ -55,7 +56,11 @@ export function ConditionField({ draft, onField }: { draft: Thing; onField: SetF
 
 /** Money, dates, place, lending and notes: the second half of both forms. */
 export function ThingFields({ draft, onField }: { draft: Thing; onField: SetField }) {
-  const input = (key: keyof Thing, label: string, extra: LooseProps = {}) => (
+  const input = (
+    key: keyof Thing,
+    label: string,
+    extra: InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
     <label>
       {label}
       <input

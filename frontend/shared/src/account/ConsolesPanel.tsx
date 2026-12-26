@@ -8,9 +8,10 @@ import { Note } from './AccountPanels'
 /** What to do with the address on each console. */
 const HOW: Record<string, string> = {
   switch: 'Add it as a file source in your installer.',
-  ps3: 'Set it as url_games in PKGi’s config.txt.',
-  psvita: 'Set it as url_games in PKGi’s config.txt.',
-  psp: 'Set it as url_games in PKGi’s config.txt.',
+  ps3: 'PKGi: put it in config.txt after url.',
+  psvita: 'PKGj: put it in config.txt after url_games.',
+  psp: 'PKGi: put it in config.txt after url_games.',
+  psp_on_vita: 'PKGj: put it in config.txt after url_psp_games.',
 }
 
 /** Addresses a console reads its download list from, one password per console. */
