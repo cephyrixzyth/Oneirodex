@@ -14,7 +14,7 @@ When the member page is scrollable, aurora glass **Jump to top** / **Jump to bot
 ## Sign-in & accounts
 
 **I can’t log in.**  
-Ask an admin to check your invite/whitelist and that the server is up (`/pulse` liveness · `/awake` ready). SSO only works if Admin → Integrations has OIDC enabled *and* `OIDC_ENABLED=true`. After several failed passwords you may see “Too many login attempts” — wait a few minutes.
+Ask an admin to check your invite/whitelist and that the server is up (`/pulse` liveness · `/awake` ready). SSO only works if Admin → Integrations has OIDC enabled *and* `OIDC_ENABLED=true`. If you turned on two-factor sign-in and lost your phone, use a recovery code, or ask an admin to clear it for you. After several failed passwords you may see “Too many login attempts” — wait a few minutes.
 
 **How do I sign out another browser or all devices?**
 Open Account → **API tokens** → **Browser sessions**. Revoke an individual browser or choose **Sign out on all devices**. A session expires after 7 days without activity and no later than 30 days after sign-in. Existing sessions from before this server update may need one fresh sign-in.

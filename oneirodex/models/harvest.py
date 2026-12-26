@@ -9,7 +9,7 @@ from sqlalchemy import Date, Numeric, SmallInteger
 from oneirodex.models.orm import db
 
 __all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
-           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough']
+           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey']
 
 
 def _now():
@@ -271,3 +271,39 @@ class SavePlaythrough(db.Model):
     pinned = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserSecondFactor(db.Model):
+    """An authenticator app on an account, and the recovery codes beside it.
+
+    ``secret`` is encrypted; ``recovery`` holds hashes of the unused codes. Until
+    ``confirmed_at`` is set the member has not proved the app works, and signing
+    in does not ask for a code.
+    """
+
+    __tablename__ = 'user_second_factors'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    secret = db.Column(db.Text, nullable=False)
+    confirmed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # The 30-second step of the last code that was accepted: a code works once.
+    last_step = db.Column(db.BigInteger, nullable=False, default=0)
+    recovery = db.Column(db.JSON, nullable=False, default=list)
+
+
+class UserPasskey(db.Model):
+    """A passkey that signs its member in without a password."""
+
+    __tablename__ = 'user_passkeys'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(60), nullable=False)
+    credential_id = db.Column(db.LargeBinary, nullable=False, unique=True)
+    # The authenticator's attested credential data: its model id, the id and the public key.
+    credential = db.Column(db.LargeBinary, nullable=False)
+    sign_count = db.Column(db.BigInteger, nullable=False, default=0)
+    # The host name it was made for. Browsers offer it there and nowhere else.
+    rp_id = db.Column(db.String(253), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=True)

@@ -6,6 +6,7 @@ import type { AccountPanelId } from './account/accountModalShared'
 import { ProfilePanel } from './account/AccountPanels'
 import { AvatarPanel } from './account/AvatarPanel'
 import { PasswordPanel } from './account/PasswordPanel'
+import { SecurityPanel } from './account/SecurityPanel'
 import { InvitesPanel } from './account/InvitesPanel'
 import { SaveSyncPanel } from './account/SaveSyncPanel'
 import { TokensPanel } from './account/TokensPanel'
@@ -129,6 +130,7 @@ export function AccountModal({
           <AvatarPanel summary={summary} onUpdated={handleAvatarUpdated} />
         ) : null}
         {active === 'password' ? <PasswordPanel /> : null}
+        {active === 'security' ? <SecurityPanel /> : null}
         {active === 'invites' ? <InvitesPanel /> : null}
         {active === 'saves' ? <SaveSyncPanel /> : null}
         {active === 'tokens' ? <TokensPanel /> : null}

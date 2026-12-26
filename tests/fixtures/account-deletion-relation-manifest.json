@@ -440,6 +440,20 @@
       "synthetic_fixture": "covered"
     },
     {
+      "foreign_key": "user_second_factors.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "user_passkeys.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
       "foreign_key": "controller_profiles.user_id",
       "on_delete": "CASCADE",
       "disposition": "delete_account_linked_row",

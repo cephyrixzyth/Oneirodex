@@ -724,5 +724,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
 def mount_harvest_member_routes(app: FastAPI, flask_app, **kwargs):
     from .retroarch_dav import mount_retroarch_dav
 
+    from .second_factor import mount_second_factor_routes
+
     mount_retroarch_dav(app, flask_app, **kwargs)
+    mount_second_factor_routes(app, flask_app, **kwargs)
     return build_harvest_member_routes(flask_app, **kwargs).mount(app)

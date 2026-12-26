@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Game pages: similar games from your own library, a soft tint taken from the cover, and a play timer with "Log a past session" for play Oneirodex did not start.
 - Playtime opens with your week in one sentence, compared with your usual week.
 - Saved states can be given to a friend, who gets their own copy.
+- Two-factor sign-in. Turn it on under Account, Security, with any authenticator app; ten recovery codes cover a lost phone. An admin can clear it for a member, and the password reset script can for an administrator.
+- Passkeys: sign in with a fingerprint, face or device PIN instead of a password, on servers opened over https.
 - RetroArch cloud saves. RetroArch's own Cloud Sync can use Oneirodex as its server, with a password per device made under Account, Save sync. Battery saves are shared with browser play and handheld sync. When a device and the library both have a save, nothing is replaced until you pick one.
 - Game pages have a save timeline: every kept save with its device, size and the playtime at that point, and a Restore button on the earlier ones.
 - Playthroughs: start a second run from your current save, switch between runs, and pin the ones to keep.

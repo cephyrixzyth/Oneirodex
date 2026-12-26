@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import Enum, JSON, and_, inspect, insert, select
-from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, String
+from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, LargeBinary, String
 
 
 EXPECTED_USER_FKS = {
@@ -64,6 +64,8 @@ EXPECTED_USER_FKS = {
     'pc_save_snapshots.user_id': 'CASCADE',
     'retroarch_files.user_id': 'CASCADE',
     'save_playthroughs.user_id': 'CASCADE',
+    'user_second_factors.user_id': 'CASCADE',
+    'user_passkeys.user_id': 'CASCADE',
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',
     'user_game_copies.user_id': 'CASCADE',
@@ -162,6 +164,8 @@ def _fixture_column_value(column, table_name, suffix):
         return datetime.now(timezone.utc)
     if isinstance(column_type, Integer):
         return 1
+    if isinstance(column_type, LargeBinary):
+        return f'fx-{suffix}-{table_name}-{column.name}'.encode()
     if isinstance(column_type, Float):
         return 1.0
     if isinstance(column_type, JSON) or column_type.__class__.__name__ == 'JSONEncodedDict':
