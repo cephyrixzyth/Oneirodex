@@ -54,7 +54,7 @@
  * size of whatever it happened to sit inside. Inside a section heading that
  * meant an 18px "small" button. A styled button owns its own type. */
 .od-more-page [role='alert'] button:not(.od-btn):not(.od-cbtn),
-.od-more-page button:not(.od-btn):not(.od-cbtn) {
+.od-more-page button:not(.od-btn, .od-cbtn, .od-dash__tool, .od-dash__grip) {
   font: inherit;
 }
 

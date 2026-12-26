@@ -5,7 +5,13 @@ import { MemberWalkthrough } from './chrome/MemberWalkthrough'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
-import { ActionMenuIcon, useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
+import {
+  ActionMenuIcon,
+  panelWindowId,
+  useRailState,
+  useShellConfig,
+  useViewer,
+} from '@oneirodex/ui'
 import { OneiErrorSlide } from './components/OneiErrorSlide'
 import { LazyPage, RoutePane } from './chrome/routeFrames'
 import { ChatSlideOut } from './components/ChatSlideOut'
@@ -160,6 +166,15 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
   // Pop-out windows render the route alone (GT-B17): no rail, no top bar, no
   // dock. They are small by definition, and the chrome is navigation for a
   // session that already has a main window.
+  if (panelWindowId()) {
+    return (
+      <main id="main-content" className="od-popout-main" tabIndex={-1}>
+        <RoutePane>
+          <Outlet />
+        </RoutePane>
+      </main>
+    )
+  }
   if (isPopoutWindow()) {
     return (
       /* A chat client, not the site with its chrome removed.
