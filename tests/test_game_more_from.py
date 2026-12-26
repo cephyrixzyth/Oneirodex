@@ -157,3 +157,20 @@ def test_more_from_route_refuses_child_without_library(client, db_session, confi
     body = response.get_json()
     assert body['ok'] is False
     assert body['error_code'] == 'forbidden'
+
+
+def test_more_from_similar_keeps_order_and_access(db_session, monkeypatch):
+    user = _user(db_session, role='child')
+    library, hidden = _library(db_session), _library(db_session)
+    game = _game(db_session, library, 'Anchor')
+    near, nearer, secret = (
+        _game(db_session, library, 'Near'), _game(db_session, library, 'Nearer'),
+        _game(db_session, hidden, 'Secret'))
+    set_user_library_allowlist(user.id, [library.uuid])
+    db_session.commit()
+    monkeypatch.setattr(
+        'oneirodex.utils.discover_ml.similarity.neighbours_of',
+        lambda uuid: [(secret.uuid, 0.99), (nearer.uuid, 0.9), (near.uuid, 0.5)])
+    sections = build_more_from(game, user)['sections']
+    assert [s['title'] for s in sections] == ['Similar games you have']
+    assert [row['name'] for row in sections[0]['games']] == ['Nearer', 'Near']
