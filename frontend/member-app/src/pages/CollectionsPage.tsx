@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { confirmAction, showToast, useResource, useShellConfig } from '@oneirodex/ui'
 import { ContextBar, Popover } from '../chrome/ContextBar'
 import { createCollection, deleteCollection, fetchCollections } from '../api/collections'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { SmartCollections } from '../components/SmartCollections'
 import './Collections.css'
@@ -228,11 +229,11 @@ export function CollectionsPage() {
         />
 
         {!error && collections && collections.length === 0 ? (
-          <p>
+          <EmptyNote>
             {useNewChrome
               ? 'No collections yet. Create your first one from New shelf above.'
               : 'No collections yet. Create your first shelf with the form above.'}
-          </p>
+          </EmptyNote>
         ) : null}
 
         {!error && collections && collections.length > 0 ? (

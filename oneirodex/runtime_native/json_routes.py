@@ -29,6 +29,7 @@ from starlette.responses import JSONResponse, Response
 from .bounded_request_body import BODY_TOO_LARGE, read_bounded_body
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
+from .unstorable_values import MESSAGE as UNSTORABLE_MESSAGE, is_unstorable, json_has_nul
 
 DEFAULT_MAX_BODY = 64 * 1024
 _WRITE_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
@@ -293,6 +294,8 @@ class JsonRoutes:
                         parsed = json.loads(body)
                     except ValueError:
                         response = error('Send a JSON body.', 'bad_request')
+                    if b'\\u0000' in body and json_has_nul(parsed):
+                        response = error(UNSTORABLE_MESSAGE, 'bad_request')
                 else:
                     parsed = {}
             if response is None:
@@ -316,14 +319,17 @@ class JsonRoutes:
                 except ApiFailure as exc:
                     _rollback()
                     response = error(exc.message, exc.code, detail=exc.detail)
-                except Exception:  # noqa: BLE001 -- never leak internals
+                except Exception as exc:  # noqa: BLE001 -- never leak internals
                     _rollback()
                     if policy['errors'] == 'propagate':
                         raise
                     import logging
 
                     logging.getLogger(__name__).exception('JSON route failed: %s', request.url.path)
-                    response = error('An error occurred while processing your request', 'internal')
+                    if is_unstorable(exc):
+                        response = error(UNSTORABLE_MESSAGE, 'bad_request')
+                    else:
+                        response = error('An error occurred while processing your request', 'internal')
 
             if auth.should_set_session_cookie:
                 from .oidc_status import _set_session_cookie

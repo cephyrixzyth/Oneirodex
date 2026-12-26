@@ -175,13 +175,19 @@ export function DataTable({
   )
   const filterActive = Boolean(query.trim()) || hasActiveColumnFilter
 
+  const emptyText = !filterActive
+    ? emptyMessage
+    : hasActiveColumnFilter
+      ? 'No rows match these filters.'
+      : `No rows match “${query.trim()}”.`
+
   const renderFilter = (column: DataTableColumn) => {
     if (!columnFilters || column.filterable === false) return null
     const label = typeof column.label === 'string' ? column.label : column.key
     const options = suggestionsByKey[column.key] || []
     const datalistId = `${listId}-${column.key}`
     return (
-      <>
+      <span className="od-table__col-filter-box">
         <input
           type="search"
           className="od-table__col-filter"
@@ -198,6 +204,18 @@ export function DataTable({
           placeholder="Filter…"
           aria-label={`Filter ${label}`}
         />
+        <svg
+          className="od-table__col-filter-icon"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 3h12L9.5 8.5V13l-3-1.5v-3z" />
+        </svg>
         {options.length ? (
           <datalist id={datalistId}>
             {options.map((value) => (
@@ -205,7 +223,7 @@ export function DataTable({
             ))}
           </datalist>
         ) : null}
-      </>
+      </span>
     )
   }
 
@@ -281,7 +299,7 @@ export function DataTable({
             {sorted.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="od-table__empty">
-                  {filterActive ? `No rows match “${query.trim() || 'filters'}”.` : emptyMessage}
+                  {emptyText}
                 </td>
               </tr>
             ) : (

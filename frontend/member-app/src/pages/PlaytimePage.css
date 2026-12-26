@@ -32,12 +32,6 @@
   opacity: 0.55;
 }
 
-.od-playtime__empty {
-  margin: 0;
-  color: var(--od-text-muted);
-  font-size: var(--od-font-md);
-}
-
 .od-playtime__section-head {
   display: flex;
   align-items: baseline;

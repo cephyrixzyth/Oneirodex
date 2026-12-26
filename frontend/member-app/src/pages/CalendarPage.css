@@ -110,12 +110,6 @@
   opacity: 0.85;
 }
 
-.od-calendar__empty {
-  margin: 0;
-  color: var(--od-text-muted);
-  font-size: var(--od-font-md);
-}
-
 .od-calendar__list {
   display: flex;
   flex-direction: column;
@@ -197,8 +191,7 @@
 }
 
 .od-calendar--fill .od-calendar__list,
-.od-calendar--fill .od-calendar__month,
-.od-calendar--fill .od-calendar__section > .od-calendar__empty {
+.od-calendar--fill .od-calendar__month {
   flex: 1;
   min-height: 0;
 }

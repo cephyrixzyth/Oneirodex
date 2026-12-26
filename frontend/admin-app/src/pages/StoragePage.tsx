@@ -161,7 +161,7 @@ export function StoragePage() {
               id: 'apply',
               label: 'Apply',
               value: allowApply ? 'Allowed' : 'Preview only',
-              hint: 'ALLOW_HARDLINK_APPLY',
+              hint: 'server safety switch',
               tone: allowApply ? 'good' : 'info',
             },
             {
@@ -237,7 +237,7 @@ export function StoragePage() {
             className="od-admin-input"
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            placeholder="C:\\games\\Title\\setup.exe"
+            placeholder="C:\games\Title\setup.exe"
             aria-label="Source file"
           />
         </label>
@@ -247,7 +247,7 @@ export function StoragePage() {
             className="od-admin-input"
             value={dest}
             onChange={(e) => setDest(e.target.value)}
-            placeholder="C:\\library\\Title\\setup.exe"
+            placeholder="C:\library\Title\setup.exe"
             aria-label="Destination path"
           />
         </label>

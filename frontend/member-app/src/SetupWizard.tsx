@@ -143,7 +143,8 @@ export function SetupWizard({
       </p>
       {step === 3 ? (
         <p className="auth-pilot__lede auth-pilot__lede--muted">
-          Authentication (OIDC/SSO) stays off — enable later under Admin → Integrations if needed.
+          Authentication (OIDC/SSO) stays off — enable later under Connections › Mail & SSO if
+          needed.
         </p>
       ) : null}
       <form
@@ -162,7 +163,7 @@ export function SetupWizard({
           <>
             <p className="auth-pilot__message">
               Local username and password is enough for home installs. Authentik / OIDC SSO is
-              optional and can be enabled later under Admin → Integrations.
+              optional and can be enabled later under Connections › Mail & SSO.
             </p>
             {state.setup_code_required ? (
               <>
@@ -237,7 +238,7 @@ export function SetupWizard({
               )}
             </fieldset>
             <p className="auth-pilot__message">
-              Change anytime under Admin → Features. Compose/.env flags apply after restart.
+              Change anytime under System › Modules. Compose/.env flags apply after restart.
             </p>
           </>
         ) : null}
@@ -412,7 +413,7 @@ export function SetupWizard({
                 IGDB and email were offered in earlier steps. Keyless catalogue sources work
                 automatically. LiveKit voice, *arr connections, unofficial store links, support
                 integrations, and several community services use installation environment settings;
-                you can review them under Admin → Integrations after setup.
+                you can review them under Connections › Metadata after setup.
               </p>
             </details>
           </>

@@ -1,6 +1,7 @@
 ﻿import { fetchMyPlaytime } from '../api/playtime'
 import { ContextBar } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { PlayHeatmap } from '../components/PlayHeatmap'
 import './PlaytimePage.css'
@@ -74,9 +75,9 @@ export function PlaytimePage() {
             {games.length ? <PlayHeatmap /> : null}
 
             {games.length === 0 ? (
-              <p className="od-playtime__empty">
+              <EmptyNote className="od-playtime__empty">
                 No playtime recorded yet. Start a session from any game page.
-              </p>
+              </EmptyNote>
             ) : (
               <section aria-labelledby="playtime-games-heading">
                 <div className="od-playtime__section-head">

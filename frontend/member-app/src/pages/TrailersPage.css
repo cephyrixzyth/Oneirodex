@@ -230,12 +230,6 @@
 }
 
 /* Wishlist/Collections-style empty: muted sentence, no CTA button. */
-.od-trailers__empty {
-  margin: 0;
-  color: var(--od-text-muted);
-  font-size: var(--od-font-md);
-}
-
 .od-trailers__modal-overlay {
   position: fixed;
   inset: 0;

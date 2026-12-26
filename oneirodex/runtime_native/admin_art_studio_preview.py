@@ -134,7 +134,7 @@ def _render_preview(body, data):
     try:
         width = int(body.width or 400)
         height = int(body.height or 600)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None, {'width': 'Input should be a valid integer'}
     width = max(64, min(width, 2048))
     height = max(64, min(height, 2048))

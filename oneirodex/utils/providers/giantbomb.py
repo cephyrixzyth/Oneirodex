@@ -47,7 +47,7 @@ class GiantBombProvider(MetadataImageProvider):
         key = get_giantbomb_api_key()
         if key:
             return f'API key configured ({mask_api_key(key)})'
-        return 'Set GIANTBOMB_API_KEY or Admin Integrations → GiantBomb'
+        return 'Set GIANTBOMB_API_KEY or add a GiantBomb key under Connections → Metadata'
 
     def search_covers(self, query: str, *, limit: int = 20) -> list[ImageSearchResult]:
         key = get_giantbomb_api_key()

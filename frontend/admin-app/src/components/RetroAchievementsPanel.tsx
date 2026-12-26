@@ -80,7 +80,7 @@ export function RetroAchievementsPanel() {
 
   return (
     <CollapsibleAdminCard
-      title="RetroAchievements"
+      title="Match games to achievements"
       headingId="od-retroachievements-heading"
       headingClassName="od-section-head__title"
       id="retroachievements"
@@ -100,9 +100,9 @@ export function RetroAchievementsPanel() {
       />
       {loading || error || !status ? null : !status.configured ? (
         <p className="od-muted" data-testid="ra-unconfigured">
-          Not configured. Save the household username and web API key under Admin → Integrations →
-          RetroAchievements (get the web API key from retroachievements.org → Settings → Keys), then
-          match a system here.
+          Not configured. Save the household username and web API key in the RetroAchievements
+          account card above (get the web API key from retroachievements.org → Settings → Keys),
+          then match a system here.
           {status.has_key && !status.username
             ? ' The key is present; the username is missing.'
             : ''}

@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('unconfigured points to Integrations setup, and offers no Match', async () => {
+test('unconfigured points to the account card, and offers no Match', async () => {
   mockApi({
     status: {
       ok: true,
@@ -81,7 +81,9 @@ test('unconfigured points to Integrations setup, and offers no Match', async () 
     },
   })
   render(<RetroAchievementsPanel />)
-  expect(await screen.findByTestId('ra-unconfigured')).toHaveTextContent(/Admin → Integrations/)
+  expect(await screen.findByTestId('ra-unconfigured')).toHaveTextContent(
+    /RetroAchievements\s+account card above/,
+  )
   expect(screen.queryByRole('button', { name: /^Match/ })).not.toBeInTheDocument()
 })
 

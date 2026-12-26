@@ -72,7 +72,7 @@ export function GameServersPage() {
 
   return (
     <div className="od-more-page od-game-servers">
-      <div className="od-page-header">
+      <div className="od-page-header od-game-servers__header">
         <div>
           <h1>Game servers</h1>
           <p className="od-more-page__lede">

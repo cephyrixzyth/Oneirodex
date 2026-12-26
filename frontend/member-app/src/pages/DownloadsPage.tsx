@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { checkStatus, deleteDownload, fetchMyDownloads } from '../api/downloads'
 import { confirmAction } from '@oneirodex/ui'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { showToast } from '../utils/toast'
 import { CompanionQueuePanel } from '../components/CompanionQueuePanel'
@@ -164,7 +165,7 @@ function DownloadFiles() {
   }
 
   if (downloads.length === 0) {
-    return <p className="od-downloads">You have no downloads yet.</p>
+    return <EmptyNote className="od-downloads">You have no downloads yet.</EmptyNote>
   }
 
   return (

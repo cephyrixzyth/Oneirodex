@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createRequest, deleteRequest, fetchRequests, resolveRequest } from '../api/wishlist'
 import { ContextBar, Popover } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
+import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import './WishlistPage.css'
 import { Button, useResource, useResourceMutation, useShellConfig } from '@oneirodex/ui'
@@ -255,11 +256,11 @@ export function WishlistPage() {
           <OneiTonight className="od-onei--compact" />
         ) : null}
         {!error && requests && requests.length === 0 ? (
-          <p className="od-wishlist__empty">
+          <EmptyNote className="od-wishlist__empty">
             {useNewChrome
               ? 'No requests yet. Use Request a title above and your librarians will take a look.'
               : 'No requests yet. Add a title above and your librarians will take a look.'}
-          </p>
+          </EmptyNote>
         ) : null}
 
         {!error && requests && requests.length > 0 ? (

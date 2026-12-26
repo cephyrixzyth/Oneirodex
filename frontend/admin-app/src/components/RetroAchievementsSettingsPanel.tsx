@@ -64,7 +64,7 @@ export function RetroAchievementsSettingsPanel() {
 
   return (
     <CollapsibleAdminCard
-      title="RetroAchievements"
+      title="RetroAchievements account"
       headingId="od-ra-settings-heading"
       headingClassName="od-section-head__title"
       id="retro-achievements-settings"

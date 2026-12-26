@@ -80,11 +80,16 @@ fn newest_proton(dir: &Path, prefix: Option<&str>) -> Option<PathBuf> {
         })
         .filter(|p| p.join("proton").is_file())
         .collect();
+    // "Proton - Experimental" and "Proton Hotfix" carry no number and are test
+    // builds: a numbered release goes first whenever there is one.
     names.sort_by_key(|p| {
-        version_key(
-            &p.file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        (
+            name.contains(|c: char| c.is_ascii_digit()),
+            version_key(&name),
         )
     });
     names.pop().map(|p| p.join("proton"))
@@ -315,5 +320,24 @@ mod tests {
             temp.path().join("GE-Proton10-4/proton")
         );
         assert!(version_key("Proton 10.0") > version_key("Proton 9.0"));
+    }
+
+    #[test]
+    fn numbered_proton_goes_before_test_builds() {
+        let temp = tempfile::tempdir().unwrap();
+        for name in [
+            "Proton 9.0 (Beta)",
+            "Proton Hotfix",
+            "Proton - Experimental",
+        ] {
+            touch(&temp.path().join(name).join("proton"));
+        }
+        assert_eq!(
+            newest_proton(temp.path(), Some("Proton")).unwrap(),
+            temp.path().join("Proton 9.0 (Beta)/proton")
+        );
+
+        std::fs::remove_dir_all(temp.path().join("Proton 9.0 (Beta)")).unwrap();
+        assert!(newest_proton(temp.path(), Some("Proton")).is_some());
     }
 }

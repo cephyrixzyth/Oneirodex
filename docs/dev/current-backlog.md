@@ -2,7 +2,7 @@
 
 > **Doc status:** Active
 
-Updated: 2026-12-15
+Updated: 2026-12-26
 
 This is a planning snapshot. Check current code, the private rebuild task ledger,
 and saved decisions before starting work. Unlisted historical research and open
@@ -45,6 +45,10 @@ because it appears here.
 - Theme icon and button artwork: remove stray decoration from boundaries across
   themes and controls. Sprout, Hairline, Dial and Orbit no longer draw marks
   around their glyphs (UID-239); the visual review is done and the Filled, Duotone and Mono key, refresh and Mono Discover glyphs were redrawn.
+
+- Page polish: every member and admin page was checked at desktop and phone
+  width on 2026-12-26; see the changelog for what changed. Shared navigation,
+  panes and design tokens are left for the cross-app look work.
 
 ## Reported issues (2026-12-08)
 
