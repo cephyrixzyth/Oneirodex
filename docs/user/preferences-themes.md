@@ -84,7 +84,11 @@ In **Look → Themes**, compact cards show each theme's preview, name and descri
 
 ## Onei's night city when idle
 
-After five minutes without a touch, key or mouse move, the member app shows tonight's scene of Onei walking the lantern route. Any key, tap or mouse move brings the page back; that first press only wakes the screen, so it never clicks anything. The night is shared by everyone in the household and moves forward one night a day, plus one for each household milestone (the first game, ten games, the first play and so on). It stays away on Trailers, VR and Chat and while a video or song plays. To turn it off on one device, clear **Show Onei's night city when this device sits idle** in Preferences; the choice is kept in that browser.
+After five minutes without a touch, key or mouse move, the member app plays Onei's show. Onei walks the lantern route, lights the lamps and gets up to small routines on the way: fishing, a nap, tea with the Tram Keeper, rescuing a cat, flying a kite with Wick. The scene changes about every minute, the order is new each time, and a few things happen only rarely or on certain days. Tonight's three story scenes come round in between.
+
+Any key, tap or mouse move brings the page back; that first press only wakes the screen, so it never clicks anything. The night is shared by everyone in the household and moves forward one night a day, plus one for each household milestone (the first game, ten games, the first play and so on); new places join the show as the story opens them. It stays away on Trailers, VR and Chat and while a video or song plays.
+
+In Preferences, **Play it now** starts the show without the wait. To turn it off on one device, clear **Show Onei's night city when this device sits idle**; the choice is kept in that browser. If your system asks for reduced motion, the show plays a calmer version without shaking, flicker or fast weather.
 
 ## Tips
 

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Preferences has a **Play it now** button for Onei's night city, so there is no need to wait five minutes to see it.
+
+### Changed
+
+- Onei's night city, the screen that appears when a device sits idle, is now an animated show instead of one still picture. Onei walks the lantern route, lights the lamps and gets up to 22 routines on the way (fishing, juggling, hide and seek with Wick, tea with the Tram Keeper, a sneeze that blows the lights out), some of them rare or seasonal. The scene changes about every minute and the order is new each time; tonight's story scenes play in between, and the picture follows the theme, the weather and the time of night. Systems set to reduced motion get a calmer version.
+
+### Fixed
+
+- Onei's night city no longer stays on the first scene it picks.
+- A mouse lying still no longer dismisses it when the page changes underneath.
+
 ## [1.8.0] - 2026-12-24
 
 **After updating:** a child account shows no games until an admin ticks its libraries under Admin, Users. Reference DAT files uploaded before this version need to be uploaded again to match on disc serials and on every regional dump.

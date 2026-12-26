@@ -2,15 +2,68 @@
   position: fixed;
   inset: 0;
   z-index: 2147483000;
+  overflow: hidden;
+  background: var(--od-bg);
+  cursor: none;
+  animation: od-onei-idle-in 1.2s ease-out both;
+}
+
+.od-onei-idle__show {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The words sit on the picture, which is night in every theme. */
+.od-onei-idle__words {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 1.5rem max(1.5rem, 3vh);
+  color: white;
+  text-align: center;
+  text-shadow: 0 1px 6px black;
+  pointer-events: none;
+}
+
+.od-onei-idle__caption {
+  margin: 0 0 0.4rem;
+  font-size: var(--od-font-xl);
+  animation: od-onei-idle-in 0.9s ease-out both;
+}
+
+.od-onei-idle__where {
+  margin: 0;
+  opacity: 0.65;
+  font-size: var(--od-font-sm);
+  letter-spacing: 0.04em;
+}
+
+@media (min-width: 1800px) {
+  .od-onei-idle__caption {
+    font-size: var(--od-font-3xl);
+  }
+
+  .od-onei-idle__where {
+    font-size: var(--od-font-lg);
+  }
+}
+
+/* The still scene, where the show cannot be drawn. */
+.od-onei-idle.is-still {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1rem;
   padding: 2rem;
-  background: var(--od-bg);
-  cursor: none;
-  animation: od-onei-idle-in 1.2s ease-out both;
+}
+
+.od-onei-idle.is-still .od-onei-idle__words {
+  position: static;
+  padding: 0;
+  color: var(--od-text);
+  text-shadow: none;
 }
 
 .od-onei.od-onei-idle__scene {
@@ -29,13 +82,6 @@
   text-align: center;
 }
 
-.od-onei-idle__where {
-  margin: 0;
-  opacity: 0.6;
-  font-size: var(--od-font-sm);
-  letter-spacing: 0.04em;
-}
-
 @keyframes od-onei-idle-in {
   from {
     opacity: 0;
@@ -46,7 +92,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .od-onei-idle {
+  .od-onei-idle,
+  .od-onei-idle__caption {
     animation: none;
   }
 }
