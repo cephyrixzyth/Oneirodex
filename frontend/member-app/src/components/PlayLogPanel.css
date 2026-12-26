@@ -1,7 +1,7 @@
 .od-play-log {
   display: grid;
   gap: var(--od-space-3);
-  margin-bottom: var(--od-space-4);
+  margin-bottom: var(--od-space-5);
 }
 
 .od-play-log__bar,

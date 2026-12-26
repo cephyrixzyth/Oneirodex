@@ -111,12 +111,17 @@ export function PlayLogPanel({
   }
 
   return (
-    <section className="od-play-log" aria-label="Log play">
+    <section id="log-play" className="od-play-log" aria-label="Log play">
       <div className="od-play-log__bar">
         {mine ? (
           <>
             <span role="timer">Playing for {clock(running)}</span>
-            <Button type="button" variant="primary" disabled={busy} onClick={() => void stopTimer()}>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={busy}
+              onClick={() => void stopTimer()}
+            >
               Stop and log
             </Button>
             <Button
@@ -134,7 +139,7 @@ export function PlayLogPanel({
         ) : timer ? (
           <span>
             The timer is running for{' '}
-            <a href={`/game_details/${timer.gameUuid}#history`}>{timer.gameName}</a>.
+            <a href={`/game_details/${timer.gameUuid}#log-play`}>{timer.gameName}</a>.
           </span>
         ) : (
           <Button
@@ -188,11 +193,7 @@ export function PlayLogPanel({
         </label>
         <label>
           Note
-          <input
-            value={note}
-            maxLength={1000}
-            onChange={(event) => setNote(event.target.value)}
-          />
+          <input value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
         </label>
         <Button type="submit" variant="primary" disabled={busy}>
           Log session

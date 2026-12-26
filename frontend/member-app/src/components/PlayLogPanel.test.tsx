@@ -61,7 +61,7 @@ test('another game points at the running timer', async () => {
   render(panel('g2', 'Beta'))
   expect(screen.getByRole('link', { name: 'Alpha' })).toHaveAttribute(
     'href',
-    '/game_details/g1#history',
+    '/game_details/g1#log-play',
   )
 })
 

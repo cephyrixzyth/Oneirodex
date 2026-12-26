@@ -565,6 +565,7 @@ export function CalendarPage() {
                 }}
               />
             ) : null}
+            <CalendarSubscribe />
           </section>
         ) : null}
       </div>

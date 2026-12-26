@@ -9,12 +9,19 @@ export interface LibraryGame {
   [key: string]: unknown
 }
 
+/** Where a first letter starts: its page, and its place among that page's games. */
+export interface LetterPage {
+  letter: string
+  page: number
+  index: number
+}
+
 export interface BrowseResult {
   games: LibraryGame[]
   pages?: number
   total?: number
-  /** The page each first letter starts on; only when sorted by name. */
-  letters?: Array<{ letter: string; page: number }>
+  /** Only when sorted by name. */
+  letters?: LetterPage[]
   [key: string]: unknown
 }
 

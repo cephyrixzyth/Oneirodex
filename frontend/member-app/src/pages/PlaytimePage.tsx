@@ -78,8 +78,8 @@ export function PlaytimePage() {
 
             {games.length === 0 ? (
               <EmptyNote className="od-playtime__empty">
-                No playtime recorded yet. Start a session from any game page, or log one under
-                its History tab.
+                No playtime recorded yet. Start a session from any game page, or log one under its
+                History tab.
               </EmptyNote>
             ) : (
               <section aria-labelledby="playtime-games-heading">

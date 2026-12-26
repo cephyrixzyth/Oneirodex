@@ -51,14 +51,14 @@
   width: 5rem;
   height: 5rem;
   border: 1px solid var(--od-border);
-  border-radius: 50%;
+  border-radius: var(--od-radius-circle);
 }
 
 .od-controller-test__dot {
   position: absolute;
   width: 0.9rem;
   height: 0.9rem;
-  border-radius: 50%;
+  border-radius: var(--od-radius-circle);
   background: var(--od-accent);
   transform: translate(-50%, -50%);
 }

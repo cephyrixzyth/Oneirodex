@@ -84,7 +84,7 @@ class BrowseQueryResult:
     covers_by_uuid: dict = field(default_factory=dict)
     # game uuid -> {slot_name, updated_at} of this member's newest state.
     resume_by_uuid: dict = field(default_factory=dict)
-    # [{letter, page}] in list order, when asked for and sorted by name.
+    # [{letter, page, index}] in list order, when asked for and sorted by name.
     letters: list | None = None
 
     @classmethod
@@ -398,7 +398,7 @@ def _letter_bucket(char: str) -> str:
 
 
 def _letter_pages(query, *, descending: bool, per_page: int) -> list[dict]:
-    """The page each first letter starts on, in the order the list shows them."""
+    """The page and place on it where each first letter starts, in the order the list shows them."""
     order = Game.name.desc() if descending else Game.name.asc()
     ranked = (
         query.options(lazyload("*"))
@@ -418,7 +418,7 @@ def _letter_pages(query, *, descending: bool, per_page: int) -> list[dict]:
         letter = _letter_bucket(initial)
         first[letter] = min(position, first.get(letter, position))
     return [
-        {"letter": letter, "page": (position - 1) // per_page + 1}
+        {"letter": letter, "page": (position - 1) // per_page + 1, "index": (position - 1) % per_page}
         for letter, position in sorted(first.items(), key=lambda item: item[1])
     ]
 

@@ -37,9 +37,8 @@ def test_every_letter_points_at_the_page_that_shows_it(shelf, order):
     assert {row['letter'] for row in letters} == {'#', 'A', 'E', 'M', 'Z'}
     assert [row['page'] for row in letters] == sorted(row['page'] for row in letters)
     for row in letters:
-        initials = {game['name'][0].upper().replace('É', 'E').replace('9', '#')
-                    for game in shelf(sort_order=order, page=str(row['page']))['games']}
-        assert row['letter'] in initials
+        game = shelf(sort_order=order, page=str(row['page']))['games'][row['index']]
+        assert game['name'][0].upper().replace('É', 'E').replace('9', '#') == row['letter']
 
 
 def test_letters_only_come_when_asked_and_sorted_by_name(shelf):

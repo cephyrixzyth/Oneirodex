@@ -59,8 +59,16 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [result, setResult] = useState<BrowseResult | null>(null)
   const [loading, setLoading] = useState(true)
-  const { page, setPage, perPage, catalogRef, openCatalogGame, changePage, changePageSize } =
-    useCatalogNavigation(initialConfig.perPage, loading, result)
+  const {
+    page,
+    setPage,
+    perPage,
+    catalogRef,
+    openCatalogGame,
+    changePage,
+    changePageSize,
+    jumpToLetter,
+  } = useCatalogNavigation(initialConfig.perPage, loading, result)
   const initialSearch = useRef(searchParams)
   const [layout, setLayout] = useCatalogLayout()
   const defaultFilters = {
@@ -357,13 +365,12 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         )}
         {rematchNotice ? <p role="status">{rematchNotice}</p> : null}
         <StoreSetupPrompt t={t} />
-        {showPager && pages > 1 && result?.letters?.length ? (
+        {showPager && (result?.letters?.length ?? 0) > 1 ? (
           <LetterStrip
-            letters={result.letters}
-            page={page}
-            onPageChange={(nextPage) => {
-              clearSelection()
-              changePage(nextPage)
+            letters={result!.letters!}
+            onJump={(target) => {
+              if (target.page !== page) clearSelection()
+              jumpToLetter(target)
             }}
             t={t}
           />

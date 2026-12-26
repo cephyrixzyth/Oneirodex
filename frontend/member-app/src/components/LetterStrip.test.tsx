@@ -3,35 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LetterStrip } from './LetterStrip'
 
-test('a letter opens its page and missing letters are off', async () => {
-  const go = vi.fn()
-  render(
-    <LetterStrip
-      letters={[
-        { letter: '#', page: 1 },
-        { letter: 'A', page: 1 },
-        { letter: 'M', page: 4 },
-      ]}
-      page={4}
-      onPageChange={go}
-    />,
-  )
+const row = (letter: string, page: number, index = 0) => ({ letter, page, index })
+
+test('a letter goes to its first game and missing letters are off', async () => {
+  const jump = vi.fn()
+  render(<LetterStrip letters={[row('#', 1), row('A', 1, 3), row('M', 4, 9)]} onJump={jump} />)
   await userEvent.click(screen.getByRole('button', { name: 'Numbers and symbols' }))
-  expect(go).toHaveBeenCalledWith(1)
+  expect(jump).toHaveBeenLastCalledWith(row('#', 1))
+  await userEvent.click(screen.getByRole('button', { name: 'M' }))
+  expect(jump).toHaveBeenLastCalledWith(row('M', 4, 9))
   expect(screen.getByRole('button', { name: 'B' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute('aria-current', 'true')
 })
 
 test('it runs Z to A when the list does', () => {
-  render(
-    <LetterStrip
-      letters={[
-        { letter: 'Z', page: 1 },
-        { letter: 'A', page: 3 },
-      ]}
-      page={1}
-      onPageChange={() => {}}
-    />,
-  )
+  render(<LetterStrip letters={[row('Z', 1), row('A', 3)]} onJump={() => {}} />)
   expect(screen.getAllByRole('button')[0]).toHaveTextContent('Z')
 })

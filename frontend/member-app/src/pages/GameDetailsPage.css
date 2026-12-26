@@ -783,15 +783,22 @@
   );
 }
 
-/* The cover's own colour, read in utils/coverTint.ts: a wash over the top of
-   the page and a glow behind the cover. Text and buttons keep the theme's
+/* The cover's own colour, read in utils/coverTint.ts: a wash behind the
+   top of the page and a glow around the cover. Text and buttons keep the theme's
    colours, so contrast is whatever the theme already promises. */
-.od-details-page--tinted {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--od-cover-tint) 16%, transparent),
-    transparent min(60vh, 34rem)
+.od-details-page--tinted::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -10rem;
+  inset-inline-start: -14rem;
+  width: min(70rem, 100% + 14rem);
+  height: 46rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--od-cover-tint) 26%, transparent),
+    transparent
   );
+  pointer-events: none;
 }
 
 .od-details-page--tinted .od-details-page__cover {

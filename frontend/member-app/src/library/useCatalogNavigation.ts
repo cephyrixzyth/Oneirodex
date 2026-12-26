@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { findScrollParent } from '../components/gameGridLayout'
-import type { BrowseResult } from './libraryTypes'
+import type { BrowseResult, LetterPage } from './libraryTypes'
 
 export function useCatalogNavigation(
   initialPerPage: number,
@@ -64,6 +64,38 @@ export function useCatalogNavigation(
     setPerPage(nextPerPage)
   }
 
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null)
+
+  /** Open the page a letter starts on and bring its first game to the top. */
+  function jumpToLetter(target: LetterPage) {
+    if (target.page !== page) changePage(target.page)
+    setPendingIndex(target.index)
+  }
+
+  // Rows are drawn only near the viewport, so the row is found by arithmetic:
+  // every row is the same height, and the first drawn one tells how many fit.
+  useLayoutEffect(() => {
+    if (pendingIndex === null || loading || !result) return
+    const frame = requestAnimationFrame(() => {
+      const grid = catalogRef.current?.querySelector('[data-library-virtual]')
+      const columns = grid?.querySelector('.game-library-row')?.childElementCount
+      if (grid && columns) {
+        const rows = Math.ceil(result.games.length / columns)
+        const box = grid.getBoundingClientRect()
+        const scroller = catalogScroller()
+        const start = box.top - (scroller?.getBoundingClientRect().top ?? 0)
+        const offset = (box.height * Math.floor(pendingIndex / columns)) / rows
+        // The top bar floats over the list, so stop the row just below it.
+        const bar = parseFloat(
+          getComputedStyle(document.body).getPropertyValue('--od-topbar-reserve-h'),
+        )
+        scrollCatalog((scroller?.scrollTop ?? window.scrollY) + start + offset - (bar || 0) - 8)
+      }
+      setPendingIndex(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [catalogScroller, loading, pendingIndex, result, scrollCatalog])
+
   useLayoutEffect(() => {
     const top = pendingScroll.current
     if (loading || !result || top === undefined) return
@@ -81,5 +113,14 @@ export function useCatalogNavigation(
     return () => cancelAnimationFrame(frame)
   }, [catalogScroller, loading, result, scrollCatalog])
 
-  return { page, setPage, perPage, catalogRef, openCatalogGame, changePage, changePageSize }
+  return {
+    page,
+    setPage,
+    perPage,
+    catalogRef,
+    openCatalogGame,
+    changePage,
+    changePageSize,
+    jumpToLetter,
+  }
 }

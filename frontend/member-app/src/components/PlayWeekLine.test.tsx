@@ -4,7 +4,10 @@ import { weekSentence } from './PlayWeekLine'
 const top_game = { uuid: 'a', name: 'Alpha', seconds: 7200 }
 
 test.each([
-  [{ seconds: 0, games: 0, usual_seconds: null, top_game: null }, 'Nothing played in the last 7 days.'],
+  [
+    { seconds: 0, games: 0, usual_seconds: null, top_game: null },
+    'Nothing played in the last 7 days.',
+  ],
   [
     { seconds: 0, games: 0, usual_seconds: 3600, top_game: null },
     'Nothing played in the last 7 days. Your usual week is 1 h.',
