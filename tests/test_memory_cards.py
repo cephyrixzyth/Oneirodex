@@ -139,3 +139,17 @@ def test_cards_list_their_games_and_give_out_one_save(monkeypatch):
     assert name == 'BASLUS-99999.mcs' and len(data) == 128 + 8192
     with pytest.raises(cards.CardError):
         cards.one_save(None, 5, 9)
+
+
+def test_a_ps2_card_that_claims_more_than_it_holds_is_refused():
+    big = b'x' * 150_000
+    card = bytearray(ps2_card({'BASLUS-20312A': {'big': big, **{f'small{n}': b's' for n in range(4)}}}))
+    assert len(cards.read_card(bytes(card))[1]) == 1
+    entry = card.index(b'big\0') - 64
+    first = struct.unpack_from('<I', card, entry + 16)[0]
+    for n in range(4):  # the same clusters, listed again under other names
+        other = card.index(b'small%d' % n) - 64
+        struct.pack_into('<I', card, other + 4, len(big))
+        struct.pack_into('<I', card, other + 16, first)
+    with pytest.raises(cards.CardError):
+        cards.read_card(bytes(card))

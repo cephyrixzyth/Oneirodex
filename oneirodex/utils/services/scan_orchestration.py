@@ -1121,6 +1121,9 @@ def _look_up_series():
     except SeriesError as exc:
         db.session.rollback()
         logger.info("Series were not looked up: %s", exc)
+    except Exception as exc:  # noqa: BLE001 -- an extra: the scan itself is done
+        db.session.rollback()
+        logger.warning("Series were not looked up: %s", type(exc).__name__)
 
 
 def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, settings, fetch_hltb=False, app=None, database_scope=None):

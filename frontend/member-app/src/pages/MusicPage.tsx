@@ -52,6 +52,8 @@ export function MusicPage() {
   )
   const [open, setOpen] = useState<number | null>(null)
   const [adding, setAdding] = useState<{ tracks: Track[]; name: string } | null>(null)
+  /** Counts additions, so an open playlist is read again instead of saving an old list. */
+  const [added, setAdded] = useState(0)
   const [looking, setLooking] = useState('')
   const canFind = shell.role === 'admin' || shell.role === 'librarian'
 
@@ -153,8 +155,9 @@ export function MusicPage() {
                 </div>
                 {open !== null ? (
                   <PlaylistPanel
-                    key={open}
+                    key={`${open}-${added}`}
                     id={open}
+                    added={added}
                     onChanged={reload}
                     onGone={() => {
                       setOpen(null)
@@ -213,6 +216,7 @@ export function MusicPage() {
           suggestedName={adding.name}
           onClose={() => {
             setAdding(null)
+            setAdded((n) => n + 1)
             reload()
           }}
         />
@@ -223,15 +227,20 @@ export function MusicPage() {
 
 function PlaylistPanel({
   id,
+  added,
   onChanged,
   onGone,
 }: {
   id: number
+  added: number
   onChanged: () => void
   onGone: () => void
 }) {
-  const { data, loading, error, reload } = useResource(['playlist', id], ({ signal }) =>
-    fetchPlaylist(id, { signal }),
+  const { data, loading, error, reload } = useResource(
+    ['playlist', id, added],
+    ({ signal }) => fetchPlaylist(id, { signal }),
+    // Its order is saved as a whole, so it always starts from the server's.
+    { staleTime: 0, gcTime: 0 },
   )
   const [changed, setChanged] = useState<Playlist | null>(null)
   const [name, setName] = useState<string | null>(null)

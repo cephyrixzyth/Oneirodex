@@ -86,9 +86,16 @@ def cancel() -> None:
 
 
 def _finish(name: str, ok: bool, message: str) -> None:
-    _write(RESULT, {'name': name, 'ok': ok, 'message': message,
-                    'at': datetime.now(timezone.utc).isoformat()})
-    (_note_folder() / RUNNING).unlink(missing_ok=True)
+    # A full disk must not keep the server from starting.
+    try:
+        _write(RESULT, {'name': name, 'ok': ok, 'message': message,
+                        'at': datetime.now(timezone.utc).isoformat()})
+    except BackupError as exc:
+        logger.warning('Could not note how the restore of %s went (%s): %s', name, exc, message)
+    try:
+        (_note_folder() / RUNNING).unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning('Could not remove the note of a running restore: %s', type(exc).__name__)
 
 
 def apply_pending() -> dict | None:
@@ -103,7 +110,11 @@ def apply_pending() -> dict | None:
         return status()['last'] if interrupted else None
     path = Path(str(pending.get('path')))
     # Renamed before starting, so a restore that kills the server is not retried forever.
-    (folder / PENDING).replace(folder / RUNNING)
+    try:
+        (folder / PENDING).replace(folder / RUNNING)
+    except OSError as exc:
+        logger.warning('The restore was not started, its note cannot be moved: %s', type(exc).__name__)
+        return None
     try:
         _finish(path.name, True, _restore(path))
     except (BackupError, LookupError) as exc:

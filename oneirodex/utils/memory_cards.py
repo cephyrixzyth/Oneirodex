@@ -155,18 +155,20 @@ def _ps2_saves(data: bytes) -> list[CardSave]:
     try:
         card = _Ps2Card(data)
         top = card.directory(card.root, 1)[0]
-        found = []
+        found, taken = [], 0
         for raw in card.directory(card.root, _entry(top)[1])[2:]:
             mode, count, first, name = _entry(raw)
             if not mode & 0x8000 or not mode & 0x20 or not name:  # in use, and a folder
                 continue
+            taken += count * 512
             children = card.directory(first, count)
             files, total, title = [], 0, ''
             for child in children[2:]:
                 child_mode, length, start, child_name = _entry(child)
                 if not child_mode & 0x8000 or not child_mode & 0x10:
                     continue
-                if length > len(data):
+                taken += length
+                if taken > len(data):  # entries that point at the same clusters over and over
                     raise CardError('This memory card is damaged')
                 body = card.chain(start, length) if length else b''
                 files.append((child, body))
