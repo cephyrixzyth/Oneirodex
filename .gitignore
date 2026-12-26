@@ -116,6 +116,8 @@ oneirodex/static/library/images/
 oneirodex/static/library/zips/
 # Emulator progress belongs to household members.
 oneirodex/static/library/saves/
+oneirodex/static/library/retroarch/
+oneirodex/static/library/guides/
 oneirodex/static/library/themes/
 
 # Docker library host path (default mount point for persistent library data)
