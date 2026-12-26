@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.
