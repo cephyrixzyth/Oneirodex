@@ -134,3 +134,56 @@ def test_a_running_hook_is_killed_when_the_server_stops(tmp_path):
     run = hooks.run_hook(hooks.load_hooks(tmp_path)[0], {'type': 'test'}, stop)
     assert run.status == 'stopped'
     assert time.monotonic() - started < 10
+
+
+def _webhook(root, **webhook):
+    folder = _hook(root, 'web')
+    (folder / 'plugin.json').write_text(json.dumps({'name': 'web', 'events': ['test'], 'webhook': webhook}))
+    return hooks._load_one(folder)
+
+
+def test_webhook_signs_and_hides_its_secret(tmp_path, monkeypatch):
+    import hashlib
+    import hmac
+    from types import SimpleNamespace
+
+    sent = {}
+
+    def fake(method, url, **kwargs):
+        sent.update(kwargs, method=method, url=url)
+        return SimpleNamespace(status_code=204, close=lambda: None)
+
+    monkeypatch.setattr('oneirodex.utils.http_safe.safe_request', fake)
+    secret = 'a-long-enough-secret'
+    hook = _webhook(tmp_path, url='https://automation.example/hook/private-part', secret=secret)
+    assert hook.error is None
+    shown = json.dumps(hook.to_dict()) + repr(hook)
+    assert secret not in shown and 'private-part' not in shown
+    assert hook.to_dict()['webhook'] == {'host': 'automation.example', 'signed': True}
+
+    run = hooks.run_hook(hook, {'type': 'test', 'payload': {'a': 1}})
+    assert (run.status, run.output) == ('ok', 'HTTP 204')
+    assert sent['method'] == 'POST' and sent['max_redirects'] == 0
+    signed = sent['headers']['X-Oneirodex-Timestamp'].encode() + b'.' + sent['data']
+    assert sent['headers']['X-Oneirodex-Signature'] == (
+        'sha256=' + hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest())
+
+
+def test_webhook_failures_do_not_leak_the_address(tmp_path, monkeypatch):
+    monkeypatch.setenv('ALLOW_PRIVATE_LAN_URLS', 'false')
+    run = hooks.run_hook(_webhook(tmp_path, url='http://127.0.0.1:9/private-part'), {'type': 'test'})
+    assert run.status == 'failed' and 'not allowed' in run.output
+    assert 'private-part' not in run.output
+
+
+@pytest.mark.parametrize('webhook', [
+    {'url': 'ftp://x.example/'}, {'url': 'not a url'}, {'url': 'http://[bad'}, {},
+    {'url': 'https://x.example/', 'secret': 'short'},
+])
+def test_webhook_bad_configs(tmp_path, webhook):
+    assert _webhook(tmp_path, **webhook).error
+
+
+def test_webhook_and_command_together_is_refused(tmp_path):
+    folder = _hook(tmp_path, 'both', webhook={'url': 'https://x.example/'})
+    assert 'not both' in hooks._load_one(folder).error

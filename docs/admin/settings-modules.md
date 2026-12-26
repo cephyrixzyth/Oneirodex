@@ -378,6 +378,14 @@ Plugins › Event hooks runs your own scripts when something happens. Set `ENABL
 
 Events are `scan`, `download`, `activity` (play sessions starting and ending), `notify` (every admin or household notification) and `test`, or `*` for all. The command is a list with no shell; a program beside `plugin.json` is found there. It runs in the hook's folder with the event JSON on stdin, `ONEIRODEX_EVENT` set, and only `PATH`, `HOME`, `LANG` and `TZ` from the server's environment, so database URLs, API keys and other secrets never reach it. Runs happen one at a time with a timeout (default 30 s, at most 300 s); per-user events are skipped. The panel lists each hook, why a broken one was not loaded, a Test button and the last 50 runs with their output.
 
+A hook can call a web address instead of a program. Replace `command` with a `webhook`:
+
+```json
+{"name": "Automation", "events": ["download"], "webhook": {"url": "https://automation.example/hook", "secret": "at-least-16-characters"}}
+```
+
+The event is sent as a JSON `POST` with `X-Oneirodex-Event` and `X-Oneirodex-Timestamp` headers. With a `secret`, `X-Oneirodex-Signature` holds `sha256=` followed by the HMAC-SHA256 of the timestamp, a full stop and the exact body. To check a delivery, compute the same value, compare the two, and refuse a timestamp more than five minutes old. Any answer below 300 counts as delivered; there is no retry, redirects are not followed, and the wait is at most 8 seconds. Addresses on your own network work unless `ALLOW_PRIVATE_LAN_URLS` is `false`. The panel shows only the host name, never the full address or the secret.
+
 ### Detail layout and emulator preferences
 
 The React admin page serves both pages at their existing URLs. Detail layout rows wrap on narrow screens and visibility controls are named for their section. Layout Save and Reset defaults prevent concurrent edits; failed saves keep the draft. Preferred emulator cores use shared controls and preserve the selected values when saving fails. Browser player, Achievements and Firmware panels remain available through the existing keyboard-accessible tabs.

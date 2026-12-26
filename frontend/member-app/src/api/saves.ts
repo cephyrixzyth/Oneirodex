@@ -65,6 +65,11 @@ export async function deleteSavedState(gameUuid: string, slotName: string) {
   return withMemberError(saves.remove(gameUuid, slotName), 'delete saved state')
 }
 
+/** Copies one of this member's states to a friend's own saves. */
+export async function giveSave(gameUuid: string, slotName: string, friendId: number) {
+  return withMemberError(saves.give(gameUuid, slotName, friendId), 'give save')
+}
+
 export function supportsWebRetroSaves(href?: string | null): boolean {
   if (!href) return false
   try {

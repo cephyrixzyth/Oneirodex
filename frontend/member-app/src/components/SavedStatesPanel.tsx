@@ -9,6 +9,7 @@ import {
 } from '../api/saves'
 import { formatRelativeTime } from '../utils/formatRelativeTime'
 import { showToast } from '../utils/toast'
+import { GiveSaveDialog } from './GiveSaveDialog'
 import { PageStatus } from './PageStatus'
 import { SaveHistoryDialog } from './SaveHistoryDialog'
 import './SavedStatesPanel.css'
@@ -34,6 +35,7 @@ export function SavedStatesPanel({
   const [canDelete, setCanDelete] = useState(true)
   const [canWrite, setCanWrite] = useState(true)
   const [historyFor, setHistoryFor] = useState<GameSave | null>(null)
+  const [giving, setGiving] = useState<GameSave | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busySlot, setBusySlot] = useState<string | null>(null)
@@ -146,6 +148,17 @@ export function SavedStatesPanel({
                     </a>
                   ) : null}
                   {historyButton(row, label)}
+                  {canWrite ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setGiving(row)}
+                      aria-label={`Give ${label} to a friend`}
+                    >
+                      Give
+                    </Button>
+                  ) : null}
                   {canDelete ? (
                     <Button
                       type="button"
@@ -184,6 +197,9 @@ export function SavedStatesPanel({
             })}
           </ul>
         </>
+      ) : null}
+      {giving ? (
+        <GiveSaveDialog gameUuid={gameUuid} save={giving} onClose={() => setGiving(null)} />
       ) : null}
       {historyFor ? (
         <SaveHistoryDialog

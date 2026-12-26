@@ -6,7 +6,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from oneirodex.runtime_native.db_session import native_db as db
@@ -118,7 +118,7 @@ def end_session(session: PlaySession, *, orphan: bool = False, config=None) -> P
         db.session.rollback()
         db.session.refresh(session)
         return session
-    _accumulate_progress(session.user_id, session.game_uuid, duration, end_at)
+    accumulate_progress(session.user_id, session.game_uuid, duration, end_at)
     db.session.commit()
     db.session.refresh(session)
     try:
@@ -136,7 +136,7 @@ def end_session(session: PlaySession, *, orphan: bool = False, config=None) -> P
     return session
 
 
-def _accumulate_progress(user_id: int, game_uuid: str, seconds: int, played_at) -> None:
+def accumulate_progress(user_id: int, game_uuid: str, seconds: int, played_at) -> None:
     # One statement, so two sessions of the same game ending together both
     # count and neither trips the unique constraint.
     insert = pg_insert(UserGameProgress).values(
@@ -151,7 +151,9 @@ def _accumulate_progress(user_id: int, game_uuid: str, seconds: int, played_at) 
         set_={
             'total_seconds': UserGameProgress.total_seconds + insert.excluded.total_seconds,
             'session_count': UserGameProgress.session_count + 1,
-            'last_played_at': insert.excluded.last_played_at,
+            # Play logged by hand can be older than what is already here.
+            'last_played_at': func.greatest(
+                UserGameProgress.last_played_at, insert.excluded.last_played_at),
         },
     ))
 

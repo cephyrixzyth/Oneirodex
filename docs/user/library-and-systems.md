@@ -60,6 +60,11 @@ The [library room game benchmark](library-room-games.md) documents the unrelease
 
 Discover shelf arrows remain available while hovering covers. Click or press Enter on an arrow to move along a long shelf; the unavailable direction is hidden. Wrapped navigation reserves its measured height so the store setup prompt stays below it on narrow screens.
 
+- **A to Z strip:** in Tile and Rows, sorted by name, the letters above the games jump to the first game with that letter. Letters with no games are greyed out.
+- **Similar games you have** on a game's page lists the closest matches in your library. It fills in after the nightly recommendations run.
+- A game's page takes a soft tint from its cover. Buttons and text keep the theme's colours.
+- **Play time you can log yourself:** the History tab on a game's page has a play timer and **Log a past session**, for play Oneirodex did not start, such as on the real console. The timer keeps running when you close the page. Logged sessions count in Playtime like any other and can be removed there.
+
 ## Systems hub
 
 Systems are grouped by manufacturer. Both manufacturer groups and the systems
@@ -98,6 +103,7 @@ Play matrix: [browser-play.md](browser-play.md).
 - **Ownership** (`/ownership`) is a **register**, not a store client. Steam, GOG, Epic and Amazon Games can **live-sync** owned IDs and names when a token is saved (GOG Galaxy refresh token, Epic device-auth JSON, Amazon Nile/Heroic user.json; unofficial surfaces). Xbox and PlayStation live sync is opt-in by the operator. CSV import works for every listed store, and exports from **Playnite, Heroic, Lutris and GOG Galaxy** can be imported (each lands under its own launcher name, so it never collides with a live store sync); CSV content is limited to 16 MiB and 50,000 titles, with a 33 MiB maximum request size for JSON and multipart framing. Each account can keep up to 100,000 ownership records across stores and imports; remove older entries before adding more. **Sync all stores** refreshes every linked store in one go. Oneirodex never downloads DRM titles and never asks for a store password. Scheduled refresh includes links with encrypted saved sign-ins; if their credential key is unavailable, the operator must restore the matching key-ring backup. **First-time setup** (`/welcome`) shows the same store list in three steps: link or import, check the matches, open the library filtered to what you own. The Library shows a one-time invitation to it until something is linked or imported.
 - **Updates** (`/updates`) leads with the **freshness inbox** — the titles that look behind — across the full width, with **Search stores** and an **Upcoming releases** teaser paired beneath it. One refresh control, not two: the glyph on the inbox heading runs a real probe against store versions and re-reads the list when it finishes.
 - **Release calendar** (`/calendar`): **today** is ringed, a day carrying more than one release says how many, and picking a day opens its titles **beside** the month rather than under it on a wide screen — so the grid never moves when you click. A busy day's list scrolls inside its own panel instead of setting the page height.
+- **Subscribe from my calendar app** on the Calendar page makes a private address that a phone or desktop calendar can follow. It covers the last two weeks and the next six months. Anyone with the address can read it; revoke it under **Collections › Feeds**.
 - **Adding to a collection** no longer means opening the shelf first: **Add to collection…** is on the tile menu in any grid, and on the game's details page. Pick a shelf and it is filed.
 - **Admin** is not a primary TopNav button beside Favorites — admins reach `/admin/dashboard` from the section **context** strip (and Ctrl+K → Admin).
 - **Trailers** empty library returns HTTP 200 with a CTA (not an error) — open a title with trailer metadata or ask an admin to enrich covers/videos.

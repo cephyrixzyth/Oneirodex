@@ -88,6 +88,14 @@ export function createSavesApi(request: Requester) {
         { method: 'POST' },
       )
     },
+
+    /** Copy a state to an accepted friend. Answers with the slot it landed in. */
+    give(gameUuid: string, slotName: string, friendId: number): Promise<{ slot_name: string }> {
+      return request(
+        `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slotName)}/share`,
+        { method: 'POST', body: JSON.stringify({ user_id: friendId }) },
+      )
+    },
   }
 }
 

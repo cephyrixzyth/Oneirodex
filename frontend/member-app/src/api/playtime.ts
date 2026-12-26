@@ -1,6 +1,6 @@
 import { createPlaytimeApi } from '@oneirodex/api-client'
 
-import { getJson, memberResource, putJson, withMemberError } from './client'
+import { deleteJson, getJson, memberResource, postJson, putJson, withMemberError } from './client'
 
 const playtime = memberResource(createPlaytimeApi)
 
@@ -26,6 +26,7 @@ export interface RecentSession {
   started_at: string | null
   duration_seconds: number
   note: string | null
+  client?: string | null
 }
 
 export async function fetchPlayHeatmap({
@@ -45,4 +46,33 @@ export async function fetchRecentSessions({ signal }: { signal?: AbortSignal } =
 
 export async function saveSessionNote(sessionId: number, note: string): Promise<RecentSession> {
   return (await putJson(`/api/playtime/sessions/${sessionId}/note`, { note })).session
+}
+
+export interface PlayWeek {
+  seconds: number
+  games: number
+  /** Null until there are two earlier weeks to compare with. */
+  usual_seconds: number | null
+  top_game: { uuid: string; name: string; seconds: number } | null
+}
+
+export async function fetchPlayWeek({ signal }: { signal?: AbortSignal } = {}): Promise<PlayWeek> {
+  return getJson('/api/playtime/week', { signal })
+}
+
+/** Record play the server did not time. Without a start, it ended just now. */
+export async function logPlay(
+  gameUuid: string,
+  { minutes, startedAt, note }: { minutes: number; startedAt?: string; note?: string },
+): Promise<void> {
+  await postJson('/api/playtime/log', {
+    game_uuid: gameUuid,
+    minutes,
+    started_at: startedAt,
+    note,
+  })
+}
+
+export async function removeLoggedPlay(sessionId: number): Promise<void> {
+  await deleteJson(`/api/playtime/log/${sessionId}`)
 }

@@ -22,11 +22,17 @@ Safety rules, kept deliberately small:
 * Every run has a timeout (default 30 s, cap 300 s) and its output is cut to
   4 KB. One run at a time, from one worker thread, so a slow hook cannot pile
   up processes.
+* A hook may name a ``webhook`` instead of a ``command``: the event is POSTed as
+  JSON to that address, signed when a ``secret`` is given. The address goes
+  through the same outbound check as every other connector, redirects are not
+  followed, and the secret and the address's path never leave this module.
 * Recent runs live in memory only, for the admin Plugins page.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -39,6 +45,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +54,8 @@ KNOWN_EVENTS = ('scan', 'download', 'activity', 'notify', 'test')
 DEFAULT_TIMEOUT_S = 30
 MAX_TIMEOUT_S = 300
 OUTPUT_LIMIT = 4096
+#: One worker sends everything, and shutdown waits for it, so a dead address must fail fast.
+WEBHOOK_TIMEOUT_S = 8
 _ENV_KEEP = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'SYSTEMROOT', 'TEMP', 'TMP')
 
 
@@ -68,6 +77,8 @@ class Hook:
     command: tuple[str, ...]
     timeout_s: int = DEFAULT_TIMEOUT_S
     error: str | None = None
+    webhook_url: str | None = field(default=None, repr=False)
+    webhook_secret: str | None = field(default=None, repr=False)
 
     def wants(self, event_type: str) -> bool:
         return self.error is None and ('*' in self.events or event_type in self.events)
@@ -79,8 +90,16 @@ class Hook:
             'events': list(self.events),
             'command': list(self.command),
             'timeout_s': self.timeout_s,
+            'webhook': self._webhook_summary(),
             'error': self.error,
         }
+
+
+    def _webhook_summary(self) -> dict[str, Any] | None:
+        # Many services put the credential in the path, so only the host is shown.
+        if not self.webhook_url:
+            return None
+        return {'host': urlsplit(self.webhook_url).hostname, 'signed': bool(self.webhook_secret)}
 
 
 @dataclass
@@ -106,6 +125,23 @@ class HookRun:
         }
 
 
+def _read_webhook(raw: Any) -> tuple[str, str | None]:
+    """The address and optional secret of a ``webhook`` block, or ValueError."""
+    if not isinstance(raw, dict):
+        raise ValueError('webhook must be an object with a url')
+    url, secret = raw.get('url'), raw.get('secret')
+    try:
+        parts = urlsplit(url) if isinstance(url, str) else None
+        usable = bool(parts and parts.scheme in ('http', 'https') and parts.hostname)
+    except ValueError:
+        usable = False
+    if not usable:
+        raise ValueError('webhook url must be an http or https address')
+    if secret is not None and (not isinstance(secret, str) or len(secret) < 16):
+        raise ValueError('webhook secret must be at least 16 characters')
+    return url, secret
+
+
 def _load_one(folder: Path) -> Hook:
     slug = folder.name
     try:
@@ -123,14 +159,23 @@ def _load_one(folder: Path) -> Hook:
     unknown = [e for e in events if e != '*' and e not in KNOWN_EVENTS]
     if unknown:
         return Hook(slug, name, folder, events, (), error=f'unknown events: {", ".join(unknown)}')
-    if not isinstance(command_raw, list) or not command_raw or not all(isinstance(c, str) and c for c in command_raw):
+    url = secret = None
+    if 'webhook' in raw:
+        if command_raw is not None:
+            return Hook(slug, name, folder, events, (), error='use either command or webhook, not both')
+        try:
+            url, secret = _read_webhook(raw['webhook'])
+        except ValueError as exc:
+            return Hook(slug, name, folder, events, (), error=str(exc))
+    elif not isinstance(command_raw, list) or not command_raw or not all(isinstance(c, str) and c for c in command_raw):
         return Hook(slug, name, folder, events, (), error='command must be a list of strings (no shell)')
     try:
         timeout_s = int(raw.get('timeout_s') or DEFAULT_TIMEOUT_S)
     except (TypeError, ValueError):
         timeout_s = DEFAULT_TIMEOUT_S
     timeout_s = max(1, min(MAX_TIMEOUT_S, timeout_s))
-    return Hook(slug, name, folder, events, tuple(command_raw), timeout_s)
+    return Hook(slug, name, folder, events, tuple(command_raw or ()), timeout_s,
+                webhook_url=url, webhook_secret=secret)
 
 
 def load_hooks(root: Path | None = None) -> list[Hook]:
@@ -165,6 +210,49 @@ def _hook_env(event_type: str) -> dict[str, str]:
     return env
 
 
+def sign_webhook(secret: str, timestamp: str, body: bytes) -> str:
+    """HMAC-SHA256 over ``<timestamp>.<body>``, so an old delivery cannot be replayed as new."""
+    digest = hmac.new(secret.encode('utf-8'), timestamp.encode('ascii') + b'.' + body, hashlib.sha256)
+    return f'sha256={digest.hexdigest()}'
+
+
+def _send_webhook(hook: Hook, event: dict[str, Any], run: HookRun) -> None:
+    import requests
+
+    from oneirodex.utils.http_safe import BlockedOutboundUrl, safe_request
+    from oneirodex.utils.security import validate_connector_http_url
+
+    body = json.dumps(event, default=str).encode('utf-8')
+    stamp = str(int(time.time()))
+    headers = {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Oneirodex-Webhook',
+        'X-Oneirodex-Event': run.event,
+        'X-Oneirodex-Timestamp': stamp,
+    }
+    if hook.webhook_secret:
+        headers['X-Oneirodex-Signature'] = sign_webhook(hook.webhook_secret, stamp, body)
+    try:
+        response = safe_request(
+            'POST', hook.webhook_url, validator=validate_connector_http_url, max_redirects=0,
+            data=body, headers=headers, stream=True,
+            timeout=min(hook.timeout_s, WEBHOOK_TIMEOUT_S),
+        )
+    except BlockedOutboundUrl:
+        run.status, run.output = 'failed', 'That address is not allowed. An address on your network needs ALLOW_PRIVATE_LAN_URLS=true.'
+    except requests.TooManyRedirects:
+        run.status, run.output = 'failed', 'The address redirected. Use the final address.'
+    except requests.Timeout:
+        run.status, run.output = 'timeout', 'No answer in time'
+    except requests.RequestException as exc:
+        # The message can hold the address, and the address can hold a credential.
+        run.status, run.output = 'failed', f'Could not deliver: {type(exc).__name__}'
+    else:
+        response.close()
+        run.status = 'ok' if response.status_code < 300 else 'failed'
+        run.output = f'HTTP {response.status_code}'
+
+
 def run_hook(hook: Hook, event: dict[str, Any], stop: threading.Event | None = None) -> HookRun:
     """Run one hook synchronously with ``event`` on stdin.
 
@@ -176,6 +264,11 @@ def run_hook(hook: Hook, event: dict[str, Any], stop: threading.Event | None = N
     if hook.error:
         run.status = 'invalid'
         run.output = hook.error
+        return run
+    if hook.webhook_url:
+        begun = time.monotonic()
+        _send_webhook(hook, event, run)
+        run.duration_ms = int((time.monotonic() - begun) * 1000)
         return run
     argv = [_resolve_program(hook), *hook.command[1:]]
     start = time.monotonic()

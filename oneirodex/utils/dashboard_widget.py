@@ -68,3 +68,34 @@ def build(user, *, now: datetime | None = None) -> dict:
         ).scalar() or 0)
         out['household_hours_this_week'] = round(int(household_week) / 3600, 1)
     return out
+
+
+_METRICS = (
+    # widget field, metric name, what it counts
+    ('games', 'oneirodex_games', 'Games this token can see'),
+    ('libraries', 'oneirodex_libraries', 'Libraries this token can see'),
+    ('systems', 'oneirodex_systems', 'Systems with at least one library'),
+    ('playing_now', 'oneirodex_playing_now', 'Members playing right now'),
+    ('my_hours_this_week', 'oneirodex_member_hours_7d', 'Hours this member played in the last 7 days'),
+    ('household_hours_this_week', 'oneirodex_household_hours_7d', 'Hours everyone played in the last 7 days'),
+    ('pending_requests', 'oneirodex_pending_requests', 'Open game requests'),
+    ('scan_running', 'oneirodex_scan_running', '1 while a library scan runs'),
+    ('scans_queued', 'oneirodex_scans_queued', 'Library scans waiting'),
+    ('members', 'oneirodex_members', 'Active members'),
+)
+
+
+def render_prometheus(numbers: dict) -> str:
+    """The widget's numbers in the Prometheus text format. No member names."""
+    version = str(numbers.get('version') or '').replace('\\', '').replace('"', '').replace('\n', '')
+    lines = [
+        '# HELP oneirodex_info The running version',
+        '# TYPE oneirodex_info gauge',
+        f'oneirodex_info{{version="{version}"}} 1',
+    ]
+    for field, name, text in _METRICS:
+        if field in numbers:
+            value = numbers[field]
+            lines += [f'# HELP {name} {text}', f'# TYPE {name} gauge',
+                      f'{name} {int(value) if isinstance(value, bool) else value}']
+    return '\n'.join(lines) + '\n'

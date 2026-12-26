@@ -98,7 +98,8 @@ def game_history(user_id: int, game) -> dict:
             title = 'You started playing'
         else:
             title = f'You played for {_duration(row.duration_seconds)}'
-        detail = (row.note or '').strip() or (f'on {row.client}' if row.client else None)
+        detail = (row.note or '').strip() or (
+            'logged by hand' if row.client == 'manual' else f'on {row.client}' if row.client else None)
         events.append(_event('play', row.started_at, title, detail, mine=True))
 
     for row in db.session.execute(

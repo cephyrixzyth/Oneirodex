@@ -99,6 +99,46 @@ def play_session_note(ctx: JsonContext):
         raise ApiFailure(str(exc), 'bad_request') from None
 
 
+def play_week(ctx: JsonContext):
+    from oneirodex.utils.play_habits import week_summary
+
+    return week_summary(ctx.user)
+
+
+def play_log(ctx: JsonContext):
+    from oneirodex.utils.play_log import log_play
+
+    body = body_dict(ctx)
+    game = require_game(ctx, str(body.get('game_uuid') or ''))
+    try:
+        return {'session': log_play(ctx.user, game, body).to_dict()}, 201
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+
+
+def play_log_entry(ctx: JsonContext):
+    from oneirodex.utils.play_log import remove_logged_play
+
+    try:
+        remove_logged_play(ctx.user, ctx.path_params['session_id'])
+    except LookupError:
+        raise ApiFailure('Session not found', 'not_found') from None
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    return {'deleted': ctx.path_params['session_id']}
+
+
+def play_feed(ctx: JsonContext):
+    from oneirodex.utils.play_log import parse_stamp, play_feed as build
+
+    try:
+        limit = int(ctx.query.get('limit') or 100)
+        since = parse_stamp(ctx.query['since']) if ctx.query.get('since') else None
+        return build(ctx.user, since=since, cursor=ctx.query.get('cursor') or None, limit=limit)
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+
+
 # -- INSP-26 private list feeds -----------------------------------------------
 
 def _feed_base(ctx: JsonContext) -> str:
@@ -125,8 +165,11 @@ def my_feeds(ctx: JsonContext):
         except FeedError as exc:
             raise ApiFailure(str(exc), 'bad_request') from None
         base = _feed_base(ctx)
-        return {'feed': feed, 'rss_url': f'{base}/api/feeds/{token}.rss',
-                'json_url': f'{base}/api/feeds/{token}.json'}, 201
+        links = {'rss_url': f'{base}/api/feeds/{token}.rss',
+                 'json_url': f'{base}/api/feeds/{token}.json'}
+        if feed['kind'] == 'releases':
+            links['ics_url'] = f'{base}/api/feeds/{token}.ics'
+        return {'feed': feed, **links}, 201
     return {'feeds': list_feeds(ctx.user)}
 
 
@@ -143,14 +186,21 @@ def my_feed(ctx: JsonContext):
 def _public_feed(ctx: JsonContext, fmt: str):
     from starlette.responses import Response
 
-    from oneirodex.utils.list_feeds import feed_items, render_json, render_rss, resolve_token
+    from oneirodex.utils.list_feeds import (
+        FeedUnavailable, feed_items, render_ics, render_json, render_rss, resolve_token,
+    )
 
     feed, owner = resolve_token(ctx.path_params.get('token') or '')
-    if feed is None:
+    if feed is None or (fmt == 'ics' and feed.kind != 'releases'):
         raise ApiFailure('Feed not found', 'not_found')
-    title, items = feed_items(feed, owner)
+    try:
+        title, items = feed_items(feed, owner)
+    except FeedUnavailable as exc:
+        raise ApiFailure(str(exc), 'unavailable') from None
     base = _feed_base(ctx)
     headers = {'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex'}
+    if fmt == 'ics':
+        return Response(render_ics(title, items), media_type='text/calendar', headers=headers)
     if fmt == 'rss':
         return Response(render_rss(title, items, base_url=base), media_type='application/rss+xml',
                         headers=headers)
@@ -164,6 +214,10 @@ def public_feed_rss(ctx: JsonContext):
 
 def public_feed_json(ctx: JsonContext):
     return _public_feed(ctx, 'json')
+
+
+def public_feed_ics(ctx: JsonContext):
+    return _public_feed(ctx, 'ics')
 
 
 # -- INSP-11 Linux / Steam Deck compatibility --------------------------------
@@ -502,6 +556,28 @@ def dashboard_widget(ctx: JsonContext):
     return build(ctx.user)
 
 
+def metrics(ctx: JsonContext):
+    from starlette.responses import Response
+
+    from oneirodex.utils.dashboard_widget import build, render_prometheus
+
+    return Response(render_prometheus(build(ctx.user)),
+                    media_type='text/plain; version=0.0.4')
+
+
+# -- giving a save to a friend ------------------------------------------------
+
+def share_save(ctx: JsonContext):
+    from oneirodex.utils.save_gifts import GiftError, give_save
+
+    game = require_game(ctx)
+    try:
+        slot = give_save(ctx.user, game, str(ctx.path_params['slot_name']), body_dict(ctx).get('user_id'))
+    except GiftError as exc:
+        raise ApiFailure(str(exc), exc.code) from None
+    return {'shared': True, 'slot_name': slot}, 201
+
+
 def my_backlog(ctx: JsonContext):
     from oneirodex.utils.backlog import build
 
@@ -596,16 +672,25 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/me/year-review', ['GET'], my_year_review)
     routes.add('/api/me/export.{fmt}', ['GET'], my_export)
     routes.add('/api/widget', ['GET'], dashboard_widget)
+    routes.add('/api/metrics', ['GET'], metrics)
+    routes.add('/api/games/{game_uuid}/saves/{slot_name}/share', ['POST'], share_save,
+               write_scope='write:saves', max_body=1024)
     routes.add('/api/admin/romm/{action}', ['GET', 'POST'], admin_romm, role='admin',
                max_body=16 * 1024)
     routes.add('/api/me/year-review/{year}.svg', ['GET'], my_year_review_svg)
     routes.add('/api/games/{game_uuid}/rating', ['GET', 'PUT', 'DELETE'], game_rating,
                max_body=1024)
+    routes.add('/api/playtime/week', ['GET'], play_week)
+    routes.add('/api/playtime/feed', ['GET'], play_feed)
+    routes.add('/api/playtime/log', ['POST'], play_log, write_scope='write:presence', max_body=8192)
+    routes.add('/api/playtime/log/{session_id:int}', ['DELETE'], play_log_entry,
+               write_scope='write:presence')
     routes.add('/api/playtime/recent', ['GET'], play_sessions_recent)
     routes.add('/api/playtime/sessions/{session_id}/note', ['PUT'], play_session_note)
     routes.add('/api/me/feeds', ['GET', 'POST'], my_feeds, role='user')
     routes.add('/api/me/feeds/{feed_id}', ['DELETE'], my_feed, role='user')
     routes.add('/api/feeds/{token}.rss', ['GET'], public_feed_rss, anonymous=True)
+    routes.add('/api/feeds/{token}.ics', ['GET'], public_feed_ics, anonymous=True)
     routes.add('/api/feeds/{token}.json', ['GET'], public_feed_json, anonymous=True)
     from oneirodex.utils.pc_save_sync import max_upload_bytes
 

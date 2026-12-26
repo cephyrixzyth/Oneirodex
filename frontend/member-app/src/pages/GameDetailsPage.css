@@ -783,6 +783,28 @@
   );
 }
 
+/* The cover's own colour, read in utils/coverTint.ts: a wash behind the
+   top of the page and a glow around the cover. Text and buttons keep the theme's
+   colours, so contrast is whatever the theme already promises. */
+.od-details-page--tinted::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -10rem;
+  inset-inline-start: -14rem;
+  width: min(70rem, 100% + 14rem);
+  height: 46rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--od-cover-tint) 26%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.od-details-page--tinted .od-details-page__cover {
+  box-shadow: 0 10px 44px color-mix(in srgb, var(--od-cover-tint) 45%, transparent);
+}
+
 /* The page's own content has to sit above it. `.od-details-page` is the
    positioning context; everything in it that is not the backdrop stacks over. */
 .od-details-page {

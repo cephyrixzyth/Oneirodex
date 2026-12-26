@@ -2,6 +2,7 @@
 import { fetchCalendar } from '../api/calendar'
 import { ContextBar } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
+import { CalendarSubscribe } from '../components/CalendarSubscribe'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import './CalendarPage.css'
@@ -564,6 +565,7 @@ export function CalendarPage() {
                 }}
               />
             ) : null}
+            <CalendarSubscribe />
           </section>
         ) : null}
       </div>

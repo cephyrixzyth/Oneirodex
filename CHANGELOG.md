@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Search button in the top bar of both apps, and "Change theme" in Ctrl+K.
 - The browser tab is named after the page, and after the game on a game's page, so several open tabs can be told apart.
 - A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
+- Library: an A to Z strip above Tile and Rows jumps to the first game with that letter.
+- Game pages: similar games from your own library, a soft tint taken from the cover, and a play timer with "Log a past session" for play Oneirodex did not start.
+- Playtime opens with your week in one sentence, compared with your usual week.
+- Saved states can be given to a friend, who gets their own copy.
+- A live controller test under "Play setup and diagnostics".
+- The release calendar can be followed from a phone or desktop calendar app.
+- For other tools: `/api/metrics` in the Prometheus format, `/api/playtime/feed` for play trackers, and event hooks that call a web address with a signed message. See the dashboard widgets and settings guides.
 
 ### Changed
 
@@ -37,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Onei's night city no longer stays on the first scene it picks.
 - A mouse lying still no longer dismisses it when the page changes underneath.
+- PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.
 - A request holding a value the database cannot store (a NUL character, a number out of range) is answered as a bad request instead of a server error.

@@ -9,6 +9,7 @@ type Shelf = { uuid: string; name: string }
 function feedLabel(feed: ListFeed, shelves: Shelf[]) {
   if (feed.kind === 'favorites') return 'Favorites'
   if (feed.kind === 'wishlist') return 'Wishlist'
+  if (feed.kind === 'releases') return 'Release calendar'
   return shelves.find((shelf) => shelf.uuid === feed.collection_uuid)?.name || 'Shelf'
 }
 
@@ -32,7 +33,7 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
     setError(null)
     try {
       const result =
-        choice === 'favorites' || choice === 'wishlist'
+        choice === 'favorites' || choice === 'wishlist' || choice === 'releases'
           ? await createFeed(choice)
           : await createFeed('collection', choice)
       setCreated(result)
@@ -85,6 +86,7 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
           <select value={choice} onChange={(event) => setChoice(event.target.value)}>
             <option value="favorites">Favorites</option>
             <option value="wishlist">Wishlist</option>
+            <option value="releases">Release calendar</option>
             {shelves.map((shelf) => (
               <option key={shelf.uuid} value={shelf.uuid}>
                 {shelf.name}
@@ -107,6 +109,15 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
           <Button type="button" size="sm" onClick={() => void copyLink(created.json_url)}>
             Copy JSON link
           </Button>
+          {created.ics_url ? (
+            <>
+              {' '}
+              · Calendar: <code>{created.ics_url}</code>{' '}
+              <Button type="button" size="sm" onClick={() => void copyLink(created.ics_url!)}>
+                Copy calendar link
+              </Button>
+            </>
+          ) : null}
         </p>
       ) : null}
       {feeds?.length ? (
