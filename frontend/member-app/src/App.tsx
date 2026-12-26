@@ -24,6 +24,7 @@ import { DiscoverApp } from './DiscoverApp'
 import { FavoritesApp } from './FavoritesApp'
 import { LibraryApp } from './LibraryApp'
 import { OneiIdleScreen } from './onei/OneiIdleScreen'
+import { MusicPlayerBar } from './components/MusicPlayerBar'
 import './chrome/SideRail.css'
 import { SystemsPage } from './pages/SystemsPage'
 import { GameDetailsPage } from './pages/GameDetailsPage'
@@ -103,6 +104,7 @@ const YearReviewPage = lazy(() =>
 const TierListPage = lazy(() =>
   import('./pages/TierListPage').then((m) => ({ default: m.TierListPage })),
 )
+const MusicPage = lazy(() => import('./pages/MusicPage').then((m) => ({ default: m.MusicPage })))
 const PlaytimePage = lazy(() =>
   import('./pages/PlaytimePage').then((m) => ({ default: m.PlaytimePage })),
 )
@@ -226,6 +228,7 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
           <Outlet />
         </RoutePane>
       </main>
+      <MusicPlayerBar />
       <OneiIdleScreen />
       <MemberWalkthrough />
       {!hideDock ? (
@@ -514,6 +517,14 @@ export function App() {
           element={
             <LazyPage>
               <ReportIssuePage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/music"
+          element={
+            <LazyPage>
+              <MusicPage />
             </LazyPage>
           }
         />

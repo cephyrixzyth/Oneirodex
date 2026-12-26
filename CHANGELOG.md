@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Library and Favorites have two more views. Spines puts the games on shelves, spine out: click one to take its case off the shelf, click the case to open it on the manual and the disc or cartridge. Carousel fills the screen with covers on an arc over the game's own art, and plays its video when you stop. It works with the arrow keys, a wheel, a swipe or a controller.
 - Game pages: "3D box" on the cover shows the case, which can be turned by dragging or with the arrow keys, and opened.
 - Theme editor under Themes: pick a room and five colours, see text that would be hard to read, and take the suggested colour with one press. Eight palettes are ready to use, and a theme can be copied as one line of text for another server. Themes made there are rebuilt by themselves after an update.
+- "What should I play?" on Discover: say how long you have and get games that fit, each with the reason.
+- Playtime shows your habits: longest day and sitting, time of day, the decades your games come from, and your rarest RetroAchievement.
+- Walkthroughs can be kept with a game as PDF, text or Markdown, and open where you stopped reading.
+- Music: soundtracks found in games' folders, with mixes, your own playlists and a player that stays while you move around.
+- "Will it run?" on a game's page compares your PC with the store's requirements.
+- Download speed under System, Server: a limit for all downloads, another at certain hours, and slowing or pausing downloads while someone is playing.
 - Two-factor sign-in. Turn it on under Account, Security, with any authenticator app; ten recovery codes cover a lost phone. An admin can clear it for a member, and the password reset script can for an administrator.
 - Passkeys: sign in with a fingerprint, face or device PIN instead of a password, on servers opened over https.
 - RetroArch cloud saves. RetroArch's own Cloud Sync can use Oneirodex as its server, with a password per device made under Account, Save sync. Battery saves are shared with browser play and handheld sync. When a device and the library both have a save, nothing is replaced until you pick one.

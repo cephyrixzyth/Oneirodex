@@ -1,0 +1,15 @@
+.od-music-form {
+  padding: var(--od-space-5);
+  display: grid;
+  gap: var(--od-space-3);
+}
+
+.od-music-form h2 {
+  margin: 0;
+  font-size: var(--od-font-lg);
+}
+
+.od-music-form label {
+  display: grid;
+  gap: var(--od-space-1);
+}

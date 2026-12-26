@@ -2,6 +2,9 @@ import { PlayDiagnostics } from '../components/PlayDiagnostics'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
+import { CanRunPanel } from '../components/CanRunPanel'
+import { GuidesPanel } from '../components/GuidesPanel'
+import { SoundtrackPanel } from '../components/SoundtrackPanel'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
 import { DetailsStoreSpecs } from '../components/DetailsStoreSpecs'
 import { CheatsPanel } from '../components/CheatsPanel'
@@ -517,6 +520,16 @@ export function GameDetailsPage() {
               ) : null,
             },
             {
+              id: 'walkthroughs',
+              label: 'Walkthroughs',
+              content: <GuidesPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+            },
+            {
+              id: 'soundtrack',
+              label: 'Soundtrack',
+              content: <SoundtrackPanel gameUuid={game.uuid} />,
+            },
+            {
               // The game's timeline plus this member's own activity with it.
               id: 'history',
               label: 'History',
@@ -525,7 +538,12 @@ export function GameDetailsPage() {
             {
               id: 'specs',
               label: 'Specs',
-              content: <DetailsStoreSpecs storeSpecs={game.store_specs} />,
+              content: (
+                <>
+                  <CanRunPanel gameUuid={game.uuid} />
+                  <DetailsStoreSpecs storeSpecs={game.store_specs} />
+                </>
+              ),
             },
           ]}
         />

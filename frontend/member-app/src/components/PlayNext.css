@@ -1,7 +1,7 @@
 .od-play-next {
+  padding: var(--od-space-5);
   display: grid;
   gap: var(--od-space-4);
-  width: min(34rem, 100%);
 }
 
 .od-play-next__title {

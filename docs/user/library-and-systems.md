@@ -65,6 +65,16 @@ Discover shelf arrows remain available while hovering covers. Click or press Ent
 - **Similar games you have** on a game's page lists the closest matches in your library. It fills in after the nightly recommendations run.
 - A game's page takes a soft tint from its cover. Buttons and text keep the theme's colours.
 - **Play time you can log yourself:** the History tab on a game's page has a play timer and **Log a past session**, for play Oneirodex did not start, such as on the real console. The timer keeps running when you close the page. Logged sessions count in Playtime like any other and can be removed there.
+- **What should I play?** on Discover asks how long you have: 15 minutes, an hour or two, or all day. It offers up to five games that fit, each with the reason, such as how long you usually play it or how far you are from the end of the story. It goes by your own sessions and by known story lengths, so a new account sees few suggestions at first.
+- **Your habits** on Playtime shows your longest day and sitting, the game you came back to most, the time of day you play and the decades your games come from. With a RetroAchievements name in your account it also shows your rarest achievement. Hours a store reports count for the totals, not for the time of day.
+- **Walkthroughs:** a librarian can keep PDF, text and Markdown guides with a game, up to 64 MB each, under the Walkthroughs tab. Texts open where you stopped reading. For a PDF, type the page you are on and it opens there next time.
+- **Will it run?** in the Specs tab compares your PC with the store's requirements. Enter your processor, graphics card and memory once; only you see them. Memory and disk space are compared exactly, processors and graphics cards roughly, and a part Oneirodex does not know is marked "Can't tell".
+
+## Music
+
+Route: `/music`
+
+Put music files (MP3, FLAC, OGG, Opus, M4A or WAV) in a folder named `Soundtrack` or `OST` inside a game's folder, or in a `Music` folder inside its `Extras` or `Bonus` folder. The game's page then has a **Soundtrack** tab, and **Music** in the menu plays the whole library: mixes from everything, from games you played lately or from your favorites, and playlists of your own. The player stays at the bottom while you move around. A scan finds new soundtracks; librarians can also press **Look for soundtracks**. Track names come from the file names. Files stay where they are.
 
 ## Systems hub
 

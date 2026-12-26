@@ -1,0 +1,50 @@
+.od-tracks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-tracks li {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--od-border) 60%, transparent);
+}
+
+.od-tracks li[aria-current] {
+  color: var(--od-accent);
+}
+
+.od-tracks__play {
+  display: flex;
+  flex: 1;
+  gap: var(--od-space-3);
+  min-width: 0;
+  padding: var(--od-space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.od-tracks__play:hover,
+.od-tracks__play:focus-visible {
+  background: color-mix(in srgb, var(--od-accent) 12%, transparent);
+}
+
+.od-tracks__number {
+  flex: none;
+  width: 2rem;
+  color: var(--od-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.od-tracks__game {
+  display: block;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}

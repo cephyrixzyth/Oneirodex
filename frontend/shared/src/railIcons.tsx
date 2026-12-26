@@ -172,6 +172,14 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <rect x="5" y="4" width="12" height="5" rx="1" />
     </>
   ),
+  // Two notes on a beam.
+  music: (
+    <>
+      <path d="M9 17.5V6l11-2.5V15" />
+      <circle cx="6.5" cy="17.5" r="2.5" />
+      <circle cx="17.5" cy="15" r="2.5" />
+    </>
+  ),
   // Ranked rows: a short label cell beside a bar, three tiers.
   'tier-list': (
     <>
