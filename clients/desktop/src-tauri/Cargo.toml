@@ -42,7 +42,7 @@ plist = { version = "=1.10.5", features = ["enable_unstable_features_that_may_br
 
 [target.'cfg(windows)'.dependencies]
 # Already locked through tauri-plugin-deep-link; finds Steam on any drive.
-windows-registry = "0.6.1"
+windows-registry = "0.101.0"
 
 [features]
 default = ["custom-protocol"]
