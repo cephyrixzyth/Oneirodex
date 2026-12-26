@@ -28,8 +28,8 @@ export const accountClient = createOneirodexBrowserClient({
  * the routes themselves.
  */
 
-/** The five sections the modal switches between. */
-export type AccountPanelId = 'profile' | 'avatar' | 'password' | 'invites' | 'tokens'
+/** The sections the modal switches between. */
+export type AccountPanelId = 'profile' | 'avatar' | 'password' | 'invites' | 'saves' | 'tokens'
 
 /** One entry in the account section tab strip. */
 export interface AccountPanel {
@@ -43,6 +43,7 @@ export const ACCOUNT_PANELS: AccountPanel[] = [
   { id: 'avatar', label: 'Avatar', title: 'Change avatar' },
   { id: 'password', label: 'Password', title: 'Change password' },
   { id: 'invites', label: 'Invites', title: 'Invites' },
+  { id: 'saves', label: 'Save sync', title: 'RetroArch save sync' },
   { id: 'tokens', label: 'API tokens', title: 'API tokens' },
 ]
 

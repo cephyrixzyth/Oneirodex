@@ -2535,7 +2535,8 @@ class LazyASGIApp:
             if await self._send_legacy_setup_gate_if_required(scope, send):
                 return
 
-            if scope.get('method', '').upper() == 'OPTIONS':
+            # RetroArch signs in with its OPTIONS request; it is not a CORS question.
+            if scope.get('method', '').upper() == 'OPTIONS' and not path.startswith('/api/retroarch/'):
                 if await self._handle_automatic_options(scope, receive, send):
                     return
 

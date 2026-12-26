@@ -149,6 +149,9 @@ AUTO_STATE_SLOT = 'auto'
 CLOUD_STATE_SLOT = 'cloud-state'
 CLOUD_SRAM_SLOT = 'cloud-sram'
 QUICK_SAVE_PREFIX = 'qs-'
+# Saves of a playthrough that is not the active one (utils/save_playthroughs.py).
+# They are kept out of every list and out of the slot limit.
+PARKED_PREFIX = 'pt-'
 # The legacy Wave 7 placeholder slot name, still readable.
 LEGACY_STATE_SLOTS = ('cloud1',)
 
@@ -184,7 +187,8 @@ def latest_state_by_game(user_id: int, game_uuids) -> dict[str, dict]:
         return {}
     rows = db.session.execute(
         select(EmulatorSave)
-        .where(EmulatorSave.user_id == user_id, EmulatorSave.game_uuid.in_(uuids))
+        .where(EmulatorSave.user_id == user_id, EmulatorSave.game_uuid.in_(uuids),
+               ~EmulatorSave.slot_name.startswith(PARKED_PREFIX, autoescape=True))
         .order_by(EmulatorSave.updated_at.desc()),
     ).scalars().all()
     latest: dict[str, dict] = {}
@@ -214,6 +218,12 @@ def _saves_root() -> str:
 
 
 def list_saves(user_id: int, game_uuid: str) -> list[EmulatorSave]:
+    """This member's saves of a game, without the parked ones of other playthroughs."""
+    return [row for row in all_saves(user_id, game_uuid)
+            if not row.slot_name.startswith(PARKED_PREFIX)]
+
+
+def all_saves(user_id: int, game_uuid: str) -> list[EmulatorSave]:
     return list(
         db.session.execute(
             select(EmulatorSave)
@@ -242,6 +252,8 @@ def save_history(user_id, game_uuid, slot, before=None):
     rows = [{
         'id': item.id, 'filename': item.filename, 'size_bytes': item.size_bytes,
         'retained_at': item.created_at.isoformat() if item.created_at else None,
+        'saved_at': item.saved_at.isoformat() if item.saved_at else None,
+        'device_name': item.device_name,
     } for item in items[:25]]
     return {'generations': rows, 'next_before': rows[-1]['id'] if len(items) > 25 else None}
 
@@ -264,7 +276,7 @@ def restore_save_generation(user_id, game_uuid, slot, generation_id, expected_re
         raw = maybe_decrypt(handle.read(), context=context_for_row(generation, owner=owner))
     return store_save(user_id=user_id, game_uuid=game_uuid, slot_name=slot,
                       file_storage=FileStorage(stream=io.BytesIO(raw), filename=generation.filename),
-                      expected_revision=expected_revision)
+                      expected_revision=expected_revision, device_name=generation.device_name)
 
 
 def store_save(
@@ -274,6 +286,7 @@ def store_save(
     slot_name: str,
     file_storage,
     expected_revision: int | None = None,
+    device_name: str | None = None,
 ) -> EmulatorSave:
     if not save_sync_enabled():
         raise RuntimeError('Emulator save sync is disabled')
@@ -287,12 +300,14 @@ def store_save(
     slot = (slot_name or 'slot1').strip() or 'slot1'
     if len(slot) > 64:
         raise ValueError('Save slot name exceeds 64 characters')
-    existing = list_saves(user_id, game_uuid)
+    device = ' '.join(str(device_name or '').split())[:100] or None
+    existing = all_saves(user_id, game_uuid)
     current = next((row for row in existing if row.slot_name == slot), None)
     current_revision = int(current.revision or 1) if current else 0
     if expected_revision is not None and int(expected_revision) != current_revision:
         raise SaveRevisionConflict(current_revision)
-    if current is None and len(existing) >= MAX_SLOTS_PER_GAME:
+    shown = [row for row in existing if not row.slot_name.startswith(PARKED_PREFIX)]
+    if current is None and not slot.startswith(PARKED_PREFIX) and len(shown) >= MAX_SLOTS_PER_GAME:
         raise ValueError(f'Maximum of {MAX_SLOTS_PER_GAME} save slots per game')
 
     raw = file_storage.read(MAX_SAVE_BYTES + 1)
@@ -328,7 +343,9 @@ def store_save(
             .order_by(EmulatorSaveGeneration.id.desc())
             .offset(MAX_GENERATIONS_PER_SLOT - 1),
         ).scalars())
-    history_bytes = (history_bytes or 0) - sum(int(item.size_bytes or 0) for item in expired)
+    from oneirodex.utils.retroarch_sync import stored_bytes
+
+    history_bytes = (history_bytes or 0) + stored_bytes(user_id) - sum(int(item.size_bytes or 0) for item in expired)
     if save_quota_would_be_exceeded(
         (total_bytes or 0) + (history_bytes or 0), replacement_bytes, len(raw), quota_bytes,
     ):
@@ -376,6 +393,7 @@ def store_save(
             size_bytes=len(raw),
             storage_path=dest_path,
             encrypted=encrypted,
+            device_name=device,
             revision=1,
         )
         db.session.add(current)
@@ -386,6 +404,8 @@ def store_save(
             size_bytes=current.size_bytes,
             storage_path=current.storage_path,
             encrypted=current.encrypted,
+            device_name=current.device_name,
+            saved_at=current.updated_at,
         ))
         for item in expired:
             db.session.delete(item)
@@ -393,6 +413,7 @@ def store_save(
         current.size_bytes = len(raw)
         current.storage_path = dest_path
         current.encrypted = encrypted
+        current.device_name = device
         current.updated_at = datetime.now(timezone.utc)
         current.revision = current_revision + 1
     try:

@@ -8,7 +8,8 @@ from sqlalchemy import Date, Numeric, SmallInteger
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
+           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough']
 
 
 def _now():
@@ -196,3 +197,77 @@ class UserGameRating(db.Model):
     game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
     rating = db.Column(SmallInteger, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now, onupdate=_now)
+
+
+class RetroarchFile(db.Model):
+    """One file a member's RetroArch devices keep in step through cloud sync.
+
+    ``link`` says how a battery save relates to the game's own save:
+    ``none`` (just a file), ``linked`` (its bytes are the game's battery save,
+    shared with browser play), ``choose`` (both existed and differ, so the
+    member picks) or ``apart`` (the member kept them separate).
+    An empty ``md5`` marks a file some device deleted.
+    """
+
+    __tablename__ = 'retroarch_files'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'path', name='uq_retroarch_file_path'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='SET NULL'), nullable=True, index=True)
+    path = db.Column(db.String(512), nullable=False)
+    link = db.Column(db.String(8), nullable=False, default='none')
+    md5 = db.Column(db.String(32), nullable=False, default='')
+    size_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    version = db.Column(db.Integer, nullable=False, default=0)
+    # Which revision of the game's battery save ``md5`` was worked out from.
+    save_revision = db.Column(db.Integer, nullable=True)
+    device_name = db.Column(db.String(100), nullable=True)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+    versions = db.relationship(
+        'RetroarchFileVersion', cascade='all, delete-orphan', passive_deletes=True,
+        order_by='RetroarchFileVersion.version.desc()',
+    )
+
+
+class RetroarchFileVersion(db.Model):
+    """The bytes of one upload of a RetroArch file; the newest few are kept."""
+
+    __tablename__ = 'retroarch_file_versions'
+    __table_args__ = (
+        db.UniqueConstraint('file_id', 'version', name='uq_retroarch_file_version'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    file_id = db.Column(db.Integer, db.ForeignKey('retroarch_files.id', ondelete='CASCADE'), nullable=False, index=True)
+    version = db.Column(db.Integer, nullable=False)
+    md5 = db.Column(db.String(32), nullable=False)
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    device_name = db.Column(db.String(100), nullable=True)
+    saved_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class SavePlaythrough(db.Model):
+    """A named run through a game with saves of its own.
+
+    The active one's saves sit in the game's normal slots, so browser play and
+    synced devices need not know about playthroughs. The others are parked in
+    slots of their own until the member switches to them.
+    """
+
+    __tablename__ = 'save_playthroughs'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'game_uuid', 'name', name='uq_save_playthrough_name'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(60), nullable=False)
+    active = db.Column(db.Boolean, nullable=False, default=False)
+    pinned = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)

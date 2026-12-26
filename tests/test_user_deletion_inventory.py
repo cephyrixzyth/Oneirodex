@@ -62,6 +62,8 @@ EXPECTED_USER_FKS = {
     'controller_profiles.user_id': 'CASCADE',
     'user_game_ratings.user_id': 'CASCADE',
     'pc_save_snapshots.user_id': 'CASCADE',
+    'retroarch_files.user_id': 'CASCADE',
+    'save_playthroughs.user_id': 'CASCADE',
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',
     'user_game_copies.user_id': 'CASCADE',

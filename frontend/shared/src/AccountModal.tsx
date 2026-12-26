@@ -7,6 +7,7 @@ import { ProfilePanel } from './account/AccountPanels'
 import { AvatarPanel } from './account/AvatarPanel'
 import { PasswordPanel } from './account/PasswordPanel'
 import { InvitesPanel } from './account/InvitesPanel'
+import { SaveSyncPanel } from './account/SaveSyncPanel'
 import { TokensPanel } from './account/TokensPanel'
 import { Modal } from './Modal.js'
 export { ACCOUNT_PANELS } from './account/accountModalShared'
@@ -129,6 +130,7 @@ export function AccountModal({
         ) : null}
         {active === 'password' ? <PasswordPanel /> : null}
         {active === 'invites' ? <InvitesPanel /> : null}
+        {active === 'saves' ? <SaveSyncPanel /> : null}
         {active === 'tokens' ? <TokensPanel /> : null}
       </div>
     </Modal>

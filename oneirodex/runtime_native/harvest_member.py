@@ -715,8 +715,14 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .noctiflux_routes import register_noctiflux_routes
 
     register_noctiflux_routes(routes)
+    from .retroarch_dav import register_save_routes
+
+    register_save_routes(routes)
     return routes
 
 
 def mount_harvest_member_routes(app: FastAPI, flask_app, **kwargs):
+    from .retroarch_dav import mount_retroarch_dav
+
+    mount_retroarch_dav(app, flask_app, **kwargs)
     return build_harvest_member_routes(flask_app, **kwargs).mount(app)

@@ -166,7 +166,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'list_feeds',
         # Companion pairing requests (INSP-12) and uploaded PC saves (INSP-1).
         'device_pairings',
-        'pc_save_snapshots', 'controller_profiles',
+        'pc_save_snapshots', 'retroarch_file_versions', 'retroarch_files', 'save_playthroughs', 'controller_profiles',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

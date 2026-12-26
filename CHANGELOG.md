@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Game pages: similar games from your own library, a soft tint taken from the cover, and a play timer with "Log a past session" for play Oneirodex did not start.
 - Playtime opens with your week in one sentence, compared with your usual week.
 - Saved states can be given to a friend, who gets their own copy.
+- RetroArch cloud saves. RetroArch's own Cloud Sync can use Oneirodex as its server, with a password per device made under Account, Save sync. Battery saves are shared with browser play and handheld sync. When a device and the library both have a save, nothing is replaced until you pick one.
+- Game pages have a save timeline: every kept save with its device, size and the playtime at that point, and a Restore button on the earlier ones.
+- Playthroughs: start a second run from your current save, switch between runs, and pin the ones to keep.
+- The saves inside synced PlayStation and PlayStation 2 memory cards are listed by game, and one save can be downloaded on its own.
 - A live controller test under "Play setup and diagnostics".
 - The release calendar can be followed from a phone or desktop calendar app.
 - For other tools: `/api/metrics` in the Prometheus format, `/api/playtime/feed` for play trackers, and event hooks that call a web address with a signed message. See the dashboard widgets and settings guides.
