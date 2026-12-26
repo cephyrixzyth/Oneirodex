@@ -14,11 +14,11 @@ Preferences is organized into **Library**, **Look & density**, **Play in browser
 
 In **Look → Themes**, compact cards show each theme's preview, name and description.
 
-- Pick a preset from the **room-card picker** in Preferences — Mosslight, Afterglow Arcade, Graphite Studio, Signal Room, Tape Deck, Deep Space Media, Tideglass Observatory, Daybreak Loft (light) or Blackout (true black, for OLED screens). **Ctrl/Cmd+K → Change theme** opens the picker from any page. Each card previews the room, avatar, icons and cover frames. Uploaded packs appear under **Installed**. Preferences is the only theme picker. Admins also get **Reset Default Themes** under Look & density (same action as Admin → Themes) after a deploy that changes theme CSS.
+- Pick a preset from the **room-card picker** in Preferences — Mosslight, Afterglow Arcade, Graphite Studio, Signal Room, Tape Deck, Deep Space Media, Tideglass Observatory, Daybreak Loft (light), Blackout (true black, for OLED screens), Beacon (status colours that stay apart for colour-blind eyes), Winter Hearth or Lantern Night. **Ctrl/Cmd+K → Change theme** opens the picker from any page. Each card previews the room, avatar, icons and cover frames. Uploaded packs appear under **Installed**. Preferences is the only theme picker. Admins also get **Reset Default Themes** under Look & density (same action as Admin → Themes) after a deploy that changes theme CSS.
 - A theme is a **room**, not a solid colour. Member and admin chrome share atmosphere with browser-play rooms (`html[data-era]`), while each design has its own palette, geometry, icon pack, and material feel.
 - **Default (system)** is the built-in theme id `default` (saved explicitly — not `None`). It opens dark with a green accent and an aurora night room, including when your operating system uses light mode.
 - The unreleased [library room benchmark](library-room-games.md) adds a temporary **Visit room** selector. Visiting a room does not save a different account theme; **Follow my theme** returns to the normal room selection.
-- The nine designs vary accent, surfaces, glass/CRT, typography, spacing, geometry and icon style. Ask an admin to **Reset Default Themes** after a deploy so the library volume receives the current designs. Old shipped presets are retired; uploaded themes are kept and old saved selections map to a replacement.
+- The twelve designs vary accent, surfaces, glass/CRT, typography, spacing, geometry and icon style. Ask an admin to **Reset Default Themes** after a deploy so the library volume receives the current designs. Old shipped presets are retired; uploaded themes are kept and old saved selections map to a replacement.
 - Picking a room card also selects that preset’s paired icon pack (still changeable before Save). The live preview repaints the accent **and** switches the room scenery before you save.
 - Selecting a theme or icon pack previews it in the current page. **Cancel**, Escape, or closing Preferences without saving restores the saved theme and icon pack; **Save changes** keeps the selection and reloads the app.
 - Only the selected theme card has an accent border and a checkmark.
@@ -31,6 +31,15 @@ In **Look → Themes**, compact cards show each theme's preview, name and descri
 > preference was saving correctly; the stylesheet links were being cached per
 > server process, so a restart was the only thing that ever changed them. See
 > [troubleshooting](troubleshooting.md#a-new-theme-doesnt-appear-after-reload).
+
+## Day, night and seasonal themes
+
+Below the theme cards, **Day, night and seasons** lets this device change its theme by itself. The setting stays in this browser, so a TV and a laptop can differ, and your saved theme is untouched.
+
+- **With this device's light or dark setting** shows the day theme while the device is in light mode and the night theme in dark mode.
+- **At set times** changes at the two times you choose, by the device's own clock.
+- **Use Lantern Night in October and Winter Hearth from December 1 to January 6** shows Lantern Night from October 1 to November 1. A seasonal theme comes before the day and night themes, and works on its own too.
+- The page changes colour while it is open. Avatars and placeholder covers follow on the next page load. Your icon pack stays as you set it.
 
 ## Icon packs (independent of color)
 

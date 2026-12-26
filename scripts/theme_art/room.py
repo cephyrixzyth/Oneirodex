@@ -168,4 +168,89 @@ def render_blackout_room() -> str:
 '''
 
 
-DRAWN_ROOMS = {'daybreak': render_daybreak_room, 'blackout': render_blackout_room}
+def render_beacon_room() -> str:
+    """Beacon: a keeper's desk below the lamp, the coast at dusk outside."""
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1c36"/><stop offset="0.6" stop-color="#28517f"/><stop offset="1" stop-color="#e89a52"/></linearGradient>
+</defs>
+<rect width="{W}" height="{H}" fill="url(#sky)"/>
+<rect y="640" width="{W}" height="440" fill="#12305a"/>
+<g fill="none" stroke="#6cb8ff" stroke-width="4" stroke-opacity="0.35"><path d="M0 700q120-24 240 0t240 0 240 0 240 0 240 0 240 0 240 0 240 0M0 760q160-24 320 0t320 0 320 0 320 0 320 0 320 0"/></g>
+<path d="M1160 1080V760q180-150 420-120t340 130v310z" fill="#0b1729"/>
+<path d="M1440 650l28-330h104l28 330z" fill="#e8eef7"/><path d="M1458 440h124l5 60h-134zM1449 545h142l5 60h-152z" fill="#2d6fb0"/>
+<rect x="1456" y="300" width="128" height="20" rx="4" fill="#0b1729"/><rect x="1474" y="236" width="92" height="64" fill="#ffb454"/><path d="M1462 236l58-44 58 44z" fill="#0b1729"/>
+<path d="M1474 268L120 120v260z" fill="#ffd9a0" fill-opacity="0.3"/><path d="M1566 268L1920 190v170z" fill="#ffd9a0" fill-opacity="0.3"/>
+<path d="M0 0h70v1080H0zM1850 0h70v1080h-70zM0 0h1920v46H0zM930 0h34v840h-34z" fill="#0b1729"/>
+<rect y="860" width="{W}" height="220" fill="#0a1322"/><rect y="850" width="{W}" height="18" fill="#1f3658"/>
+<rect x="240" y="640" width="420" height="220" rx="16" fill="#0a1322"/><rect x="262" y="660" width="376" height="180" rx="8" fill="#17406e"/>
+<path d="M262 800l110-70 80 46 100-86 86 60v90H262z" fill="#ffb454" fill-opacity="0.55"/>
+<rect x="720" y="822" width="150" height="38" rx="19" fill="#6cb8ff"/><circle cx="752" cy="841" r="7" fill="#0a1322"/><circle cx="838" cy="841" r="7" fill="#0a1322"/>
+</svg>
+'''
+
+
+def render_hearth_room() -> str:
+    """Winter Hearth: snow at the window, a fire going, and a wreath over it."""
+    rnd = random.Random(20261201)
+    flakes = ''.join(f'<circle cx="{rnd.randint(250, 830)}" cy="{rnd.randint(150, 640)}" r="{rnd.choice((3, 4, 6))}" fill="#ffffff" fill-opacity="0.85"/>' for _ in range(70))
+    bulbs = ''.join(f'<circle cx="{x}" cy="{92 + 46 * (1 - ((x % 320) / 160 - 1) ** 2):.0f}" r="9" fill="{c}"/>'
+                    for x, c in ((40 + 80 * i, ('#ffc56b', '#e0584f', '#8fd6b0')[i % 3]) for i in range(24)))
+    leaves = ''.join(f'<ellipse cx="1370" cy="248" rx="26" ry="11" transform="rotate({a} 1370 330) rotate(35 1370 248)" fill="{c}"/>'
+                     for a, c in ((i * 15, ('#3f7a5c', '#5fa583')[i % 2]) for i in range(24)))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1c2744"/><stop offset="1" stop-color="#3a2c3e"/></linearGradient>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2b57"/><stop offset="1" stop-color="#7f9dcb"/></linearGradient>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffab52" stop-opacity="0.75"/><stop offset="1" stop-color="#ffab52" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="{W}" height="{H}" fill="url(#wall)"/><rect y="890" width="{W}" height="190" fill="#33211c"/>
+<rect x="216" y="116" width="648" height="568" rx="10" fill="#6b4630"/><rect x="246" y="146" width="588" height="508" fill="url(#sky)"/>
+<path d="M300 560l70-170 70 170zM420 580l54-130 54 130zM640 570l80-200 80 200z" fill="#234a3c"/>
+<path d="M246 560q150-60 300-10t288-20v124H246z" fill="#eef4ff"/>{flakes}
+<path d="M532 146h16v508h-16zM246 392h588v16H246z" fill="#6b4630"/><rect x="196" y="676" width="688" height="26" rx="6" fill="#80553a"/>
+<path d="M0 92q160 92 320 0t320 0 320 0 320 0 320 0 320 0" fill="none" stroke="#2f5d48" stroke-width="12"/>{bulbs}
+<path d="M1080 890V500h580v390z" fill="#5c3a36"/><rect x="1040" y="456" width="660" height="50" rx="8" fill="#80553a"/>
+<path d="M1200 890V680q0-90 170-90t170 90v210z" fill="#160c10"/><ellipse cx="1370" cy="800" rx="420" ry="300" fill="url(#glow)"/>
+<path d="M1290 880q-24-80 30-130 6 40 34 40-20-80 40-130 0 70 44 100 20-20 16-50 54 80 10 170z" fill="#ff8d3a"/><path d="M1330 880q-8-50 30-80 10 26 34 30 12-20 8-40 44 40 20 90z" fill="#ffe08a"/>
+<rect x="1270" y="872" width="200" height="22" rx="11" fill="#6b4630"/>{leaves}<path d="M1346 402l24 14 24-14-6 44-18-14-18 14z" fill="#e0584f"/>
+<path d="M380 890v-60q0-90 130-90h180q130 0 130 90v60z" fill="#7a3f3c"/><rect x="350" y="810" width="70" height="110" rx="30" fill="#8d4c46"/><rect x="780" y="810" width="70" height="110" rx="30" fill="#8d4c46"/>
+<rect x="540" y="800" width="120" height="34" rx="17" fill="#ffc56b"/>
+</svg>
+'''
+
+
+def render_lantern_room() -> str:
+    """Lantern Night: carved lanterns along a porch rail under a full moon."""
+    def pumpkin(x, y, r):
+        return (f'<ellipse cx="{x}" cy="{y}" rx="{r * 2.2:.0f}" ry="{r * 1.7:.0f}" fill="url(#glow)"/>'
+                f'<rect x="{x - r * 0.1:.0f}" y="{y - r * 1.08:.0f}" width="{r * 0.2:.0f}" height="{r * 0.35:.0f}" rx="4" fill="#5f7a3a"/>'
+                f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r * 0.8:.0f}" fill="#e8762a"/><ellipse cx="{x}" cy="{y}" rx="{r * 0.55:.0f}" ry="{r * 0.8:.0f}" fill="#ff9d42"/>'
+                f'<path d="M{x - r * 0.52:.0f} {y - r * 0.08:.0f}l{r * 0.2:.0f} {-r * 0.32:.0f} {r * 0.2:.0f} {r * 0.32:.0f}zM{x + r * 0.12:.0f} {y - r * 0.08:.0f}l{r * 0.2:.0f} {-r * 0.32:.0f} {r * 0.2:.0f} {r * 0.32:.0f}z'
+                f'M{x - r * 0.55:.0f} {y + r * 0.16:.0f}h{r * 1.1:.0f}l{-r * 0.18:.0f} {r * 0.26:.0f}-{r * 0.16:.0f}-{r * 0.1:.0f}-{r * 0.16:.0f} {r * 0.12:.0f}-{r * 0.16:.0f}-{r * 0.12:.0f}-{r * 0.2:.0f} {r * 0.1:.0f}z" fill="#ffe9a8"/>')
+
+    lanterns = ''.join(pumpkin(*p) for p in ((330, 800, 92), (560, 822, 64), (1380, 806, 86), (1610, 780, 116)))
+    bats = ''.join(f'<path transform="translate({x} {y}) scale({s})" d="M0 0q14-22 34-8l8-12 6 8h8l6-8 8 12q20-14 34 8-18-4-26 8-10-6-26 8-16-14-26-8Q18-4 0 0z" fill="#0e0716"/>'
+                   for x, y, s in ((980, 190, 1.4), (1180, 300, 1), (820, 330, 0.8)))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f28"/><stop offset="0.7" stop-color="#4c2d63"/><stop offset="1" stop-color="#87476a"/></linearGradient>
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9d42" stop-opacity="0.55"/><stop offset="1" stop-color="#ff9d42" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="{W}" height="{H}" fill="url(#sky)"/>
+<circle cx="1120" cy="280" r="230" fill="#ffe2a8" fill-opacity="0.14"/><circle cx="1120" cy="280" r="150" fill="#ffe8bf"/>
+<circle cx="1070" cy="240" r="24" fill="#e8cc97"/><circle cx="1160" cy="320" r="34" fill="#e8cc97"/><circle cx="1180" cy="220" r="14" fill="#e8cc97"/>{bats}
+<path d="M0 760q300-150 640-70t620-50 660 40v400H0z" fill="#2a1738"/><path d="M0 830q420-90 900-30t1020-40v320H0z" fill="#1c0f28"/>
+<path d="M150 860q30-220-10-360-60-60-110-70 80-6 116 34-6-90-50-150 60 40 78 130 24-60 96-90-60 60-72 140 40-20 90-10-70 20-94 70 0 150 26 306z" fill="#12091b"/>
+<path d="M1700 660V520l70-60 70 60v140z" fill="#12091b"/><rect x="1746" y="560" width="48" height="52" fill="#ffc46b"/><path d="M1770 560v52M1746 586h48" stroke="#12091b" stroke-width="5"/>
+{lanterns}
+<rect y="890" width="{W}" height="26" fill="#4a2f45"/><rect y="916" width="{W}" height="164" fill="#1a0f22"/>
+<g fill="#38233a">{''.join(f'<rect x="{x}" y="916" width="26" height="164"/>' for x in range(40, 1920, 120))}</g>
+</svg>
+'''
+
+
+DRAWN_ROOMS = {
+    'daybreak': render_daybreak_room, 'blackout': render_blackout_room, 'beacon': render_beacon_room,
+    'hearth': render_hearth_room, 'lantern': render_lantern_room,
+}

@@ -131,7 +131,8 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # navy body wash and dropdown fill. Reset Themes so volumes pick them up.
 # 51 = the first light theme (Daybreak Loft) and a true black one (Blackout):
 # presets can carry a light scheme, and the default interface text is IBM Plex.
-GENERATOR_VERSION = 51
+# 52 = Beacon (colour-blind safe), Winter Hearth and Lantern Night.
+GENERATOR_VERSION = 52
 
 # What a light theme needs beyond its own palette. The status colours are the
 # same four meanings, darkened until they read on paper; the makers' and store
@@ -396,6 +397,7 @@ def theme_picker_groups(choices) -> list[dict]:
                 'description': str(preset.get('description') or ''),
                 'era': str(preset.get('era') or DEFAULT_ERA),
                 'icon_pack': preset_icon_pack(preset),
+                **({'season': preset['season']} if preset.get('season') else {}),
             })
             continue
         groups['installed']['items'].append({

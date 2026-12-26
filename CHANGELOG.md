@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Two themes. Daybreak Loft is a light theme, and Blackout is true black for OLED screens with coral accents. Both have their own room, covers, avatars and tile frames. The dark green theme stays the default.
+- Three more themes. Beacon keeps its status colours apart for colour-blind eyes, Winter Hearth has snow and a lit fire, and Lantern Night has carved lanterns under a full moon.
+- Preferences can switch between a day and a night theme, with the device's light or dark setting or at times you choose, and can bring out the seasonal themes in October and December. It is set per device, and the page changes without a reload.
 - The menu can be hidden completely. Ctrl+Shift+\ hides or shows it, Ctrl+\ switches between icons with labels and icons only, and both are listed in Ctrl+K. The choice is remembered in this browser.
 - Activity and Updates are made of panels, like the admin Health page. Drag a panel by its grip or move it with the arrow keys, change its width, collapse, pin or hide it.
 - Layouts on every panel page: save arrangements by name, switch between them, export them to a file and import them on another device. Panel titles can be hidden until you point at the panel.
