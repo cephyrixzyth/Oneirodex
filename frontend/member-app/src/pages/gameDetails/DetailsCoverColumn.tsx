@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Button, Modal } from '@oneirodex/ui'
 import { BadgeStack } from '../../components/BadgeStack'
+import { GameCase, type CaseGame } from '../../components/GameCase'
 import { coverUrl } from '../../utils/coverUrl'
 import { DetailsActionsMenu } from './DetailsActionsMenu'
 import type { DetailsGame, PathModalRequest, PathRow } from './detailsTypes'
@@ -17,6 +19,7 @@ export function DetailsCoverColumn({
   onGameChanged?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [boxOpen, setBoxOpen] = useState(false)
 
   return (
     <div
@@ -31,6 +34,25 @@ export function DetailsCoverColumn({
         onOpenChange={setMenuOpen}
         onGameChanged={onGameChanged}
       />
+      <Button
+        type="button"
+        className="od-details-page__box-button"
+        aria-haspopup="dialog"
+        onClick={() => setBoxOpen(true)}
+      >
+        3D box
+      </Button>
+      <Modal
+        open={boxOpen}
+        onClose={() => setBoxOpen(false)}
+        label={`${game.name} box`}
+        panelClassName="od-modal-default__panel od-details-page__box"
+      >
+        <GameCase game={game as unknown as CaseGame} />
+        <Button type="button" onClick={() => setBoxOpen(false)}>
+          Done
+        </Button>
+      </Modal>
     </div>
   )
 }

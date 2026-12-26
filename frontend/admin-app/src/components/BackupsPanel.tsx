@@ -1,23 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
-import { deleteJson, getJson, postJson } from '../api/adminApi'
+import { deleteJson, getJson, postJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
+import { BackupScheduleForm } from './BackupScheduleForm'
+import type { BackupRow, BackupSettings, BackupSummary } from './backupTypes'
 import { CollapsibleAdminCard } from './CollapsibleAdminCard'
 
-interface BackupRow {
-  name: string
-  size_bytes: number
-  created_at: string
-}
-
-interface BackupSummary {
-  folder: string
-  keep: number
-  auto: boolean
-  backups: BackupRow[]
-  restore_example: string | null
-  keyring_note: string
-}
+const API = '/api/admin/backups'
+const RESTORE_API = '/api/admin/backup-restore'
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024 * 1024) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
@@ -25,28 +15,31 @@ function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
-function asSummary(data: unknown): BackupSummary {
-  const raw = (data || {}) as Partial<BackupSummary>
-  return {
-    folder: String(raw.folder || ''),
-    keep: Number(raw.keep || 0),
-    auto: Boolean(raw.auto),
-    backups: Array.isArray(raw.backups) ? raw.backups : [],
-    restore_example: raw.restore_example || null,
-    keyring_note: String(raw.keyring_note || ''),
-  }
+function when(value: string): string {
+  return new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** System › Server: take, download and prune database backups. */
+/** What "Back up now" answers with: the summary plus the new file. */
+type BackupAnswer = BackupSummary & { backup?: BackupRow }
+
+function asSummary(data: unknown): BackupAnswer {
+  const answer = (data || {}) as Partial<BackupAnswer>
+  if (!answer.settings || !answer.restore || !Array.isArray(answer.backups))
+    throw new Error('Backups returned an invalid response.')
+  return answer as BackupAnswer
+}
+
+/** System › Server: schedule, take, download, delete and restore backups. */
 export function BackupsPanel() {
   const [summary, setSummary] = useState<BackupSummary | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [backingUp, setBackingUp] = useState(false)
   const [message, setMessage] = useState('')
 
   const load = useCallback(async () => {
     try {
-      setSummary(asSummary(await getJson('/api/admin/backups')))
+      setSummary(asSummary(await getJson(API)))
       setError('')
     } catch (cause) {
       setError(errorText(cause) || 'Could not load backups.')
@@ -57,115 +50,204 @@ export function BackupsPanel() {
     void load()
   }, [load])
 
-  async function backUpNow() {
+  /** Run one change. Every backup endpoint answers with the new summary. */
+  async function change(
+    action: () => Promise<unknown>,
+    done: (answer: BackupAnswer) => string,
+    failed: string,
+  ): Promise<boolean> {
     setBusy(true)
     setMessage('')
+    setError('')
     try {
-      const data = (await postJson('/api/admin/backups', {})) as BackupSummary & {
-        backup: BackupRow
-      }
-      setSummary(asSummary(data))
-      setMessage(`Saved ${data.backup.name} (${formatSize(data.backup.size_bytes)}).`)
-      setError('')
+      const answer = asSummary(await action())
+      setSummary(answer)
+      setMessage(done(answer))
+      return true
     } catch (cause) {
-      setError(errorText(cause) || 'The backup did not finish.')
+      setError(errorText(cause) || failed)
+      return false
     } finally {
       setBusy(false)
     }
   }
 
-  async function remove(name: string) {
-    if (
-      !(await confirmAction({
-        title: `Delete ${name}?`,
-        body: 'The backup file is removed from the server and cannot be brought back.',
-        confirmLabel: 'Delete backup',
-        tone: 'danger',
-      }))
+  async function backUpNow() {
+    setBackingUp(true)
+    await change(
+      () => postJson(API, {}),
+      ({ backup }) => (backup ? `Saved ${backup.name} (${formatSize(backup.size_bytes)}).` : ''),
+      'The backup did not finish.',
     )
-      return
-    try {
-      setSummary(asSummary(await deleteJson(`/api/admin/backups/${encodeURIComponent(name)}`)))
-    } catch (cause) {
-      setError(errorText(cause) || 'Could not delete that backup.')
-    }
+    setBackingUp(false)
   }
 
+  function save(changes: Partial<BackupSettings>) {
+    return change(
+      () => putJson(API, changes),
+      () => 'Backup settings saved.',
+      'Could not save the backup settings.',
+    )
+  }
+
+  async function remove(name: string) {
+    const agreed = await confirmAction({
+      title: `Delete ${name}?`,
+      body: 'The backup file is removed from the server and cannot be brought back.',
+      confirmLabel: 'Delete backup',
+      tone: 'danger',
+    })
+    if (!agreed) return
+    await change(
+      () => deleteJson(`${API}/${encodeURIComponent(name)}`),
+      () => `Deleted ${name}.`,
+      'Could not delete that backup.',
+    )
+  }
+
+  async function restore(row: BackupRow) {
+    const agreed = await confirmAction({
+      title: `Restore the backup from ${when(row.created_at)}?`,
+      body:
+        'It replaces the whole database the next time Oneirodex restarts. Anything added since ' +
+        'this backup is lost, including accounts and play history. The current database is ' +
+        'backed up first.',
+      confirmLabel: 'Restore at next restart',
+      tone: 'danger',
+    })
+    if (!agreed) return
+    await change(
+      () => postJson(RESTORE_API, { name: row.name }),
+      () => '',
+      'Could not set up the restore.',
+    )
+  }
+
+  function cancelRestore() {
+    return change(
+      () => deleteJson(RESTORE_API),
+      () => 'Restore cancelled.',
+      'Could not cancel the restore.',
+    )
+  }
+
+  const last = summary?.restore.last
   return (
     <CollapsibleAdminCard title="Backups">
       <p className="od-admin-muted">
-        A copy of the database (members, play history, settings, collections) taken while Oneirodex
-        keeps running.{' '}
-        {summary
-          ? summary.auto
-            ? `One is made every night and the newest ${summary.keep} are kept in ${summary.folder}.`
-            : `Nightly backups are off (ONEIRODEX_AUTO_BACKUP). Backups go to ${summary.folder}.`
-          : null}{' '}
-        Game files, covers and uploads are not included.
+        A copy of the database (members, play history, settings, collections), made while Oneirodex
+        keeps running. Game files, covers and themes are not included. Keep your key ring files and
+        secret key separately: saved store sign-ins, two-factor sign-in and encrypted saves can only
+        be read with them.
       </p>
-      {summary?.keyring_note ? <p className="od-admin-muted">{summary.keyring_note}</p> : null}
-      <div className="od-btn-bar">
-        <Button variant="primary" onClick={() => void backUpNow()} disabled={busy}>
-          {busy ? 'Backing up…' : 'Back up now'}
-        </Button>
-      </div>
+      <PageStatus error={error || null} loading={!summary && !error} loadingMessage="Loading…" />
       {message ? (
         <PageStatus announcement="status" className="od-admin-muted">
           {message}
         </PageStatus>
       ) : null}
-      <PageStatus error={error || null} loading={!summary && !error} loadingMessage="Loading…" />
-      {summary && summary.backups.length ? (
-        <table className="od-admin-table">
-          <thead>
-            <tr>
-              <th>Backup</th>
-              <th>Made</th>
-              <th>Size</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {summary.backups.map((row) => (
-              <tr key={row.name}>
-                <td>{row.name}</td>
-                <td>{new Date(row.created_at).toLocaleString()}</td>
-                <td>{formatSize(row.size_bytes)}</td>
-                <td>
-                  <a
-                    className="od-btn od-btn--sm"
-                    href={`/api/admin/backups/${encodeURIComponent(row.name)}`}
-                    download
-                  >
-                    Download
-                  </a>{' '}
-                  <Button size="sm" variant="ghost" onClick={() => void remove(row.name)}>
-                    Delete
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : summary ? (
-        <p className="od-admin-muted">No backups yet.</p>
-      ) : null}
-      {summary?.restore_example ? (
-        <details>
-          <summary>How to restore</summary>
-          <p className="od-admin-muted">
-            Restoring replaces the whole database, so it is a command, not a button. Stop the
-            Oneirodex app (leave the database running), then run inside the container:
+      {summary ? (
+        <>
+          {summary.restore.pending ? (
+            <PageStatus announcement="status">
+              <p>
+                <strong>{summary.restore.pending}</strong> will be restored when Oneirodex restarts.
+                Restart the container or app now, or cancel.
+              </p>
+              <Button size="sm" disabled={busy} onClick={() => void cancelRestore()}>
+                Cancel restore
+              </Button>
+            </PageStatus>
+          ) : null}
+          {last?.ok ? (
+            <p className="od-admin-muted">
+              Last restore, {when(last.at)}: {last.message}
+            </p>
+          ) : null}
+          {last && !last.ok ? (
+            <PageStatus error={`The restore on ${when(last.at)} did not work. ${last.message}`} />
+          ) : null}
+          {summary.last_error && summary.last_error_at ? (
+            <PageStatus
+              error={`The backup on ${when(summary.last_error_at)} failed. ${summary.last_error}`}
+            />
+          ) : null}
+          <p>
+            {summary.next_run_at
+              ? `Next automatic backup: ${when(summary.next_run_at)}.`
+              : 'Automatic backups are off.'}
           </p>
-          <pre>
-            <code>{summary.restore_example}</code>
-          </pre>
+          <div className="od-admin-actions-row">
+            <Button variant="primary" onClick={() => void backUpNow()} disabled={busy}>
+              {backingUp ? 'Backing up…' : 'Back up now'}
+            </Button>
+          </div>
+          {summary.backups.length ? (
+            <BackupTable
+              rows={summary.backups}
+              busy={busy}
+              onRestore={(row) => void restore(row)}
+              onDelete={(name) => void remove(name)}
+            />
+          ) : (
+            <p className="od-admin-muted">No backups in {summary.folder} yet.</p>
+          )}
           <p className="od-admin-muted">
-            Put your key ring files back first if you moved to a new server, then start Oneirodex
-            again.
+            To use a backup from another server, copy the file into {summary.folder} and reload this
+            page.
           </p>
-        </details>
+          <BackupScheduleForm summary={summary} busy={busy} onSave={save} />
+        </>
       ) : null}
     </CollapsibleAdminCard>
+  )
+}
+
+function BackupTable({
+  rows,
+  busy,
+  onRestore,
+  onDelete,
+}: {
+  rows: BackupRow[]
+  busy: boolean
+  onRestore: (row: BackupRow) => void
+  onDelete: (name: string) => void
+}) {
+  return (
+    <table className="od-admin-table">
+      <thead>
+        <tr>
+          <th>Made</th>
+          <th>Contents</th>
+          <th>Size</th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.name}>
+            <td title={row.name}>{when(row.created_at)}</td>
+            <td>{row.has_files ? 'Database, saves and uploads' : 'Database'}</td>
+            <td>{formatSize(row.size_bytes)}</td>
+            <td>
+              <a
+                className="od-btn od-btn--sm"
+                href={`${API}/${encodeURIComponent(row.name)}`}
+                download
+              >
+                Download
+              </a>{' '}
+              <Button size="sm" disabled={busy} onClick={() => onRestore(row)}>
+                Restore
+              </Button>{' '}
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDelete(row.name)}>
+                Delete
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

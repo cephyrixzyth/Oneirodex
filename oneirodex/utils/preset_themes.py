@@ -131,7 +131,8 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # navy body wash and dropdown fill. Reset Themes so volumes pick them up.
 # 51 = the first light theme (Daybreak Loft) and a true black one (Blackout):
 # presets can carry a light scheme, and the default interface text is IBM Plex.
-GENERATOR_VERSION = 51
+# 52 = Beacon (colour-blind safe), Winter Hearth and Lantern Night.
+GENERATOR_VERSION = 52
 
 # What a light theme needs beyond its own palette. The status colours are the
 # same four meanings, darkened until they read on paper; the makers' and store
@@ -338,7 +339,10 @@ def era_for_theme(slug: str | None) -> str:
     preset = PRESET_BY_SLUG.get(key)
     if preset:
         return str(preset.get('era') or DEFAULT_ERA)
-    return DEFAULT_ERA
+    from oneirodex.utils.custom_themes import custom_theme_room
+
+    room = PRESET_BY_SLUG.get(custom_theme_room(key) or '')
+    return str((room or {}).get('era') or DEFAULT_ERA)
 
 
 def theme_picker_groups(choices) -> list[dict]:
@@ -369,7 +373,7 @@ def theme_picker_groups(choices) -> list[dict]:
         'installed': {
             'id': 'installed',
             'label': 'Installed',
-            'hint': 'Themes uploaded on this server.',
+            'hint': 'Themes made or uploaded on this server.',
             'items': [],
         },
     }
@@ -396,13 +400,17 @@ def theme_picker_groups(choices) -> list[dict]:
                 'description': str(preset.get('description') or ''),
                 'era': str(preset.get('era') or DEFAULT_ERA),
                 'icon_pack': preset_icon_pack(preset),
+                **({'season': preset['season']} if preset.get('season') else {}),
             })
             continue
+        from oneirodex.utils.custom_themes import custom_theme_room
+
+        made = custom_theme_room(slug) is not None
         groups['installed']['items'].append({
             'slug': slug,
             'name': name,
-            'description': 'Uploaded theme.',
-            'era': DEFAULT_ERA,
+            'description': 'Made in the theme editor.' if made else 'Uploaded theme.',
+            'era': era_for_theme(slug),
             'icon_pack': '',
         })
     return [group for group in (groups['decade'], groups['console'], groups['cabinet'], groups['installed']) if group['items']]
@@ -927,7 +935,9 @@ def install_preset_themes(themes_path: str, default_source: str, *, force: bool 
             build_preset(default_source, target, preset, fingerprint)
             rebuilt += 1
 
-    return rebuilt
+    from oneirodex.utils.custom_themes import refresh_custom_themes
+
+    return rebuilt + refresh_custom_themes(themes_path, default_source, fingerprint)
 
 
 def sync_preset_themes(themes_path: str, default_source: str) -> int:

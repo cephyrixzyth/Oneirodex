@@ -112,6 +112,10 @@ class AuthLoginData:
 
         clear_failures(key)
         clear_failures(account_key)
+        from oneirodex.utils.second_factor import is_on
+
+        if is_on(user.id):
+            return user, ('second_factor', 'Enter the code from your authenticator app.')
         log_system_event(
             f'User {username} logged in successfully.',
             event_type='login', event_level='information',
@@ -167,20 +171,15 @@ def create_auth_login_router(
                         user, failure = None, (
                             'internal', 'Could not sign in. Please try again.',
                         )
-                    if failure:
+                    if failure and failure[0] == 'second_factor':
+                        from .second_factor import remember_password_step
+
+                        remember_password_step(auth.session_data, user)
+                        response = _ok({'second_factor': True, 'message': failure[1]})
+                    elif failure:
                         response = _error(failure[1], failure[0])
                     else:
-                        from oneirodex.runtime_native.auth_resolver import session_identifier
-                        from oneirodex.utils.trusted_proxy import trusted_forwarded_for
-
-                        auth.session_data['_user_id'] = str(user.get_id())
-                        auth.session_data['_fresh'] = True
-                        auth.session_data['_id'] = session_identifier(
-                            request.client.host if request.client else None,
-                            request.headers.get('user-agent'),
-                            trusted_forwarded_for(request, flask_app.config),
-                        )
-                        auth.session_data['_remember'] = 'set'
+                        start_session(auth.session_data, user, request, flask_app.config)
                         response = _ok({'next_url': _safe_next(first_query_value(request.query_params, 'next'))})
 
             if auth is not None and auth.remember_action:
@@ -198,6 +197,21 @@ def create_auth_login_router(
 def mount_auth_login_routes(app: FastAPI, flask_app, **kwargs):
     app.include_router(create_auth_login_router(flask_app, **kwargs))
     return app
+
+
+def start_session(session_data, user, request, config) -> None:
+    """Sign ``user`` in on this browser."""
+    from oneirodex.runtime_native.auth_resolver import session_identifier
+    from oneirodex.utils.trusted_proxy import trusted_forwarded_for
+
+    session_data['_user_id'] = str(user.get_id())
+    session_data['_fresh'] = True
+    session_data['_id'] = session_identifier(
+        request.client.host if request.client else None,
+        request.headers.get('user-agent'),
+        trusted_forwarded_for(request, config),
+    )
+    session_data['_remember'] = 'set'
 
 
 async def _validated_body(request):

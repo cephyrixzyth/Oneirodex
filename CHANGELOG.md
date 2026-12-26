@@ -21,17 +21,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Preferences has a **Play it now** button for Onei's night city, so there is no need to wait five minutes to see it.
 - Two themes. Daybreak Loft is a light theme, and Blackout is true black for OLED screens with coral accents. Both have their own room, covers, avatars and tile frames. The dark green theme stays the default.
+- Three more themes. Beacon keeps its status colours apart for colour-blind eyes, Winter Hearth has snow and a lit fire, and Lantern Night has carved lanterns under a full moon.
+- Preferences can switch between a day and a night theme, with the device's light or dark setting or at times you choose, and can bring out the seasonal themes in October and December. It is set per device, and the page changes without a reload.
 - The menu can be hidden completely. Ctrl+Shift+\ hides or shows it, Ctrl+\ switches between icons with labels and icons only, and both are listed in Ctrl+K. The choice is remembered in this browser.
 - Activity and Updates are made of panels, like the admin Health page. Drag a panel by its grip or move it with the arrow keys, change its width, collapse, pin or hide it.
 - Layouts on every panel page: save arrangements by name, switch between them, export them to a file and import them on another device. Panel titles can be hidden until you point at the panel.
 - Any panel or Health widget can be opened in its own window, for a second screen.
 - A Search button in the top bar of both apps, and "Change theme" in Ctrl+K.
 - The browser tab is named after the page, and after the game on a game's page, so several open tabs can be told apart.
+- Automatic backups are set up on System › Server: every day or every week, the time, how many to keep, and the folder. They can include game saves, guides, profile pictures, chat files and custom emoji as well as the database. The `ONEIRODEX_AUTO_BACKUP`, `ONEIRODEX_BACKUP_KEEP` and `ONEIRODEX_BACKUP_DIR` variables are the defaults until settings are saved there.
+- **Restore** on the Backups card puts a backup back the next time Oneirodex restarts. The current database is backed up first, and a backup that cannot be read changes nothing.
+- Admins get a notification when an automatic backup fails, and the card says why.
 - A scan measures games that have no size on record (games identified by hand in earlier versions were saved with size 0), up to 200 per scan.
 - Library: an A to Z strip above Tile and Rows jumps to the first game with that letter.
 - Game pages: similar games from your own library, a soft tint taken from the cover, and a play timer with "Log a past session" for play Oneirodex did not start.
 - Playtime opens with your week in one sentence, compared with your usual week.
 - Saved states can be given to a friend, who gets their own copy.
+- Library and Favorites have two more views. Spines puts the games on shelves, spine out: click one to take its case off the shelf, click the case to open it on the manual and the disc or cartridge. Carousel fills the screen with covers on an arc over the game's own art, and plays its video when you stop. It works with the arrow keys, a wheel, a swipe or a controller.
+- Game pages: "3D box" on the cover shows the case, which can be turned by dragging or with the arrow keys, and opened.
+- Theme editor under Themes: pick a room and five colours, see text that would be hard to read, and take the suggested colour with one press. Eight palettes are ready to use, and a theme can be copied as one line of text for another server. Themes made there are rebuilt by themselves after an update.
+- "What should I play?" on Discover: say how long you have and get games that fit, each with the reason.
+- Playtime shows your habits: longest day and sitting, time of day, the decades your games come from, and your rarest RetroAchievement.
+- Walkthroughs can be kept with a game as PDF, text or Markdown, and open where you stopped reading.
+- Music: soundtracks found in games' folders, with mixes, your own playlists and a player that stays while you move around.
+- "Will it run?" on a game's page compares your PC with the store's requirements.
+- Download speed under System, Server: a limit for all downloads, another at certain hours, and slowing or pausing downloads while someone is playing.
+- Shelf, a new page for what you own outside the library folder: every copy you recorded with lists of doubles, missing parts and an insurance total, and your consoles and other gear with serial numbers and receipts. Each list can be downloaded or printed.
+- Series: which games of a series are in the library, which are missing and which are not out yet, with a button to wish for the missing ones. A game's page names its series.
+- Spare keys: share leftover game keys with the household. Only the member who takes a key sees it.
+- Copies can hold what they are worth today beside the price paid.
+- Download lists that a modified Switch, PS3, PS Vita or PSP can read, made under Account, Consoles, with one address per console.
+- Home Assistant sensors over MQTT: who is playing, whether a scan is running, and how many games and waiting requests there are.
+- LanCache: with its log folder mounted, System, Server shows what the cache saved, and Steam games it has seen are marked.
+- Two-factor sign-in. Turn it on under Account, Security, with any authenticator app; ten recovery codes cover a lost phone. An admin can clear it for a member, and the password reset script can for an administrator.
+- Passkeys: sign in with a fingerprint, face or device PIN instead of a password, on servers opened over https.
+- RetroArch cloud saves. RetroArch's own Cloud Sync can use Oneirodex as its server, with a password per device made under Account, Save sync. Battery saves are shared with browser play and handheld sync. When a device and the library both have a save, nothing is replaced until you pick one.
+- Game pages have a save timeline: every kept save with its device, size and the playtime at that point, and a Restore button on the earlier ones.
+- Playthroughs: start a second run from your current save, switch between runs, and pin the ones to keep.
+- The saves inside synced PlayStation and PlayStation 2 memory cards are listed by game, and one save can be downloaded on its own.
 - A live controller test under "Play setup and diagnostics".
 - The release calendar can be followed from a phone or desktop calendar app.
 - For other tools: `/api/metrics` in the Prometheus format, `/api/playtime/feed` for play trackers, and event hooks that call a web address with a signed message. See the dashboard widgets and settings guides.
@@ -50,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Backups could fail in containers where `/config` belongs to root, because the app runs as another user. The backup folder is now prepared at start. The Compose file also mounts it (`BACKUP_HOST_PATH`), so backups outlive the container.
+- The standalone install makes backups with its own PostgreSQL programs, in its data folder.
+- Backlog, Year in review and Tier list show a game's real cover instead of a placeholder.
 - Onei's night city no longer stays on the first scene it picks.
 - A mouse lying still no longer dismisses it when the page changes underneath.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.

@@ -39,9 +39,10 @@ def _native_legacy_chrome_fields(user) -> dict:
     from oneirodex.utils.asset_urls import asset_version, theme_asset_url
     from oneirodex.utils.library_paths import library_dir
     from oneirodex.utils.preset_themes import canonical_theme_slug, era_for_theme
+    from oneirodex.utils.request_theme import theme_for_user
 
     prefs = getattr(user, 'preferences', None)
-    theme = canonical_theme_slug(getattr(prefs, 'theme', None))
+    theme = theme_for_user(user)
     icon_pack = getattr(prefs, 'icon_pack', None) or 'outline'
     library = Path(library_dir())
     theme_root = library / 'themes'
@@ -109,6 +110,7 @@ def _native_legacy_chrome_fields(user) -> dict:
         'preferences_url': '/settings_panel',
         'theme': {
             'name': theme,
+            'saved': canonical_theme_slug(getattr(prefs, 'theme', None)),
             'era': era_for_theme(theme),
             'icon_pack': icon_pack,
             'stylesheets': styles,

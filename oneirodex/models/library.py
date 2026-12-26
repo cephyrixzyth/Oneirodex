@@ -248,6 +248,8 @@ class EmulatorSave(db.Model):
     storage_path = db.Column(db.String(1024), nullable=False)
     revision = db.Column(db.Integer, nullable=False, default=1)
     encrypted = db.Column(db.Boolean, default=False, nullable=False)
+    # The device or app that made this version, when it said.
+    device_name = db.Column(db.String(100), nullable=True)
     created_at = db.Column(
         db.DateTime,
         default=lambda: datetime.now(timezone.utc),
@@ -268,6 +270,7 @@ class EmulatorSave(db.Model):
             'filename': self.filename,
             'size_bytes': self.size_bytes,
             'encrypted': bool(self.encrypted),
+            'device_name': self.device_name,
             'revision': self.revision,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -288,6 +291,9 @@ class EmulatorSaveGeneration(db.Model):
     size_bytes = db.Column(db.Integer, nullable=False, default=0)
     storage_path = db.Column(db.String(1024), nullable=False)
     encrypted = db.Column(db.Boolean, default=False, nullable=False)
+    device_name = db.Column(db.String(100), nullable=True)
+    # When this version was saved; ``created_at`` is when it was replaced.
+    saved_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 class PlaySession(db.Model):

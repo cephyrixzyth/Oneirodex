@@ -221,6 +221,17 @@ if [[ ! -f "${OWNER_MARKER}" ]]; then
     touch "${OWNER_MARKER}"
 fi
 
+# Backups are written by the app user, and /config itself may belong to root.
+# The default folder is ours, so everything in it is handed over. A folder the
+# operator chose is only created when missing.
+if [[ -z "${ONEIRODEX_BACKUP_DIR:-}" ]]; then
+    { mkdir -p "${CONFIG_DIR}/backups" && chown -R "${APP_UID}:${APP_GID}" "${CONFIG_DIR}/backups"; } \
+        || echo "⚠️  Could not prepare ${CONFIG_DIR}/backups; backups may fail."
+elif [[ ! -d "${ONEIRODEX_BACKUP_DIR}" ]]; then
+    { mkdir -p "${ONEIRODEX_BACKUP_DIR}" && chown "${APP_UID}:${APP_GID}" "${ONEIRODEX_BACKUP_DIR}"; } \
+        || echo "⚠️  Could not prepare ${ONEIRODEX_BACKUP_DIR}; backups may fail."
+fi
+
 prepare_tls "${APP_UID}" "${APP_GID}" || exit 1
 
 APP_START_COMMAND=(/app/startweb-docker.sh "$@")

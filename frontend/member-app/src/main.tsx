@@ -8,6 +8,7 @@ import {
   AuthSessionBoundary,
   configureApiFetch,
   installStaleBuildRecovery,
+  installThemeAuto,
   installThemeFavicon,
 } from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
@@ -182,6 +183,7 @@ configureApiFetch({
   },
 })
 installThemeFavicon()
+installThemeAuto()
 installStaleBuildRecovery()
 
 const memberAppRoot = document.getElementById('member-app-root')

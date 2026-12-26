@@ -1,0 +1,61 @@
+.od-can-run__levels,
+.od-can-run__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--od-space-4);
+  margin-bottom: var(--od-space-3);
+}
+
+.od-can-run__fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+}
+
+.od-can-run__fields label {
+  display: grid;
+  gap: var(--od-space-1);
+}
+
+.od-can-run table {
+  align-self: start;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--od-font-sm);
+}
+
+.od-can-run caption {
+  caption-side: top;
+  padding-bottom: var(--od-space-2);
+  color: inherit;
+  font-weight: 700;
+  text-align: start;
+}
+
+.od-can-run th,
+.od-can-run td {
+  padding: var(--od-space-2);
+  border-top: 1px solid var(--od-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.od-can-run__verdict {
+  display: block;
+  font-weight: 700;
+}
+
+.od-can-run__verdict.is-ok {
+  color: var(--od-success);
+}
+
+.od-can-run__verdict.is-close {
+  color: var(--od-warning);
+}
+
+.od-can-run__verdict.is-below {
+  color: var(--od-danger);
+}
+
+.od-can-run__verdict.is-unknown {
+  color: var(--od-text-muted);
+}

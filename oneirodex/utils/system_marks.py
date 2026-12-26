@@ -254,6 +254,9 @@ def _theme_style_bits(theme: str) -> dict[str, str]:
     tokens = preset_tokens(preset)
     art_directions = {
         'daybreak': 'light Scandinavian print illustration, deep green ink on warm paper, soft daylight',
+        'beacon': 'flat travel poster illustration, dusk blue and beacon orange, clear silhouettes',
+        'hearth': 'cosy winter storybook illustration, candle gold on midnight blue, soft snow',
+        'lantern': 'paper cut-out illustration, glowing orange lanterns on deep plum, crisp moonlight',
         'blackout': 'minimal neon line illustration on pure black, coral edge light, no background',
         'tideglass': 'brass instrument engraving, sea-glass enamel, deep teal instrument dial',
         'greenhouse': 'clean editorial vector illustration, restrained botanical geometry, crisp edges',

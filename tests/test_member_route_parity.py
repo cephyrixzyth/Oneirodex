@@ -17,11 +17,15 @@ APP = (ROOT / 'frontend' / 'member-app' / 'src' / 'App.tsx').read_text(encoding=
 
 
 def _route_paths() -> list[str]:
-    return sorted({p for p in re.findall(r'path="([^"]+)"', APP) if p != '*'})
+    # Most pages are [path, Page] pairs in LAZY_ROUTES; the rest have their own <Route>.
+    listed = re.search(r'const LAZY_ROUTES.*?\n\]', APP, re.S).group()
+    paths = re.findall(r'path="([^"]+)"', APP) + re.findall(r"\['([^']+)', \w+\]", listed)
+    return sorted(set(paths) - {'*'})
 
 
 def _sample(path: str) -> str:
-    return re.sub(r':[A-Za-z]+', 'sample-1', path).replace('/members/sample-1', '/members/7')
+    return re.sub(r':[A-Za-z]+', 'sample-1', path).replace('/members/sample-1', '/members/7').replace(
+        '/shelf/series/sample-1', '/shelf/series/7')
 
 
 def test_found_the_member_routes():

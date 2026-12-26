@@ -1,7 +1,7 @@
 import { useResource } from '@oneirodex/ui'
 import { fetchPlayWeek, type PlayWeek } from '../api/playtime'
 
-function spell(seconds: number) {
+export function spell(seconds: number) {
   const minutes = Math.round(seconds / 60)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

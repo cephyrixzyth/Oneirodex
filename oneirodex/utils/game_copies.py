@@ -71,8 +71,12 @@ def clean_copy_fields(body: dict, *, partial: bool = False) -> dict:
     for name, limit in _TEXT_LIMITS.items():
         if name in body:
             fields[name] = _text(body.get(name), limit)
-    if 'price_paid' in body:
-        fields['price_paid'] = _price(body.get('price_paid'))
+    fields.update(_money_and_dates(body))
+    return fields
+
+
+def _money_and_dates(body: dict) -> dict:
+    fields = {name: _price(body.get(name)) for name in ('price_paid', 'value_now') if name in body}
     if 'currency' in body:
         currency = _text(body.get('currency'), 3)
         if currency and (len(currency) != 3 or not currency.isalpha()):

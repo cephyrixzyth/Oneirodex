@@ -786,6 +786,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.metadata_search_sources import mount_metadata_search_sources_routes
             from oneirodex.runtime_native.metadata_search import mount_metadata_search_routes
             from oneirodex.runtime_native.admin_themes_read import mount_admin_themes_read_routes
+            from oneirodex.runtime_native.theme_editor import mount_theme_editor_routes
             from oneirodex.runtime_native.ownership_providers import mount_ownership_provider_routes
             from oneirodex.runtime_native.ownership_actions import mount_ownership_actions_routes
             from oneirodex.runtime_native.ownership_admin_reads import mount_ownership_admin_read_routes
@@ -1798,6 +1799,15 @@ class LazyASGIApp:
                 login_manager=manager,
                 database_scope=lambda app: self._native_database_scope(app),
             )
+            mount_theme_editor_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
             mount_ownership_provider_routes(
                 self._native_read_api_app,
                 self._flask_app,
@@ -2535,7 +2545,8 @@ class LazyASGIApp:
             if await self._send_legacy_setup_gate_if_required(scope, send):
                 return
 
-            if scope.get('method', '').upper() == 'OPTIONS':
+            # RetroArch signs in with its OPTIONS request; it is not a CORS question.
+            if scope.get('method', '').upper() == 'OPTIONS' and not path.startswith('/api/retroarch/'):
                 if await self._handle_automatic_options(scope, receive, send):
                     return
 
@@ -4263,7 +4274,7 @@ class LazyASGIApp:
                 # it through the transfer would refuse every other archive or
                 # disc play for as long as this client takes to download.
                 release_slot()
-                await self._stream_file(send, handle, filename)
+                await self._stream_file(send, handle, filename, limited=False)
             finally:
                 if cache_dir:
                     shutil.rmtree(cache_dir, ignore_errors=True)
@@ -4412,7 +4423,15 @@ class LazyASGIApp:
             )
             return None
 
-    async def _stream_file(self, send, handle, filename, *, resume=None, expected_sha256=None):
+    def _paced(self, chunks, limited):
+        """*chunks* held to the admin's download limit when *limited*."""
+        if not limited:
+            return chunks
+        from oneirodex.utils.download_pace import paced
+
+        return paced(chunks, self._native_database_scope)
+
+    async def _stream_file(self, send, handle, filename, *, resume=None, expected_sha256=None, limited=True):
         """Stream an open file that ``open_plain_file_within`` already vetted.
 
         The size is the descriptor's and so are the bytes, so what is announced
@@ -4420,6 +4439,8 @@ class LazyASGIApp:
         closed here. With *expected_sha256* (an operator-published digest) the
         file is hashed first and refused on a mismatch; a match is passed on in
         ``X-Oneirodex-Package-Sha256`` for the companion to check again.
+        *limited* is false for a ROM on its way to the browser player: the
+        download limit makes room for play, it does not slow play down.
         """
         started = False
         try:
@@ -4460,7 +4481,7 @@ class LazyASGIApp:
                 started = True
                 await send({'type': 'http.response.start', 'status': status, 'headers': headers})
 
-                async for chunk in _read_chunks(handle, size):
+                async for chunk in self._paced(_read_chunks(handle, size), limited):
                     await send({
                         "type": "http.response.body",
                         "body": chunk,
@@ -4548,7 +4569,7 @@ class LazyASGIApp:
                 "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
             })
 
-            async for chunk in async_generator:
+            async for chunk in self._paced(async_generator, True):
                 await send({
                     "type": "http.response.body",
                     "body": chunk,

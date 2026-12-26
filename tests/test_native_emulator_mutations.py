@@ -66,7 +66,8 @@ class FakeData:
     def is_state_slot(self, row):
         return row.slot_name != 'cloud-sram'
 
-    def store_save(self, user_id, game_uuid, slot_name, filename, payload, *, expected_revision=None):
+    def store_save(self, user_id, game_uuid, slot_name, filename, payload, *, expected_revision=None,
+                   device_name=None):
         self.calls.append(('store_save', user_id, game_uuid, slot_name, filename, payload, expected_revision))
         row = FakeSave(slot_name, filename or 'state.srm', payload)
         self.saves.append(row)

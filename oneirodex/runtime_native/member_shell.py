@@ -36,6 +36,7 @@ STATIC_MEMBER_TITLES = {
     '/acquire': 'Acquire',
     '/playtime': 'Playtime',
     '/backlog': 'Backlog',
+    '/music': 'Music',
     '/tier-list': 'Tier list',
     '/year-review': 'Year in review',
     '/servers': 'Game servers',
@@ -49,6 +50,7 @@ STATIC_MEMBER_TITLES = {
     '/report': 'Report issue',
     '/big-picture': 'Big Picture',
     '/ownership': 'Store Ownership',
+    '/shelf': 'Shelf',
     '/welcome': 'Set up your stores',
     '/calendar': 'Release calendar',
     '/vr': 'VR Library',
@@ -65,6 +67,7 @@ def member_shell_route(path: str) -> bool:
         or re.fullmatch(r'/game_details/[^/]+', path) is not None
         or re.fullmatch(r'/discover/(?:zone/[^/]+|hub/genre/.+|[^/]+)', path) is not None
         or re.fullmatch(r'/collections/[^/]+', path) is not None
+        or re.fullmatch(r'/shelf/series/[0-9]+', path) is not None
         or re.fullmatch(r'/members/[0-9]+', path) is not None
         or path == '/user/invites'
     )
@@ -186,7 +189,7 @@ def _shell_locale(prefs, accept_language) -> str:
 
 def _member_root(user, settings: dict, app_config, extra: dict, static_url_path: str, package_root: str) -> str:
     from oneirodex.utils.avatar import avatar_url
-    from oneirodex.utils.preset_themes import canonical_theme_slug
+    from oneirodex.utils.request_theme import theme_for_user
 
     prefs = getattr(user, 'preferences', None)
     role = getattr(user, 'role', None) or 'user'
@@ -198,7 +201,7 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
             return extra[key]
         return (getattr(prefs, preference, None) if prefs else None) or default
 
-    theme = canonical_theme_slug(getattr(prefs, 'theme', None) if prefs else None)
+    theme = theme_for_user(user)
     avatar = avatar_url(
         getattr(user, 'avatarpath', None), theme=theme,
         static_url=lambda filename: _static_path(static_url_path, filename),
@@ -249,10 +252,12 @@ def _app_version(package_root: str) -> str:
 def render_member_shell(user, app_config, settings, session_data, csrf_token, *, path, extra=None):
     """Render the member app document from explicit request data and config."""
     from oneirodex.utils.preset_themes import canonical_theme_slug, era_for_theme
+    from oneirodex.utils.request_theme import theme_for_user
 
     extra = dict(extra or {})
     prefs = getattr(user, 'preferences', None)
-    theme = canonical_theme_slug(getattr(prefs, 'theme', None) if prefs else None)
+    theme = theme_for_user(user)
+    saved_theme = canonical_theme_slug(getattr(prefs, 'theme', None))
     icon_pack = (getattr(prefs, 'icon_pack', None) if prefs else None) or 'outline'
     static_url_path = getattr(app_config, 'static_url_path', None) or '/static'
     package_root = str(Path(getattr(app_config, 'root_path', Path(__file__).resolve().parents[1])))
@@ -277,7 +282,7 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     chrome_attr = ' data-chrome="v2"' if app_config.config.get('ENABLE_NEW_CHROME', True) else ''
 
     html = f'''<!DOCTYPE html>
-<html lang="en" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}"{chrome_attr}>
+<html lang="en" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}" data-theme-saved="{_e(saved_theme)}" data-theme-owner="{_e(getattr(user, 'id', None) or '')}"{chrome_attr}>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="utf-8">

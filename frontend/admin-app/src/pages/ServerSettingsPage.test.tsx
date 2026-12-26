@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { ServerSettingsPage } from './ServerSettingsPage'
@@ -146,6 +146,7 @@ test('System › Server keeps only the server switches', async () => {
     </MemoryRouter>,
   )
   expect(await screen.findByLabelText('Site URL')).toBeInTheDocument()
-  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  const form = screen.getByLabelText('Site URL').closest('form')!
+  expect(within(form).getAllByRole('checkbox')).toHaveLength(2)
   expect(screen.queryByLabelText('Updates folder name')).toBeNull()
 })

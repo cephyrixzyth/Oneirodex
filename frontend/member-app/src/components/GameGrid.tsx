@@ -11,6 +11,8 @@ import {
 import './GameGrid.css'
 import { CatalogGridSections } from './CatalogGridSections'
 import { GameCard } from './GameCard'
+import { GameCarousel } from './GameCarousel'
+import { SpineShelves } from './SpineShelves'
 import {
   chunkGamesIntoRows,
   computeGridColumns,
@@ -83,6 +85,10 @@ export function GameGrid({
   // "Action" under a platform filter means Action *on that platform*. Tile and
   // Rows never read this — they render the page they were handed.
   filters = null,
+  // Carousel covers the page, so it needs a way out, and the pages of a longer list.
+  onLeaveCarousel,
+  onNextPage,
+  onPreviousPage,
 }: LooseProps) {
   const catalogLayout = normalizeCatalogLayout(layout)
   const listRef = useRef<any>(null)
@@ -173,7 +179,8 @@ export function GameGrid({
       mutationObserver?.disconnect()
       window.removeEventListener('resize', updateResize)
     }
-  }, [])
+    // Grid, Spines and the tile views each draw their own root element.
+  }, [catalogLayout])
 
   const width = metrics.width > 0 ? metrics.width : 960
   const tileMin = metrics.tileMin
@@ -282,7 +289,20 @@ export function GameGrid({
     )
   }
 
+  if (catalogLayout === 'spines') {
+    return <SpineShelves games={games} listRef={listRef} tileMin={tileMin} width={width} />
+  }
+
   const virtualRows = virtualizer.getVirtualItems()
+  const carousel =
+    layout === 'carousel' ? (
+      <GameCarousel
+        games={games}
+        onLeave={onLeaveCarousel}
+        onNextPage={onNextPage}
+        onPreviousPage={onPreviousPage}
+      />
+    ) : null
 
   return (
     <div
@@ -303,6 +323,7 @@ export function GameGrid({
         // this container once it is the right width.
       }}
     >
+      {carousel}
       {virtualRows.map((virtualRow) => {
         const rowGames = rows[virtualRow.index] || []
         return (

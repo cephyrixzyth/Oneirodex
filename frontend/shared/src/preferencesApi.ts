@@ -12,6 +12,7 @@ export interface ThemeChoice {
   description?: string
   era: string
   icon_pack?: string
+  season?: string
 }
 export interface ThemeGroup {
   id: string

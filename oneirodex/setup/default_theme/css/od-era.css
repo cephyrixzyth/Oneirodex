@@ -505,7 +505,7 @@ html[data-theme='deep-space'][data-era='media_center_00s'] {
   aspect-ratio: 3 / 1;
   border-radius: var(--od-radius-md);
 }
-.od-room-swatch:not([data-theme-preview='greenhouse'], [data-theme-preview='afterglow'], [data-theme-preview='monochrome'], [data-theme-preview='signal'], [data-theme-preview='tape-deck'], [data-theme-preview='deep-space'], [data-theme-preview='tideglass'], [data-theme-preview='daybreak'], [data-theme-preview='blackout']) { display: none; }
+.od-room-swatch:not([data-theme-preview='greenhouse'], [data-theme-preview='afterglow'], [data-theme-preview='monochrome'], [data-theme-preview='signal'], [data-theme-preview='tape-deck'], [data-theme-preview='deep-space'], [data-theme-preview='tideglass'], [data-theme-preview='daybreak'], [data-theme-preview='blackout'], [data-theme-preview='beacon'], [data-theme-preview='hearth'], [data-theme-preview='lantern']) { display: none; }
 
 html[data-theme='tideglass'], [data-theme-preview='tideglass'] {
   --od-room-art: url('/static/newstyle/rooms/tideglass.webp');
@@ -587,6 +587,18 @@ html[data-theme='blackout'], [data-theme-preview='blackout'] {
   --od-room-art: url('/static/newstyle/rooms/blackout.webp');
   --od-era-bg: #000000;
 }
+html[data-theme='beacon'], [data-theme-preview='beacon'] {
+  --od-room-art: url('/static/newstyle/rooms/beacon.webp');
+  --od-era-bg: #080f1b;
+}
+html[data-theme='hearth'], [data-theme-preview='hearth'] {
+  --od-room-art: url('/static/newstyle/rooms/hearth.webp');
+  --od-era-bg: #0b101c;
+}
+html[data-theme='lantern'], [data-theme-preview='lantern'] {
+  --od-room-art: url('/static/newstyle/rooms/lantern.webp');
+  --od-era-bg: #110a18;
+}
 /* The default theme's own room: a dream room at night (scripts/theme_art/room.py). */
 html[data-theme='default'], [data-theme-preview='default'] {
   --od-room-art: url('/static/newstyle/rooms/oneirodex.webp');
@@ -594,7 +606,8 @@ html[data-theme='default'], [data-theme-preview='default'] {
 /* Painted rooms: full strength, drawn set pieces off. `[data-era]` outranks the
    per-era opacity rules above, which kept the room at roughly half strength. */
 html:is([data-theme='default'], [data-theme='greenhouse'], [data-theme='afterglow'], [data-theme='monochrome'], [data-theme='signal'],
-  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'])[data-era] {
+  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'],
+  [data-theme='beacon'], [data-theme='hearth'], [data-theme='lantern'])[data-era] {
   --od-era-scene: var(--od-room-art);
   --od-era-scene-opacity: 1;
 }
@@ -602,21 +615,24 @@ html:is([data-theme='default'], [data-theme='greenhouse'], [data-theme='afterglo
    into a solid sheet over the room. The room is the page background now; only
    real surfaces (bars, rail, cards, panels) keep their glass. */
 html:is([data-theme='default'], [data-theme='greenhouse'], [data-theme='afterglow'], [data-theme='monochrome'], [data-theme='signal'],
-  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'])
+  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'],
+  [data-theme='beacon'], [data-theme='hearth'], [data-theme='lantern'])
   :is(#content.member-spa-content, #member-app-root, .od-shell, main.od-shell__main) {
   background-color: transparent;
   background-image: none;
 }
 /* The rail and top bar become the theme's glass, so the room runs under them. */
 html:is([data-theme='default'], [data-theme='greenhouse'], [data-theme='afterglow'], [data-theme='monochrome'], [data-theme='signal'],
-  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'])
+  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'],
+  [data-theme='beacon'], [data-theme='hearth'], [data-theme='lantern'])
   :is(.od-rail, header.od-topbar) {
   background-color: var(--od-glass-bg);
   -webkit-backdrop-filter: blur(var(--od-glass-blur, 6px)) saturate(1.1);
   backdrop-filter: blur(var(--od-glass-blur, 6px)) saturate(1.1);
 }
 html:is([data-theme='default'], [data-theme='greenhouse'], [data-theme='afterglow'], [data-theme='monochrome'], [data-theme='signal'],
-  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'])
+  [data-theme='tape-deck'], [data-theme='deep-space'], [data-theme='tideglass'], [data-theme='daybreak'], [data-theme='blackout'],
+  [data-theme='beacon'], [data-theme='hearth'], [data-theme='lantern'])
   #od-era-atmosphere :is(.od-era-wall, .od-era-window, .od-era-posters, .od-era-furnish, .od-era-stand, .od-era-floor, .od-era-lamp) {
   display: none;
 }
@@ -662,6 +678,18 @@ html[data-theme='daybreak'], [data-theme-preview='daybreak'] {
 html[data-theme='blackout'], [data-theme-preview='blackout'] {
   --od-tile-frame: 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
+/* Beacon: a blue rule with an orange foot, the two colours it is built on. */
+html[data-theme='beacon'], [data-theme-preview='beacon'] {
+  --od-tile-frame: 0 0 0 1px rgba(108, 184, 255, 0.6), 0 3px 0 1px #ffb454, 0 12px 24px rgba(2, 10, 26, 0.6);
+}
+/* Winter Hearth: firelight at the edges. */
+html[data-theme='hearth'], [data-theme-preview='hearth'] {
+  --od-tile-frame: 0 0 0 1px rgba(255, 197, 107, 0.45), 0 0 20px rgba(255, 157, 80, 0.22), 0 10px 26px rgba(4, 8, 20, 0.6);
+}
+/* Lantern Night: a cut-paper edge with a lantern glow below. */
+html[data-theme='lantern'], [data-theme-preview='lantern'] {
+  --od-tile-frame: 0 0 0 2px #1f1328, 0 0 0 3px rgba(255, 157, 66, 0.6), 0 10px 26px rgba(255, 120, 30, 0.2);
+}
 html[data-theme] :is(h1, h2, .od-page-title, .od-library-room-link strong) {
   font-family: var(--font-display, inherit);
 }
@@ -690,6 +718,9 @@ html[data-theme] :is(h1, h2, .od-page-title, .od-library-room-link strong) {
 [data-theme-preview='daybreak'] { --od-preview-accent: #1d6b47; --od-preview-glass: rgba(251, 249, 243, 0.8); --od-preview-font: 'Segoe UI Semibold', 'Segoe UI', sans-serif; }
 [data-theme-preview='daybreak'] .theme-card-mini { background: none; }
 [data-theme-preview='blackout'] { --od-preview-accent: #ff8a6b; --od-preview-glass: rgba(0, 0, 0, 0.8); --od-preview-font: 'Segoe UI Semibold', 'Segoe UI', sans-serif; }
+[data-theme-preview='beacon'] { --od-preview-accent: #6cb8ff; --od-preview-glass: rgba(12, 24, 42, 0.6); --od-preview-font: 'Segoe UI Semibold', 'Segoe UI', sans-serif; }
+[data-theme-preview='hearth'] { --od-preview-accent: #ffc56b; --od-preview-glass: rgba(18, 26, 44, 0.56); --od-preview-font: Georgia, serif; }
+[data-theme-preview='lantern'] { --od-preview-accent: #ff9d42; --od-preview-glass: rgba(32, 18, 42, 0.56); --od-preview-font: 'Segoe UI Semibold', 'Segoe UI', sans-serif; }
 
 .theme-card-preview .theme-card-mini {
   position: absolute;

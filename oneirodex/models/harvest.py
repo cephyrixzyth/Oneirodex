@@ -1,6 +1,7 @@
 """Member records added by the capability-harvest features.
 
-Every row here belongs to one member and goes with their account.
+Rows with a ``user_id`` belong to one member and go with their account. Guides
+and tracks belong to a game and are shared by everyone who can see it.
 """
 from datetime import datetime, timezone
 
@@ -8,7 +9,11 @@ from sqlalchemy import Date, Numeric, SmallInteger
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating']
+__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
+           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey',
+           'GameGuide', 'UserGuidePlace', 'GameTrack', 'MusicPlaylist', 'UserPcSpecs',
+           'UserHardware', 'HardwareReceipt', 'SpareKey', 'GameSeries', 'GameSeriesLookup',
+           'DownloadCacheItem', 'DownloadCacheLog']
 
 
 def _now():
@@ -33,6 +38,7 @@ class UserGameCopy(db.Model):
     condition = db.Column(db.String(16), nullable=True)  # sealed | mint | good | fair | poor
     completeness = db.Column(db.String(16), nullable=True)  # cib | boxed | loose | manual
     price_paid = db.Column(Numeric(10, 2), nullable=True)
+    value_now = db.Column(Numeric(10, 2), nullable=True)
     currency = db.Column(db.String(3), nullable=True)
     acquired_on = db.Column(Date, nullable=True)
     location = db.Column(db.String(120), nullable=True)
@@ -52,6 +58,7 @@ class UserGameCopy(db.Model):
             'condition': self.condition,
             'completeness': self.completeness,
             'price_paid': str(self.price_paid) if self.price_paid is not None else None,
+            'value_now': str(self.value_now) if self.value_now is not None else None,
             'currency': self.currency,
             'acquired_on': self.acquired_on.isoformat() if self.acquired_on else None,
             'location': self.location,
@@ -196,3 +203,282 @@ class UserGameRating(db.Model):
     game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
     rating = db.Column(SmallInteger, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now, onupdate=_now)
+
+
+class RetroarchFile(db.Model):
+    """One file a member's RetroArch devices keep in step through cloud sync.
+
+    ``link`` says how a battery save relates to the game's own save:
+    ``none`` (just a file), ``linked`` (its bytes are the game's battery save,
+    shared with browser play), ``choose`` (both existed and differ, so the
+    member picks) or ``apart`` (the member kept them separate).
+    An empty ``md5`` marks a file some device deleted.
+    """
+
+    __tablename__ = 'retroarch_files'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'path', name='uq_retroarch_file_path'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='SET NULL'), nullable=True, index=True)
+    path = db.Column(db.String(512), nullable=False)
+    link = db.Column(db.String(8), nullable=False, default='none')
+    md5 = db.Column(db.String(32), nullable=False, default='')
+    size_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    version = db.Column(db.Integer, nullable=False, default=0)
+    # Which revision of the game's battery save ``md5`` was worked out from.
+    save_revision = db.Column(db.Integer, nullable=True)
+    device_name = db.Column(db.String(100), nullable=True)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+    versions = db.relationship(
+        'RetroarchFileVersion', cascade='all, delete-orphan', passive_deletes=True,
+        order_by='RetroarchFileVersion.version.desc()',
+    )
+
+
+class RetroarchFileVersion(db.Model):
+    """The bytes of one upload of a RetroArch file; the newest few are kept."""
+
+    __tablename__ = 'retroarch_file_versions'
+    __table_args__ = (
+        db.UniqueConstraint('file_id', 'version', name='uq_retroarch_file_version'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    file_id = db.Column(db.Integer, db.ForeignKey('retroarch_files.id', ondelete='CASCADE'), nullable=False, index=True)
+    version = db.Column(db.Integer, nullable=False)
+    md5 = db.Column(db.String(32), nullable=False)
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    device_name = db.Column(db.String(100), nullable=True)
+    saved_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class SavePlaythrough(db.Model):
+    """A named run through a game with saves of its own.
+
+    The active one's saves sit in the game's normal slots, so browser play and
+    synced devices need not know about playthroughs. The others are parked in
+    slots of their own until the member switches to them.
+    """
+
+    __tablename__ = 'save_playthroughs'
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'game_uuid', 'name', name='uq_save_playthrough_name'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(60), nullable=False)
+    active = db.Column(db.Boolean, nullable=False, default=False)
+    pinned = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserSecondFactor(db.Model):
+    """An authenticator app on an account, and the recovery codes beside it.
+
+    ``secret`` is encrypted; ``recovery`` holds hashes of the unused codes. Until
+    ``confirmed_at`` is set the member has not proved the app works, and signing
+    in does not ask for a code.
+    """
+
+    __tablename__ = 'user_second_factors'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    secret = db.Column(db.Text, nullable=False)
+    confirmed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # The 30-second step of the last code that was accepted: a code works once.
+    last_step = db.Column(db.BigInteger, nullable=False, default=0)
+    recovery = db.Column(db.JSON, nullable=False, default=list)
+
+
+class UserPasskey(db.Model):
+    """A passkey that signs its member in without a password."""
+
+    __tablename__ = 'user_passkeys'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(60), nullable=False)
+    credential_id = db.Column(db.LargeBinary, nullable=False, unique=True)
+    # The authenticator's attested credential data: its model id, the id and the public key.
+    credential = db.Column(db.LargeBinary, nullable=False)
+    sign_count = db.Column(db.BigInteger, nullable=False, default=0)
+    # The host name it was made for. Browsers offer it there and nowhere else.
+    rp_id = db.Column(db.String(253), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class GameGuide(db.Model):
+    """A walkthrough kept with a game: a PDF, plain text or Markdown file."""
+
+    __tablename__ = 'game_guides'
+
+    id = db.Column(db.Integer, primary_key=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    kind = db.Column(db.String(12), nullable=False)  # pdf | text | markdown
+    file_name = db.Column(db.String(64), nullable=False, unique=True)
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserGuidePlace(db.Model):
+    """Where a member stopped reading: a page of a PDF, or how far down a text (0 to 1)."""
+
+    __tablename__ = 'user_guide_places'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    guide_id = db.Column(db.Integer, db.ForeignKey('game_guides.id', ondelete='CASCADE'), primary_key=True)
+    place = db.Column(db.Float, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class GameTrack(db.Model):
+    """A soundtrack file found in a game's folder. The file stays where it is."""
+
+    __tablename__ = 'game_tracks'
+    __table_args__ = (db.UniqueConstraint('game_uuid', 'path', name='uq_game_track_path'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    path = db.Column(db.String(1024), nullable=False)  # below the game's folder, with forward slashes
+    title = db.Column(db.String(255), nullable=False)
+    position = db.Column(db.Integer, nullable=False, default=0)
+
+
+class MusicPlaylist(db.Model):
+    """A member's own list of soundtrack tracks, in order."""
+
+    __tablename__ = 'music_playlists'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(80), nullable=False)
+    track_ids = db.Column(db.JSON, nullable=False, default=list)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserPcSpecs(db.Model):
+    """The PC a member plays on, to compare with a game's requirements."""
+
+    __tablename__ = 'user_pc_specs'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    cpu = db.Column(db.String(120), nullable=True)
+    gpu = db.Column(db.String(120), nullable=True)
+    ram_gb = db.Column(db.Float, nullable=True)
+    free_gb = db.Column(db.Float, nullable=True)
+
+
+class UserHardware(db.Model):
+    """A console, controller or other piece of kit a member keeps, private to them."""
+
+    __tablename__ = 'user_hardware'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    kind = db.Column(db.String(16), nullable=False, default='console')
+    system = db.Column(db.String(80), nullable=True)
+    serial = db.Column(db.String(80), nullable=True)
+    condition = db.Column(db.String(16), nullable=True)
+    price_paid = db.Column(Numeric(10, 2), nullable=True)
+    value_now = db.Column(Numeric(10, 2), nullable=True)
+    currency = db.Column(db.String(3), nullable=True)
+    acquired_on = db.Column(Date, nullable=True)
+    location = db.Column(db.String(120), nullable=True)
+    lent_to = db.Column(db.String(120), nullable=True)
+    lent_on = db.Column(Date, nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class HardwareReceipt(db.Model):
+    """A receipt for a piece of hardware.
+
+    The file is in the database, so a backup holds it and deleting the account
+    or the hardware takes it along.
+    """
+
+    __tablename__ = 'hardware_receipts'
+
+    id = db.Column(db.Integer, primary_key=True)
+    hardware_id = db.Column(db.Integer, db.ForeignKey('user_hardware.id', ondelete='CASCADE'),
+                            nullable=False, index=True)
+    file_name = db.Column(db.String(160), nullable=False)
+    media_type = db.Column(db.String(40), nullable=False)
+    data = db.Column(db.LargeBinary, nullable=False)
+
+
+class SpareKey(db.Model):
+    """A spare game key somebody in the household may take. ``secret`` is encrypted.
+
+    ``redeemed_at`` alone says whether it is gone, so it stays gone when the
+    account that took it is deleted.
+    """
+
+    __tablename__ = 'spare_keys'
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    store = db.Column(db.String(40), nullable=False)
+    note = db.Column(db.String(300), nullable=True)
+    secret = db.Column(db.Text, nullable=False)
+    added_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    added_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    redeemed_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    redeemed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class GameSeries(db.Model):
+    """A series as IGDB lists it, kept so the page needs no lookup."""
+
+    __tablename__ = 'game_series'
+
+    id = db.Column(db.Integer, primary_key=True)
+    #: ``c<id>`` for an IGDB collection, ``f<id>`` for a franchise.
+    igdb_key = db.Column(db.String(24), nullable=False, unique=True)
+    name = db.Column(db.String(255), nullable=False)
+    #: [{igdb_id, name, date, cover}] in release order.
+    entries = db.Column(db.JSON, nullable=False, default=list)
+    fetched_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class GameSeriesLookup(db.Model):
+    """That a game's series were asked for, and which ones came back."""
+
+    __tablename__ = 'game_series_lookups'
+
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), primary_key=True)
+    igdb_id = db.Column(db.Integer, nullable=False)
+    series_keys = db.Column(db.JSON, nullable=False, default=list)
+
+
+class DownloadCacheItem(db.Model):
+    """What one thing (a Steam depot, or a whole store) has put in the LAN download cache."""
+
+    __tablename__ = 'download_cache_items'
+
+    service = db.Column(db.String(40), primary_key=True)
+    item = db.Column(db.String(40), primary_key=True)  # a Steam depot number, else ''
+    stored_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    served_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class DownloadCacheLog(db.Model):
+    """How far the cache's access log has been read."""
+
+    __tablename__ = 'download_cache_logs'
+
+    path = db.Column(db.String(512), primary_key=True)
+    inode = db.Column(db.BigInteger, nullable=False, default=0)
+    position = db.Column(db.BigInteger, nullable=False, default=0)
+    read_at = db.Column(db.DateTime(timezone=True), nullable=True)

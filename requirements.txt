@@ -39,6 +39,9 @@ authlib==1.9.12
 # intentionally absent from the native image).
 httpx2==2.18.1
 cryptography==51.0.1
+# Passkey checks (WebAuthn), and the QR code shown when an authenticator app is set up.
+fido2==2.3.0
+segno==1.6.6
 py7zr==1.1.4
 rarfile==4.5
 watchdog==7.1.1

@@ -93,6 +93,7 @@ class EmulatorMutationData:
 
     def store_save(
         self, user_id, game_uuid, slot_name, filename, payload, *, expected_revision=None,
+        device_name=None,
     ):
         from werkzeug.datastructures import FileStorage
         from oneirodex.utils.emulator_saves import store_save
@@ -100,7 +101,7 @@ class EmulatorMutationData:
         return store_save(
             user_id=user_id, game_uuid=game_uuid, slot_name=slot_name,
             file_storage=FileStorage(stream=BytesIO(payload), filename=filename),
-            expected_revision=expected_revision,
+            expected_revision=expected_revision, device_name=device_name,
         )
 
     def read_save(self, row):
@@ -561,7 +562,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
         if operation == 'saves' and method == 'POST':
             if not await run_blocking(data.save_sync_enabled):
                 return _error(403, 'forbidden', 'Emulator save sync is disabled')
-            from oneirodex.utils.emulator_saves import MAX_SAVE_BYTES
+            from oneirodex.utils.emulator_saves import MAX_SAVE_BYTES, PARKED_PREFIX
 
             form, error = await _bounded_form(
                 request, flask_app.config,
@@ -577,6 +578,8 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                 if upload is None:
                     return _error(400, 'bad_request', 'multipart file field "file" is required')
                 slot = (str(first_form_value(form, 'slot') or first_query_value(request.query_params, 'slot') or 'slot1')).strip()
+                if slot.startswith(PARKED_PREFIX):
+                    return _error(400, 'bad_request', 'That slot name is reserved')
                 try:
                     payload = await upload.read()
                     revision_value = first_form_value(form, 'expected_revision')
@@ -584,6 +587,7 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                     row = await run_blocking(data.store_save,
                         user.id, game_uuid, slot, getattr(upload, 'filename', None), payload,
                         expected_revision=expected_revision,
+                        device_name=getattr(auth.token, 'name', None) or 'Browser',
                     )
                 except ValueError as exc:
                     from oneirodex.utils.emulator_saves import SaveRevisionConflict

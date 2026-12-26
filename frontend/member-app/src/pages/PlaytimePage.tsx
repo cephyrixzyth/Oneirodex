@@ -4,6 +4,7 @@ import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { PlayHeatmap } from '../components/PlayHeatmap'
+import { PlayInsights } from '../components/PlayInsights'
 import { PlayWeekLine } from '../components/PlayWeekLine'
 import './PlaytimePage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
@@ -75,6 +76,7 @@ export function PlaytimePage() {
 
             {games.length ? <PlayWeekLine /> : null}
             {games.length ? <PlayHeatmap onChanged={reload} /> : null}
+            {games.length ? <PlayInsights /> : null}
 
             {games.length === 0 ? (
               <EmptyNote className="od-playtime__empty">

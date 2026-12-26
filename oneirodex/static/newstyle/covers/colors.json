@@ -48,5 +48,20 @@
     "text": "#f4f1ef",
     "muted": "#b5afab",
     "accent": "#ff8a6b"
+  },
+  "beacon": {
+    "text": "#f2f7ff",
+    "muted": "#b3c4db",
+    "accent": "#6cb8ff"
+  },
+  "hearth": {
+    "text": "#fdf6ea",
+    "muted": "#c5c3cf",
+    "accent": "#ffc56b"
+  },
+  "lantern": {
+    "text": "#fff4ea",
+    "muted": "#d3bcd6",
+    "accent": "#ff9d42"
   }
 }

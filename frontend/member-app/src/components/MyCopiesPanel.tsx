@@ -10,21 +10,9 @@ import {
 } from '../api/copies'
 import { PageStatus } from './PageStatus'
 import { showToast } from '../utils/toast'
-import './MyCopiesPanel.css'
+import { ConditionField, OptionSelect, ThingFields } from './ThingFields'
+import { COMPLETENESS, CONDITIONS, money } from './thingLabels'
 
-const CONDITIONS: Record<string, string> = {
-  sealed: 'Sealed',
-  mint: 'Mint',
-  good: 'Good',
-  fair: 'Fair',
-  poor: 'Poor',
-}
-const COMPLETENESS: Record<string, string> = {
-  cib: 'Complete in box',
-  boxed: 'Boxed, no manual',
-  loose: 'Loose',
-  manual: 'Manual only',
-}
 const EMPTY: CopyFields = { kind: 'physical' }
 
 function summary(copy: GameCopy) {
@@ -34,7 +22,9 @@ function summary(copy: GameCopy) {
     copy.region,
     copy.completeness ? COMPLETENESS[copy.completeness] || copy.completeness : null,
     copy.condition ? CONDITIONS[copy.condition] || copy.condition : null,
-    copy.price_paid ? `${copy.price_paid}${copy.currency ? ` ${copy.currency}` : ''}` : null,
+    copy.value_now
+      ? `worth ${money(copy.value_now, copy.currency)}`
+      : money(copy.price_paid, copy.currency),
     copy.location ? `at ${copy.location}` : null,
   ]
   return parts.filter(Boolean).join(' · ')
@@ -116,20 +106,20 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
       </p>
       <PageStatus loading={copies === null && !error} error={error} />
       {copies?.length ? (
-        <ul className="od-my-copies__list">
+        <ul className="od-thing-list">
           {copies.map((copy) => (
-            <li key={copy.id} className="od-my-copies__row">
+            <li key={copy.id} className="od-thing-row">
               <div>
                 <strong>{summary(copy)}</strong>
                 {copy.lent_to ? (
-                  <span className="od-my-copies__lent">
+                  <span className="od-thing-row__lent">
                     Lent to {copy.lent_to}
                     {copy.lent_on ? ` since ${copy.lent_on}` : ''}
                   </span>
                 ) : null}
                 {copy.notes ? <p className="od-details-page__muted">{copy.notes}</p> : null}
               </div>
-              <div className="od-my-copies__actions">
+              <div className="od-thing-actions">
                 <Button
                   type="button"
                   disabled={busy}
@@ -161,7 +151,7 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
           Add a copy
         </Button>
       ) : (
-        <form className="od-my-copies__form" onSubmit={(event) => void save(event)}>
+        <form className="od-thing-form" onSubmit={(event) => void save(event)}>
           <label>
             Kind
             <select
@@ -175,6 +165,7 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
           <label>
             Edition
             <input
+              type="text"
               value={text('edition')}
               maxLength={120}
               onChange={(e) => field('edition', e.target.value)}
@@ -183,93 +174,21 @@ export function MyCopiesPanel({ gameUuid }: { gameUuid: string }) {
           <label>
             Region
             <input
+              type="text"
               value={text('region')}
               maxLength={32}
               onChange={(e) => field('region', e.target.value)}
             />
           </label>
-          <label>
-            Condition
-            <select value={text('condition')} onChange={(e) => field('condition', e.target.value)}>
-              <option value="">Not recorded</option>
-              {Object.entries(CONDITIONS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            In the box
-            <select
-              value={text('completeness')}
-              onChange={(e) => field('completeness', e.target.value)}
-            >
-              <option value="">Not recorded</option>
-              {Object.entries(COMPLETENESS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Price paid
-            <input
-              inputMode="decimal"
-              value={text('price_paid')}
-              onChange={(e) => field('price_paid', e.target.value)}
-            />
-          </label>
-          <label>
-            Currency
-            <input
-              value={text('currency')}
-              maxLength={3}
-              onChange={(e) => field('currency', e.target.value)}
-            />
-          </label>
-          <label>
-            Acquired on
-            <input
-              type="date"
-              value={text('acquired_on')}
-              onChange={(e) => field('acquired_on', e.target.value)}
-            />
-          </label>
-          <label>
-            Where it lives
-            <input
-              value={text('location')}
-              maxLength={120}
-              onChange={(e) => field('location', e.target.value)}
-            />
-          </label>
-          <label>
-            Lent to
-            <input
-              value={text('lent_to')}
-              maxLength={120}
-              onChange={(e) => field('lent_to', e.target.value)}
-            />
-          </label>
-          <label>
-            Lent on
-            <input
-              type="date"
-              value={text('lent_on')}
-              onChange={(e) => field('lent_on', e.target.value)}
-            />
-          </label>
-          <label className="od-my-copies__notes">
-            Notes
-            <textarea
-              value={text('notes')}
-              maxLength={2000}
-              onChange={(e) => field('notes', e.target.value)}
-            />
-          </label>
-          <div className="od-my-copies__actions">
+          <ConditionField draft={draft} onField={field} />
+          <OptionSelect
+            label="In the box"
+            value={text('completeness')}
+            options={COMPLETENESS}
+            onChange={(value) => field('completeness', value)}
+          />
+          <ThingFields draft={draft} onField={field} />
+          <div className="od-thing-actions">
             <Button type="submit" variant="primary" disabled={busy}>
               {busy ? 'Saving…' : 'Save copy'}
             </Button>

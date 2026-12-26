@@ -104,7 +104,8 @@ def game_history(user_id: int, game) -> dict:
 
     for row in db.session.execute(
         select(EmulatorSave).where(
-            EmulatorSave.game_uuid == game.uuid, EmulatorSave.user_id == user_id
+            EmulatorSave.game_uuid == game.uuid, EmulatorSave.user_id == user_id,
+            ~EmulatorSave.slot_name.startswith('pt-', autoescape=True),
         )
     ).scalars():
         events.append(_event('save', row.updated_at or row.created_at,
