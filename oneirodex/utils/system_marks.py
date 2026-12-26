@@ -253,6 +253,8 @@ def _theme_style_bits(theme: str) -> dict[str, str]:
     preset = PRESET_BY_SLUG[slug]
     tokens = preset_tokens(preset)
     art_directions = {
+        'daybreak': 'light Scandinavian print illustration, deep green ink on warm paper, soft daylight',
+        'blackout': 'minimal neon line illustration on pure black, coral edge light, no background',
         'tideglass': 'brass instrument engraving, sea-glass enamel, deep teal instrument dial',
         'greenhouse': 'clean editorial vector illustration, restrained botanical geometry, crisp edges',
         'afterglow': 'bold arcade poster illustration, stepped pixel accents, high contrast cel shading',

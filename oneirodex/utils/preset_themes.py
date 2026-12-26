@@ -129,7 +129,57 @@ from oneirodex.utils.json_file_store import write_json_atomic
 # and the legacy freshness / metadata badges take their fills from the theme
 # tokens instead of fixed blues and greys, and base.css drops its last fixed
 # navy body wash and dropdown fill. Reset Themes so volumes pick them up.
-GENERATOR_VERSION = 50
+# 51 = the first light theme (Daybreak Loft) and a true black one (Blackout):
+# presets can carry a light scheme, and the default interface text is IBM Plex.
+GENERATOR_VERSION = 51
+
+# What a light theme needs beyond its own palette. The status colours are the
+# same four meanings, darkened until they read on paper; the makers' and store
+# colours that are near-white on dark grounds turn to ink.
+LIGHT_SCHEME_TOKENS = {
+    'od-success': '#1b6e42', 'od-warning': '#7a4d08',
+    'od-danger': '#a93325', 'od-info': '#1b5a9e',
+    'od-focus-ring': 'var(--od-accent)',
+    'od-brand-epic': '#1c1c1c', 'od-brand-x': '#1c1c1c', 'od-brand-apple': '#3a3a3a',
+    'od-brand-wikipedia': '#3a3a3a',
+    'od-shadow-sm': '0 1px 2px rgba(52, 44, 28, 0.14)',
+    'od-shadow-md': '0 4px 12px rgba(52, 44, 28, 0.16)',
+    'od-shadow-lg': '0 12px 32px rgba(52, 44, 28, 0.22)',
+}
+
+# base.css still carries an older palette by name ("text-white", "bg-dark-…").
+# The names describe the dark themes; the roles are text, wash and surface.
+LIGHT_BASE_VARS = {
+    'text-white': 'var(--od-text)', 'text-light': 'var(--od-text)',
+    'text-muted': 'var(--od-text-muted)', 'text-muted-light': 'var(--od-text-muted)',
+    'text-white-60': 'var(--od-text-muted)',
+    'bg-dark-primary': 'rgba(251, 249, 243, 0.92)', 'bg-dark-secondary': 'rgba(251, 249, 243, 0.8)',
+    'bg-dark-tertiary': 'rgba(42, 62, 50, 0.06)', 'bg-dark-strong': 'rgba(251, 249, 243, 0.96)',
+    'bg-dark-gradient': 'rgba(251, 249, 243, 0.94)', 'bg-dark-50': 'rgba(255, 255, 255, 0.9)',
+    'bg-transparent-5': 'rgba(42, 62, 50, 0.05)', 'bg-white-03': 'rgba(42, 62, 50, 0.03)',
+    'bg-white-05': 'rgba(42, 62, 50, 0.05)', 'bg-white-08': 'rgba(42, 62, 50, 0.08)',
+    'container-dark-primary': 'rgba(251, 249, 243, 0.96)', 'container-dark-secondary': 'rgba(251, 249, 243, 0.85)',
+    'container-dark-tertiary': 'rgba(42, 62, 50, 0.07)', 'container-glass-primary': 'rgba(251, 249, 243, 0.86)',
+    'container-glass-secondary': 'rgba(42, 62, 50, 0.04)',
+    'form-bg': '#ffffff', 'form-bg-dark': '#ffffff', 'form-focus-bg': '#ffffff',
+    'form-border': 'rgba(42, 62, 50, 0.45)', 'form-placeholder': 'var(--od-text-muted)',
+    'modal-bg': 'var(--od-surface)', 'modal-border': 'var(--od-border)',
+    'table-bg': 'rgba(255, 255, 255, 0.6)', 'table-hover-bg': 'rgba(42, 62, 50, 0.08)',
+    'table-bg-40': 'rgba(255, 255, 255, 0.6)', 'table-bg-40-alt': 'rgba(255, 255, 255, 0.8)',
+    'table-hover-bg-60': 'rgba(42, 62, 50, 0.08)',
+    'datatable-wrapper-bg': 'rgba(251, 249, 243, 0.92)', 'datatable-input-bg': '#ffffff',
+    'datatable-border': 'rgba(42, 62, 50, 0.3)',
+    'border-light-30': 'rgba(42, 62, 50, 0.3)', 'border-white-40': 'rgba(42, 62, 50, 0.4)',
+    'border-white-50': 'rgba(42, 62, 50, 0.5)',
+    'shadow-dark': 'rgba(52, 44, 28, 0.18)', 'shadow-dark-strong': 'rgba(52, 44, 28, 0.26)',
+    'shadow-text': 'none', 'shadow-text-light': 'none',
+    'log-info-text': 'var(--od-info)', 'log-warning-text': 'var(--od-warning)', 'log-error-text': 'var(--od-danger)',
+}
+
+
+def is_light_preset(preset: dict) -> bool:
+    return preset.get('scheme') == 'light'
+
 
 # Hand-drawn per-theme art, written by scripts/generate_theme_art.py. A preset
 # takes its own folder's files over the recoloured defaults.
@@ -522,6 +572,8 @@ def preset_tokens(preset: dict) -> dict:
         # Text drawn on top of the accent needs to flip with accent brightness.
         'od-accent-contrast': '#0b0d10' if _relative_luminance(accent) > 0.30 else '#f2f4f8',
     }
+    if is_light_preset(preset):
+        tokens.update(LIGHT_SCHEME_TOKENS)
     extra = preset.get('tokens') or {}
     if isinstance(extra, dict):
         for name, value in extra.items():
@@ -680,6 +732,9 @@ def _write_preset_base_css(target: str, preset: dict) -> None:
     css = _replace_css_var(css, 'btn-primary-hover', preset['btn_primary_hover'])
     css = _replace_css_var(css, 'bg-dark-40', preset['bg_dark_40'])
     css = _replace_css_var(css, 'bg-dark-30', preset['bg_dark_30'])
+    if is_light_preset(preset):
+        for name, value in LIGHT_BASE_VARS.items():
+            css = _replace_css_var(css, name, value)
 
     with open(base_css_path, 'w', encoding='utf-8') as fh:
         fh.write(css)
@@ -702,6 +757,9 @@ def _write_preset_tokens_css(source_root: str, target: str, preset: dict) -> Non
 
     for name, value in preset_tokens(preset).items():
         css = _upsert_css_var(css, name, value)
+    if is_light_preset(preset):
+        # Scrollbars, date pickers and autofill follow this, not our tokens.
+        css = css.replace('color-scheme: dark;', 'color-scheme: light;', 1)
 
     target_tokens = os.path.join(target, *rel_parts)
     os.makedirs(os.path.dirname(target_tokens), exist_ok=True)

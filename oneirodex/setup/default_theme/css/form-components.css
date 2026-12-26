@@ -587,3 +587,5 @@ input[type="checkbox"] {
 }
 
 .theme-swatch-tideglass { --od-swatch-fill: #81e1d2; background: var(--od-swatch-fill); }
+.theme-swatch-daybreak { --od-swatch-fill: #1d6b47; background: var(--od-swatch-fill); }
+.theme-swatch-blackout { --od-swatch-fill: #ff8a6b; background: var(--od-swatch-fill); }
