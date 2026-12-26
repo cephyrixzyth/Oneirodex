@@ -1,6 +1,7 @@
 """Member records added by the capability-harvest features.
 
-Every row here belongs to one member and goes with their account.
+Rows with a ``user_id`` belong to one member and go with their account. Guides
+and tracks belong to a game and are shared by everyone who can see it.
 """
 from datetime import datetime, timezone
 
@@ -9,7 +10,8 @@ from sqlalchemy import Date, Numeric, SmallInteger
 from oneirodex.models.orm import db
 
 __all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
-           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey']
+           'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey',
+           'GameGuide', 'UserGuidePlace', 'GameTrack', 'MusicPlaylist', 'UserPcSpecs']
 
 
 def _now():
@@ -307,3 +309,65 @@ class UserPasskey(db.Model):
     rp_id = db.Column(db.String(253), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
     last_used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class GameGuide(db.Model):
+    """A walkthrough kept with a game: a PDF, plain text or Markdown file."""
+
+    __tablename__ = 'game_guides'
+
+    id = db.Column(db.Integer, primary_key=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    kind = db.Column(db.String(12), nullable=False)  # pdf | text | markdown
+    file_name = db.Column(db.String(64), nullable=False, unique=True)
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserGuidePlace(db.Model):
+    """Where a member stopped reading: a page of a PDF, or how far down a text (0 to 1)."""
+
+    __tablename__ = 'user_guide_places'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    guide_id = db.Column(db.Integer, db.ForeignKey('game_guides.id', ondelete='CASCADE'), primary_key=True)
+    place = db.Column(db.Float, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class GameTrack(db.Model):
+    """A soundtrack file found in a game's folder. The file stays where it is."""
+
+    __tablename__ = 'game_tracks'
+    __table_args__ = (db.UniqueConstraint('game_uuid', 'path', name='uq_game_track_path'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    path = db.Column(db.String(1024), nullable=False)  # below the game's folder, with forward slashes
+    title = db.Column(db.String(255), nullable=False)
+    position = db.Column(db.Integer, nullable=False, default=0)
+
+
+class MusicPlaylist(db.Model):
+    """A member's own list of soundtrack tracks, in order."""
+
+    __tablename__ = 'music_playlists'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(80), nullable=False)
+    track_ids = db.Column(db.JSON, nullable=False, default=list)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class UserPcSpecs(db.Model):
+    """The PC a member plays on, to compare with a game's requirements."""
+
+    __tablename__ = 'user_pc_specs'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    cpu = db.Column(db.String(120), nullable=True)
+    gpu = db.Column(db.String(120), nullable=True)
+    ram_gb = db.Column(db.Float, nullable=True)
+    free_gb = db.Column(db.Float, nullable=True)

@@ -92,6 +92,9 @@ def delete_game(game_identifier, *, config=None, scan_job_id=None, disk_deletion
             disk_deletion.phase = 'committed'
         db.session.commit()
         logger.info(f'Deleted game with UUID: {game_uuid_str}')
+        from oneirodex.utils.game_guides import forget_game
+
+        forget_game(game_uuid_str)
     except Exception as e:
         db.session.rollback()
         logger.error(f'Error deleting game with UUID {game_uuid_str}: {e}')

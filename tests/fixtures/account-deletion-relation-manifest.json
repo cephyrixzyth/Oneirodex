@@ -454,6 +454,27 @@
       "synthetic_fixture": "covered"
     },
     {
+      "foreign_key": "user_guide_places.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "music_playlists.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "user_pc_specs.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
       "foreign_key": "controller_profiles.user_id",
       "on_delete": "CASCADE",
       "disposition": "delete_account_linked_row",

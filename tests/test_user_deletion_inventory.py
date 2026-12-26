@@ -66,6 +66,9 @@ EXPECTED_USER_FKS = {
     'save_playthroughs.user_id': 'CASCADE',
     'user_second_factors.user_id': 'CASCADE',
     'user_passkeys.user_id': 'CASCADE',
+    'user_guide_places.user_id': 'CASCADE',
+    'music_playlists.user_id': 'CASCADE',
+    'user_pc_specs.user_id': 'CASCADE',
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',
     'user_game_copies.user_id': 'CASCADE',
@@ -185,6 +188,7 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         ChatMessage,
         ChatSpace,
         Game,
+        GameGuide,
         Library,
         ScanJob,
         User,
@@ -279,9 +283,13 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         'users.user_id': (departing.user_id, survivor.user_id),
     }
     parent_ticket = SupportTicket(user_id=survivor.id, title='Shared fixture parent', body='Synthetic')
-    db_session.add(parent_ticket)
+    parent_guide = GameGuide(
+        game_uuid=game.uuid, title='Shared fixture guide', kind='text', file_name=f'{suffix}.txt', size_bytes=1,
+    )
+    db_session.add_all([parent_ticket, parent_guide])
     db_session.flush()
     parent_refs = {
+        'game_guides.id': parent_guide.id,
         'support_tickets.id': parent_ticket.id,
         'games.uuid': game.uuid,
         'libraries.uuid': library.uuid,

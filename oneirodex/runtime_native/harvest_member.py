@@ -744,6 +744,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .retroarch_dav import register_save_routes
 
     register_save_routes(routes)
+    from .media_member import register_media_routes
+
+    register_media_routes(routes)
     return routes
 
 

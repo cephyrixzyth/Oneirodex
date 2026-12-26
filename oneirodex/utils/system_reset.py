@@ -104,6 +104,9 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # Files handed to Noctiflux; they point at catalog games.
         'noctiflux_jobs',
         'pc_cheats',
+        # Walkthroughs and soundtrack listings (the music itself is in the game's folder).
+        'game_guides',
+        'game_tracks',
         'developers',
         'publishers',
         'genres',
@@ -168,6 +171,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'device_pairings',
         'pc_save_snapshots', 'retroarch_file_versions', 'retroarch_files', 'save_playthroughs',
         'user_second_factors', 'user_passkeys', 'controller_profiles',
+        'user_guide_places', 'music_playlists', 'user_pc_specs',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

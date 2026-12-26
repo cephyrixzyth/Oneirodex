@@ -945,6 +945,7 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
             logger.warning("Could not verify game path during scan: %s", type(exc).__name__)
 
     _fill_missing_sizes(_tail_guard(games_in_library, scan_job_id), root, app)
+    _find_soundtracks(_tail_guard(games_in_library, scan_job_id), root)
 
     # Re-check games whose folder disagrees with their title and re-match the
     # ones a fresh identify gets clearly right (see utils/match_audit).
@@ -1086,6 +1087,21 @@ def _fill_missing_sizes(games, root, app):
                 game.size = size
         except Exception as exc:  # noqa: BLE001 -- a size must never fail a scan
             logger.warning("Could not measure a game folder: %s", type(exc).__name__)
+    db.session.commit()
+
+
+def _find_soundtracks(games, root):
+    """Scan tail: note the soundtrack folders of games under ``root``."""
+    from pathlib import Path
+
+    from oneirodex.utils.soundtracks import index_game
+
+    for game in games:
+        try:
+            if game.full_disk_path and root in Path(game.full_disk_path).resolve().parents:
+                index_game(game)
+        except OSError as exc:
+            logger.warning("Could not look for a soundtrack: %s", type(exc).__name__)
     db.session.commit()
 
 
