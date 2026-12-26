@@ -53,3 +53,13 @@ def test_unbroken_word_is_split_rather_than_overflowing():
 def test_render_returns_full_size_cover():
     img = tp.render_themed_title_cover(LONG, 'signal')
     assert img is not None and img.size == (600, 900)
+
+
+def test_a_light_theme_sets_dark_ink_on_a_pale_band():
+    """The dark themes' black scrim would cut the light cover in half."""
+    img = tp.render_themed_title_cover('Copper Sky', 'daybreak')
+    width, height = img.size
+    band = img.crop((0, int(height * 0.5), width, int(height * 0.8))).convert('L')
+    pixels = sorted(band.get_flattened_data() if hasattr(band, 'get_flattened_data') else band.getdata())
+    assert pixels[len(pixels) // 2] > 170, 'the title band is dark'
+    assert pixels[len(pixels) // 200] < 90, 'the title is not dark ink'

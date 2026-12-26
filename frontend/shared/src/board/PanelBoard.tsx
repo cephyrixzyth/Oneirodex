@@ -8,17 +8,20 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { AdminPageActions } from './AdminPageActions'
-import { WidgetChrome } from './WidgetChrome'
-import { useBoardPrefs } from '../hooks/useBoardPrefs'
+import { PanelChrome } from './PanelChrome.js'
+import { PanelHandles } from './PanelHandles.js'
+import { fitsContent, useBoardFit, useStackedLayout } from './useBoardFit.js'
+import { useBoardPrefs } from './useBoardPrefs.js'
+import { BoardLayoutsDialog } from './BoardLayoutsDialog.js'
+import { followLinkInOpener, openPanelWindow, panelWindowId } from './panelWindow.js'
 import {
   BoardRefresh,
   BoardReorderButtons,
   BoardReorderToggle,
-  BoardTemplates,
   BoardWidgetActions,
-  type BoardTemplate,
-} from './DashboardBoardActions'
+  InlineBoardActions,
+  type BoardActionsHost,
+} from './PanelBoardActions.js'
 import {
   DASHBOARD_STORAGE_KEY,
   appendWidget,
@@ -34,16 +37,27 @@ import {
   loadDashboardLayout,
   mergeBoardLayout,
   SIZE_PRESET_LABELS,
-  rowsForContentHeight,
   saveBoardLayout,
   saveDashboardLayout,
   widgetMins,
   type WidgetItem,
   type WidgetMinsFn,
-} from './dashboardLayout'
-import { alignRowNeeds, prettyId, resizeDims, type DragState } from './dashboardBoardHelpers'
+} from './panelLayout.js'
+import type { BoardSnapshot } from './boardLayouts.js'
+import { prettyId, resizeDims, type DragState } from './panelBoardHelpers.js'
+import './PanelBoard.css'
 
-export function DashboardBoard({
+export type BoardTemplateLayout = { id: string; label: string; layout: () => WidgetItem[] }
+
+/**
+ * A board of panels: drag, resize, fold, pin, hide, or open one in its own
+ * window; save arrangements by name. Fixed 12-column tracks by default, or
+ * `contentSized` for pages whose panels are as tall as what they hold.
+ */
+export function PanelBoard({
+  boardId,
+  noun = 'widget',
+  Actions = InlineBoardActions,
   widgets,
   hasErrors = false,
   asOf = null,
@@ -61,7 +75,12 @@ export function DashboardBoard({
   defaultHidden = [],
   templates,
   contentSized = false,
+  cards = false,
 }: {
+  /** Names this board in exported files and panel windows. */
+  boardId: string
+  noun?: string
+  Actions?: BoardActionsHost
   widgets: Record<string, ReactNode>
   hasErrors?: boolean
   asOf?: string | null
@@ -79,7 +98,9 @@ export function DashboardBoard({
   widgetLabels?: Record<string, string>
   /** Widgets that start off the board until the admin adds them. */
   defaultHidden?: readonly string[]
-  templates?: BoardTemplate[]
+  templates?: BoardTemplateLayout[]
+  /** Draw a card round each panel, for content that brings no frame. */
+  cards?: boolean
   contentSized?: boolean
 }) {
   const isCustom = Boolean(storageKey && typeof defaultLayout === 'function')
@@ -94,29 +115,17 @@ export function DashboardBoard({
     isCustom && storageKey ? storageKey : DASHBOARD_STORAGE_KEY,
     defaultHidden,
   )
-  const { pinned, hidden } = prefs
+  const { pinned, hidden, orderStack } = prefs
   const [addOpen, setAddOpen] = useState(false)
   const [reordering, setReordering] = useState(false)
+  const [layoutsOpen, setLayoutsOpen] = useState(false)
+  const soloId = panelWindowId()
   const labelFor = useCallback((id: string) => widgetLabels[id] || prettyId(id), [widgetLabels])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [preview, setPreview] = useState<WidgetItem | null>(null)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
-  const [stackedLayout, setStackedLayout] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(max-width: 760px)').matches,
-  )
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return undefined
-    const media = window.matchMedia('(max-width: 760px)')
-    const update = () => setStackedLayout(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
+  const stackedLayout = useStackedLayout()
 
   const visibleKey = useMemo(
     () =>
@@ -163,81 +172,16 @@ export function DashboardBoard({
     )
   }, [layout, hidden])
 
-  // Fixed-track boards measure growing metric and status content in an animation frame.
-  const fitKey = layout
-    .filter(
-      ({ id }) => widgets[id] && !hidden.includes(id) && (id === 'status' || id.startsWith('m-')),
-    )
-    .map(({ id }) => id)
-    .sort()
-    .join('|')
   const pinnedRef = useRef<string[]>(pinned)
   pinnedRef.current = pinned
-  useEffect(() => {
-    const board = boardRef.current
-    if (!board || stackedLayout || contentSized) return undefined
-    const hosts = Array.from(board.querySelectorAll('[data-fit="true"] > .od-dash__body'))
-    if (!hosts.length) return undefined
-
-    let raf = 0
-    let disposed = false
-
-    const measureAndCommit = () => {
-      raf = 0
-      if (disposed) return
-      const metrics = boardCellMetrics(board)
-      const needs = new Map<string, number>()
-      for (const host of hosts) {
-        const id = (host.parentElement as HTMLElement | null)?.dataset.widget
-        if (!id || pinnedRef.current.includes(id)) continue
-        const inner = host.firstElementChild
-        const height = Math.max(host.scrollHeight, inner ? inner.scrollHeight : 0)
-        needs.set(
-          id,
-          rowsForContentHeight(height + (metrics.rowGap ?? 0), metrics.rowPitch, minsFn(id).h),
-        )
-      }
-      setLayout((prev) => {
-        alignRowNeeds(prev, needs)
-        let next = prev
-        for (const [id, need] of needs) {
-          const current = next.find((item) => item.id === id)
-          if (!current || current.h >= need) continue
-          next = commitResize(next, id, current.w, need, minsFn, pinnedRef.current)
-        }
-        return next
-      })
-    }
-
-    const schedule = () => {
-      if (raf) return
-      const req =
-        typeof requestAnimationFrame === 'function'
-          ? requestAnimationFrame
-          : (cb: () => void) => window.setTimeout(cb, 0)
-      raf = req(measureAndCommit)
-    }
-
-    schedule()
-    if (typeof ResizeObserver === 'undefined') {
-      return () => {
-        disposed = true
-      }
-    }
-    const observer = new ResizeObserver(schedule)
-    hosts.forEach((host) => {
-      observer.observe(host)
-      // The grid host can keep the same one-row box while overflowing text
-      // makes a fit-enabled child taller. Observe that intrinsic child too so
-      // async status/metric content schedules a fresh measurement.
-      if (host.firstElementChild) observer.observe(host.firstElementChild)
-    })
-    return () => {
-      disposed = true
-      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
-      observer.disconnect()
-    }
-  }, [fitKey, minsFn, stackedLayout, contentSized])
+  useBoardFit({
+    boardRef,
+    pinnedRef,
+    fitIds: layout.map(({ id }) => id).filter((id) => widgets[id] && !hidden.includes(id)),
+    setLayout,
+    minsFn,
+    enabled: !stackedLayout && !contentSized,
+  })
 
   const byId = useMemo(() => {
     const map = new Map<string, WidgetItem>()
@@ -285,9 +229,7 @@ export function DashboardBoard({
             const order = Array.from(
               boardRef.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [],
             ).map((item) => item.dataset.widget!)
-            prefs.orderStack(
-              order.map((id) => (id === target ? drag.id : id === drag.id ? target : id)),
-            )
+            orderStack(order.map((id) => (id === target ? drag.id : id === drag.id ? target : id)))
           }
         } else setLayout((current) => nextLayout(drag, pointer, current))
       }
@@ -308,7 +250,7 @@ export function DashboardBoard({
       window.removeEventListener('lostpointercapture', finish)
       window.removeEventListener('keydown', finish)
     }
-  }, [layout, minsFn, contentSized, prefs.orderStack])
+  }, [layout, minsFn, contentSized, orderStack])
 
   const beginDrag = useCallback(
     (id: string, event: ReactPointerEvent<HTMLButtonElement>, axis?: 'x' | 'y' | 'both') => {
@@ -403,6 +345,22 @@ export function DashboardBoard({
     setLayout(defaultDashboardLayout({ hasErrors }))
   }
 
+  function applyTemplate(id: string) {
+    const template = templates?.find((option) => option.id === id)
+    if (!template) return
+    prefs.reset()
+    const next = template.layout()
+    prefs.orderStack(next.map((item) => item.id))
+    setLayout(next)
+  }
+
+  function applySnapshot(saved: BoardSnapshot) {
+    if (!defaultLayout) return
+    prefs.restore(saved.preferences)
+    prefs.setQuiet(Boolean(saved.quiet))
+    setLayout(mergeBoardLayout(saved.layout, defaultLayout(), minsFn))
+  }
+
   const visibleItems = layout.filter(({ id }) => widgets[id] && !hidden.includes(id))
   const stackRank = new Map(prefs.stack.map((id, index) => [id, index]))
   const orderedItems =
@@ -434,15 +392,27 @@ export function DashboardBoard({
     ),
   )
 
+  // A window opened for one panel shows that panel and nothing else.
+  if (soloId && Object.hasOwn(widgets, soloId)) {
+    return (
+      <div className="od-dash od-dash--solo" onClickCapture={followLinkInOpener}>
+        <div className="od-dash__body" data-widget={soloId}>
+          {widgets[soloId] ?? <p role="status">Loading {labelFor(soloId)}…</p>}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="od-dash">
-      <AdminPageActions label={layoutLabel} slot="page">
-        {templates && defaultLayout && (
-          <BoardTemplates
-            {...{ templates, layout, prefs, storageKey, setLayout, defaultLayout, minsFn }}
-          />
+      <Actions label={layoutLabel} slot="page">
+        {isCustom && (
+          <button type="button" className="od-cbtn" onClick={() => setLayoutsOpen(true)}>
+            Layouts
+          </button>
         )}
         <BoardWidgetActions
+          noun={noun}
           hidden={hidden.filter((id) => widgets[id])}
           labelFor={labelFor}
           onAdd={addWidget}
@@ -451,19 +421,45 @@ export function DashboardBoard({
           onDismiss={() => setAddOpen(false)}
           onReset={resetLayout}
         />
-      </AdminPageActions>
-      {(stackedLayout || contentSized) && (
-        <BoardReorderToggle active={reordering} onToggle={() => setReordering(!reordering)} />
-      )}
+        {(stackedLayout || contentSized) && (
+          <BoardReorderToggle
+            noun={noun}
+            active={reordering}
+            onToggle={() => setReordering(!reordering)}
+          />
+        )}
+      </Actions>
+      {isCustom && storageKey && layoutsOpen ? (
+        <BoardLayoutsDialog
+          open
+          onClose={() => setLayoutsOpen(false)}
+          {...{ boardId, storageKey, noun, templates }}
+          snapshot={() => ({
+            layout,
+            preferences: {
+              pinned,
+              hidden,
+              stack: prefs.stack,
+              collapsed: prefs.collapsed,
+            },
+            quiet: prefs.quiet,
+          })}
+          quiet={prefs.quiet}
+          onQuietChange={prefs.setQuiet}
+          onTemplate={applyTemplate}
+          onApply={applySnapshot}
+        />
+      ) : null}
       {onRefresh && (
         <BoardRefresh
+          Host={Actions}
           {...{ asOf, onRefresh, refreshing, refreshDisabled, refreshAriaLabel, statusLabel }}
         />
       )}
 
       <div
         ref={boardRef}
-        className={`od-dash__board${stackedLayout ? ' od-dash__board--stacked' : ''}${contentSized ? ' od-dash__board--content' : ''}`}
+        className={`od-dash__board${stackedLayout ? ' od-dash__board--stacked' : ''}${contentSized ? ' od-dash__board--content' : ''}${prefs.quiet ? ' od-dash__board--quiet' : ''}`}
         aria-label={boardAriaLabel || undefined}
         style={{
           gridTemplateColumns: stackedLayout ? 'minmax(0, 1fr)' : undefined,
@@ -503,13 +499,10 @@ export function DashboardBoard({
                     : `${item.y + 1} / span ${isCollapsed ? 1 : item.h}`,
               }}
               data-widget={item.id}
-              data-fit={
-                !contentSized && (item.id === 'status' || item.id.startsWith('m-'))
-                  ? 'true'
-                  : undefined
-              }
+              data-card={cards || undefined}
+              data-fit={!contentSized && fitsContent(item.id) ? 'true' : undefined}
               role="group"
-              aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} widget`}
+              aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} ${noun}`}
               onKeyDown={(event) => onItemKeyDown(item.id, event)}
             >
               {isCollapsed && <span className="od-dash__collapsed-label">{labelFor(item.id)}</span>}
@@ -524,7 +517,9 @@ export function DashboardBoard({
                   onMove={(offset) => moveStackItem(item.id, offset)}
                 />
               ) : null}
-              <WidgetChrome
+              <PanelChrome
+                noun={noun}
+                onOpenWindow={() => openPanelWindow(boardId, item.id)}
                 label={labelFor(item.id)}
                 pinned={isPinned}
                 collapsed={isCollapsed}
@@ -542,54 +537,12 @@ export function DashboardBoard({
                 onHide={() => hideWidget(item.id)}
               />
               {isPinned || isCollapsed ? null : (
-                <>
-                  <button
-                    type="button"
-                    className="od-dash__grip"
-                    aria-label={
-                      contentSized
-                        ? `Move ${labelFor(item.id)}. Arrow keys reorder.`
-                        : `Move ${labelFor(item.id)}. Arrow keys move. Shift with arrow keys resizes.`
-                    }
-                    title={
-                      contentSized
-                        ? 'Drag to swap widgets. Arrow keys reorder.'
-                        : 'Drag to move. Arrow keys move. Shift with arrow keys resizes.'
-                    }
-                    onPointerDown={(event) => beginDrag(item.id, event)}
-                    onKeyDown={(event) => onItemKeyDown(item.id, event)}
-                  >
-                    <span aria-hidden="true">⠿</span>
-                  </button>
-                  {!contentSized && (
-                    <>
-                      <button
-                        type="button"
-                        className="od-dash__resize od-dash__resize--x"
-                        aria-label={`Resize ${labelFor(item.id)} width`}
-                        title="Drag to change width"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'x')}
-                      />
-                      <button
-                        type="button"
-                        className="od-dash__resize od-dash__resize--y"
-                        aria-label={`Resize ${labelFor(item.id)} height`}
-                        title="Drag to change height"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'y')}
-                      />
-                      <button
-                        type="button"
-                        className="od-dash__resize"
-                        aria-label={`Resize ${labelFor(item.id)}`}
-                        title="Drag corner to resize"
-                        tabIndex={-1}
-                        onPointerDown={(event) => beginDrag(item.id, event, 'both')}
-                      />
-                    </>
-                  )}
-                </>
+                <PanelHandles
+                  label={labelFor(item.id)}
+                  {...{ noun, contentSized }}
+                  onGrab={(event, axis) => beginDrag(item.id, event, axis)}
+                  onKeyDown={(event) => onItemKeyDown(item.id, event)}
+                />
               )}
             </div>
           )

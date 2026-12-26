@@ -1,5 +1,5 @@
-import { ActionMenu } from '@oneirodex/ui'
-import { SIZE_PRESET_LABELS, type SizePreset } from './dashboardLayout'
+import { ActionMenu } from '../ActionMenu.js'
+import { SIZE_PRESET_LABELS, type SizePreset } from './panelLayout.js'
 
 const PRESETS: SizePreset[] = ['small', 'medium', 'large', 'full']
 const PRESET_SHORT: Record<SizePreset, string> = {
@@ -21,22 +21,26 @@ function presetTitle(preset: SizePreset) {
  * a control) opens the full strip, and it closes again when the pointer leaves
  * even after one of its buttons was clicked.
  */
-export function WidgetChrome({
+export function PanelChrome({
   label,
+  noun = 'widget',
   pinned,
   collapsed,
   onToggleCollapse,
   onTogglePin,
   onPreset,
   onHide,
+  onOpenWindow,
 }: {
   label: string
+  noun?: string
   pinned: boolean
   collapsed: boolean
   onToggleCollapse: () => void
   onTogglePin: () => void
   onPreset: (preset: SizePreset) => void
   onHide: () => void
+  onOpenWindow: () => void
 }) {
   return (
     <div className="od-dash__tools" role="toolbar" aria-label={`${label} controls`}>
@@ -79,8 +83,17 @@ export function WidgetChrome({
       <button
         type="button"
         className="od-dash__tool"
+        title="Open in its own window"
+        aria-label={`Open ${label} in its own window`}
+        onClick={onOpenWindow}
+      >
+        ⧉
+      </button>
+      <button
+        type="button"
+        className="od-dash__tool"
         disabled={pinned}
-        title="Hide this widget"
+        title={`Hide this ${noun}`}
         aria-label={`Hide ${label}`}
         onClick={onHide}
       >
@@ -98,7 +111,9 @@ export function AddWidgetMenu({
   open,
   onToggle,
   onDismiss,
+  noun = 'widget',
 }: {
+  noun?: string
   hidden: string[]
   labelFor: (id: string) => string
   onAdd: (id: string) => void
@@ -106,7 +121,7 @@ export function AddWidgetMenu({
   onToggle: () => void
   onDismiss: () => void
 }) {
-  const label = `Add widget${hidden.length ? ` (${hidden.length})` : ''}`
+  const label = `Add ${noun}${hidden.length ? ` (${hidden.length})` : ''}`
   return (
     <ActionMenu
       label={label}
@@ -115,7 +130,9 @@ export function AddWidgetMenu({
       placement="bottom-start"
       disabled={hidden.length === 0}
       triggerProps={{
-        title: hidden.length ? 'Add a widget to the board' : 'Every widget is already on the board',
+        title: hidden.length
+          ? `Add a ${noun} to the board`
+          : `Every ${noun} is already on the board`,
       }}
       open={open && hidden.length > 0}
       onOpenChange={(next) => (next ? onToggle() : onDismiss())}

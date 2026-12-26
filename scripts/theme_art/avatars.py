@@ -146,6 +146,22 @@ THEME_AVATAR_STYLE = {
         ],
         'frame': 'porthole', 'bg': ('#0b3140', '#051a24'),
     },
+    'daybreak': {
+        'palettes': [
+            dict(fur='#2f7d57', dark='#12241a', lite='#e4f1e6', acc='#c77a3c', eye='#ffffff'),
+            dict(fur='#c77a3c', dark='#2e1a0a', lite='#fbe8d2', acc='#2f7d57', eye='#ffffff'),
+            dict(fur='#4a7fa8', dark='#10222f', lite='#e2eef6', acc='#d9a441', eye='#ffffff'),
+        ],
+        'frame': 'sun', 'bg': ('#fffdf6', '#eadfc8'),
+    },
+    'blackout': {
+        'palettes': [
+            dict(fur='#ff8a6b', dark='#000000', lite='#ffd9cd', acc='#8fd6e8', eye='#ffffff'),
+            dict(fur='#8fd6e8', dark='#000000', lite='#def5fb', acc='#ff8a6b', eye='#ffffff'),
+            dict(fur='#d8d3cf', dark='#000000', lite='#ffffff', acc='#ff8a6b', eye='#ffffff'),
+        ],
+        'frame': 'ring', 'bg': ('#000000', '#000000'),
+    },
 }
 
 
@@ -197,6 +213,13 @@ def _frame(kind, bg, accent, body):
         return (f'{defs}<circle cx="32" cy="32" r="31" fill="#b88a45"/><circle cx="32" cy="32" r="27" fill="url(#g)"/>{rivets}'
                 f'<path d="M14 50c6-3 12-3 18 0s12 3 18 0" stroke="#81e1d2" stroke-opacity="0.35" stroke-width="2" fill="none"/>'
                 f'<g transform="translate(8 8) scale(0.75)">{body}</g>')
+    if kind == 'sun':
+        return (f'{defs}<circle cx="32" cy="32" r="31" fill="url(#g)"/><circle cx="50" cy="14" r="7" fill="#e6b45a" fill-opacity="0.55"/>'
+                f'<circle cx="32" cy="32" r="30.5" fill="none" stroke="{accent}" stroke-opacity="0.35"/>'
+                f'<g transform="translate(6 6) scale(0.8125)">{body}</g>')
+    if kind == 'ring':
+        return (f'<circle cx="32" cy="32" r="32" fill="{a}"/><circle cx="32" cy="32" r="30.5" fill="none" stroke="{accent}" stroke-width="1.6"/>'
+                f'<g transform="translate(7 7) scale(0.78)">{body}</g>')
     if kind == 'pixel':
         bulbs = ''.join(
             f'<rect x="{x}" y="{y}" width="4" height="4" fill="{accent if i % 2 else "#65eaff"}"/>'

@@ -52,6 +52,8 @@ THEME_ICON_STYLE = {
     'tape-deck': ('bubble', 'bubble'),
     'deep-space': ('orbit', 'orbit'),
     'tideglass': ('engraved', 'engraved'),
+    'daybreak': ('hairline', 'hairline'),
+    'blackout': ('outline', 'outline'),
 }
 
 
@@ -145,13 +147,18 @@ def write_default_room() -> None:
 
     from PIL import Image
 
-    from scripts.theme_art.room import render_default_room
+    from scripts.theme_art.room import DRAWN_ROOMS, render_default_room
 
     png = STATIC / 'newstyle' / 'rooms' / '_oneirodex.png'
     _raster(render_default_room(), png, 1920, 1080, 'png')
     Image.open(png).convert('RGB').save(STATIC / 'newstyle' / 'rooms' / 'oneirodex.webp', 'WEBP', quality=82, method=6)
     png.unlink()
     del BytesIO
+    for name, render in DRAWN_ROOMS.items():
+        png = STATIC / 'newstyle' / 'rooms' / f'_{name}.png'
+        _raster(render(), png, 1920, 1080, 'png')
+        Image.open(png).convert('RGB').save(STATIC / 'newstyle' / 'rooms' / f'{name}.webp', 'WEBP', quality=82, method=6)
+        png.unlink()
 
 
 def write_app_icons() -> None:

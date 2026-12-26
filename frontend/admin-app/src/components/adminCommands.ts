@@ -27,7 +27,37 @@ export interface AdminCommand {
   section: string
   blurb?: string
   keywords: string
+  /** Runs in place instead of opening a page. */
+  action?: 'preferences' | 'menu-labels' | 'menu-hidden'
 }
+
+/** Things to do to the workspace itself, searchable beside the pages. */
+const WORKSPACE_COMMANDS: AdminCommand[] = [
+  {
+    id: 'theme',
+    href: '',
+    label: 'Change theme',
+    section: 'View',
+    keywords: 'theme colors look icons preferences',
+    action: 'preferences',
+  },
+  {
+    id: 'menu-labels',
+    href: '',
+    label: 'Menu labels or icons',
+    section: 'View · Ctrl+\\',
+    keywords: 'collapse expand sidebar rail',
+    action: 'menu-labels',
+  },
+  {
+    id: 'menu-hidden',
+    href: '',
+    label: 'Hide or show the menu',
+    section: 'View · Ctrl+Shift+\\',
+    keywords: 'sidebar rail full width',
+    action: 'menu-hidden',
+  },
+]
 
 /**
  * Extra search terms for destinations whose label does not contain the word an
@@ -173,7 +203,7 @@ export function buildAdminCommands(): AdminCommand[] {
     push({ href, label, section: sectionFor(href), blurb: `Former page, now ${sectionFor(href)}` })
   }
 
-  return commands
+  return [...commands, ...WORKSPACE_COMMANDS]
 }
 
 /**

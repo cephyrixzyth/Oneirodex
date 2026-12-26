@@ -23,17 +23,8 @@
   background: color-mix(in srgb, var(--od-platform-accent) 28%, var(--od-glass-bg));
 }
 
-[data-platform-family] .od-topnav__link.is-active,
 [data-platform-family] .od-systems-tile {
   --od-btn-accent: var(--od-platform-accent);
-}
-
-[data-platform-family] .od-topnav {
-  border-bottom-color: color-mix(in srgb, var(--od-platform-accent) 40%, transparent);
-}
-
-[data-platform-family] .od-topnav .od-icon {
-  color: var(--od-platform-accent);
 }
 
 /* Motion variants (disabled when reduced-motion). */

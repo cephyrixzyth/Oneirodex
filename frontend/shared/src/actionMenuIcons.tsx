@@ -2,6 +2,13 @@ import type { ReactNode } from 'react'
 
 /** Stroke icons (24px grid, currentColor) used in ActionMenu rows. */
 export const actionMenuIconPaths = {
+  menu: (
+    <>
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+    </>
+  ),
   play: <polygon points="7 4 19 12 7 20 7 4" />,
   preview: (
     <>

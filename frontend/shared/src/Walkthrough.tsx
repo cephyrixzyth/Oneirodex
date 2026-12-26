@@ -73,10 +73,10 @@ function findTarget(step: WalkthroughStep): { element: Element; inMenu: boolean 
   if (document.querySelector('.od-page-status--takeover')) return null
   const element = [...document.querySelectorAll(selector)].find(isReachable)
   if (element) return { element, inMenu: false }
-  // On a phone the rail is a closed drawer: point at the button that opens it.
+  // A closed phone drawer or a hidden menu: point at the button that opens it.
   const isRailStep = selector === ACTIVE_RAIL_LINK || selector.includes('data-rail-item')
   const toggle =
-    isRailStep && document.querySelector('.od-rail[inert]')
+    isRailStep && document.querySelector(".od-rail[inert], [data-rail='hidden'] .od-rail")
       ? document.querySelector(RAIL_TOGGLE)
       : null
   return toggle && isReachable(toggle) ? { element: toggle, inMenu: true } : null

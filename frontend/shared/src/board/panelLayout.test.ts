@@ -18,7 +18,7 @@ import {
   loadIdSet,
   nudgeWidget,
   saveIdSet,
-} from './dashboardLayout'
+} from './panelLayout.js'
 
 describe('defaultDashboardLayout', () => {
   test('metrics fill each row without leftover columns', () => {

@@ -266,7 +266,6 @@
   text-transform: uppercase;
   padding: 0.1rem 0.35rem;
   border: 1px solid currentColor;
-  opacity: 0.85;
 }
 
 .od-systems-tile__mode--browser {
@@ -279,7 +278,6 @@
 
 .od-systems-tile__mode--catalog {
   color: var(--od-text-muted);
-  opacity: 0.7;
 }
 
 .od-systems-tile__completion {
@@ -426,6 +424,8 @@
 }
 
 /* --- Room treatment on system tiles (FEAT-D5) ----------------------------- */
+/* The room colours are dark ones; a light theme lowers --od-room-tint and
+   --od-room-ink so the tile stays paper with a hint of the room. */
 /* Vars come from playRooms.js via inline style, so a tile is dressed for the
    setting it was played in. Scoped to the tile — nothing leaks to the page. */
 
@@ -439,7 +439,11 @@
       color-mix(in srgb, var(--od-room-glow, var(--od-warning)) 14%, transparent),
       transparent 58%
     ),
-    color-mix(in srgb, var(--od-room-backdrop, var(--od-bg)) 78%, var(--od-surface));
+    color-mix(
+      in srgb,
+      var(--od-room-backdrop, var(--od-bg)) var(--od-room-tint, 78%),
+      var(--od-surface)
+    );
 }
 
 .od-systems-tile[data-room]:hover,
@@ -451,7 +455,11 @@
 }
 
 .od-systems-tile[data-room] .od-systems-tile__name {
-  color: color-mix(in srgb, var(--od-room-accent, var(--od-warning)) 85%, var(--od-text));
+  color: color-mix(
+    in srgb,
+    var(--od-room-accent, var(--od-warning)) var(--od-room-ink, 85%),
+    var(--od-text)
+  );
 }
 
 /* Ambience: a light suggestion of the setting, never enough to fight the text. */

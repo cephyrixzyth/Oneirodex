@@ -11,9 +11,9 @@ import {
   requestFriend as apiRequestFriend,
 } from '../api/social'
 import { ContextBar } from '../chrome/ContextBar'
+import { MemberBoard } from '../components/MemberBoard'
 import { PageStatus } from '../components/PageStatus'
 import { VoiceLobby } from '../components/VoiceLobby'
-import '../styles/panelGrid.css'
 
 function presenceLabel(status: any) {
   if (status === 'in-game') return 'In game'
@@ -21,6 +21,19 @@ function presenceLabel(status: any) {
   if (status === 'away') return 'Away'
   return 'Offline'
 }
+
+const PANEL_LABELS = {
+  playing: 'Now playing',
+  friends: 'Friends',
+  recent: 'Recent',
+  voice: 'Voice lobby',
+}
+const defaultLayout = () => [
+  { id: 'playing', x: 0, y: 0, w: 6, h: 1 },
+  { id: 'friends', x: 6, y: 0, w: 6, h: 1 },
+  { id: 'recent', x: 0, y: 1, w: 6, h: 1 },
+  { id: 'voice', x: 6, y: 1, w: 6, h: 1 },
+]
 
 const ACTIVITY_VIEWS = [
   { id: 'all', label: 'Everyone' },
@@ -182,6 +195,8 @@ export function ActivityPage() {
     setFriends(Array.isArray(friendData?.friends) ? friendData.friends : [])
   }
 
+  const feed = Boolean(data && !data.restricted && !error)
+
   return (
     <>
       {useNewChrome ? (
@@ -191,10 +206,10 @@ export function ActivityPage() {
           onSelectView={(id: any) => setFriendsOnly(id === 'friends')}
         />
       ) : null}
-      <div className="od-more-page od-panels">
+      <div className="od-more-page">
         {useNewChrome ? null : (
           <>
-            <div className="od-page-header od-panels__full">
+            <div className="od-page-header">
               <h1>Activity</h1>
             </div>
             <p className="od-more-page__lede">
@@ -226,60 +241,6 @@ export function ActivityPage() {
           </p>
         ) : null}
 
-        <section>
-          <h2>Friends</h2>
-          <form className="od-updates__search-form" onSubmit={requestFriend}>
-            <label>
-              Add by username
-              <input
-                value={friendName}
-                onChange={(e) => setFriendName(e.target.value)}
-                placeholder="household username"
-                autoComplete="off"
-              />
-            </label>
-            <Button type="submit">Request</Button>
-          </form>
-          {friendMsg ? <p role="status">{friendMsg}</p> : null}
-          {friends.length === 0 ? (
-            <PageStatus emptyMessage="No friends yet — add someone by username." />
-          ) : (
-            <ul>
-              {friends.map((row) => (
-                <li key={row.id}>
-                  <Link to={`/members/${row.user?.id}`}>
-                    <strong>{row.user?.name}</strong>
-                  </Link>{' '}
-                  — {row.status}
-                  {row.user?.presence?.status
-                    ? ` · ${presenceLabel(row.user.presence.status)}`
-                    : ''}
-                  {row.direction === 'incoming' && row.status === 'pending' ? (
-                    <>
-                      {' '}
-                      <Button type="button" onClick={() => void acceptFriend(row.id)}>
-                        Accept
-                      </Button>{' '}
-                      <Button type="button" onClick={() => void rejectFriend(row.id)}>
-                        Decline
-                      </Button>
-                    </>
-                  ) : null}
-                  {row.status === 'accepted' ? (
-                    <>
-                      {' '}
-                      <Button type="button" onClick={() => void removeFriend(row.id)}>
-                        Unfriend
-                      </Button>
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <VoiceLobby />
         {error ? (
           <PageStatus
             error={error}
@@ -291,16 +252,97 @@ export function ActivityPage() {
           <PageStatus loading loadingMessage="Loading activity…" />
         ) : data.restricted ? (
           <p>Activity feed is limited for this account.</p>
-        ) : (
-          <>
-            <section>
-              <h2>Now playing</h2>
-              {(data.now_playing || []).length === 0 ? (
-                <PageStatus emptyMessage="Nobody is playing right now." />
-              ) : (
+        ) : null}
+
+        <MemberBoard
+          id="activity"
+          label="Activity"
+          labels={PANEL_LABELS}
+          layout={defaultLayout}
+          panels={{
+            playing: feed && (
+              <section>
+                <h2>Now playing</h2>
+                {(data.now_playing || []).length === 0 ? (
+                  <PageStatus emptyMessage="Nobody is playing right now." />
+                ) : (
+                  <ul>
+                    {data.now_playing.map((row: any) => (
+                      <li key={`np-${row.session_id}`}>
+                        {row.user_id ? (
+                          <Link to={`/members/${row.user_id}`}>
+                            <strong>{row.user}</strong>
+                          </Link>
+                        ) : (
+                          <strong>{row.user}</strong>
+                        )}{' '}
+                        — <Link to={`/game_details/${row.game_uuid}`}>{row.game_name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ),
+            friends: (
+              <section>
+                <h2>Friends</h2>
+                <form className="od-updates__search-form" onSubmit={requestFriend}>
+                  <label>
+                    Add by username
+                    <input
+                      value={friendName}
+                      onChange={(e) => setFriendName(e.target.value)}
+                      placeholder="household username"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <Button type="submit">Request</Button>
+                </form>
+                {friendMsg ? <p role="status">{friendMsg}</p> : null}
+                {friends.length === 0 ? (
+                  <PageStatus emptyMessage="No friends yet — add someone by username." />
+                ) : (
+                  <ul>
+                    {friends.map((row) => (
+                      <li key={row.id}>
+                        <Link to={`/members/${row.user?.id}`}>
+                          <strong>{row.user?.name}</strong>
+                        </Link>{' '}
+                        — {row.status}
+                        {row.user?.presence?.status
+                          ? ` · ${presenceLabel(row.user.presence.status)}`
+                          : ''}
+                        {row.direction === 'incoming' && row.status === 'pending' ? (
+                          <>
+                            {' '}
+                            <Button type="button" onClick={() => void acceptFriend(row.id)}>
+                              Accept
+                            </Button>{' '}
+                            <Button type="button" onClick={() => void rejectFriend(row.id)}>
+                              Decline
+                            </Button>
+                          </>
+                        ) : null}
+                        {row.status === 'accepted' ? (
+                          <>
+                            {' '}
+                            <Button type="button" onClick={() => void removeFriend(row.id)}>
+                              Unfriend
+                            </Button>
+                          </>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ),
+            recent: feed && (
+              <section>
+                <h2>Recent</h2>
                 <ul>
-                  {data.now_playing.map((row: any) => (
-                    <li key={`np-${row.session_id}`}>
+                  {(data.activity || []).map((row: any) => (
+                    <li key={row.session_id}>
                       {row.user_id ? (
                         <Link to={`/members/${row.user_id}`}>
                           <strong>{row.user}</strong>
@@ -308,32 +350,16 @@ export function ActivityPage() {
                       ) : (
                         <strong>{row.user}</strong>
                       )}{' '}
-                      — <Link to={`/game_details/${row.game_uuid}`}>{row.game_name}</Link>
+                      played <Link to={`/game_details/${row.game_uuid}`}>{row.game_name}</Link>
+                      {row.is_playing ? ' (live)' : ''}
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
-            <section>
-              <h2>Recent</h2>
-              <ul>
-                {(data.activity || []).map((row: any) => (
-                  <li key={row.session_id}>
-                    {row.user_id ? (
-                      <Link to={`/members/${row.user_id}`}>
-                        <strong>{row.user}</strong>
-                      </Link>
-                    ) : (
-                      <strong>{row.user}</strong>
-                    )}{' '}
-                    played <Link to={`/game_details/${row.game_uuid}`}>{row.game_name}</Link>
-                    {row.is_playing ? ' (live)' : ''}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </>
-        )}
+              </section>
+            ),
+            voice: <VoiceLobby />,
+          }}
+        />
       </div>
     </>
   )
