@@ -100,3 +100,9 @@
     width: 100%;
   }
 }
+
+.od-playtime__week {
+  margin: 0;
+  font-size: var(--od-font-lg);
+  line-height: 1.45;
+}

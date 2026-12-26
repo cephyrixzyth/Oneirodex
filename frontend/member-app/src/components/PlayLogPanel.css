@@ -1,0 +1,37 @@
+.od-play-log {
+  display: grid;
+  gap: var(--od-space-3);
+  margin-bottom: var(--od-space-4);
+}
+
+.od-play-log__bar,
+.od-play-log__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-3);
+  align-items: center;
+}
+
+.od-play-log__form {
+  align-items: end;
+}
+
+.od-play-log__form[hidden] {
+  display: none;
+}
+
+.od-play-log__form label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--od-font-sm);
+}
+
+.od-play-log__form input[type='number'] {
+  width: 7rem;
+}
+
+.od-play-log__error {
+  margin: 0;
+  color: var(--od-danger);
+  font-size: var(--od-font-sm);
+}

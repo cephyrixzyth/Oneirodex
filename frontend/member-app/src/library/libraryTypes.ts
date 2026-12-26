@@ -13,6 +13,8 @@ export interface BrowseResult {
   games: LibraryGame[]
   pages?: number
   total?: number
+  /** The page each first letter starts on; only when sorted by name. */
+  letters?: Array<{ letter: string; page: number }>
   [key: string]: unknown
 }
 

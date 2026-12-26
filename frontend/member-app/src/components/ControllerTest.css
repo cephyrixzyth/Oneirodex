@@ -1,0 +1,69 @@
+.od-controller-test {
+  display: grid;
+  gap: var(--od-space-3);
+  justify-items: start;
+  margin: var(--od-space-3) 0;
+}
+
+.od-controller-test__pad {
+  display: grid;
+  gap: var(--od-space-3);
+  width: 100%;
+}
+
+.od-controller-test__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-controller-test__buttons li {
+  padding: 4px 10px;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-sm);
+  font-size: var(--od-font-sm);
+}
+
+.od-controller-test__buttons li[data-pressed='true'] {
+  border-color: var(--od-accent);
+  background: var(--od-accent);
+  color: var(--od-bg);
+}
+
+.od-controller-test__sticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-4);
+}
+
+.od-controller-test__sticks figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  justify-items: center;
+}
+
+.od-controller-test__well {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  border: 1px solid var(--od-border);
+  border-radius: 50%;
+}
+
+.od-controller-test__dot {
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--od-accent);
+  transform: translate(-50%, -50%);
+}
+
+.od-controller-test__sticks figcaption {
+  font-size: var(--od-font-sm);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,6 +1,6 @@
 import { PlayDiagnostics } from '../components/PlayDiagnostics'
 import { supportsWebRetroSaves } from '../api/saves'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
@@ -45,6 +45,9 @@ import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDeta
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
 import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { GameHistoryPanel } from '../components/GameHistoryPanel'
+import { PlayLogPanel } from '../components/PlayLogPanel'
+import { coverUrl } from '../utils/coverUrl'
+import { useCoverTint } from '../utils/coverTint'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsStatusChips } from './gameDetails/DetailsStatusChips'
@@ -101,6 +104,8 @@ export function GameDetailsPage() {
     })
   }, [])
   const [pathModal, setPathModal] = useState<any>(null)
+  const [historyTick, setHistoryTick] = useState(0)
+  const coverTint = useCoverTint(game?.cover_url ? coverUrl(game.cover_url) : null)
 
   // The route reuses this page from one game to the next; nothing picked for
   // the last game (core, open screenshot, failed shots) belongs to this one.
@@ -198,7 +203,10 @@ export function GameDetailsPage() {
   const hasMedia = videoEmbeds.length > 0 || shownShots.length > 0
 
   return (
-    <div className="od-more-page od-details-page">
+    <div
+      className={`od-more-page od-details-page${coverTint ? ' od-details-page--tinted' : ''}`}
+      style={coverTint ? ({ '--od-cover-tint': coverTint } as CSSProperties) : undefined}
+    >
       {/* Wide, title-free art behind the page.
           Two rules make this work as atmosphere rather than as a picture the
           content is sitting on top of: it is never the cover (the cover carries
@@ -547,7 +555,17 @@ export function GameDetailsPage() {
               // The game's timeline plus this member's own activity with it.
               id: 'history',
               label: 'History',
-              content: <GameHistoryPanel gameUuid={game.uuid} />,
+              content: (
+                <>
+                  <PlayLogPanel
+                    key={game.uuid}
+                    gameUuid={game.uuid}
+                    gameName={game.name}
+                    onLogged={() => setHistoryTick((n) => n + 1)}
+                  />
+                  <GameHistoryPanel key={historyTick} gameUuid={game.uuid} />
+                </>
+              ),
             },
             {
               id: 'specs',

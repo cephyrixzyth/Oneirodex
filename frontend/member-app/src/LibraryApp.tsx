@@ -19,6 +19,7 @@ import { cleanFilters, FilterBar } from './components/FilterBar'
 import './components/libraryFilters.css'
 import { GameGrid } from './components/GameGrid'
 import { GameGridSkeleton } from './components/GameGridSkeleton'
+import { LetterStrip } from './components/LetterStrip'
 import { LibrarySelectionBar } from './components/LibrarySelectionBar'
 import { PageStatus } from './components/PageStatus'
 import { PaginationBar } from './components/PaginationBar'
@@ -93,6 +94,8 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   } = useLibraryBatchActions({ result, setResult, selectedIds, canBatchRefreshImages, t })
   const { rematchBusy, rematchNotice, queueSelectedForRematch } = useCatalogRematch(selectedIds)
   const pages = Math.max(result?.pages ?? 1, 1)
+  // Grid has no pages to jump between (see showPager below).
+  const withLetters = layout !== 'grid'
 
   useEffect(() => {
     const fromUrl = filtersFromSearchParams(searchParams)
@@ -149,6 +152,7 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         ...filters,
         page,
         per_page: perPage,
+        with_letters: withLetters ? 1 : undefined,
       },
       { signal: controller.signal },
     )
@@ -169,7 +173,7 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
       active = false
       controller.abort()
     }
-  }, [filters, page, perPage, retryCount])
+  }, [filters, page, perPage, retryCount, withLetters])
 
   useEffect(() => {
     function onKeyDown(event: any) {
@@ -353,6 +357,17 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         )}
         {rematchNotice ? <p role="status">{rematchNotice}</p> : null}
         <StoreSetupPrompt t={t} />
+        {showPager && pages > 1 && result?.letters?.length ? (
+          <LetterStrip
+            letters={result.letters}
+            page={page}
+            onPageChange={(nextPage) => {
+              clearSelection()
+              changePage(nextPage)
+            }}
+            t={t}
+          />
+        ) : null}
         <div
           ref={catalogRef}
           className={showRefreshing ? 'library-grid-loading' : undefined}
