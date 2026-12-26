@@ -886,33 +886,29 @@ test('Health offers three alternate templates and can restore a saved arrangemen
   const user = userEvent.setup()
   globalThis.fetch = mockOpsWithSystemDetail() as unknown as typeof globalThis.fetch
   const first = render(<OpsPage />)
-  const templates = await screen.findByRole('combobox', { name: 'Layout template' })
+  await user.click(await screen.findByRole('button', { name: 'Layouts' }))
+  const builtIn = screen.getByRole('region', { name: 'Built-in layouts' })
   expect(
-    within(templates)
-      .getAllByRole('option')
+    within(builtIn)
+      .getAllByRole('button')
       .map((option) => option.textContent),
-  ).toEqual([
-    'Layout templates',
-    'Default',
-    'Infrastructure first',
-    'Library first',
-    'Full-width inspection',
-  ])
-  const host = await screen.findByRole('group', { name: 'Host widget' })
-  await user.selectOptions(templates, 'inspection')
+  ).toEqual(['Default', 'Infrastructure first', 'Library first', 'Full-width inspection'])
+  const host = await screen.findByRole('group', { name: 'Host widget', hidden: true })
+  await user.click(screen.getByRole('button', { name: 'Full-width inspection' }))
   expect(host.style.gridColumn).toMatch(/span 12$/)
+  await user.type(screen.getByLabelText('Name for the current layout'), 'Wide')
   await user.click(screen.getByRole('button', { name: 'Save layout' }))
-  expect(screen.getByText('Layout saved.')).toBeInTheDocument()
+  expect(screen.getByText('Saved “Wide”.')).toBeInTheDocument()
   first.unmount()
 
   render(<OpsPage />)
-  const next = await screen.findByRole('combobox', { name: 'Layout template' })
-  await user.selectOptions(next, 'library')
-  expect((await screen.findByRole('group', { name: 'Host widget' })).style.gridColumn).toMatch(
-    /span 6$/,
-  )
-  await user.selectOptions(next, 'saved')
-  expect(screen.getByRole('group', { name: 'Host widget' }).style.gridColumn).toMatch(/span 12$/)
+  await user.click(await screen.findByRole('button', { name: 'Layouts' }))
+  await user.click(screen.getByRole('button', { name: 'Library first' }))
+  const hostColumn = async () =>
+    (await screen.findByRole('group', { name: 'Host widget', hidden: true })).style.gridColumn
+  expect(await hostColumn()).toMatch(/span 6$/)
+  await user.click(screen.getByRole('button', { name: 'Use Wide' }))
+  expect(await hostColumn()).toMatch(/span 12$/)
 })
 
 test('OpsPage Full log opens a modal instead of navigating away', async () => {

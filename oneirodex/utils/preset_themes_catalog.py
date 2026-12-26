@@ -1,4 +1,8 @@
-"""Current Oneirodex theme designs: dark rooms with distinct surface, type, motion, and icon language."""
+"""Current Oneirodex theme designs: rooms with distinct surface, type, motion, and icon language.
+
+A theme with ``'scheme': 'light'`` also takes the light status, shadow and form
+colours from ``preset_themes.LIGHT_SCHEME_TOKENS`` / ``LIGHT_BASE_VARS``.
+"""
 
 PRESET_THEMES = [
     {
@@ -152,6 +156,53 @@ PRESET_THEMES = [
             'od-glass-blur': '4px', 'od-crt-opacity': '0', 'od-tile-gap': '12px',
             'font-display': 'Georgia, serif', 'font-ui': '"Segoe UI", "Helvetica Neue", sans-serif',
             'od-icon-stroke': '1.8', 'od-icon-linecap': 'round', 'od-icon-linejoin': 'round',
+            'od-icon-fill': 'none', 'od-icon-fill-opacity': '0',
+        },
+    },
+    {
+        'slug': 'daybreak',
+        'name': 'Daybreak Loft',
+        'description': 'A bright morning loft with linen walls, pine shelves and deep green ink. The light theme.',
+        'group': 'cabinet',
+        'era': 'desk',
+        'scheme': 'light',
+        'btn_primary': '#1d6b47',
+        'btn_primary_hover': '#165437',
+        'bg_dark_40': 'rgba(251, 249, 243, 0.96)',
+        'bg_dark_30': 'rgba(241, 236, 225, 0.98)',
+        'icon_pack': 'hairline',
+        'tokens': {
+            'od-surface-2': '#ffffff',
+            'od-text': '#1c2a23', 'od-text-muted': '#4b5a51',
+            'od-border': 'rgba(42, 62, 50, 0.22)', 'od-accent-2': '#8a4b1c',
+            'od-glass-bg': 'rgba(251, 249, 243, 0.86)', 'od-glass-border': 'rgba(42, 62, 50, 0.2)',
+            'od-glass-blur': '10px', 'od-crt-opacity': '0', 'od-tile-gap': '12px',
+            'font-display': '"Segoe UI Semibold", "Segoe UI", sans-serif',
+            'font-ui': '"Segoe UI", "Helvetica Neue", sans-serif',
+            'od-icon-stroke': '1.8', 'od-icon-linecap': 'round', 'od-icon-linejoin': 'round',
+            'od-icon-fill': 'none', 'od-icon-fill-opacity': '0',
+        },
+    },
+    {
+        'slug': 'blackout',
+        'name': 'Blackout',
+        'description': 'A room with the lights off: true black for OLED screens, coral edges and nothing behind the covers.',
+        'group': 'cabinet',
+        'era': 'media_center_00s',
+        'btn_primary': '#ff8a6b',
+        'btn_primary_hover': '#ffa48b',
+        'bg_dark_40': 'rgba(10, 10, 11, 0.98)',
+        'bg_dark_30': 'rgba(0, 0, 0, 1)',
+        'icon_pack': 'outline',
+        'tokens': {
+            'od-surface-2': '#17171a',
+            'od-text': '#f4f1ef', 'od-text-muted': '#b5afab',
+            'od-border': 'rgba(255, 255, 255, 0.17)', 'od-accent-2': '#8fd6e8',
+            'od-glass-bg': 'rgba(0, 0, 0, 0.88)', 'od-glass-border': 'rgba(255, 255, 255, 0.17)',
+            'od-glass-blur': '0px', 'od-crt-opacity': '0', 'od-tile-gap': '10px',
+            'font-display': '"Segoe UI Semibold", "Segoe UI", sans-serif',
+            'font-ui': '"Segoe UI", "Helvetica Neue", sans-serif',
+            'od-icon-stroke': '2', 'od-icon-linecap': 'round', 'od-icon-linejoin': 'round',
             'od-icon-fill': 'none', 'od-icon-fill-opacity': '0',
         },
     },

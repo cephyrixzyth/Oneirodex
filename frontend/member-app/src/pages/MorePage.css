@@ -54,7 +54,7 @@
  * size of whatever it happened to sit inside. Inside a section heading that
  * meant an 18px "small" button. A styled button owns its own type. */
 .od-more-page [role='alert'] button:not(.od-btn):not(.od-cbtn),
-.od-more-page button:not(.od-btn):not(.od-cbtn) {
+.od-more-page button:not(.od-btn, .od-cbtn, .od-dash__tool, .od-dash__grip) {
   font: inherit;
 }
 
@@ -231,6 +231,11 @@
 /* Glyph only. The label is on `aria-label`: beside a control already captioned
    by the timestamp it stands next to, the word "Refresh" is a third piece of
    text in a row that is meant to read at a glance. */
+/* Leave the panel's own corner controls clear. */
+.od-dash__item .od-updates__inbox .od-updates__section-head {
+  padding-inline-end: 1.75rem;
+}
+
 .od-updates__refresh-btn {
   display: inline-flex;
   align-items: center;

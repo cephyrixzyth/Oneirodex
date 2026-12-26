@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DASHBOARD_COLS } from './dashboardLayout'
+import { DASHBOARD_COLS } from '@oneirodex/ui'
 import { OPS_METRIC_IDS, defaultOpsLayout, opsWidgetMins } from './opsLayout'
 
 describe('defaultOpsLayout', () => {

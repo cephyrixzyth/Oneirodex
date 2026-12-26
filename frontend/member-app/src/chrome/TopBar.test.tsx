@@ -158,3 +158,22 @@ test('the toggle keeps one stable name across states', () => {
   renderTopBar({ railState: 'collapsed' })
   expect(screen.getByRole('button', { name: 'Toggle navigation' })).toBeInTheDocument()
 })
+
+test('the bar has one search button that opens the palette', () => {
+  const onOpenCommandPalette = vi.fn()
+  renderTopBar({ onOpenCommandPalette })
+  const search = screen.getByRole('button', { name: 'Search everything' })
+  expect(search).toHaveTextContent(/K/)
+  fireEvent.click(search)
+  expect(onOpenCommandPalette).toHaveBeenCalledTimes(1)
+})
+
+test('a hidden menu is reported as not showing, and the account menu offers it back', () => {
+  renderTopBar({ railState: 'hidden' })
+  expect(screen.getByRole('button', { name: 'Toggle navigation' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+  expect(screen.getByRole('button', { name: /^Show menu/ })).toBeInTheDocument()
+})

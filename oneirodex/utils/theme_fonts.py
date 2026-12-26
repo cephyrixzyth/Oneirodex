@@ -26,11 +26,13 @@ from oneirodex.utils.library_paths import library_dir
 # next family rather than to an unstyled fallback.
 BUILT_IN_FONTS: dict[str, dict] = {
     'system-ui': {
-        'label': 'System UI (default)',
-        'stack': '"Segoe UI", "Helvetica Neue", system-ui, sans-serif',
+        'label': 'Theme font (default)',
+        # The theme's own interface face; the names after it are for a page
+        # that somehow loads without theme tokens.
+        'stack': 'var(--font-ui, "Segoe UI", "Helvetica Neue", system-ui, sans-serif)',
         'file': None,
         'era': 'modern',
-        'license': 'n/a — uses the reader\'s own system fonts',
+        'license': 'n/a — IBM Plex (OFL 1.1) in the default theme, system fonts in the others',
     },
     'press-start': {
         'label': 'Press Start 2P — 8-bit',

@@ -1,11 +1,10 @@
 import { AdminPageActions } from '../components/AdminPageActions'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PageStatus } from '@oneirodex/ui'
+import { PageStatus, PanelBoard } from '@oneirodex/ui'
 
 import { getJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { useAdminDocumentTitle } from '../components/Page'
-import { DashboardBoard } from '../components/DashboardBoard'
 import { OpsLogModal } from '../components/OpsLogModal'
 import { AppUpdateNotice } from '../components/AppUpdateNotice'
 import {
@@ -260,7 +259,9 @@ export function OpsPage({ showBootIndicators = true }: { showBootIndicators?: bo
 
       <AppUpdateNotice />
 
-      <DashboardBoard
+      <PanelBoard
+        boardId="ops"
+        Actions={AdminPageActions}
         widgets={widgets}
         key={storageKey}
         storageKey={storageKey}

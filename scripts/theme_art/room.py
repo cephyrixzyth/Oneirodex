@@ -96,3 +96,76 @@ def render_default_room() -> str:
 <rect x="320" y="736" width="40" height="34" rx="4" fill="#7a5cff" fill-opacity="0.35"/>
 </svg>
 '''
+
+
+def render_daybreak_room() -> str:
+    """Daybreak Loft: morning light through a tall window onto pine and linen."""
+    rnd = random.Random(20261225)
+    spines = ('#2f7d57', '#c77a3c', '#4a7fa8', '#d9a441', '#b9584a', '#8a9a86', '#e4d9c2')
+    shelves = []
+    for row, y in enumerate((330, 540, 750)):
+        x = 1330
+        while x < 1800:
+            w, h = rnd.choice((22, 26, 30, 34)), rnd.choice((118, 128, 138, 146))
+            if rnd.random() < 0.13:
+                x += 46
+                continue
+            shelves.append(f'<rect x="{x}" y="{y - h}" width="{w}" height="{h}" rx="3" fill="{rnd.choice(spines)}" fill-opacity="0.8"/>')
+            x += w + 4
+        shelves.append(f'<rect x="1300" y="{y}" width="540" height="16" rx="3" fill="#c9a070"/>'
+                       f'<rect x="1300" y="{y + 16}" width="540" height="10" fill="#6b4a26" fill-opacity="0.12"/>')
+    leaves = ''.join(
+        f'<ellipse cx="{x}" cy="{y}" rx="58" ry="20" transform="rotate({r} {x} {y})" fill="{c}"/>'
+        for x, y, r, c in ((150, 640, -62, '#4f8f68'), (215, 610, -88, '#3f7f59'), (285, 650, -120, '#5a9b73'),
+                           (120, 720, -30, '#3f7f59'), (310, 725, -150, '#4f8f68'), (220, 690, -80, '#66a77e'))
+    )
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#ebe3d3"/></linearGradient>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcdcec"/><stop offset="0.6" stop-color="#fbe9cf"/><stop offset="1" stop-color="#fff6e6"/></linearGradient>
+  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcbd92"/><stop offset="1" stop-color="#c9a272"/></linearGradient>
+  <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff8e4" stop-opacity="0.85"/><stop offset="1" stop-color="#fff8e4" stop-opacity="0"/></linearGradient>
+  <clipPath id="pane"><rect x="430" y="110" width="640" height="620" rx="8"/></clipPath>
+</defs>
+<rect width="{W}" height="{H}" fill="url(#wall)"/>
+<rect y="880" width="{W}" height="200" fill="url(#floor)"/>
+<g stroke="#a67f4f" stroke-opacity="0.3" stroke-width="3"><path d="M0 930H1920M0 990H1920M300 880v50M900 880v50M1500 880v50M600 930v60M1240 930v60"/></g>
+<rect y="864" width="{W}" height="18" fill="#fffdf7"/>
+<rect x="412" y="92" width="676" height="656" rx="14" fill="#fffdf7"/>
+<g clip-path="url(#pane)">
+  <rect x="430" y="110" width="640" height="620" fill="url(#sky)"/>
+  <circle cx="890" cy="420" r="70" fill="#ffd98f"/><circle cx="890" cy="420" r="130" fill="#ffe7b8" fill-opacity="0.45"/>
+  <path d="M430 600c120-70 220-50 330-90s200-20 310-60v280H430z" fill="#9dbfa6"/>
+  <path d="M430 660c150-40 330-30 640-70v140H430z" fill="#7da888"/>
+</g>
+<path d="M750 110v620M430 420h640" stroke="#fffdf7" stroke-width="16"/>
+<path d="M450 740L1070 740 1420 1080 640 1080z" fill="url(#beam)"/>
+{leaves}
+<path d="M220 690v90" stroke="#3f7f59" stroke-width="8"/><path d="M150 770h140l-18 112h-104z" fill="#c77a3c"/>
+{''.join(shelves)}
+<rect x="520" y="800" width="560" height="22" rx="6" fill="#c9a070"/><path d="M560 822v90M1040 822v90" stroke="#a67f4f" stroke-width="16"/>
+<rect x="650" y="640" width="210" height="150" rx="16" fill="#e8dfcd"/><rect x="668" y="656" width="174" height="108" rx="10" fill="#2f6b4d"/>
+<rect x="690" y="790" width="130" height="10" rx="4" fill="#cdbfa3"/>
+<rect x="910" y="768" width="110" height="32" rx="16" fill="#1d6b47"/><circle cx="936" cy="784" r="5" fill="#fbf7ee"/><circle cx="994" cy="784" r="5" fill="#fbf7ee"/>
+</svg>
+'''
+
+
+def render_blackout_room() -> str:
+    """Blackout: a media wall drawn only by its edges, low on a black screen."""
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+<rect width="{W}" height="{H}" fill="#000000"/>
+<g fill="none" stroke="#ff8a6b" stroke-width="3" stroke-opacity="0.75" stroke-linejoin="round">
+  <rect x="640" y="600" width="640" height="300" rx="12"/><path d="M880 900v36M1040 900v36M820 936h280"/>
+  <path d="M0 1010H1920"/>
+</g>
+<g fill="none" stroke="#8fd6e8" stroke-width="3" stroke-opacity="0.6" stroke-linejoin="round">
+  <rect x="400" y="700" width="130" height="310" rx="10"/><circle cx="465" cy="780" r="34"/><circle cx="465" cy="910" r="48"/>
+  <rect x="1390" y="700" width="130" height="310" rx="10"/><circle cx="1455" cy="780" r="34"/><circle cx="1455" cy="910" r="48"/>
+  <path d="M890 976c-26 0-34 34-24 34h188c10 0 2-34-24-34z"/>
+</g>
+</svg>
+'''
+
+
+DRAWN_ROOMS = {'daybreak': render_daybreak_room, 'blackout': render_blackout_room}

@@ -38,5 +38,15 @@
     "text": "#effcfa",
     "muted": "#a8d8d0",
     "accent": "#81e1d2"
+  },
+  "daybreak": {
+    "text": "#1c2a23",
+    "muted": "#4b5a51",
+    "accent": "#1d6b47"
+  },
+  "blackout": {
+    "text": "#f4f1ef",
+    "muted": "#b5afab",
+    "accent": "#ff8a6b"
   }
 }

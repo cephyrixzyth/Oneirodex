@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useRailState } from '@oneirodex/ui'
+import { panelWindowId, useRailState } from '@oneirodex/ui'
 import { AdminSideRail } from './components/AdminSideRail'
 import { AdminTopNav } from './components/AdminTopNav'
 import { AdminRoutes } from './components/AdminRoutes'
@@ -65,7 +65,10 @@ export function App() {
   const legacy = resolveRenderMode() === 'legacy'
   const { railState, drawerOpen, isMobile, toggle: toggleRail, closeDrawer } = useRailState()
 
-  useAdminShellFrame(railState)
+  // One panel in a window of its own needs neither the menu nor the bar.
+  const panelWindow = panelWindowId() !== null
+
+  useAdminShellFrame(panelWindow ? 'hidden' : railState)
   useLibraryScanToasts({ enabled: true })
   // Jinja chrome.contextbar → thin top bar (member ContextBar parity).
   useLegacyContextbarPortal(legacy)
@@ -87,6 +90,16 @@ export function App() {
     }
     return undefined
   }, [legacy])
+
+  if (panelWindow) {
+    return (
+      <div className="od-admin-shell od-admin-shell--panel">
+        <main id="od-admin-workspace" tabIndex={-1} className="od-admin-main">
+          <AdminRoutes />
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="od-admin-shell">
