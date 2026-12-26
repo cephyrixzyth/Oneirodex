@@ -129,12 +129,12 @@ export function storyNight(chapter: number, night: number): number {
   return (chapter - 1) * NIGHTS_PER_CHAPTER + night
 }
 
-interface StoryLaw {
+export interface StoryLaw {
   dark: Array<{ place: OneiPlace; index: number; from: number; until: number }>
   marks: Array<{ mark: OneiMark; place: OneiPlace | 'everywhere'; from: number }>
 }
 
-function lawOf(chapters: OneiChapter[]): StoryLaw {
+export function lawOf(chapters: OneiChapter[]): StoryLaw {
   return {
     dark: chapters.flatMap((c) =>
       c.dark.map((d) => ({
@@ -150,6 +150,23 @@ function lawOf(chapters: OneiChapter[]): StoryLaw {
   }
 }
 
+/** Which lamps can be lit at a place, and which changes show there, on a night of the whole story. */
+export function placeAt(
+  law: StoryLaw,
+  place: OneiPlace,
+  at: number,
+): Pick<OneiScene, 'lit' | 'marks'> {
+  return {
+    lit: Array.from({ length: LAMP_COUNT[place] }, (_, i) => i).filter(
+      (i) =>
+        !law.dark.some((d) => d.place === place && d.index === i && at >= d.from && at < d.until),
+    ),
+    marks: law.marks
+      .filter((m) => (m.place === place || m.place === 'everywhere') && at >= m.from)
+      .map((m) => m.mark),
+  }
+}
+
 /** Builds every scene record of every chapter, applying the dark lamps and marks across chapters. */
 export function buildStory(chapters: OneiChapter[]): OneiScene[] {
   const law = lawOf(chapters)
@@ -159,15 +176,7 @@ export function buildStory(chapters: OneiChapter[]): OneiScene[] {
       const rows = chapter.rows[place] ?? []
       rows.forEach(([pose, x, props, caption], night) => {
         const at = storyNight(chapter.number, night)
-        const lit = Array.from({ length: LAMP_COUNT[place] }, (_, i) => i).filter(
-          (i) =>
-            !law.dark.some(
-              (d) => d.place === place && d.index === i && at >= d.from && at < d.until,
-            ),
-        )
-        const marks = law.marks
-          .filter((m) => (m.place === place || m.place === 'everywhere') && at >= m.from)
-          .map((m) => m.mark)
+        const { lit, marks } = placeAt(law, place, at)
         scenes.push({
           id: `c${chapter.number}-${place}-${String(night + 1).padStart(2, '0')}`,
           chapter: chapter.number,

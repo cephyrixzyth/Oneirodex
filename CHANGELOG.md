@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Preferences has a **Play it now** button for Onei's night city, so there is no need to wait five minutes to see it.
 - Two themes. Daybreak Loft is a light theme, and Blackout is true black for OLED screens with coral accents. Both have their own room, covers, avatars and tile frames. The dark green theme stays the default.
 - Three more themes. Beacon keeps its status colours apart for colour-blind eyes, Winter Hearth has snow and a lit fire, and Lantern Night has carved lanterns under a full moon.
 - Preferences can switch between a day and a night theme, with the device's light or dark setting or at times you choose, and can bring out the seasonal themes in October and December. It is set per device, and the page changes without a reload.
@@ -53,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Onei's night city, the screen that appears when a device sits idle, is now an animated show instead of one still picture. Onei walks the lantern route, lights the lamps and gets up to 22 routines on the way (fishing, juggling, hide and seek with Wick, tea with the Tram Keeper, a sneeze that blows the lights out), some of them rare or seasonal. The scene changes about every minute and the order is new each time; tonight's story scenes play in between, and the picture follows the theme, the weather and the time of night. Systems set to reduced motion get a calmer version.
 - The default theme is set in IBM Plex Sans, with IBM Plex Mono for paths and codes. Both ship with the app. The other themes keep their own lettering, and the font picker still overrides it.
 - Health: "Layout templates" and "Save layout" are now the Layouts button. A saved layout and the four templates are still there.
 - Text, accent and status colours meet a 4.5:1 contrast ratio in all ten themes.
@@ -65,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Backlog, Year in review and Tier list show a game's real cover instead of a placeholder.
+- Onei's night city no longer stays on the first scene it picks.
+- A mouse lying still no longer dismisses it when the page changes underneath.
 - PC saves the companion uploads are only handed out to the member who made them; their files could also be reached at a static address.
 - On a phone, the account menu opens below the top bar instead of pushing it apart.
 - A finished, failed or cancelled scan no longer says "Processing" and the name of its last folder.

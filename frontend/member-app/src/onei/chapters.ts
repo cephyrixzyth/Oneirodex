@@ -15,7 +15,9 @@ import { CHAPTER_NINE } from './chapterNine'
 import { CHAPTER_TEN } from './chapterTen'
 import {
   buildStory,
+  lawOf,
   NIGHTS_PER_CHAPTER,
+  placeAt,
   storyNight,
   type OneiChapter,
   type OneiPlace,
@@ -61,4 +63,18 @@ export function sceneAt(storyNightIndex: number, slot: 0 | 1 | 2): OneiScene {
   const chapter = Math.floor(at / NIGHTS_PER_CHAPTER) + 1
   const night = at - storyNight(chapter, 0)
   return sceneFor(chapter, night, chapterOf(chapter).places[slot])
+}
+
+/** Every place the story has opened by a night, in the order they opened. */
+export function openPlaces(storyNightIndex: number): OneiPlace[] {
+  const chapter = Math.floor(Math.max(0, storyNightIndex) / NIGHTS_PER_CHAPTER) + 1
+  return [...new Set(CHAPTERS.filter((c) => c.number <= chapter).flatMap((c) => c.places))]
+}
+
+/** The lamps lit and the changes made at a place by a night, whether or not a scene is set there. */
+export function placeTonight(
+  place: OneiPlace,
+  storyNightIndex: number,
+): Pick<OneiScene, 'lit' | 'marks'> {
+  return placeAt(lawOf(CHAPTERS), place, storyNightIndex)
 }

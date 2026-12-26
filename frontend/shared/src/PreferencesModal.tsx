@@ -5,7 +5,7 @@ import { getPreferences, putPreferences, type PreferencesPayload } from './prefe
 import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { RailIcon } from './railIcons.js'
-import { oneiIdleEnabled, setOneiIdleEnabled } from './oneiIdle.js'
+import { oneiIdleEnabled, oneiIdlePreview, setOneiIdleEnabled } from './oneiIdle.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
 import { ThemeAutoFields } from './ThemeAutoFields.js'
 import { applyThemeAuto, readThemeAuto, saveThemeAuto, type ThemeAutoConfig } from './themeAuto.js'
@@ -486,6 +486,15 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                 />
                 Show Onei&rsquo;s night city when this device sits idle
               </label>
+              {oneiIdlePreview() && (
+                <button
+                  type="button"
+                  className="od-preferences__secondary"
+                  onClick={() => oneiIdlePreview()?.()}
+                >
+                  Play it now
+                </button>
+              )}
               {data.is_admin && (
                 <div className="od-preferences__hint">
                   <p>
