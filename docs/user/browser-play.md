@@ -131,6 +131,8 @@ Your place is kept for you. States live on the server, per member and per game, 
 
 EmulatorJS (engine B) has its own save-state screen inside its menu; this layer is WebRetro's.
 
+**Give a save to a friend:** Give, next to a saved state on the game's page, sends a friend their own copy as a new save. None of their saves are replaced. They must be an accepted friend, be able to see the game and have a free slot. Battery saves cannot be given.
+
 ## Achievements (RetroAchievements)
 
 When your admin has connected RetroAchievements, a title whose ROM matches a community achievement set gets an **Achievements** section on its details page: how many the set has, a link to it, and — once you enter your own RetroAchievements username — which ones you have earned.

@@ -27,6 +27,8 @@ Kid mode uses the same browse and open controls; parental ACL filters the list. 
 
 **WebRetro / native emulators** use each core’s own binds — see [browser-play.md](browser-play.md).
 
+**Test a controller:** open **Play setup and diagnostics** on a game's page and press **Test controller**. Buttons light up as you press them and each stick shows its position, so a worn stick or a dead button is easy to spot.
+
 ## Library room and headsets
 
 Open **Game Catalog → Library room → Explore in 3D** to enter the room with your full collection. **Play → VR → Open room** opens the same space with the VR catalog selected. The server’s VR browse setting controls both entrances.

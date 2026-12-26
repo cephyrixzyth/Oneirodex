@@ -17,6 +17,7 @@ pages: 0, current_page: N}`` body the success path produces.
 
 from __future__ import annotations
 
+import unicodedata
 from math import ceil
 from dataclasses import dataclass, field
 from typing import Any
@@ -83,6 +84,8 @@ class BrowseQueryResult:
     covers_by_uuid: dict = field(default_factory=dict)
     # game uuid -> {slot_name, updated_at} of this member's newest state.
     resume_by_uuid: dict = field(default_factory=dict)
+    # [{letter, page, index}] in list order, when asked for and sorted by name.
+    letters: list | None = None
 
     @classmethod
     def empty(cls, page: int) -> "BrowseQueryResult":
@@ -265,6 +268,9 @@ def run_browse_query(args, user) -> BrowseQueryResult:
     else:
         query = query.order_by(Game.name.asc())
     query = query.order_by(Game.id.asc())
+    letters = None
+    if sort_by == "name" and args.get("with_letters") == "1":
+        letters = _letter_pages(query, descending=sort_order != "asc", per_page=per_page)
 
     games, total, pages = _native_paginate(query, page=page, per_page=per_page)
 
@@ -274,6 +280,7 @@ def run_browse_query(args, user) -> BrowseQueryResult:
         total=total,
         pages=pages,
         current_user_id=current_user_id,
+        letters=letters,
     )
 
     # Which systems each surviving title exists on — one query for the page.
@@ -382,6 +389,38 @@ def run_browse_query(args, user) -> BrowseQueryResult:
             }
 
     return result
+
+
+def _letter_bucket(char: str) -> str:
+    """A to Z with accents dropped; everything else shares ``#``."""
+    plain = unicodedata.normalize("NFKD", char or "")[:1].upper()
+    return plain if "A" <= plain <= "Z" else "#"
+
+
+def _letter_pages(query, *, descending: bool, per_page: int) -> list[dict]:
+    """The page and place on it where each first letter starts, in the order the list shows them."""
+    order = Game.name.desc() if descending else Game.name.asc()
+    ranked = (
+        query.options(lazyload("*"))
+        .order_by(None)
+        .with_only_columns(
+            func.left(func.ltrim(Game.name), 1).label("initial"),
+            func.row_number().over(order_by=(order, Game.id.asc())).label("position"),
+            maintain_column_froms=True,
+        )
+        .subquery()
+    )
+    rows = db.session.execute(
+        select(ranked.c.initial, func.min(ranked.c.position)).group_by(ranked.c.initial)
+    ).all()
+    first: dict[str, int] = {}
+    for initial, position in rows:
+        letter = _letter_bucket(initial)
+        first[letter] = min(position, first.get(letter, position))
+    return [
+        {"letter": letter, "page": (position - 1) // per_page + 1, "index": (position - 1) % per_page}
+        for letter, position in sorted(first.items(), key=lambda item: item[1])
+    ]
 
 
 def _native_paginate(query, *, page: int, per_page: int, session=None):

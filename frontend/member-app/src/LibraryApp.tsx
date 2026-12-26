@@ -19,6 +19,7 @@ import { cleanFilters, FilterBar } from './components/FilterBar'
 import './components/libraryFilters.css'
 import { GameGrid } from './components/GameGrid'
 import { GameGridSkeleton } from './components/GameGridSkeleton'
+import { LetterStrip } from './components/LetterStrip'
 import { LibrarySelectionBar } from './components/LibrarySelectionBar'
 import { PageStatus } from './components/PageStatus'
 import { PaginationBar } from './components/PaginationBar'
@@ -58,8 +59,16 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [result, setResult] = useState<BrowseResult | null>(null)
   const [loading, setLoading] = useState(true)
-  const { page, setPage, perPage, catalogRef, openCatalogGame, changePage, changePageSize } =
-    useCatalogNavigation(initialConfig.perPage, loading, result)
+  const {
+    page,
+    setPage,
+    perPage,
+    catalogRef,
+    openCatalogGame,
+    changePage,
+    changePageSize,
+    jumpToLetter,
+  } = useCatalogNavigation(initialConfig.perPage, loading, result)
   const initialSearch = useRef(searchParams)
   const [layout, setLayout] = useCatalogLayout()
   const defaultFilters = {
@@ -93,6 +102,8 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
   } = useLibraryBatchActions({ result, setResult, selectedIds, canBatchRefreshImages, t })
   const { rematchBusy, rematchNotice, queueSelectedForRematch } = useCatalogRematch(selectedIds)
   const pages = Math.max(result?.pages ?? 1, 1)
+  // Grid has no pages to jump between (see showPager below).
+  const withLetters = layout !== 'grid'
 
   useEffect(() => {
     const fromUrl = filtersFromSearchParams(searchParams)
@@ -149,6 +160,7 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         ...filters,
         page,
         per_page: perPage,
+        with_letters: withLetters ? 1 : undefined,
       },
       { signal: controller.signal },
     )
@@ -169,7 +181,7 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
       active = false
       controller.abort()
     }
-  }, [filters, page, perPage, retryCount])
+  }, [filters, page, perPage, retryCount, withLetters])
 
   useEffect(() => {
     function onKeyDown(event: any) {
@@ -353,6 +365,16 @@ export function LibraryApp({ initialConfig }: LooseProps = {}) {
         )}
         {rematchNotice ? <p role="status">{rematchNotice}</p> : null}
         <StoreSetupPrompt t={t} />
+        {showPager && (result?.letters?.length ?? 0) > 1 ? (
+          <LetterStrip
+            letters={result!.letters!}
+            onJump={(target) => {
+              if (target.page !== page) clearSelection()
+              jumpToLetter(target)
+            }}
+            t={t}
+          />
+        ) : null}
         <div
           ref={catalogRef}
           className={showRefreshing ? 'library-grid-loading' : undefined}

@@ -1,0 +1,47 @@
+.od-letter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 var(--od-space-3);
+}
+
+.od-letter-strip__letter {
+  flex: 1 0 1.75rem;
+  max-width: 2.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--od-radius-sm);
+  background: transparent;
+  color: var(--od-text);
+  font: inherit;
+  font-size: var(--od-font-sm);
+  cursor: pointer;
+}
+
+.od-letter-strip__letter:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--od-accent) 18%, transparent);
+}
+
+.od-letter-strip__letter:focus-visible {
+  outline: 2px solid var(--od-accent);
+  outline-offset: -2px;
+}
+
+.od-letter-strip__letter:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* One scrolling row on a phone: 27 finger-sized letters would take four. */
+@media (max-width: 640px) {
+  .od-letter-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .od-letter-strip__letter {
+    flex: 0 0 2.5rem;
+    min-height: 2.5rem;
+  }
+}

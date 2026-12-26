@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@oneirodex/ui'
 import { getJson } from '../api/client'
+import { ControllerTest } from './ControllerTest'
 interface BrowserReadiness {
   device: string
   available: boolean
@@ -157,6 +158,7 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
         </dd>
       </dl>
       <p>Controller · {controller}</p>
+      {opened ? <ControllerTest /> : null}
       <p>Microphone permission · {microphone}</p>
       {devices.map((device) => (
         <p key={device.device_id}>

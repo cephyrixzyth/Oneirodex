@@ -4,6 +4,7 @@ import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { PlayHeatmap } from '../components/PlayHeatmap'
+import { PlayWeekLine } from '../components/PlayWeekLine'
 import './PlaytimePage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
 
@@ -72,11 +73,13 @@ export function PlaytimePage() {
               </section>
             )}
 
-            {games.length ? <PlayHeatmap /> : null}
+            {games.length ? <PlayWeekLine /> : null}
+            {games.length ? <PlayHeatmap onChanged={reload} /> : null}
 
             {games.length === 0 ? (
               <EmptyNote className="od-playtime__empty">
-                No playtime recorded yet. Start a session from any game page.
+                No playtime recorded yet. Start a session from any game page, or log one under its
+                History tab.
               </EmptyNote>
             ) : (
               <section aria-labelledby="playtime-games-heading">
