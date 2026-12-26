@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Command } from 'cmdk'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useShellConfig, useViewer } from '@oneirodex/ui'
+import { requestRail, useShellConfig, useViewer } from '@oneirodex/ui'
 import { searchGames } from '../api/collections'
 import { fetchPaletteSuggest } from '../api/palette'
 import { openPreferencesModal } from '../api/preferences'
@@ -71,6 +71,27 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     label: 'Preferences',
     action: 'preferences',
     group: 'Account',
+  })
+  push({
+    id: 'theme',
+    label: 'Change theme',
+    keywords: ['theme', 'colors', 'look', 'icons'],
+    action: 'preferences',
+    group: 'View',
+  })
+  push({
+    id: 'menu-labels',
+    label: 'Menu labels or icons',
+    hint: 'Ctrl+\\',
+    action: 'menu-labels',
+    group: 'View',
+  })
+  push({
+    id: 'menu-hidden',
+    label: 'Hide or show the menu',
+    hint: 'Ctrl+Shift+\\',
+    action: 'menu-hidden',
+    group: 'View',
   })
   push({
     id: 'tokens',
@@ -256,6 +277,10 @@ export function CommandPalette({ open: openProp, onOpenChange, defaultOpen = fal
       }
       return
     }
+    if (cmd.action === 'menu-labels' || cmd.action === 'menu-hidden') {
+      requestRail(cmd.action === 'menu-hidden' ? 'hidden' : 'labels')
+      return
+    }
     if (cmd.action === 'open-friends') {
       requestOpenSocialCompanion()
       return
@@ -400,15 +425,15 @@ export function CommandPalette({ open: openProp, onOpenChange, defaultOpen = fal
               <Command.Item
                 key={cmd.id}
                 value={`${cmd.label} ${cmd.id}`}
-                keywords={[cmd.label, cmd.id, cmd.to, cmd.href].filter(Boolean)}
+                keywords={[cmd.label, cmd.id, cmd.to, cmd.href, ...(cmd.keywords || [])].filter(Boolean)}
                 className="od-cmdk__item"
                 onSelect={() => {
                   void runCommand(cmd)
                 }}
               >
                 <span className="od-cmdk__item-label">{cmd.label}</span>
-                {cmd.to || cmd.href ? (
-                  <span className="od-cmdk__item-hint">{cmd.to || cmd.href}</span>
+                {cmd.hint || cmd.to || cmd.href ? (
+                  <span className="od-cmdk__item-hint">{cmd.hint || cmd.to || cmd.href}</span>
                 ) : null}
               </Command.Item>
             ))}

@@ -8,7 +8,8 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { buildAdminCommands, filterAdminCommands } from './adminCommands'
+import { openPreferencesModal, requestRail } from '@oneirodex/ui'
+import { buildAdminCommands, filterAdminCommands, type AdminCommand } from './adminCommands'
 import { AdminLink } from './AdminLink'
 import './AdminCommandPalette.css'
 
@@ -74,6 +75,12 @@ export default function AdminCommandPalette() {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
+  function runAction(command: AdminCommand) {
+    close()
+    if (command.action === 'preferences') void openPreferencesModal()
+    else requestRail(command.action === 'menu-hidden' ? 'hidden' : 'labels')
+  }
+
   function onInputKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
@@ -84,7 +91,8 @@ export default function AdminCommandPalette() {
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const target = results[active]
-      if (target) {
+      if (target?.action) runAction(target)
+      else if (target) {
         close()
         navigate(target.href)
       }
@@ -122,18 +130,33 @@ export default function AdminCommandPalette() {
           )}
           {results.slice(0, 60).map((command, index) => (
             <li key={command.id}>
-              <AdminLink
-                className="od-admin-palette__row"
-                to={command.href}
-                onClick={close}
-                role="option"
-                aria-selected={index === active}
-                data-active={index === active}
-                onMouseEnter={() => setActive(index)}
-              >
-                <span className="od-admin-palette__label">{command.label}</span>
-                <span className="od-admin-palette__section">{command.section}</span>
-              </AdminLink>
+              {command.action ? (
+                <button
+                  type="button"
+                  className="od-admin-palette__row"
+                  onClick={() => runAction(command)}
+                  role="option"
+                  aria-selected={index === active}
+                  data-active={index === active}
+                  onMouseEnter={() => setActive(index)}
+                >
+                  <span className="od-admin-palette__label">{command.label}</span>
+                  <span className="od-admin-palette__section">{command.section}</span>
+                </button>
+              ) : (
+                <AdminLink
+                  className="od-admin-palette__row"
+                  to={command.href}
+                  onClick={close}
+                  role="option"
+                  aria-selected={index === active}
+                  data-active={index === active}
+                  onMouseEnter={() => setActive(index)}
+                >
+                  <span className="od-admin-palette__label">{command.label}</span>
+                  <span className="od-admin-palette__section">{command.section}</span>
+                </AdminLink>
+              )}
             </li>
           ))}
         </ul>

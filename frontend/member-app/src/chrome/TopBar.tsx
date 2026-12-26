@@ -6,6 +6,8 @@ import {
   PreferencesModalHost,
   openPreferencesModal,
   openWalkthrough,
+  railIsShown,
+  requestRail,
   useShellConfig,
   showToast,
   signOut,
@@ -178,7 +180,8 @@ export function TopBar({
               id="od-rail-toggle"
               aria-label="Toggle navigation"
               aria-controls="od-primary-navigation"
-              aria-expanded={isMobile ? railState === 'open' : railState !== 'collapsed'}
+              aria-expanded={railIsShown(railState, isMobile)}
+              title={isMobile ? undefined : 'Menu labels or icons (Ctrl+\\)'}
               onClick={onToggleRail}
             >
               <IconMenu />
@@ -215,11 +218,22 @@ export function TopBar({
         <div id={TOPBAR_SLOT_ID} className="od-topbar__page" />
 
         <div className="od-topbar__actions">
-          {/* The search field is gone from the bar (GT-B16).
-              Typing into the library's own filter is how you search a library,
-              and a second search affordance in the chrome bought nothing while
-              costing permanent width. ⌘K still opens the palette — the shortcut
-              is listed in the account menu so it stays discoverable. */}
+          {/* One search, one visible way in: the button opens the same palette
+              Ctrl+K and typing do. It is a button, not a field, so the library
+              filter stays the only place that filters a list in place. */}
+          <button
+            type="button"
+            className="od-cbtn od-workspace-search"
+            aria-label="Search everything"
+            title={`Search everything (${paletteHint})`}
+            onClick={() => onOpenCommandPalette?.()}
+          >
+            <ActionMenuIcon name="search" />
+            <span className="od-workspace-search__label">Search</span>
+            <kbd className="od-workspace-search__key" aria-hidden="true">
+              {paletteHint}
+            </kbd>
+          </button>
 
           {/* Slider, then count, then account. The count used to read first,
               on the argument that a label after its instrument reads as a value
@@ -299,20 +313,6 @@ export function TopBar({
                 aria-label="Account actions"
               >
                 {username ? <div className="od-topnav__username">{username}</div> : null}
-                {/* Only remaining home for the palette hint now the bar's
-                    search button is gone. CommandPalette binds ⌘K itself, so
-                    this is discoverability, not the trigger. */}
-                <button
-                  type="button"
-                  className="od-topnav__palette-hint"
-                  onClick={() => {
-                    setAccountOpen(false)
-                    onOpenCommandPalette?.()
-                  }}
-                >
-                  <ActionMenuIcon name="search" />
-                  Search everything <kbd>{paletteHint}</kbd>
-                </button>
                 <button
                   type="button"
                   className="od-topnav__palette-hint od-walkthrough-launch"
@@ -326,6 +326,20 @@ export function TopBar({
                   <ActionMenuIcon name="info" />
                   Take the tour
                 </button>
+                {isMobile ? null : (
+                  <button
+                    type="button"
+                    className="od-topnav__palette-hint"
+                    onClick={() => {
+                      setAccountOpen(false)
+                      accountButtonRef.current?.focus()
+                      requestRail('hidden')
+                    }}
+                  >
+                    <ActionMenuIcon name="menu" />
+                    {railState === 'hidden' ? 'Show menu' : 'Hide menu'} <kbd>Ctrl+Shift+\</kbd>
+                  </button>
+                )}
                 {ACCOUNT_LINKS.map((link) => {
                   if (link.id === 'logout') {
                     return (

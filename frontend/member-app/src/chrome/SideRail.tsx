@@ -15,7 +15,7 @@ const COLLAPSED_GROUPS_KEY = 'od.rail.collapsedGroups'
  * than no fold at all. Storage failures are swallowed: private-mode browsers
  * throw on `localStorage`, and losing the preference must not cost the rail.
  */
-function useCollapsedGroups() {
+function useCollapsedGroups(activeGroup: string | null) {
   const [collapsed, setCollapsed] = useState(() => {
     try {
       const raw = window.localStorage.getItem(COLLAPSED_GROUPS_KEY)
@@ -32,6 +32,18 @@ function useCollapsedGroups() {
       // Preference only — the rail works either way.
     }
   }, [collapsed])
+
+  // Arriving on a page unfolds the group that lists it, so the active row is
+  // never hidden. Folding it again while still there sticks.
+  useEffect(() => {
+    if (!activeGroup) return
+    setCollapsed((previous) => {
+      if (!previous.has(activeGroup)) return previous
+      const next = new Set(previous)
+      next.delete(activeGroup)
+      return next
+    })
+  }, [activeGroup])
 
   const toggle = useCallback((id: any) => {
     setCollapsed((previous) => {
@@ -86,7 +98,12 @@ export function SideRail({
   const collapsed = railState === 'collapsed'
   const { pathname } = useLocation()
   const [filtersHidden, setFiltersHidden] = useState(false)
-  const [collapsedGroups, toggleGroup] = useCollapsedGroups()
+  const holdsPage = (link: any) =>
+    Boolean(link.to) && (pathname === link.to || pathname.startsWith(`${link.to}/`))
+  const activeGroup = primary.some(holdsPage)
+    ? PRIMARY_GROUP.id
+    : groups.find((group) => group.links.some(holdsPage))?.id || null
+  const [collapsedGroups, toggleGroup] = useCollapsedGroups(activeGroup)
   // Same rule the other groups follow: never fold while the rail is collapsed,
   // because the headings are visually hidden there and a folded group would be
   // destinations that vanished with no visible control to bring them back.

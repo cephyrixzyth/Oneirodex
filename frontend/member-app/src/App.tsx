@@ -5,7 +5,7 @@ import { MemberWalkthrough } from './chrome/MemberWalkthrough'
 import { SideRail } from './chrome/SideRail'
 import { applyTileSizeCssVars } from './chrome/TileSizeControl'
 import { TopBar } from './chrome/TopBar'
-import { useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
+import { ActionMenuIcon, useRailState, useShellConfig, useViewer } from '@oneirodex/ui'
 import { OneiErrorSlide } from './components/OneiErrorSlide'
 import { LazyPage, RoutePane } from './chrome/routeFrames'
 import { ChatSlideOut } from './components/ChatSlideOut'
@@ -211,6 +211,19 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
           tabIndex={-1}
           onClick={closeDrawer}
         />
+      ) : null}
+      {/* Chat has no top bar, so a hidden menu needs its own way back. */}
+      {chatSurface && railState === 'hidden' ? (
+        <button
+          type="button"
+          className="od-cbtn od-rail-restore"
+          id="od-rail-toggle"
+          aria-label="Show menu"
+          title="Show menu (Ctrl+Shift+\)"
+          onClick={toggleRail}
+        >
+          <ActionMenuIcon name="menu" />
+        </button>
       ) : null}
       {chatSurface ? null : (
         <TopBar
