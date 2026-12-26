@@ -50,6 +50,7 @@ STATIC_MEMBER_TITLES = {
     '/report': 'Report issue',
     '/big-picture': 'Big Picture',
     '/ownership': 'Store Ownership',
+    '/shelf': 'Shelf',
     '/welcome': 'Set up your stores',
     '/calendar': 'Release calendar',
     '/vr': 'VR Library',
@@ -66,6 +67,7 @@ def member_shell_route(path: str) -> bool:
         or re.fullmatch(r'/game_details/[^/]+', path) is not None
         or re.fullmatch(r'/discover/(?:zone/[^/]+|hub/genre/.+|[^/]+)', path) is not None
         or re.fullmatch(r'/collections/[^/]+', path) is not None
+        or re.fullmatch(r'/shelf/series/[0-9]+', path) is not None
         or re.fullmatch(r'/members/[0-9]+', path) is not None
         or path == '/user/invites'
     )

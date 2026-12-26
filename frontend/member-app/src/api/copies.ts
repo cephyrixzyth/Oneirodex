@@ -10,6 +10,7 @@ export interface GameCopy {
   condition: string | null
   completeness: string | null
   price_paid: string | null
+  value_now?: string | null
   currency: string | null
   acquired_on: string | null
   location: string | null

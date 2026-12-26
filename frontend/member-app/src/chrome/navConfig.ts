@@ -43,6 +43,7 @@ export function getMoreLinks({
     { id: 'report', to: '/report', label: 'Report' },
     { id: 'calendar', to: '/calendar', label: 'Release calendar' },
     { id: 'ownership', to: '/ownership', label: 'Ownership' },
+    { id: 'shelf', to: '/shelf', label: 'Shelf' },
     { id: 'big-picture', to: '/big-picture', label: 'Big Picture' },
     { id: 'ways-to-play', to: '/ways-to-play', label: 'Ways to Play' },
     { id: 'servers', to: '/servers', label: 'Game servers' },
@@ -86,7 +87,7 @@ export function getMoreGroups(options: LooseProps = {}) {
     {
       id: 'library',
       label: 'Library',
-      ids: ['collections', 'wishlist', 'updates', 'acquire', 'ownership', 'calendar'],
+      ids: ['collections', 'wishlist', 'updates', 'acquire', 'ownership', 'shelf', 'calendar'],
     },
     {
       id: 'social',
@@ -178,6 +179,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/report': { to: '/report', label: 'Report' },
   '/calendar': { to: '/calendar', label: 'Calendar' },
   '/ownership': { to: '/ownership', label: 'Ownership' },
+  '/shelf': { to: '/shelf', label: 'Shelf' },
   '/tokens': { to: '/tokens', label: 'API tokens' },
   '/big-picture': { to: '/big-picture', label: 'Big Picture' },
   '/vr': { to: '/vr', label: 'VR' },

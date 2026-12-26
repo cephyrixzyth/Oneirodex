@@ -30,7 +30,7 @@ export const accountClient = createOneirodexBrowserClient({
 
 /** The sections the modal switches between. */
 export type AccountPanelId =
-  'profile' | 'avatar' | 'password' | 'security' | 'invites' | 'saves' | 'tokens'
+  'profile' | 'avatar' | 'password' | 'security' | 'invites' | 'saves' | 'consoles' | 'tokens'
 
 /** One entry in the account section tab strip. */
 export interface AccountPanel {
@@ -46,6 +46,7 @@ export const ACCOUNT_PANELS: AccountPanel[] = [
   { id: 'security', label: 'Security', title: 'Two-factor sign-in and passkeys' },
   { id: 'invites', label: 'Invites', title: 'Invites' },
   { id: 'saves', label: 'Save sync', title: 'RetroArch save sync' },
+  { id: 'consoles', label: 'Consoles', title: 'Download on a console' },
   { id: 'tokens', label: 'API tokens', title: 'API tokens' },
 ]
 

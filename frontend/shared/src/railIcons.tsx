@@ -172,6 +172,15 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <rect x="5" y="4" width="12" height="5" rx="1" />
     </>
   ),
+  // Game cases standing on a shelf, the last one leaning.
+  shelf: (
+    <>
+      <path d="M3 20h18" />
+      <rect x="4" y="5" width="4" height="15" rx="1" />
+      <rect x="8" y="8" width="4" height="12" rx="1" />
+      <path d="M14.2 8.6l3.4-1.1 3 11.4-3.4 1.1z" />
+    </>
+  ),
   // Two notes on a beam.
   music: (
     <>

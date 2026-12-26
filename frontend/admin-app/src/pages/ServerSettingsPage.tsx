@@ -1,5 +1,7 @@
 import { BackupsPanel } from '../components/BackupsPanel'
 import { DownloadPacePanel } from '../components/DownloadPacePanel'
+import { HomeAssistantPanel } from '../components/HomeAssistantPanel'
+import { LanCachePanel } from '../components/LanCachePanel'
 import { Page } from '../components/Page'
 import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
 
@@ -14,11 +16,13 @@ export function ServerSettingsPage() {
   return (
     <Page
       title="Server"
-      lede="The server address, diagnostics, disk deletion, download speed and database backups."
+      lede="The server address, diagnostics, disk deletion, download speed, database backups, Home Assistant and the download cache."
     >
       <ServerSettingsPanel groups={['server']} title="Server settings" />
       <DownloadPacePanel />
       <BackupsPanel />
+      <HomeAssistantPanel />
+      <LanCachePanel />
     </Page>
   )
 }

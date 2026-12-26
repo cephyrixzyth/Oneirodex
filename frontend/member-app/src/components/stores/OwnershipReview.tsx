@@ -9,6 +9,7 @@ import {
   type OwnershipCandidate as Candidate,
   type OwnershipTitle as Title,
 } from '../../api/ownership'
+import { fetchLanCache } from '../../api/shelf'
 import { apiErrorInfo } from './apiErrorInfo'
 import { useFocusRecovery } from '../../hooks/useFocusRecovery'
 import { useListFocusNavigation } from '../../hooks/useListFocusNavigation'
@@ -49,6 +50,7 @@ export function OwnershipReview({ initialFilter = 'needs_review' as ReviewFilter
   const [next, setNext] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
+  const [cached, setCached] = useState<Record<string, unknown>>({})
   const rootRef = useRef<HTMLDivElement | null>(null)
   // One page request at a time. Changing the filter aborts a pending
   // "Show more", so rows from the old filter never land in the new list.
@@ -86,6 +88,17 @@ export function OwnershipReview({ initialFilter = 'needs_review' as ReviewFilter
     load(0, true)
     return () => inflight.current?.abort()
   }, [load])
+
+  const hasSteam = titles.some((title) => title.store === 'steam')
+  useEffect(() => {
+    if (!hasSteam) return undefined
+    const controller = new AbortController()
+    // Extra detail only: without it the list just does not mention the cache.
+    fetchLanCache({ signal: controller.signal })
+      .then(setCached)
+      .catch(() => {})
+    return () => controller.abort()
+  }, [hasSteam])
 
   const replaceTitle = (updated: Title) =>
     setTitles((current) => current.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)))
@@ -130,7 +143,12 @@ export function OwnershipReview({ initialFilter = 'needs_review' as ReviewFilter
       ) : null}
       <ul className="od-review__list">
         {titles.map((title) => (
-          <ReviewRow key={title.id} title={title} onChange={replaceTitle} />
+          <ReviewRow
+            key={title.id}
+            title={title}
+            cached={title.store === 'steam' && title.external_app_id in cached}
+            onChange={replaceTitle}
+          />
         ))}
       </ul>
       {loading && titles.length === 0 ? (
@@ -145,7 +163,15 @@ export function OwnershipReview({ initialFilter = 'needs_review' as ReviewFilter
   )
 }
 
-function ReviewRow({ title, onChange }: { title: Title; onChange: (title: Title) => void }) {
+function ReviewRow({
+  title,
+  cached,
+  onChange,
+}: {
+  title: Title
+  cached: boolean
+  onChange: (title: Title) => void
+}) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [candidates, setCandidates] = useState<Candidate[] | null>(null)
@@ -326,6 +352,7 @@ function ReviewRow({ title, onChange }: { title: Title; onChange: (title: Title)
       </div>
       <p className="od-review__source">
         {store} · ID {title.external_app_id}
+        {cached ? ' · seen in the download cache' : ''}
       </p>
       {title.match_hidden ? (
         <p className="od-review__current">Linked to a game in a library you cannot open.</p>

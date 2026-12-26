@@ -1,4 +1,4 @@
-﻿import { lazy, useEffect, useState } from 'react'
+﻿import { lazy, useEffect, useState, type ComponentType } from 'react'
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandPalette } from './chrome/CommandPalette'
 import { MemberWalkthrough } from './chrome/MemberWalkthrough'
@@ -125,9 +125,53 @@ const InvitesPage = lazy(() =>
 const LicensedCatalogPage = lazy(() =>
   import('./pages/LicensedCatalogPage').then((m) => ({ default: m.LicensedCatalogPage })),
 )
+const ShelfPage = lazy(() => import('./pages/ShelfPage').then((m) => ({ default: m.ShelfPage })))
 const SetCompletionPage = lazy(() =>
   import('./pages/SetCompletionPage').then((m) => ({ default: m.SetCompletionPage })),
 )
+
+/** Pages inside the shell that take nothing from it: address, page. */
+const LAZY_ROUTES: Array<[string, ComponentType]> = [
+  ['/discover/hub/genre/:genre', DiscoverHubPage],
+  // React Router picks the more specific static segment, so a Discover row may
+  // never be called `zone`.
+  ['/discover/zone/:slug', DiscoverZonePage],
+  ['/discover/:identifier', DiscoverRowPage],
+  ['/ways-to-play', WaysToPlayPage],
+  ['/systems/completion', SetCompletionPage],
+  ['/systems/catalog', LicensedCatalogPage],
+  ['/downloads', DownloadsPage],
+  ['/collections', CollectionsPage],
+  ['/collections/:collectionUuid', CollectionDetailPage],
+  ['/news', NewsPage],
+  ['/wishlist', WishlistPage],
+  ['/updates', UpdatesPage],
+  ['/acquire', AcquirePage],
+  ['/pair', PairDevicePage],
+  ['/servers', GameServersPage],
+  ['/backlog', BacklogPage],
+  ['/year-review', YearReviewPage],
+  ['/tier-list', TierListPage],
+  ['/playtime', PlaytimePage],
+  ['/activity', ActivityPage],
+  ['/members/:userId', MemberProfilePage],
+  ['/notifications', NotificationsPage],
+  // In a pop-out this route *is* the app, so ChatPage reads the viewer from
+  // useViewer() rather than the dock. See ChatPage.
+  ['/chat', ChatPage],
+  ['/report', ReportIssuePage],
+  ['/music', MusicPage],
+  ['/calendar', CalendarPage],
+  ['/ownership', OwnershipPage],
+  ['/shelf', ShelfPage],
+  ['/shelf/series/:seriesId', ShelfPage],
+  ['/welcome', WelcomePage],
+  ['/tokens', TokensPage],
+  ['/user/invites', InvitesPage],
+  ['/vr', VrPage],
+  ['/trailers', TrailersPage],
+  ['/help', HelpPage],
+]
 
 // Pure — fed the `useShellConfig()` value at the call site (Wave B1.6).
 function libraryInitialConfig(shellConfig: any) {
@@ -307,61 +351,10 @@ export function App() {
             current Discover surface. */}
         <Route path="/playromtest" element={<DiscoverApp />} />
         <Route
-          path="/discover/hub/genre/:genre"
-          element={
-            <LazyPage>
-              <DiscoverHubPage />
-            </LazyPage>
-          }
-        />
-        {/* Before `/discover/:identifier`. React Router picks the more
-            specific static segment either way, but the order also documents
-            the constraint: a row may never be called `zone`. */}
-        <Route
-          path="/discover/zone/:slug"
-          element={
-            <LazyPage>
-              <DiscoverZonePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/discover/:identifier"
-          element={
-            <LazyPage>
-              <DiscoverRowPage />
-            </LazyPage>
-          }
-        />
-        <Route
           path="/library"
           element={<LibraryApp initialConfig={libraryInitialConfig(shellConfig)} />}
         />
         <Route path="/systems" element={<SystemsPage />} />
-        <Route
-          path="/ways-to-play"
-          element={
-            <LazyPage>
-              <WaysToPlayPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/systems/completion"
-          element={
-            <LazyPage>
-              <SetCompletionPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/systems/catalog"
-          element={
-            <LazyPage>
-              <LicensedCatalogPage />
-            </LazyPage>
-          }
-        />
         <Route
           path="/favorites"
           element={
@@ -374,224 +367,17 @@ export function App() {
             />
           }
         />
-        <Route
-          path="/downloads"
-          element={
-            <LazyPage>
-              <DownloadsPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/collections"
-          element={
-            <LazyPage>
-              <CollectionsPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/collections/:collectionUuid"
-          element={
-            <LazyPage>
-              <CollectionDetailPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/news"
-          element={
-            <LazyPage>
-              <NewsPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/wishlist"
-          element={
-            <LazyPage>
-              <WishlistPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/updates"
-          element={
-            <LazyPage>
-              <UpdatesPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/acquire"
-          element={
-            <LazyPage>
-              <AcquirePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/pair"
-          element={
-            <LazyPage>
-              <PairDevicePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/servers"
-          element={
-            <LazyPage>
-              <GameServersPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/backlog"
-          element={
-            <LazyPage>
-              <BacklogPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/year-review"
-          element={
-            <LazyPage>
-              <YearReviewPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/tier-list"
-          element={
-            <LazyPage>
-              <TierListPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/playtime"
-          element={
-            <LazyPage>
-              <PlaytimePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/activity"
-          element={
-            <LazyPage>
-              <ActivityPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/members/:userId"
-          element={
-            <LazyPage>
-              <MemberProfilePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/notifications"
-          element={
-            <LazyPage>
-              <NotificationsPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/chat"
-          element={
-            <LazyPage>
-              {/* In a pop-out this route *is* the app, so ChatPage reads the
-                  viewer from useViewer() rather than the dock. See ChatPage. */}
-              <ChatPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/report"
-          element={
-            <LazyPage>
-              <ReportIssuePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/music"
-          element={
-            <LazyPage>
-              <MusicPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/calendar"
-          element={
-            <LazyPage>
-              <CalendarPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/ownership"
-          element={
-            <LazyPage>
-              <OwnershipPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/welcome"
-          element={
-            <LazyPage>
-              <WelcomePage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/tokens"
-          element={
-            <LazyPage>
-              <TokensPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/user/invites"
-          element={
-            <LazyPage>
-              <InvitesPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/vr"
-          element={
-            <LazyPage>
-              <VrPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/trailers"
-          element={
-            <LazyPage>
-              <TrailersPage />
-            </LazyPage>
-          }
-        />
-        <Route
-          path="/help"
-          element={
-            <LazyPage>
-              <HelpPage />
-            </LazyPage>
-          }
-        />
+        {LAZY_ROUTES.map(([path, Page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <LazyPage>
+                <Page />
+              </LazyPage>
+            }
+          />
+        ))}
         <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
         <Route path="*" element={<OneiErrorSlide kind="not-found" />} />
       </Route>
