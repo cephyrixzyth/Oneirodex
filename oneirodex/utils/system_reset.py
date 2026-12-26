@@ -107,6 +107,10 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # Walkthroughs and soundtrack listings (the music itself is in the game's folder).
         'game_guides',
         'game_tracks',
+        # Which series the games belong to, as IGDB lists them.
+        'game_series', 'game_series_lookups',
+        # What the LAN download cache holds, read again from its log.
+        'download_cache_items', 'download_cache_logs',
         'developers',
         'publishers',
         'genres',
@@ -172,6 +176,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'pc_save_snapshots', 'retroarch_file_versions', 'retroarch_files', 'save_playthroughs',
         'user_second_factors', 'user_passkeys', 'controller_profiles',
         'user_guide_places', 'music_playlists', 'user_pc_specs',
+        # Consoles with their receipts, and the household's spare game keys.
+        'user_hardware', 'hardware_receipts', 'spare_keys',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

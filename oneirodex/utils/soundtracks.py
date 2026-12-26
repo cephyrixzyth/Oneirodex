@@ -156,15 +156,14 @@ def _visible(user, query):
 
 
 def _rows(pairs) -> list[dict]:
-    from oneirodex.utils.cover_url import resolve_game_cover_url
+    from oneirodex.utils.cover_url import game_cover_urls
 
-    games: dict[str, dict] = {}
-    rows = []
-    for track, game in pairs:
-        if game.uuid not in games:
-            games[game.uuid] = {'uuid': game.uuid, 'name': game.name, 'cover_url': resolve_game_cover_url(game)}
-        rows.append({'id': track.id, 'title': track.title, 'game': games[game.uuid]})
-    return rows
+    pairs = list(pairs)
+    games = {game.uuid: game for _track, game in pairs}
+    covers = game_cover_urls(games.values())
+    return [{'id': track.id, 'title': track.title,
+             'game': {'uuid': game.uuid, 'name': game.name, 'cover_url': covers[game.uuid]}}
+            for track, game in pairs]
 
 
 def game_tracks(game: Game) -> list[dict]:
@@ -174,15 +173,17 @@ def game_tracks(game: Game) -> list[dict]:
 
 
 def albums(user) -> list[dict]:
-    from oneirodex.utils.cover_url import resolve_game_cover_url
+    from oneirodex.utils.cover_url import game_cover_urls
 
     counts = dict(db.session.execute(
         _visible(user, select(GameTrack.game_uuid, func.count(GameTrack.id)).select_from(GameTrack))
         .group_by(GameTrack.game_uuid)).all())
     if not counts:
         return []
-    games = db.session.execute(select(Game).where(Game.uuid.in_(counts)).order_by(func.lower(Game.name))).scalars()
-    return [{'uuid': game.uuid, 'name': game.name, 'cover_url': resolve_game_cover_url(game),
+    games = db.session.execute(select(Game).where(Game.uuid.in_(counts)).order_by(func.lower(Game.name))
+                               ).scalars().all()
+    covers = game_cover_urls(games)
+    return [{'uuid': game.uuid, 'name': game.name, 'cover_url': covers[game.uuid],
              'tracks': counts[game.uuid]} for game in games]
 
 

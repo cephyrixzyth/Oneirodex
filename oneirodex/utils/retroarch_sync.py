@@ -46,7 +46,7 @@ class SyncError(Exception):
 
 # -- passwords a person can type on a gamepad --------------------------------
 
-def create_device_password(user, name: str):
+def create_device_password(user, name: str, preset: str = 'retroarch'):
     """A token as twenty typed characters. Returns ``(token row, password)``."""
     from oneirodex.models import ApiToken
     from oneirodex.utils.api_tokens import TOKEN_SCOPE_PRESETS, _hash_secret
@@ -56,16 +56,16 @@ def create_device_password(user, name: str):
         if not db.session.execute(select(ApiToken.id).filter_by(token_prefix=raw[:8])).first():
             break
     row = ApiToken(
-        user_id=user.id, name=' '.join(str(name or '').split())[:100] or 'RetroArch',
+        user_id=user.id, name=' '.join(str(name or '').split())[:100] or TOKEN_SCOPE_PRESETS[preset]['label'],
         token_prefix=raw[:8], token_hash=_hash_secret(raw[8:]),
-        scopes=list(TOKEN_SCOPE_PRESETS['retroarch']['scopes']),
+        scopes=list(TOKEN_SCOPE_PRESETS[preset]['scopes']),
     )
     db.session.add(row)
     db.session.commit()
     return row, '-'.join(raw[i:i + 5] for i in range(0, 20, 5))
 
 
-def member_for_password(password: str):
+def member_for_password(password: str, scope: str = 'write:saves'):
     """``(user, token)`` for a device password or a pasted API token, else ``(None, None)``."""
     from oneirodex.utils.api_tokens import forbidden_scopes_for_role, verify_bearer_token
 
@@ -74,9 +74,9 @@ def member_for_password(password: str):
     if _PASSWORD.fullmatch(typed):
         raw = f'gt_{typed[:8]}_{typed[8:]}'
     user, token = verify_bearer_token(raw)
-    if user is None or not token.has_scope('write:saves'):
+    if user is None or not token.has_scope(scope):
         return None, None
-    if 'write:saves' in forbidden_scopes_for_role(getattr(user, 'role', None)):
+    if scope in forbidden_scopes_for_role(getattr(user, 'role', None)):
         return None, None
     return user, token
 

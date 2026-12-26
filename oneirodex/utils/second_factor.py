@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 
 from oneirodex.models import User, UserPasskey, UserSecondFactor
 from oneirodex.models.orm import db
+from oneirodex.utils.secret_box import secret_box
 
 STEP_SECONDS = 30
 RECOVERY_CODES = 10
@@ -42,30 +43,19 @@ class SecondFactorError(Exception):
 
 # -- the secret ---------------------------------------------------------------
 
-def _boxes(config, user_id: int):
-    from cryptography.fernet import Fernet, MultiFernet
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-
-    def box(key):
-        raw = key.encode('utf-8') if isinstance(key, str) else bytes(key)
-        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
-                       info=f'oneirodex:second-factor:{int(user_id)}'.encode()).derive(raw)
-        return Fernet(base64.urlsafe_b64encode(derived))
-
-    keys = [config.get('SECRET_KEY'), *(config.get('SECRET_KEY_FALLBACKS') or ())]
-    return MultiFernet([box(key) for key in keys if key])
+def _purpose(user_id: int) -> str:
+    return f'second-factor:{int(user_id)}'
 
 
 def _seal(config, user_id: int, secret: bytes) -> str:
-    return _boxes(config, user_id).encrypt(secret).decode('ascii')
+    return secret_box(config, _purpose(user_id)).encrypt(secret).decode('ascii')
 
 
 def _open(config, row: UserSecondFactor) -> bytes | None:
     from cryptography.fernet import InvalidToken
 
     try:
-        return _boxes(config, row.user_id).decrypt(row.secret.encode('ascii'))
+        return secret_box(config, _purpose(row.user_id)).decrypt(row.secret.encode('ascii'))
     except InvalidToken:
         return None
 

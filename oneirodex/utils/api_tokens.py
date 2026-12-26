@@ -43,6 +43,10 @@ TOKEN_SCOPE_PRESETS: dict[str, dict] = {
         'label': 'RetroArch cloud saves',
         'scopes': ['write:saves'],
     },
+    'console': {
+        'label': 'Console download list',
+        'scopes': ['read:library', 'write:download'],
+    },
     'widget': {
         'label': 'Dashboard widget (Homepage, Homarr)',
         'scopes': ['read:library'],

@@ -11,7 +11,9 @@ from oneirodex.models.orm import db
 
 __all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
            'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey',
-           'GameGuide', 'UserGuidePlace', 'GameTrack', 'MusicPlaylist', 'UserPcSpecs']
+           'GameGuide', 'UserGuidePlace', 'GameTrack', 'MusicPlaylist', 'UserPcSpecs',
+           'UserHardware', 'HardwareReceipt', 'SpareKey', 'GameSeries', 'GameSeriesLookup',
+           'DownloadCacheItem', 'DownloadCacheLog']
 
 
 def _now():
@@ -36,6 +38,7 @@ class UserGameCopy(db.Model):
     condition = db.Column(db.String(16), nullable=True)  # sealed | mint | good | fair | poor
     completeness = db.Column(db.String(16), nullable=True)  # cib | boxed | loose | manual
     price_paid = db.Column(Numeric(10, 2), nullable=True)
+    value_now = db.Column(Numeric(10, 2), nullable=True)
     currency = db.Column(db.String(3), nullable=True)
     acquired_on = db.Column(Date, nullable=True)
     location = db.Column(db.String(120), nullable=True)
@@ -55,6 +58,7 @@ class UserGameCopy(db.Model):
             'condition': self.condition,
             'completeness': self.completeness,
             'price_paid': str(self.price_paid) if self.price_paid is not None else None,
+            'value_now': str(self.value_now) if self.value_now is not None else None,
             'currency': self.currency,
             'acquired_on': self.acquired_on.isoformat() if self.acquired_on else None,
             'location': self.location,
@@ -371,3 +375,110 @@ class UserPcSpecs(db.Model):
     gpu = db.Column(db.String(120), nullable=True)
     ram_gb = db.Column(db.Float, nullable=True)
     free_gb = db.Column(db.Float, nullable=True)
+
+
+class UserHardware(db.Model):
+    """A console, controller or other piece of kit a member keeps, private to them."""
+
+    __tablename__ = 'user_hardware'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    kind = db.Column(db.String(16), nullable=False, default='console')
+    system = db.Column(db.String(80), nullable=True)
+    serial = db.Column(db.String(80), nullable=True)
+    condition = db.Column(db.String(16), nullable=True)
+    price_paid = db.Column(Numeric(10, 2), nullable=True)
+    value_now = db.Column(Numeric(10, 2), nullable=True)
+    currency = db.Column(db.String(3), nullable=True)
+    acquired_on = db.Column(Date, nullable=True)
+    location = db.Column(db.String(120), nullable=True)
+    lent_to = db.Column(db.String(120), nullable=True)
+    lent_on = db.Column(Date, nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class HardwareReceipt(db.Model):
+    """A receipt for a piece of hardware.
+
+    The file is in the database, so a backup holds it and deleting the account
+    or the hardware takes it along.
+    """
+
+    __tablename__ = 'hardware_receipts'
+
+    id = db.Column(db.Integer, primary_key=True)
+    hardware_id = db.Column(db.Integer, db.ForeignKey('user_hardware.id', ondelete='CASCADE'),
+                            nullable=False, index=True)
+    file_name = db.Column(db.String(160), nullable=False)
+    media_type = db.Column(db.String(40), nullable=False)
+    data = db.Column(db.LargeBinary, nullable=False)
+
+
+class SpareKey(db.Model):
+    """A spare game key somebody in the household may take. ``secret`` is encrypted.
+
+    ``redeemed_at`` alone says whether it is gone, so it stays gone when the
+    account that took it is deleted.
+    """
+
+    __tablename__ = 'spare_keys'
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    store = db.Column(db.String(40), nullable=False)
+    note = db.Column(db.String(300), nullable=True)
+    secret = db.Column(db.Text, nullable=False)
+    added_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    added_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    redeemed_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    redeemed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class GameSeries(db.Model):
+    """A series as IGDB lists it, kept so the page needs no lookup."""
+
+    __tablename__ = 'game_series'
+
+    id = db.Column(db.Integer, primary_key=True)
+    #: ``c<id>`` for an IGDB collection, ``f<id>`` for a franchise.
+    igdb_key = db.Column(db.String(24), nullable=False, unique=True)
+    name = db.Column(db.String(255), nullable=False)
+    #: [{igdb_id, name, date, cover}] in release order.
+    entries = db.Column(db.JSON, nullable=False, default=list)
+    fetched_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class GameSeriesLookup(db.Model):
+    """That a game's series were asked for, and which ones came back."""
+
+    __tablename__ = 'game_series_lookups'
+
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), primary_key=True)
+    igdb_id = db.Column(db.Integer, nullable=False)
+    series_keys = db.Column(db.JSON, nullable=False, default=list)
+
+
+class DownloadCacheItem(db.Model):
+    """What one thing (a Steam depot, or a whole store) has put in the LAN download cache."""
+
+    __tablename__ = 'download_cache_items'
+
+    service = db.Column(db.String(40), primary_key=True)
+    item = db.Column(db.String(40), primary_key=True)  # a Steam depot number, else ''
+    stored_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    served_bytes = db.Column(db.BigInteger, nullable=False, default=0)
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class DownloadCacheLog(db.Model):
+    """How far the cache's access log has been read."""
+
+    __tablename__ = 'download_cache_logs'
+
+    path = db.Column(db.String(512), primary_key=True)
+    inode = db.Column(db.BigInteger, nullable=False, default=0)
+    position = db.Column(db.BigInteger, nullable=False, default=0)
+    read_at = db.Column(db.DateTime(timezone=True), nullable=True)

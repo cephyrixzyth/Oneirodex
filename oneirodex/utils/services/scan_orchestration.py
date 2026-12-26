@@ -946,6 +946,7 @@ def _scan_and_add_games_body(folder_path, scan_mode='folders', library_uuid=None
 
     _fill_missing_sizes(_tail_guard(games_in_library, scan_job_id), root, app)
     _find_soundtracks(_tail_guard(games_in_library, scan_job_id), root)
+    _look_up_series()
 
     # Re-check games whose folder disagrees with their title and re-match the
     # ones a fresh identify gets clearly right (see utils/match_audit).
@@ -1103,6 +1104,23 @@ def _find_soundtracks(games, root):
         except OSError as exc:
             logger.warning("Could not look for a soundtrack: %s", type(exc).__name__)
     db.session.commit()
+
+
+def _look_up_series():
+    """Scan tail: ask IGDB which series the newly matched games belong to."""
+    from oneirodex.utils.game_series import SeriesError, look_up_some, waiting
+    from oneirodex.utils.igdb_api import igdb_background
+
+    try:
+        with igdb_background():
+            # The rest of a first, large library waits for the next scan or the Series page.
+            for _step in range(5):
+                if not waiting():
+                    break
+                look_up_some()
+    except SeriesError as exc:
+        db.session.rollback()
+        logger.info("Series were not looked up: %s", exc)
 
 
 def _recheck_wrong_matches(games, root, library, scan_job_id, *, match_policy, settings, fetch_hltb=False, app=None, database_scope=None):
