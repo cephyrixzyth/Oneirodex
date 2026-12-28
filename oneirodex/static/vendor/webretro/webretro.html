@@ -1186,7 +1186,11 @@
                     callEmu('od-ping', {}, 2000).then(function (res) {
                         if (!res.mainCompleted) return;
                         window.clearInterval(watch);
-                        window.odPlaySession.start({ gameUuid: guid, client: 'webretro' });
+                        window.odPlaySession.start({
+                            gameUuid: guid,
+                            client: 'webretro',
+                            pause: function (paused) { runChrome('od-pause', { paused: paused }); },
+                        });
                     }).catch(function () {});
                 }, 3000);
             }

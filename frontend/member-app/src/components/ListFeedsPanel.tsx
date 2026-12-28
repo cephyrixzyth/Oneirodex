@@ -10,6 +10,7 @@ function feedLabel(feed: ListFeed, shelves: Shelf[]) {
   if (feed.kind === 'favorites') return 'Favorites'
   if (feed.kind === 'wishlist') return 'Wishlist'
   if (feed.kind === 'releases') return 'Release calendar'
+  if (feed.kind === 'nights') return 'Game nights'
   return shelves.find((shelf) => shelf.uuid === feed.collection_uuid)?.name || 'Shelf'
 }
 
@@ -33,7 +34,10 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
     setError(null)
     try {
       const result =
-        choice === 'favorites' || choice === 'wishlist' || choice === 'releases'
+        choice === 'favorites' ||
+        choice === 'wishlist' ||
+        choice === 'releases' ||
+        choice === 'nights'
           ? await createFeed(choice)
           : await createFeed('collection', choice)
       setCreated(result)
@@ -87,6 +91,7 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
             <option value="favorites">Favorites</option>
             <option value="wishlist">Wishlist</option>
             <option value="releases">Release calendar</option>
+            <option value="nights">Game nights</option>
             {shelves.map((shelf) => (
               <option key={shelf.uuid} value={shelf.uuid}>
                 {shelf.name}

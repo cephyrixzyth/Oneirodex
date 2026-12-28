@@ -32,23 +32,32 @@ class WishlistData:
             query = query.filter_by(user_id=user.id).limit(100)
         return [row.to_dict() for row in db.session.execute(query).scalars().all()]
 
-    def create(self, user, title: str, notes: str | None):
+    def create(self, user, title: str, notes: str | None, system: str | None = None):
         from sqlalchemy import select
 
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import GameRequest
+        from oneirodex.utils import request_rules
         from oneirodex.utils.event_logging import log_system_event
 
         title = title[:255]
+        system = (system or '').strip() or None
+        if system is not None and not request_rules.is_system(system):
+            return None, None, (400, 'bad_request', 'Choose a system from the list')
         existing = db.session.execute(select(GameRequest).filter_by(
             user_id=user.id, title=title, status='pending'
         )).scalars().first()
         if existing:
             return existing.to_dict(), 200, None
+        full = request_rules.limit_reached(user)
+        if full:
+            return None, None, (429, 'rate_limited', full)
         row = GameRequest(
-            user_id=user.id, title=title,
+            user_id=user.id, title=title, system=system,
             notes=(notes or '')[:4000] or None, status='pending',
         )
+        if request_rules.approves(user, system):
+            row.status, row.resolved_at = 'approved', datetime.now(timezone.utc)
         db.session.add(row)
         db.session.commit()
         log_system_event(
@@ -189,7 +198,7 @@ def create_wishlist_router(
         body, response = _validated(ctx, 'create')
         if response is not None:
             return response
-        payload, status, refusal = data.create(ctx.user, body.title, body.notes)
+        payload, status, refusal = data.create(ctx.user, body.title, body.notes, body.system)
         return _error(*refusal) if refusal else JSONResponse(payload, status_code=status)
 
     def cancel_request(ctx):

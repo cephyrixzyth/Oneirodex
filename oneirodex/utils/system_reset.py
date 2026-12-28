@@ -111,6 +111,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'game_tracks',
         # Which series the games belong to, as IGDB lists them.
         'game_series', 'game_series_lookups',
+        # How many can play each game, as IGDB lists it.
+        'game_player_counts',
         # What the LAN download cache holds, read again from its log.
         'download_cache_items', 'download_cache_logs',
         'developers',
@@ -180,6 +182,10 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'user_guide_places', 'music_playlists', 'user_pc_specs',
         # Consoles with their receipts, and the household's spare game keys.
         'user_hardware', 'hardware_receipts', 'spare_keys',
+        # Play-time limits, game nights, picking a game together, and browsers that get alerts.
+        'play_limits', 'play_time_requests', 'push_subscriptions',
+        'game_nights', 'game_night_guests', 'game_night_games', 'game_night_votes',
+        'together_rounds', 'together_swipes',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

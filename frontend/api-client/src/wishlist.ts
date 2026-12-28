@@ -18,6 +18,8 @@ export interface ListRequestsResponse {
 export interface CreateRequestBody {
   title: string
   notes?: string
+  /** A system id from `/api/requests/options`. */
+  system?: string
 }
 
 export interface ListRequestsOptions {

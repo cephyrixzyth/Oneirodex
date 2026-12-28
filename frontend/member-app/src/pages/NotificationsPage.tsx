@@ -10,6 +10,7 @@ import {
 import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
+import { DeviceAlerts } from './notifications/DeviceAlerts'
 import './NotificationsPage.css'
 
 const PREF_ROWS = [
@@ -246,6 +247,7 @@ export function NotificationsPage() {
                 Email options need SMTP configured by an admin. Activity sharing is limited to
                 accepted friends and is never server-wide.
               </p>
+              <DeviceAlerts />
             </div>
           ) : null}
           {visible.length === 0 ? (

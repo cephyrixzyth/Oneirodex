@@ -3,6 +3,13 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WishlistPage } from './WishlistPage'
 import { ShellHarness } from '../testShell'
+import { fetchRequestOptions } from '../api/wishlist'
+
+// Loaded beside the list; stubbed so the fetch mocks below stay about requests.
+vi.mock('../api/wishlist', async (original) => ({
+  ...(await original<typeof import('../api/wishlist')>()),
+  fetchRequestOptions: vi.fn(async () => ({ systems: [], allowance: null })),
+}))
 
 function jsonResponse(body: any, { ok = true, status = 200 } = {}): any {
   const payload = JSON.stringify(body)
@@ -300,4 +307,42 @@ test('members never see the librarian scope toggle', async () => {
   )
   await waitFor(() => expect(screen.queryByRole('status', { busy: true })).toBeNull())
   expect(screen.queryByRole('button', { name: /Everyone/ })).toBeNull()
+})
+
+test('asks for a game on one system and shows what is left of the week', async () => {
+  vi.mocked(fetchRequestOptions).mockResolvedValue({
+    systems: [{ id: 'SNES', name: 'Super Nintendo' }],
+    allowance: { limit: 3, left: 2, next_at: null },
+  })
+  vi.mocked(global.fetch).mockImplementation(() => jsonResponse({ requests: [] }))
+  render(
+    <ShellHarness shell={{}}>
+      <WishlistPage />
+    </ShellHarness>,
+  )
+  expect(await screen.findByText('2 of 3 requests left this week.')).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Terranigma')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'System' }), 'SNES')
+  await userEvent.click(screen.getByRole('button', { name: 'Request' }))
+  const post = vi.mocked(global.fetch).mock.calls.find((call: any) => call[1]?.method === 'POST')
+  expect(JSON.parse(String(post![1]!.body))).toEqual({
+    title: 'Terranigma',
+    notes: '',
+    system: 'SNES',
+  })
+})
+
+test('stops asking when the week is used up', async () => {
+  vi.mocked(fetchRequestOptions).mockResolvedValue({
+    systems: [],
+    allowance: { limit: 1, left: 0, next_at: '2027-01-04T12:00:00+00:00' },
+  })
+  vi.mocked(global.fetch).mockImplementation(() => jsonResponse({ requests: [] }))
+  render(
+    <ShellHarness shell={{}}>
+      <WishlistPage />
+    </ShellHarness>,
+  )
+  expect(await screen.findByText(/The next one is free on Jan 4, 2027/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Request' })).toBeDisabled()
 })

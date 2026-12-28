@@ -3,7 +3,7 @@ import { deleteJson, getJson, postJson } from './client'
 /** A private feed of one of this member's lists (INSP-26). */
 export interface ListFeed {
   id: number
-  kind: 'collection' | 'favorites' | 'wishlist' | 'releases'
+  kind: 'collection' | 'favorites' | 'wishlist' | 'releases' | 'nights'
   collection_uuid: string | null
   token_hint: string
   created_at: string | null
@@ -14,7 +14,7 @@ export interface CreatedFeed {
   feed: ListFeed
   rss_url: string
   json_url: string
-  /** Only on a releases feed. */
+  /** Only on feeds with dates: releases and game nights. */
   ics_url?: string
 }
 

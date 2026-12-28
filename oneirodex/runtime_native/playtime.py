@@ -48,6 +48,15 @@ class PlaytimeData:
         db.session.refresh(row)
         return row
 
+    def play_time(self, user, session=None):
+        """A limited child's time left; ends a browser session once there is none."""
+        from oneirodex.utils import play_limits
+
+        state = play_limits.status(user)
+        if session is not None and session.client in play_limits.BROWSER_CLIENTS and play_limits.refusal(state):
+            self.stop(session)
+        return state
+
     def stop(self, session):
         from oneirodex.utils.playtime import end_session
         from oneirodex.runtime_native.db_session import native_db as db
@@ -171,8 +180,14 @@ def create_playtime_router(
     )
     router = routes.router
 
+    def _with_play_time(user, session, *, stop=False):
+        payload = session.to_dict()
+        state = data.play_time(user, session if stop else None) if hasattr(data, 'play_time') else None
+        return {**payload, 'play_time': state} if state else payload
+
     def start_session(ctx):
         from oneirodex.schemas.playtime import StartPlaytimeSessionBody
+        from oneirodex.utils.play_limits import OutOfTime
         from oneirodex.utils.validation import format_validation_errors
 
         try:
@@ -204,7 +219,9 @@ def create_playtime_router(
                 )
         try:
             session = data.start(ctx.user, body)
-            return _json_response(flask_app, session.to_dict(), status=201)
+            return _json_response(flask_app, _with_play_time(ctx.user, session), status=201)
+        except OutOfTime as exc:
+            return _api_error(str(exc), 'forbidden', detail={'play_time': exc.state})
         except PermissionError:
             return _api_error('Forbidden', 'forbidden')
         except ValueError as exc:
@@ -216,7 +233,7 @@ def create_playtime_router(
             return _api_error('Session not found', 'not_found')
         try:
             session = data.heartbeat(session)
-            return _json_response(flask_app, session.to_dict())
+            return _json_response(flask_app, _with_play_time(ctx.user, session, stop=True))
         except ValueError as exc:
             return _api_error(str(exc), 'bad_request')
 

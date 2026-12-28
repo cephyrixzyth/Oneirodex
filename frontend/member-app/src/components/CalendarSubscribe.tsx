@@ -5,7 +5,7 @@ import { showToast } from '../utils/toast'
 import { PageStatus } from './PageStatus'
 
 /** Makes a private calendar address a phone or desktop calendar can follow. */
-export function CalendarSubscribe() {
+export function CalendarSubscribe({ kind = 'releases' }: { kind?: 'releases' | 'nights' }) {
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -14,7 +14,7 @@ export function CalendarSubscribe() {
     setBusy(true)
     setError(null)
     try {
-      setUrl((await createFeed('releases')).ics_url || '')
+      setUrl((await createFeed(kind)).ics_url || '')
     } catch (err) {
       setError(err)
     } finally {

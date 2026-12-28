@@ -24,8 +24,8 @@ def _route_paths() -> list[str]:
 
 
 def _sample(path: str) -> str:
-    return re.sub(r':[A-Za-z]+', 'sample-1', path).replace('/members/sample-1', '/members/7').replace(
-        '/shelf/series/sample-1', '/shelf/series/7')
+    path = re.sub(r':[A-Za-z]+', 'sample-1', path)
+    return re.sub(r'^(/members|/shelf/series|/game-nights|/together)/sample-1$', r'\1/7', path)
 
 
 def test_found_the_member_routes():

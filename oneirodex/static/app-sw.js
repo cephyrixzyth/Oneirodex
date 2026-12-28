@@ -19,6 +19,9 @@
  *     a household with child accounts should not have one member's shelf
  *     sitting in another's browser storage.
  *
+ * It also shows the alerts a member turned on for this device, and signing out
+ * ends those: the next person at this browser must not read them.
+ *
  * The result is an app that installs, opens in its own window, and starts fast
  * — without pretending to be an offline library it cannot honestly be.
  */
@@ -155,8 +158,57 @@ self.addEventListener('message', (event) => {
   }
   if (!event.data || event.data.type !== 'od-clear-caches') return;
   event.waitUntil(
-    caches.keys().then((names) =>
-      Promise.all(names.filter((name) => name.startsWith('oneirodex-')).map((n) => caches.delete(n))),
-    ),
+    Promise.all([
+      caches
+        .keys()
+        .then((names) =>
+          Promise.all(
+            names.filter((name) => name.startsWith('oneirodex-')).map((n) => caches.delete(n)),
+          ),
+        ),
+      // The push service then refuses this address, and the server forgets it.
+      Promise.resolve(self.registration.pushManager?.getSubscription())
+        .then((subscription) => subscription?.unsubscribe())
+        .catch(() => undefined),
+    ]),
+  );
+});
+
+/** Browsers insist that every push shows something, so an unreadable one still does. */
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data?.json() || {};
+  } catch {
+    // Shown with the fallback title below.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title || 'Oneirodex', {
+      body: message.body || '',
+      icon: '/static/icons/icon-192.png',
+      data: { link: message.link || '/notifications' },
+    }),
+  );
+});
+
+/** Where an alert leads: a page of this server, whatever the message said. */
+function alertTarget(link) {
+  try {
+    const url = new URL(link || '/notifications', self.location.origin);
+    if (url.origin === self.location.origin) return url.href;
+  } catch {
+    // Not an address.
+  }
+  return `${self.location.origin}/notifications`;
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = alertTarget(event.notification.data?.link);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => client.url === target);
+      return open ? open.focus() : self.clients.openWindow(target);
+    }),
   );
 });

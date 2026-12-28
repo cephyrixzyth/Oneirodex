@@ -314,3 +314,14 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+.od-notifications__devices {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.od-notifications__devices > p {
+  margin: 0;
+}

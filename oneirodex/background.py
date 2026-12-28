@@ -155,6 +155,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[PLAY SESSIONS] Could not start: {exc}")
             try:
+                # Game night reminders and the weekly play-time summary.
+                from oneirodex.utils.household_reminders import start_household_reminders
+                _record_handle(start_household_reminders(app))
+            except Exception as exc:
+                logger.warning(f"[REMINDERS] Could not start: {exc}")
+            try:
                 # Operator event hooks: off unless ENABLE_PLUGIN_HOOKS is set.
                 from oneirodex.utils.plugin_hooks import start_plugin_hooks
                 _record_handle(start_plugin_hooks(app))

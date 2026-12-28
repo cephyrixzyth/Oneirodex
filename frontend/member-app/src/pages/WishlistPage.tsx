@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { createRequest, deleteRequest, fetchRequests, resolveRequest } from '../api/wishlist'
+import { deleteRequest, fetchRequests, resolveRequest } from '../api/wishlist'
 import { ContextBar, Popover } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
+import { RequestForm, WISHLIST_QUERY_KEY } from './wishlist/RequestForm'
 import './WishlistPage.css'
-import { Button, useResource, useResourceMutation, useShellConfig } from '@oneirodex/ui'
+import { useResource, useResourceMutation, useShellConfig } from '@oneirodex/ui'
 import { OneiTonight } from '../onei/OneiScene'
-
-const WISHLIST_QUERY_KEY = ['wishlist']
 
 const RESOLVE_ACTIONS = [
   { status: 'approved', label: 'Approve' },
@@ -21,16 +20,8 @@ export function WishlistPage() {
   const isLibrarian = Boolean(shellConfig.isLibrarian ?? shellConfig.isAdmin)
   const useNewChrome = Boolean(shellConfig.enableNewChrome)
   const [showAll, setShowAll] = useState(false)
-  const [title, setTitle] = useState('')
-  const [notes, setNotes] = useState('')
   const [actionError, setActionError] = useState<any>(null)
-  // Separate from actionError on purpose: the create form lives inside a
-  // popover and shows its own failure there, while approve / reject / cancel
-  // fail against a row in the list. One state for both meant a failed request
-  // painted an alert in two places at once.
-  const [createError, setCreateError] = useState<any>(null)
   const [busyId, setBusyId] = useState<any>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   const all = isLibrarian && showAll
 
@@ -48,9 +39,6 @@ export function WishlistPage() {
   // Each write refetches the list — `invalidateQueries(['wishlist'])` matches
   // both the `{ all: false }` and `{ all: true }` views, which is exactly the
   // old `reloadCount` bump.
-  const createMutation = useResourceMutation<unknown, LooseProps>((vars) => createRequest(vars), {
-    invalidate: [WISHLIST_QUERY_KEY],
-  })
   const cancelMutation = useResourceMutation<unknown, string>((id) => deleteRequest(id), {
     invalidate: [WISHLIST_QUERY_KEY],
   })
@@ -60,34 +48,6 @@ export function WishlistPage() {
       invalidate: [WISHLIST_QUERY_KEY],
     },
   )
-
-  /**
-   * @param {SubmitEvent} event
-   * @param {() => void} [onDone] closes the popover, but only on success —
-   *   dismissing the panel on a failed submit would take the error message
-   *   with it, and the field the member has to correct.
-   */
-  async function handleCreate(event: any, onDone: any = undefined) {
-    event.preventDefault()
-    const trimmed = title.trim()
-    if (!trimmed) {
-      setCreateError(new Error('Enter a title before sending your request.'))
-      return
-    }
-
-    setSubmitting(true)
-    setCreateError(null)
-    try {
-      await createMutation.mutateAsync({ title: trimmed, notes: notes.trim() })
-      setTitle('')
-      setNotes('')
-      onDone?.()
-    } catch (err: any) {
-      setCreateError(err)
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   async function handleCancel(id: any) {
     setBusyId(id)
@@ -146,42 +106,7 @@ export function WishlistPage() {
               ) : null}
               {/* Quiet like Library bar peers: wash only while open. */}
               <Popover label="Request a title">
-                {({ close }: LooseProps) => (
-                  <form
-                    className="od-wishlist__form"
-                    onSubmit={(event) => handleCreate(event, close)}
-                  >
-                    <label htmlFor="od-wishlist-title">Title</label>
-                    <input
-                      id="od-wishlist-title"
-                      type="text"
-                      maxLength={255}
-                      required
-                      placeholder="Game title"
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                    />
-                    <label htmlFor="od-wishlist-notes">Notes</label>
-                    <input
-                      id="od-wishlist-notes"
-                      type="text"
-                      maxLength={400}
-                      placeholder="Optional details"
-                      value={notes}
-                      onChange={(event) => setNotes(event.target.value)}
-                    />
-                    {createError ? (
-                      <PageStatus error={createError} className="od-wishlist__action-error" />
-                    ) : null}
-                    <button
-                      type="submit"
-                      className="od-cbtn od-cbtn--primary"
-                      disabled={submitting}
-                    >
-                      {submitting ? 'Requesting…' : 'Request'}
-                    </button>
-                  </form>
-                )}
+                {({ close }: LooseProps) => <RequestForm onSent={close} />}
               </Popover>
             </div>
           }
@@ -199,33 +124,7 @@ export function WishlistPage() {
               </div>
             </div>
 
-            <form className="od-wishlist__form" onSubmit={handleCreate}>
-              <label htmlFor="od-wishlist-title">Title</label>
-              <input
-                id="od-wishlist-title"
-                type="text"
-                maxLength={255}
-                required
-                placeholder="Game title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-              <label htmlFor="od-wishlist-notes">Notes</label>
-              <input
-                id="od-wishlist-notes"
-                type="text"
-                maxLength={400}
-                placeholder="Optional details"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-              <Button type="submit" disabled={submitting}>
-                {submitting ? 'Requesting…' : 'Request'}
-              </Button>
-              {createError ? (
-                <PageStatus error={createError} className="od-wishlist__action-error" />
-              ) : null}
-            </form>
+            <RequestForm />
           </>
         )}
 
@@ -275,6 +174,7 @@ export function WishlistPage() {
                   <article>
                     <div className="od-wishlist__row-head">
                       <strong>{item.title}</strong>
+                      {item.system_name ? <span>{item.system_name}</span> : null}
                       <span className="od-wishlist__status" data-status={item.status}>
                         {item.status}
                       </span>

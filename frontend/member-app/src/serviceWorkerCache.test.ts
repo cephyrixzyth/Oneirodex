@@ -58,3 +58,19 @@ describe('service worker cache rule', () => {
     expect(source).toMatch(/const VERSION = 'v4'/)
   })
 })
+
+describe('service worker alerts', () => {
+  const start = source.indexOf('function alertTarget')
+  const target = new Function(
+    'self',
+    `${source.slice(start, source.indexOf("self.addEventListener('notificationclick'"))}; return alertTarget;`,
+  )({ location: { origin: 'https://library.example' } }) as (link?: string) => string
+
+  it('opens pages of this server only', () => {
+    expect(target('/game-nights/4')).toBe('https://library.example/game-nights/4')
+    expect(target()).toBe('https://library.example/notifications')
+    expect(target('https://elsewhere.example/x')).toBe('https://library.example/notifications')
+    expect(target('//elsewhere.example/x')).toBe('https://library.example/notifications')
+    expect(target('javascript:alert(1)')).toBe('https://library.example/notifications')
+  })
+})

@@ -1295,7 +1295,8 @@ class FakeWishlistData:
         assert user.id == 7
         return [{'id': 23, 'title': 'Fixture request', 'all': include_all}]
 
-    def create(self, user, title, notes):
+    def create(self, user, title, notes, system):
+        assert system is None
         assert (user.id, title, notes) == (7, 'New request', 'Please add it')
         return {'id': 24, 'title': title, 'notes': notes}, 201, None
 

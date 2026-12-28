@@ -78,9 +78,13 @@
         resolveBios: function (file) {
           return file;
         },
-      }).then(function () {
+      }).then(function (player) {
         statusEl.textContent = 'Playing · ' + core;
-        window.odPlaySession.start({ gameUuid: guid, client: 'nostalgist' });
+        window.odPlaySession.start({
+          gameUuid: guid,
+          client: 'nostalgist',
+          pause: function (paused) { player[paused ? 'pause' : 'resume'](); },
+        });
       }).catch(function (err) {
         fail((err && err.message) ? err.message : String(err));
       });

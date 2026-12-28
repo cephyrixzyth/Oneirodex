@@ -129,6 +129,13 @@ const CapturesPage = lazy(() =>
   import('./pages/CapturesPage').then((m) => ({ default: m.CapturesPage })),
 )
 const ShelfPage = lazy(() => import('./pages/ShelfPage').then((m) => ({ default: m.ShelfPage })))
+const GameNightsPage = lazy(() =>
+  import('./pages/GameNightsPage').then((m) => ({ default: m.GameNightsPage })),
+)
+const TogetherPage = lazy(() =>
+  import('./pages/TogetherPage').then((m) => ({ default: m.TogetherPage })),
+)
+const FamilyPage = lazy(() => import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })))
 const SetCompletionPage = lazy(() =>
   import('./pages/SetCompletionPage').then((m) => ({ default: m.SetCompletionPage })),
 )
@@ -169,6 +176,11 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/ownership', OwnershipPage],
   ['/shelf', ShelfPage],
   ['/shelf/series/:seriesId', ShelfPage],
+  ['/game-nights', GameNightsPage],
+  ['/game-nights/:nightId', GameNightsPage],
+  ['/together', TogetherPage],
+  ['/together/:roundId', TogetherPage],
+  ['/family', FamilyPage],
   ['/welcome', WelcomePage],
   ['/tokens', TokensPage],
   ['/user/invites', InvitesPage],

@@ -10,6 +10,16 @@ from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, LargeBina
 
 
 EXPECTED_USER_FKS = {
+    'play_limits.user_id': 'CASCADE',
+    'play_time_requests.user_id': 'CASCADE',
+    'game_night_guests.user_id': 'CASCADE',
+    'game_night_votes.user_id': 'CASCADE',
+    'together_rounds.started_by': 'CASCADE',
+    'together_swipes.user_id': 'CASCADE',
+    'push_subscriptions.user_id': 'CASCADE',
+    'play_time_requests.decided_by': 'SET NULL',
+    'game_nights.host_id': 'SET NULL',
+    'game_night_games.proposed_by': 'SET NULL',
     'announcements.author_user_id': 'SET NULL',
     'api_tokens.user_id': 'CASCADE',
     'chat_spaces.created_by_user_id': 'SET NULL',
@@ -194,8 +204,10 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         ChatSpace,
         Game,
         GameGuide,
+        GameNight,
         Library,
         ScanJob,
+        TogetherRound,
         User,
         UserOwnedTitle,
         SupportTicket,
@@ -291,9 +303,13 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
     parent_guide = GameGuide(
         game_uuid=game.uuid, title='Shared fixture guide', kind='text', file_name=f'{suffix}.txt', size_bytes=1,
     )
-    db_session.add_all([parent_ticket, parent_guide])
+    parent_night = GameNight(host_id=survivor.id, title='Shared fixture night', starts_at=datetime.now(timezone.utc))
+    parent_round = TogetherRound(started_by=survivor.id, member_ids=[], games=[])
+    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round])
     db_session.flush()
     parent_refs = {
+        'game_nights.id': parent_night.id,
+        'together_rounds.id': parent_round.id,
         'game_guides.id': parent_guide.id,
         'support_tickets.id': parent_ticket.id,
         'games.uuid': game.uuid,

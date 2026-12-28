@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { UsersPage } from './UsersPage'
 
+// It loads its own rules and has its own test.
+vi.mock('../components/RequestRulesPanel', () => ({ RequestRulesPanel: () => null }))
 vi.mock('../utils/toast', () => ({
   showToast: vi.fn(),
 }))

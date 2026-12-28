@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use a save in another emulator: a battery save can be downloaded in the form another emulator or a flash cartridge reads, and a file from one can become your cloud save. It covers Nintendo 64, DS, Game Boy Advance, Game Boy and PlayStation. The original is always kept.
 - GOG installer copies: an admin can keep the installers of games they bought on GOG on the server, for a chosen system and language, with owned add-ons and extras. Every file is checked against GOG's own checksum, a stopped copy goes on where it was, and a newer version is announced. It is off until `ENABLE_GOG_COPIES=true` is set.
 - Event-hook plugins can be installed from the Plugins page, from a zip or a link. You see what is inside first, and a plugin stays off until you turn it on. It needs `ENABLE_PLUGIN_INSTALL=true`; without it nothing changes. Hooks can also be switched on and off there.
+- **Game nights**: pick a date, invite people, vote on what to play, and get a reminder before it starts. Your nights can be added to a phone or desktop calendar.
+- **Pick a game**: say who is playing, and everyone answers yes or no to games from the library until you agree. It works on each person's phone or by passing one device around.
+- **Family**: minutes a day and a bedtime for each child account. Browser games warn before the end and then pause, children can ask for more time, and admins get a summary every Monday.
+- Alerts on a phone or computer, also while Oneirodex is closed. Off until you turn them on under Notifications, Preferences, on each device. They need a secure (https) address.
+- Requests can name a system. Admins can approve a member's or a system's requests automatically and limit how many each member sends in a week (Users & access, Request rules).
 
 ## [1.9.0] - 2026-12-28
 

@@ -22,7 +22,9 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     showHelp = false,
     enableVr = false,
     enableActivity = true,
+    role = '',
   } = shellConfig
+  const showFamily = isAdmin || role === 'child'
 
   const seen = new Set()
   const commands: any[] = []
@@ -54,7 +56,13 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     })
   }
 
-  for (const link of getMoreLinks({ showTrailers, showHelp, enableVr, enableActivity })) {
+  for (const link of getMoreLinks({
+    showTrailers,
+    showHelp,
+    enableVr,
+    enableActivity,
+    showFamily,
+  })) {
     push({
       id: link.id,
       label: link.label,
