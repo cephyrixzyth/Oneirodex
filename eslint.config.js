@@ -53,6 +53,8 @@ export default [
       'tests/**',
       // Generated — the source of truth is scripts/gen_loading_motifs.py.
       'frontend/shared/src/loadingMotifs/systemMotifCatalogue.ts',
+      // Copied from three.js; keep it identical to upstream.
+      'frontend/member-app/src/vendor/**',
     ],
   },
 

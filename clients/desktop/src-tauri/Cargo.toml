@@ -24,7 +24,7 @@ url = "2"
 keyring = { version = "3.6", default-features = false, features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 fs2 = "0.4"
 # Already locked transitively; native launch identities must survive PID reuse.
-uuid = { version = "=1.29.3", features = ["v4"] }
+uuid = { version = "=1.30.0", features = ["v4"] }
 # Already locked; safe deterministic reporter paths must accept arbitrary game IDs.
 sha2 = "=0.11.3"
 tauri-plugin-deep-link = "2"
@@ -34,15 +34,15 @@ tauri-plugin-dialog = "2"
 [dev-dependencies]
 # Real temp dirs for the path-traversal / zip-slip unit tests in src/lib.rs.
 tempfile = "3"
-plist = { version = "=1.10.5", features = ["enable_unstable_features_that_may_break_with_minor_version_bumps"] }
+plist = { version = "=1.11.0", features = ["enable_unstable_features_that_may_break_with_minor_version_bumps"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Already locked through Tauri; read declared XML and binary bundle metadata.
-plist = { version = "=1.10.5", features = ["enable_unstable_features_that_may_break_with_minor_version_bumps"] }
+plist = { version = "=1.11.0", features = ["enable_unstable_features_that_may_break_with_minor_version_bumps"] }
 
 [target.'cfg(windows)'.dependencies]
 # Already locked through tauri-plugin-deep-link; finds Steam on any drive.
-windows-registry = "0.6.1"
+windows-registry = "0.101.0"
 
 [features]
 default = ["custom-protocol"]
