@@ -77,13 +77,22 @@ def _park(row: SavePlaythrough) -> None:
 
 def _unpark(row: SavePlaythrough) -> None:
     slots = _slots(row.user_id, row.game_uuid)
-    for slot in MOVED_SLOTS:
-        parked = slots.get(_parked(row, slot))
-        if parked is not None:
-            _copy(row.user_id, row.game_uuid, parked, slot, slots.get(slot))
-        elif slot in slots:
+    parked = {slot: slots.get(_parked(row, slot)) for slot in MOVED_SLOTS}
+    coming = {slot: save for slot, save in parked.items() if save is not None}
+    # Everything that can refuse is asked first. Half a switch would leave one
+    # run's saves in the other, and the next switch would park the mixture.
+    for save in coming.values():
+        saves.read_save_bytes(save)
+    saves.require_room(row.user_id, sum(int(save.size_bytes or 0) for save in coming.values()))
+    staying = {slot for slot in slots if not slot.startswith(saves.PARKED_PREFIX)} - set(MOVED_SLOTS)
+    if len(staying) + len(coming) > saves.MAX_SLOTS_PER_GAME:
+        raise PlaythroughError('This game has too many named saves. Delete one, then switch', 'conflict')
+    for slot, save in parked.items():
+        if save is None and slot in slots:
             # This run has no such save. The other run's copy is parked already.
             saves.delete_save(row.user_id, row.game_uuid, slot)
+    for slot, save in coming.items():
+        _copy(row.user_id, row.game_uuid, save, slot, slots.get(slot))
 
 
 def _guard(action):

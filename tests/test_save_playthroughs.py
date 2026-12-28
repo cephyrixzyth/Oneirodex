@@ -1,5 +1,6 @@
 """Two runs through one game, each with its own saves."""
 import io
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -95,3 +96,31 @@ def test_refusals(world):
     client.request('PUT', first, json={'pinned': False}, as_user='me')
     assert list(_runs(client.request('DELETE', first, as_user='me'))) == ['Two']
     assert [row.slot_name for row in saves.all_saves(user.id, game.uuid)] == ['cloud-sram']
+
+
+@pytest.mark.parametrize('trouble', ['quota', 'slots', 'missing file'])
+def test_a_switch_that_cannot_finish_changes_nothing(world, monkeypatch, trouble):
+    client, user, game = world
+    url = f'/api/games/{game.uuid}/playthroughs'
+    _put(user, game, 'cloud-sram', b'first battery')
+    _put(user, game, 'auto', b'first place')
+    runs = _runs(client.request('POST', url, json={'name': 'Two'}, as_user='me'))
+    _put(user, game, 'cloud-sram', b'second battery')
+    saves.delete_save(user.id, game.uuid, 'auto')
+    if trouble == 'quota':
+        def full(user_id, incoming, *, freed=0):
+            if incoming > len(b'second battery'):  # one save still fits, both together do not
+                raise saves.SaveQuotaExceeded('full')
+        monkeypatch.setattr(saves, 'require_room', full)
+    elif trouble == 'slots':
+        for number in range(9):
+            _put(user, game, f'qs-{number}', b's')
+    else:
+        parked = f"{saves.PARKED_PREFIX}{runs['First playthrough']['id']}-auto"
+        row = next(row for row in saves.all_saves(user.id, game.uuid) if row.slot_name == parked)
+        Path(row.storage_path).unlink()
+    before = _now(user, game)
+    answer = client.request('PUT', f"{url}/{runs['First playthrough']['id']}", json={'active': True}, as_user='me')
+    assert answer.status_code in (409, 413), answer.text
+    assert _now(user, game) == before
+    assert _runs(client.request('GET', url, as_user='me'))['Two']['active'] is True

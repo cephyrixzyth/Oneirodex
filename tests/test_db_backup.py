@@ -241,6 +241,19 @@ def test_an_interrupted_restore_is_not_repeated(backup_folder):
     assert backup_restore.apply_pending() is None
 
 
+def test_a_full_disk_does_not_stop_the_server_from_starting(backup_folder, monkeypatch):
+    path = _write(backup_folder, 'oneirodex-20260102-030405-v1.8.0.dump')
+    backup_restore.request(path)
+
+    def full(*_args):
+        raise db_backup.BackupError('Cannot write to the backup folder.')
+
+    monkeypatch.setattr(backup_restore, '_restore', full)
+    monkeypatch.setattr(backup_restore, '_write', full)
+    assert backup_restore.apply_pending() is None
+    assert backup_restore.status()['pending'] is None
+
+
 @pytest.fixture
 def scratch_database(monkeypatch, tmp_path):
     """A database of its own: a restore drops everything in it."""

@@ -279,6 +279,29 @@ def restore_save_generation(user_id, game_uuid, slot, generation_id, expected_re
                       expected_revision=expected_revision, device_name=generation.device_name)
 
 
+def require_room(user_id: int, incoming: int, *, freed: int = 0) -> None:
+    """Raise SaveQuotaExceeded when ``incoming`` more bytes would pass the member's quota."""
+    from oneirodex.utils.retroarch_sync import stored_bytes
+
+    config = get_runtime_config() or {}
+    try:
+        quota_mb = max(1, int(config.get('EMULATOR_SAVES_USER_QUOTA_MB', DEFAULT_USER_SAVE_QUOTA_MB)))
+    except (TypeError, ValueError):
+        quota_mb = DEFAULT_USER_SAVE_QUOTA_MB
+    total_bytes = db.session.execute(
+        select(func.coalesce(func.sum(EmulatorSave.size_bytes), 0))
+        .where(EmulatorSave.user_id == user_id),
+    ).scalar_one()
+    history_bytes = db.session.execute(
+        select(func.coalesce(func.sum(EmulatorSaveGeneration.size_bytes), 0))
+        .join(EmulatorSave, EmulatorSave.id == EmulatorSaveGeneration.save_id)
+        .where(EmulatorSave.user_id == user_id),
+    ).scalar_one()
+    stored = (total_bytes or 0) + (history_bytes or 0) + stored_bytes(user_id) - freed
+    if save_quota_would_be_exceeded(stored, 0, incoming, quota_mb * 1024 * 1024):
+        raise SaveQuotaExceeded(f'Member save-storage quota exceeded ({quota_mb} MiB total)')
+
+
 def store_save(
     *,
     user_id: int,
@@ -316,25 +339,9 @@ def store_save(
     if len(raw) > MAX_SAVE_BYTES:
         raise ValueError(f'Save exceeds {MAX_SAVE_BYTES} byte limit')
 
-    config = get_runtime_config() or {}
-    try:
-        quota_mb = max(1, int(config.get('EMULATOR_SAVES_USER_QUOTA_MB', DEFAULT_USER_SAVE_QUOTA_MB)))
-    except (TypeError, ValueError):
-        quota_mb = DEFAULT_USER_SAVE_QUOTA_MB
-    quota_bytes = quota_mb * 1024 * 1024
-    total_bytes = db.session.execute(
-        select(func.coalesce(func.sum(EmulatorSave.size_bytes), 0))
-        .where(EmulatorSave.user_id == user_id),
-    ).scalar_one()
-    history_bytes = db.session.execute(
-        select(func.coalesce(func.sum(EmulatorSaveGeneration.size_bytes), 0))
-        .join(EmulatorSave, EmulatorSave.id == EmulatorSaveGeneration.save_id)
-        .where(EmulatorSave.user_id == user_id),
-    ).scalar_one()
     # Replaced bytes are retained as a generation, so replacement does not
     # free quota. History is capped per slot: the generations this write pushes
     # past the cap are dropped with it and stop counting.
-    replacement_bytes = 0
     expired = []
     if current is not None:
         expired = list(db.session.execute(
@@ -343,15 +350,7 @@ def store_save(
             .order_by(EmulatorSaveGeneration.id.desc())
             .offset(MAX_GENERATIONS_PER_SLOT - 1),
         ).scalars())
-    from oneirodex.utils.retroarch_sync import stored_bytes
-
-    history_bytes = (history_bytes or 0) + stored_bytes(user_id) - sum(int(item.size_bytes or 0) for item in expired)
-    if save_quota_would_be_exceeded(
-        (total_bytes or 0) + (history_bytes or 0), replacement_bytes, len(raw), quota_bytes,
-    ):
-        raise SaveQuotaExceeded(
-            f'Member save-storage quota exceeded ({quota_mb} MiB total)',
-        )
+    require_room(user_id, len(raw), freed=sum(int(item.size_bytes or 0) for item in expired))
 
     original = secure_filename(getattr(file_storage, 'filename', None) or 'save.state')
     if not original:

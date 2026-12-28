@@ -13,6 +13,7 @@ vi.mock('../api/music', async (original) => ({
   fetchMusic: vi.fn(),
   fetchMix: vi.fn(),
   fetchPlaylist: vi.fn(),
+  fetchSoundtrack: vi.fn(),
   changePlaylist: vi.fn(),
 }))
 vi.mock('../utils/musicPlayer', async (original) => ({
@@ -64,4 +65,30 @@ test('plays a mix, and changes the order of a playlist', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Move Track 1 down' }))
   expect(api.changePlaylist).toHaveBeenCalledWith(5, { tracks: [2, 1] })
   expect(await screen.findByRole('button', { name: 'Move Track 2 up' })).toBeDisabled()
+})
+
+test('an open playlist is read again after adding to it', async () => {
+  vi.mocked(api.fetchMusic).mockResolvedValue({
+    albums: [{ ...game, tracks: 3 }],
+    playlists: [{ id: 5, name: 'Calm', tracks: 2 }],
+  })
+  const third = { id: 3, title: 'Track 3', game }
+  vi.mocked(api.fetchSoundtrack).mockResolvedValue([third])
+  vi.mocked(api.fetchPlaylist).mockResolvedValue({ id: 5, name: 'Calm', tracks })
+  vi.mocked(api.changePlaylist).mockReset()
+  vi.mocked(api.changePlaylist).mockImplementation(async () => {
+    const longer = { id: 5, name: 'Calm', tracks: [...tracks, third] }
+    vi.mocked(api.fetchPlaylist).mockResolvedValue(longer)
+    return longer
+  })
+  show()
+  await userEvent.click(await screen.findByRole('button', { name: /Calm/ }))
+  await screen.findByRole('button', { name: 'Move Track 1 down' })
+  await userEvent.click(screen.getByRole('button', { name: 'Add Alpha to a playlist' }))
+  await screen.findByRole('option', { name: 'Calm' })
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Take Track 3 off' }))
+  expect(api.changePlaylist).toHaveBeenLastCalledWith(5, { tracks: [1, 2] })
+  await userEvent.click(screen.getByRole('button', { name: 'Move Track 1 down' }))
+  expect(api.changePlaylist).toHaveBeenLastCalledWith(5, { tracks: [2, 1, 3] })
 })
