@@ -396,3 +396,27 @@ test('the controller map opens from ? and closes on Escape', async () => {
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog', { name: 'Controller map' })).toBeNull()
 })
+
+test('the Guide steps through the looks, stays open and remembers the choice', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES })
+  const user = userEvent.setup()
+  renderPage(
+    <ShellHarness shell={{}}>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  const alpha = await screen.findByRole('option', { name: 'Alpha Game' })
+  await waitFor(() => expect(alpha).toHaveFocus())
+  expect(screen.getByRole('main')).toHaveClass('od-bp--shelves')
+
+  await user.keyboard('g')
+  await user.click(screen.getByRole('menuitem', { name: /^Look/ }))
+  await user.click(screen.getByRole('menuitem', { name: /^Look/ }))
+  expect(screen.getByRole('menuitem', { name: 'Look Wheel' })).toBeInTheDocument()
+  expect(screen.getByRole('main')).toHaveClass('od-bp--wheel')
+  expect(window.localStorage.getItem('od.big-picture.look')).toBe('wheel')
+
+  await user.keyboard('{Escape}{ArrowDown}')
+  await waitFor(() => expect(screen.getByRole('option', { name: 'Beta Game' })).toHaveFocus())
+  window.localStorage.clear()
+})

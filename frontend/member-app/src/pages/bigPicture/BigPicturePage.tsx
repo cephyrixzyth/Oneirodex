@@ -12,6 +12,7 @@ import { isThinSeat } from '../../utils/seatMode'
 import { showToast } from '../../utils/toast'
 import { letterJump } from './bpData'
 import { BpHero } from './BpHero'
+import { BpRowStrip } from './BpRowStrip'
 import { BpShelf, gameDetailsUrl } from './BpShelf'
 import {
   BpControllerMap,
@@ -22,10 +23,20 @@ import {
   SEARCH_KEYS,
   type GuideItem,
 } from './BpOverlays'
+import {
+  BP_LOOKS,
+  countColumns,
+  nextBpLook,
+  readBpLook,
+  saveBpLook,
+  showsOneRow,
+  steer,
+} from './bpLooks'
 import { BP_TABS, type BpAction, type BpGame, type BpTab } from './bpTypes'
 import { keyAction, useBpGamepad } from './useBpGamepad'
 import { useBpRows } from './useBpRows'
 import './BigPicturePage.css'
+import './bpLooks.css'
 
 const DEFAULT_PER_PAGE = 48
 
@@ -77,6 +88,8 @@ export function BigPicturePage() {
 
   const [tab, setTab] = useState<BpTab>('home')
   const [retry, setRetry] = useState(0)
+  const [look, setLook] = useState(readBpLook)
+  const oneRow = showsOneRow(look)
   const [focus, setFocus] = useState<Focus>({
     zone: 'rows',
     rowId: 'recent',
@@ -158,8 +171,12 @@ export function BigPicturePage() {
     }
     if (document.activeElement === element) return
     element.focus({ preventScroll: true })
-    element.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-  }, [domKey, rows.length, rowLength, tab])
+    element.scrollIntoView?.({
+      behavior: 'smooth',
+      block: oneRow ? 'center' : 'nearest',
+      inline: 'center',
+    })
+  }, [domKey, rows.length, rowLength, tab, oneRow])
 
   const requestDownload = async (uuid: string) => {
     if (isChild || refuseOnThinSeat()) return
@@ -227,12 +244,20 @@ export function BigPicturePage() {
     { id: 'surprise', label: 'Surprise me', detail: 'A pick from your taste' },
     ...(thinSeat ? [] : [{ id: 'downloads', label: 'Downloads' }]),
     { id: 'friends', label: socialOpen ? 'Hide friends' : 'Friends' },
+    { id: 'look', label: 'Look', detail: BP_LOOKS.find((entry) => entry.id === look)?.label },
     { id: 'attract', label: 'Attract mode' },
     { id: 'controls', label: 'Controller map' },
     { id: 'exit', label: 'Exit Big Picture' },
   ]
 
   const pickGuide = async (id: string) => {
+    if (id === 'look') {
+      // The Guide stays open so each press shows the next look behind it.
+      const next = nextBpLook(look)
+      setLook(next)
+      saveBpLook(next)
+      return
+    }
     setGuideOpen(false)
     if (id === 'play' && heroGame) window.location.href = devicePlayHref(heroGame) || ''
     else if (id === 'downloads') navigate('/downloads')
@@ -246,22 +271,36 @@ export function BigPicturePage() {
     }
   }
 
-  const rowsAction = async (action: BpAction) => {
-    if (!row) {
-      if (action === 'up' || action === 'back')
-        setFocus((f) => ({ ...f, zone: tab === 'search' ? 'keys' : 'tabs' }))
+  const leaveRows = () => {
+    if (row) colMemory.current.set(row.id, col)
+    setFocus((f) => ({ ...f, zone: tab === 'search' ? 'keys' : 'tabs' }))
+  }
+
+  const moveInRows = async (move: NonNullable<ReturnType<typeof steer>>) => {
+    if (move.kind === 'leave') return leaveRows()
+    if (move.kind === 'row') return goToRow(move.to)
+    if (move.to >= rowLength && row?.id === 'recent' && row.nextPage) {
+      const first = await data.loadMoreRecent()
+      if (first >= 0) setFocus((f) => ({ ...f, rowId: 'recent', col: first }))
       return
     }
+    setCol(move.to)
+  }
+
+  const rowsAction = async (action: BpAction) => {
+    if (!row) {
+      if (action === 'up' || action === 'back') leaveRows()
+      return
+    }
+    const move = steer(look, action, {
+      rowIndex,
+      col,
+      length: rowLength,
+      columns: countColumns((i) => elements.current.get(`${row.id}:${i}`), rowLength),
+      hasMore: row.id === 'recent' && !!row.nextPage,
+    })
+    if (move) return moveInRows(move)
     switch (action) {
-      case 'left':
-        return setCol(col - 1)
-      case 'right':
-        if (col >= rowLength - 1 && row.id === 'recent' && row.nextPage) {
-          const first = await data.loadMoreRecent()
-          if (first >= 0) setFocus((f) => ({ ...f, rowId: 'recent', col: first }))
-          return
-        }
-        return setCol(col + 1)
       case 'first':
         return setCol(0)
       case 'last':
@@ -271,12 +310,6 @@ export function BigPicturePage() {
         if (row.kind !== 'system')
           setCol(letterJump(row.games, col, action === 'nextLetter' ? 1 : -1))
         return
-      case 'up':
-        if (rowIndex > 0) return goToRow(rowIndex - 1)
-        colMemory.current.set(row.id, col)
-        return setFocus((f) => ({ ...f, zone: tab === 'search' ? 'keys' : 'tabs' }))
-      case 'down':
-        return goToRow(rowIndex + 1)
       case 'confirm':
         if (row.kind === 'system') {
           const system = row.systems?.[col]
@@ -403,7 +436,7 @@ export function BigPicturePage() {
       id="main-content"
       ref={mainRef}
       tabIndex={-1}
-      className={`od-bp${isChild ? ' od-bp--kid' : ''}`}
+      className={`od-bp od-bp--${look}${isChild ? ' od-bp--kid' : ''}`}
       onKeyDown={onKeyDown}
     >
       {backdrop ? (
@@ -475,6 +508,7 @@ export function BigPicturePage() {
           game={heroGame}
           system={focusedSystem}
           title={heroTitle}
+          art={look === 'wheel' ? backdrop : ''}
           thinSeat={thinSeat}
           isChild={isChild}
           onDownload={(uuid) => void requestDownload(uuid)}
@@ -508,28 +542,31 @@ export function BigPicturePage() {
           {tab === 'search' && data.query.trim() && !rows.length ? (
             <p className="od-bp__empty-note">No matches yet.</p>
           ) : null}
-          {rows.map((entry, i) => (
-            <BpShelf
-              key={entry.id}
-              row={entry}
-              rowIndex={i}
-              focusCol={focus.zone === 'rows' && i === rowIndex ? col : -1}
-              register={register}
-              loadingMore={entry.id === 'recent' && data.loadingMore}
-              onFocusTile={(r, c) => {
-                const target = rows[r]
-                if (!target) return
-                setFocus((f) =>
-                  f.zone === 'rows' && f.rowId === target.id && f.col === c
-                    ? f
-                    : { ...f, zone: 'rows', rowId: target.id, col: c },
-                )
-                if (target.kind === 'system' && target.systems?.[c]) {
-                  data.setSystemKey(target.systems[c].key)
-                }
-              }}
-            />
-          ))}
+          {oneRow ? <BpRowStrip rows={rows} current={rowIndex} onPick={goToRow} /> : null}
+          {rows.map((entry, i) =>
+            oneRow && i !== rowIndex ? null : (
+              <BpShelf
+                key={entry.id}
+                row={oneRow && entry.kind === 'large' ? { ...entry, kind: 'tall' } : entry}
+                rowIndex={i}
+                focusCol={focus.zone === 'rows' && i === rowIndex ? col : -1}
+                register={register}
+                loadingMore={entry.id === 'recent' && data.loadingMore}
+                onFocusTile={(r, c) => {
+                  const target = rows[r]
+                  if (!target) return
+                  setFocus((f) =>
+                    f.zone === 'rows' && f.rowId === target.id && f.col === c
+                      ? f
+                      : { ...f, zone: 'rows', rowId: target.id, col: c },
+                  )
+                  if (target.kind === 'system' && target.systems?.[c]) {
+                    data.setSystemKey(target.systems[c].key)
+                  }
+                }}
+              />
+            ),
+          )}
         </div>
       ) : null}
 

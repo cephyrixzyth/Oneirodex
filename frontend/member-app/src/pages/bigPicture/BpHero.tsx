@@ -26,6 +26,8 @@ interface HeroProps {
   game: BpGame | null
   system: BpSystem | null
   title: string
+  /** Cover drawn beside the text, in looks that leave room for it. */
+  art?: string
   thinSeat: boolean
   isChild: boolean
   onDownload: (uuid: string) => void
@@ -37,6 +39,7 @@ export function BpHero({
   game,
   system,
   title,
+  art,
   thinSeat,
   isChild,
   onDownload,
@@ -66,6 +69,7 @@ export function BpHero({
 
   return (
     <section className="od-bp__hero" aria-live="polite">
+      {art ? <img className="od-bp__hero-art" src={art} alt="" /> : null}
       <div className="od-bp__hero-body">
         <h2 className="od-bp__hero-title">{title}</h2>
         {game ? (

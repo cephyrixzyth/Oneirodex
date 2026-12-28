@@ -1,0 +1,305 @@
+/*
+ * The Big Picture looks other than Shelves. Each only moves and resizes what
+ * BigPicturePage.css draws, so every theme and the pad focus ring carry over.
+ */
+.od-bp__strip {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+  padding-right: var(--od-bp-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.od-bp__strip-item {
+  flex: none;
+  padding: 0.35em 0.9em;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--od-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.od-bp__strip-item.is-current {
+  border-bottom-color: var(--od-bp-focus);
+  color: var(--od-text);
+  font-weight: 700;
+}
+
+.od-bp--spotlight .od-bp__shelf-title,
+.od-bp--wheel .od-bp__shelf-title,
+.od-bp--wall .od-bp__shelf-title {
+  margin: 0;
+  font-size: 0;
+}
+
+.od-bp--spotlight .od-bp__shelf-title small,
+.od-bp--wheel .od-bp__shelf-title small,
+.od-bp--wall .od-bp__shelf-title small {
+  display: block;
+  margin: 0.4rem 0 0;
+  font-size: var(--od-bp-font-root);
+}
+
+/* Spotlight: one large cover in the middle, its neighbours stepping back. */
+.od-bp--spotlight {
+  --od-bp-spot-h: clamp(11rem, 36vh, 30rem);
+}
+
+.od-bp--spotlight .od-bp__hero {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.od-bp--spotlight .od-bp__hero-body {
+  margin-inline: auto;
+}
+
+.od-bp--spotlight .od-bp__hero-summary {
+  -webkit-line-clamp: 1;
+}
+
+.od-bp--spotlight .od-bp__hero-meta,
+.od-bp--spotlight .od-bp__hero-actions,
+.od-bp--spotlight .od-bp__strip {
+  justify-content: safe center;
+}
+
+.od-bp--spotlight .od-bp__shelf-title {
+  text-align: center;
+}
+
+.od-bp--spotlight .od-bp__shelves {
+  flex: none;
+  max-height: 66vh;
+  padding-left: 0;
+}
+
+.od-bp--spotlight .od-bp__strip,
+.od-bp--spotlight .od-bp__keyboard {
+  padding-inline: var(--od-bp-pad);
+}
+
+.od-bp--spotlight .od-bp__keyboard {
+  margin-inline: auto;
+}
+
+.od-bp--spotlight .od-bp__row {
+  align-items: center;
+  margin: 0;
+  padding: 1.2rem calc(50vw - var(--od-bp-spot-h) * 0.375);
+}
+
+.od-bp--spotlight .od-bp__shelf .od-bp__tile {
+  width: auto;
+  height: var(--od-bp-spot-h);
+  opacity: 0.55;
+  transform: scale(0.8);
+}
+
+.od-bp--spotlight .od-bp__shelf .od-bp__tile.is-focused {
+  opacity: 1;
+  transform: none;
+}
+
+/* Wheel: a tall list of names on the left, the chosen game's box on the right. */
+.od-bp--wheel {
+  display: grid;
+  grid-template: 'header header' auto 'shelves hero' minmax(0, 1fr) / minmax(18rem, 38%) minmax(
+      0,
+      1fr
+    );
+}
+
+.od-bp--wheel .od-bp__header {
+  grid-area: header;
+}
+
+.od-bp--wheel .od-bp__shelves {
+  grid-area: shelves;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 1.5rem;
+}
+
+.od-bp--wheel .od-bp__alert {
+  grid-column: 1 / -1;
+}
+
+.od-bp--wheel .od-bp__hero {
+  grid-area: hero;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 5.5rem;
+}
+
+.od-bp--wheel .od-bp__hero-art {
+  flex: 0 1 auto;
+  align-self: flex-start;
+  min-height: 0;
+  max-height: 46vh;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: var(--od-radius-lg);
+  box-shadow: 0 16px 36px rgb(0 0 0 / 55%);
+}
+
+.od-bp--wheel .od-bp__hero-body {
+  flex: none;
+  max-width: 46rem;
+}
+
+.od-bp--wheel .od-bp__hero-summary {
+  -webkit-line-clamp: 2;
+}
+
+.od-bp--wheel .od-bp__shelf {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.od-bp--wheel .od-bp__row {
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 22vh 2.5rem 22vh 0.8rem;
+  overflow: hidden auto;
+}
+
+.od-bp--wheel .od-bp__shelf .od-bp__tile,
+.od-bp--wheel .od-bp__system {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.8em;
+  width: 100%;
+  height: 3.4em;
+  aspect-ratio: auto;
+  padding: 0.3em 0.9em;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.od-bp--wheel .od-bp__shelf .od-bp__tile.is-focused,
+.od-bp--wheel .od-bp__system.is-focused {
+  background: color-mix(in srgb, var(--od-bp-focus) 24%, var(--od-surface));
+  opacity: 1;
+  transform: translateX(0.8rem);
+}
+
+.od-bp--wheel .od-bp__tile-badges {
+  display: none;
+}
+
+.od-bp--wheel .od-bp__shelf .od-bp__tile-art {
+  position: static;
+  flex: none;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--od-radius-sm);
+  box-shadow: none;
+}
+
+.od-bp--wheel .od-bp__shelf .od-bp__tile-label {
+  position: static;
+  display: block;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--od-text);
+  font-size: var(--od-bp-font-1_2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-bp--wheel .od-bp__system-mark {
+  position: static;
+  flex: none;
+  height: 80%;
+}
+
+.od-bp--wheel .od-bp__system-name {
+  flex: 1;
+}
+
+.od-bp--wheel .od-bp__tile--loading {
+  flex: none;
+}
+
+/* Cover wall: a slim title line over as many covers as fit. */
+.od-bp--wall .od-bp__hero {
+  min-height: 0;
+  padding-top: 1rem;
+}
+
+.od-bp--wall .od-bp__hero-body {
+  max-width: none;
+}
+
+.od-bp--wall .od-bp__hero-title {
+  -webkit-line-clamp: 1;
+  font-size: var(--od-bp-font-1_8);
+}
+
+.od-bp--wall .od-bp__hero-summary,
+.od-bp--wall .od-bp__hero-actions {
+  display: none;
+}
+
+.od-bp--wall .od-bp__row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-bp--wheel .od-bp__shelf .od-bp__tile.is-focused,
+  .od-bp--wheel .od-bp__system.is-focused {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .od-bp--spotlight .od-bp__hero-summary,
+  .od-bp--spotlight .od-bp__hero-actions {
+    display: none;
+  }
+}
+
+/* Too narrow for two columns: the wheel puts its text above the list. */
+@media (max-width: 900px) {
+  .od-bp--wheel {
+    grid-template: 'header' auto 'hero' auto 'shelves' minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .od-bp--wheel .od-bp__hero {
+    padding-bottom: 0;
+  }
+
+  .od-bp--wheel .od-bp__hero-art {
+    display: none;
+  }
+
+  .od-bp--wheel .od-bp__row {
+    padding-block: 1rem;
+  }
+}

@@ -170,7 +170,8 @@
 }
 
 .od-bp__hero-title {
-  margin: 0 0 0.3em;
+  margin: 0 0 0.18em;
+  padding-bottom: 0.12em;
   font-size: var(--od-bp-font-title);
   line-height: 1.05;
   letter-spacing: -0.01em;
@@ -457,8 +458,13 @@
 }
 
 .od-bp__system-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-weight: 800;
-  font-size: var(--od-bp-font-1_1);
+  font-size: var(--od-bp-font-1);
+  line-height: 1.2;
 }
 
 .od-bp__system-count {
