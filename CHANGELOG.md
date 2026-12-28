@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.9.0] - 2026-12-26
+## [1.9.0] - 2026-12-28
 
 **Please update soon:** this version fixes a privacy problem with PC saves uploaded by the companion. Updating is all that is needed; saves already on the server are covered and stay where they are.
 
