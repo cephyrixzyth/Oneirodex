@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchSavedFilters, type SavedFilter } from '../api/savedFilters'
+import { fetchSavedFilters, filterHref, type SavedFilter } from '../api/savedFilters'
 
 /**
  * Saved filters that asked to be shelves (INSP-29).
@@ -40,10 +40,7 @@ export function SmartCollections({ t = (key: string) => key }: { t?: (key: strin
       <ul className="od-smart-collections__list">
         {rows.map((row) => (
           <li key={row.id}>
-            <Link
-              className="od-collections__card"
-              to={`/library?filter_tree=${encodeURIComponent(JSON.stringify(row.tree))}`}
-            >
+            <Link className="od-collections__card" to={filterHref(row.tree)}>
               <strong>{row.name}</strong>
               <span className="od-collections__card-desc">{t('Filter')}</span>
             </Link>

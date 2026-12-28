@@ -98,6 +98,7 @@ def fetch_steam_app_details(app_id: int, *, timeout: float = 10.0, fast: bool = 
             'linux_requirements': data.get('linux_requirements'),
             'supported_languages': data.get('supported_languages'),
             'required_age': data.get('required_age'),
+            'content_descriptors': data.get('content_descriptors'),
             'platforms': data.get('platforms'),
         }
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:

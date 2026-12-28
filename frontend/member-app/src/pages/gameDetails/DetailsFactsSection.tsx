@@ -1,6 +1,7 @@
 import type { DetailsGame, PathModalRequest, PathRow } from './detailsTypes'
 import { AnticheatFact } from './AnticheatFact'
 import { formatPlaytime, TaxonomyChip } from './detailsHelpers'
+import { CareFacts } from './CareFacts'
 import { CollectingFacts } from './CollectingFacts'
 import { LinuxCompatFact } from './LinuxCompatFact'
 import { SavePathsFact } from './SavePathsFact'
@@ -125,6 +126,7 @@ export function DetailsFactsSection({
             </dd>
           </>
         ) : null}
+        <CareFacts topics={game.content_topics} features={game.access_features} />
         <CollectingFacts gameUuid={game.uuid} />
         <LinuxCompatFact gameUuid={game.uuid} steamAppId={game.steam_app_id} />
         {game.save_paths && game.save_paths.length ? (

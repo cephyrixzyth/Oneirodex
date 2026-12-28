@@ -15,6 +15,11 @@ def set_acting_user(user_id: Optional[int]) -> None:
     _ACTING_USER.set(user_id)
 
 
+def acting_user_id() -> Optional[int]:
+    """Whose request is being answered, or None in the background."""
+    return _ACTING_USER.get()
+
+
 def log_system_event(
     event_text: str,
     event_type: str = 'log',

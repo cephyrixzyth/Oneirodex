@@ -62,6 +62,9 @@ export interface DetailsGame {
   /** Strictest minimum age across rating boards (INSP-17), and the board labels. */
   age_rating_years?: number | null
   age_ratings?: string[] | null
+  /** What it contains; `warn` when this member asked to hear about it. */
+  content_topics?: { id: string; label: string; warn: boolean }[] | null
+  access_features?: string[] | null
   play_url?: string | null
   play_blocker?: string | null
   cheat_surface?: string | null

@@ -359,6 +359,8 @@ class UserPreference(db.Model):
     # load. Kept here rather than in the browser so it is offered once per
     # account, not once per device.
     walkthroughs_done = db.Column(JSONEncodedDict, nullable=True)
+    # Topics this member wants pointed out on a game's page (utils/content_topics.py).
+    warn_topics = db.Column(JSONEncodedDict, nullable=True)
 
     user = db.relationship('User', back_populates='preferences')
 
@@ -432,6 +434,8 @@ class SavedFilter(db.Model):
     # own; the flag lives here rather than in a second table because the row is
     # the same row either way (INSP-29).
     is_collection = db.Column(db.Boolean, nullable=False, default=False)
+    # Pinned filters are links of their own in the member's menu.
+    pinned = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated = db.Column(
         db.DateTime,
@@ -450,6 +454,7 @@ class SavedFilter(db.Model):
             'name': self.name,
             'tree': self.tree,
             'is_collection': bool(self.is_collection),
+            'pinned': bool(self.pinned),
             'created': self.created.isoformat() if self.created else None,
             'updated': self.updated.isoformat() if self.updated else None,
         }

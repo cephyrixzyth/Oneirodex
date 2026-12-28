@@ -10,6 +10,8 @@ from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, LargeBina
 
 
 EXPECTED_USER_FKS = {
+    'keep_votes.user_id': 'CASCADE',
+    'game_field_changes.user_id': 'SET NULL',
     'play_limits.user_id': 'CASCADE',
     'play_time_requests.user_id': 'CASCADE',
     'game_night_guests.user_id': 'CASCADE',

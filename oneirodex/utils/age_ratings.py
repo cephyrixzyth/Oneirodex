@@ -135,8 +135,8 @@ def apply_age_ratings(game, labels: Iterable[str]) -> bool:
     return changed
 
 
-def fetch_igdb_age_ratings(igdb_id) -> list[str] | None:
-    """Labels IGDB has for a game id; None when IGDB could not be asked."""
+def fetch_igdb_age_rating_rows(igdb_id) -> list[dict] | None:
+    """What IGDB has on ratings for a game id; None when IGDB could not be asked."""
     from oneirodex.utils.igdb_api import make_igdb_api_request
 
     try:
@@ -146,7 +146,8 @@ def fetch_igdb_age_ratings(igdb_id) -> list[str] | None:
     if numeric <= 0 or numeric >= 2000000420:
         return []
     query = (
-        'fields rating, category, organization.name, rating_category.rating; '
+        'fields rating, category, organization.name, rating_category.rating, '
+        'rating_content_descriptions.description; '
         f'where game = {numeric}; limit 50;'
     )
     try:
@@ -161,16 +162,27 @@ def fetch_igdb_age_ratings(igdb_id) -> list[str] | None:
         return None
     if isinstance(response, dict):
         return None
-    return labels_from_igdb(response if isinstance(response, list) else [])
+    return response if isinstance(response, list) else []
 
 
 def refresh_game_age_ratings(game) -> bool:
     """Fetch and store IGDB ratings for one game; False when IGDB could not be asked."""
-    labels = fetch_igdb_age_ratings(getattr(game, 'igdb_id', None))
-    if labels is None:
+    from oneirodex.utils import content_topics
+
+    rows = fetch_igdb_age_rating_rows(getattr(game, 'igdb_id', None))
+    if rows is None:
         return False
-    apply_age_ratings(game, labels)
+    apply_age_ratings(game, labels_from_igdb(rows))
+    content_topics.add_topics(game, content_topics.from_igdb(rows))
     return True
+
+
+def _unchecked(game):
+    """IGDB knows this game, but was never asked for its ratings and what they are for."""
+    from sqlalchemy import and_, or_
+
+    return and_(or_(game.age_ratings.is_(None), game.content_topics.is_(None)),
+                game.igdb_id.isnot(None), game.igdb_id < 2000000420)
 
 
 def age_rating_status() -> dict:
@@ -187,7 +199,7 @@ def age_rating_status() -> dict:
         'rated': count(Game.age_rating_years.isnot(None)),
         'unrated': count(Game.age_rating_years.is_(None), Game.age_ratings.isnot(None)),
         'unchecked': count(
-            Game.age_ratings.is_(None), Game.igdb_id.isnot(None), Game.igdb_id < 2000000420
+            _unchecked(Game),
         ),
     }
 
@@ -202,7 +214,7 @@ def backfill_age_ratings(limit: int = 50) -> dict:
     limit = max(1, min(int(limit or 50), 200))
     games = db.session.execute(
         select(Game)
-        .where(Game.age_ratings.is_(None), Game.igdb_id.isnot(None), Game.igdb_id < 2000000420)
+        .where(_unchecked(Game))
         .order_by(Game.id)
         .limit(limit)
     ).scalars().all()
@@ -218,7 +230,7 @@ def backfill_age_ratings(limit: int = 50) -> dict:
     db.session.commit()
     remaining = db.session.execute(
         select(func.count(Game.id)).where(
-            Game.age_ratings.is_(None), Game.igdb_id.isnot(None), Game.igdb_id < 2000000420
+            _unchecked(Game),
         )
     ).scalar_one()
     return {'checked': checked, 'rated': rated, 'failed': failed, 'remaining': int(remaining)}

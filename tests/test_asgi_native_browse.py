@@ -327,7 +327,7 @@ class FakeSavedFilterData:
     def name_exists(self, user, name, *, excluding=None):
         return any(row.name == name and row.id != excluding for row in self.rows.values())
 
-    def create(self, user, *, name, tree, is_collection):
+    def create(self, user, *, name, tree, is_collection, pinned=False):
         self.calls.append(('create', user.id, name, tree, is_collection))
         row = self._row(2, name, tree, is_collection)
         self.rows[row.id] = row

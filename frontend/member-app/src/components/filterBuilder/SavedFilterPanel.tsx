@@ -8,10 +8,11 @@ import {
   fetchSavedFilters,
   previewFilter,
   updateSavedFilter,
+  type FilterField,
   type FilterNode,
   type SavedFilter,
 } from '../../api/savedFilters'
-import { FilterBuilder, useFilterFields } from './FilterBuilder'
+import { emptyValue, FilterBuilder, useFilterFields } from './FilterBuilder'
 
 /**
  * Build a filter the chip row cannot express, and keep it under a name (INSP-3).
@@ -23,8 +24,8 @@ import { FilterBuilder, useFilterFields } from './FilterBuilder'
 
 const EMPTY_TREE: FilterNode = { op: 'and', nodes: [] }
 
-function startingTree(field: string): FilterNode {
-  return { op: 'and', nodes: [{ field, value: true }] }
+function startingTree(field: FilterField): FilterNode {
+  return { op: 'and', nodes: [{ field: field.field, value: emptyValue(field) }] }
 }
 
 export function SavedFilterPanel({
@@ -48,6 +49,7 @@ export function SavedFilterPanel({
   // Collections page, which is why it is a flag here rather than a second
   // kind of thing to build and keep in step.
   const [asCollection, setAsCollection] = useState(false)
+  const [pinned, setPinned] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [count, setCount] = useState<number | null>(null)
   const [problem, setProblem] = useState('')
@@ -68,7 +70,7 @@ export function SavedFilterPanel({
   // Seed the builder once the field list lands, so "Build a filter" opens on a
   // usable row rather than an empty group the server would refuse.
   useEffect(() => {
-    if (fields.length && tree === EMPTY_TREE) setTree(startingTree(fields[0].field))
+    if (fields.length && tree === EMPTY_TREE) setTree(startingTree(fields[0]))
   }, [fields, tree])
 
   /** Count as the filter is built — debounced, because it is a real query. */
@@ -104,11 +106,12 @@ export function SavedFilterPanel({
     try {
       const row =
         editingId === null
-          ? await createSavedFilter(name.trim(), tree, asCollection)
+          ? await createSavedFilter(name.trim(), tree, asCollection, pinned)
           : await updateSavedFilter(editingId, {
               name: name.trim(),
               tree,
               is_collection: asCollection,
+              pinned,
             })
       setSaved((rows) => [...rows.filter((r) => r.id !== row.id), row].sort(byName))
       setEditingId(row.id)
@@ -161,6 +164,7 @@ export function SavedFilterPanel({
                 setName(row.name)
                 setEditingId(row.id)
                 setAsCollection(row.is_collection)
+                setPinned(row.pinned)
                 onApply(row.tree)
               }}
             >
@@ -220,6 +224,14 @@ export function SavedFilterPanel({
                 onChange={(event) => setAsCollection(event.target.checked)}
               />
               {t('Show on Collections')}
+            </label>
+            <label className="od-fb-collection">
+              <input
+                type="checkbox"
+                checked={pinned}
+                onChange={(event) => setPinned(event.target.checked)}
+              />
+              {t('Show in the menu')}
             </label>
             <Button variant="secondary" size="sm" disabled={busy || !name.trim()} onClick={save}>
               {editingId === null ? t('Save') : t('Update')}

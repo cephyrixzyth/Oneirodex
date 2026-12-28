@@ -49,12 +49,12 @@ class SavedFilterData:
             query = query.filter(SavedFilter.id != excluding)
         return db.session.execute(query).scalars().first() is not None
 
-    def create(self, user, *, name, tree, is_collection):
+    def create(self, user, *, name, tree, is_collection, pinned=False):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import SavedFilter
 
         row = SavedFilter(
-            user_id=user.id, name=name, tree=tree, is_collection=is_collection,
+            user_id=user.id, name=name, tree=tree, is_collection=is_collection, pinned=pinned,
         )
         db.session.add(row)
         db.session.commit()
@@ -139,6 +139,7 @@ def create_saved_filter_router(flask_app, *, data_access=None, **wiring) -> APIR
         try:
             row = data.create(
                 ctx.user, name=body.name, tree=tree, is_collection=body.is_collection,
+                pinned=body.pinned,
             )
             return _success({'filter': row.to_dict()}, status=201)
         except Exception:  # noqa: BLE001 — retain generic persistence error
@@ -168,6 +169,8 @@ def create_saved_filter_router(flask_app, *, data_access=None, **wiring) -> APIR
             row.name = body.name
         if body.is_collection is not None:
             row.is_collection = body.is_collection
+        if body.pinned is not None:
+            row.pinned = body.pinned
         try:
             data.save(row)
             return _success({'filter': row.to_dict()})

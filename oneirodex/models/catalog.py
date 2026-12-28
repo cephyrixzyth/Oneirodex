@@ -182,6 +182,13 @@ class Game(db.Model):
     # minimum age among them. ``age_ratings`` None = never looked up, [] = none.
     age_rating_years = db.Column(db.Integer, nullable=True)
     age_ratings = db.Column(db.JSON, nullable=True)
+    # What the rating boards and Steam warn about, as topic ids from
+    # utils/content_topics.py. None = never looked up, [] = nothing listed.
+    content_topics = db.Column(db.JSON, nullable=True)
+    # Accessibility options Steam lists, as ids from utils/access_features.py.
+    access_features = db.Column(db.JSON, nullable=True)
+    # Details only a person may change (utils/detail_history.py).
+    locked_fields = db.Column(db.JSON, nullable=True)
 
     # ROM region / language (parsed from No-Intro-style filenames)
     rom_region = db.Column(db.String(16), nullable=True)

@@ -205,6 +205,15 @@ export const railIconPaths: Record<string, React.ReactNode> = {
     </>
   ),
   // A grown-up and a child under one roof.
+  // Books on a shelf with a check mark over them.
+  'library-care': (
+    <>
+      <path d="M3 21h18" />
+      <path d="M5 21V9h3v12" />
+      <path d="M8 21V6h3v15" />
+      <path d="M13.5 13l2.5 2.5L21 10" />
+    </>
+  ),
   family: (
     <>
       <path d="M2.5 11L12 3l9.5 8" />

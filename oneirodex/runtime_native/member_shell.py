@@ -55,6 +55,7 @@ STATIC_MEMBER_TITLES = {
     '/game-nights': 'Game nights',
     '/together': 'Pick a game',
     '/family': 'Family',
+    '/library-care': 'Library care',
     '/welcome': 'Set up your stores',
     '/calendar': 'Release calendar',
     '/vr': 'VR Library',

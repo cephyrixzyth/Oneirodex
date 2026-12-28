@@ -281,9 +281,10 @@ def _apply_meta_store_details(game, candidate: dict, meta_url: str | None) -> No
     # Every Meta Quest store title is a VR title; this is what the VR hub reads.
     details['player_perspectives'] = ['Virtual Reality']
     try:
+        from oneirodex.utils import detail_history
         from oneirodex.utils.steam_metadata import apply_steam_metadata_to_game
 
-        with db.session.begin_nested():
+        with db.session.begin_nested(), detail_history.by('Meta store'):
             apply_steam_metadata_to_game(game, details)
     except Exception as exc:  # noqa: BLE001 -- metadata must not undo an identification
         logger.warning('Meta store details for %r not applied: %s', getattr(game, 'name', '?'), exc)

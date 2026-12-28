@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Family**: minutes a day and a bedtime for each child account. Browser games warn before the end and then pause, children can ask for more time, and admins get a summary every Monday.
 - Alerts on a phone or computer, also while Oneirodex is closed. Off until you turn them on under Notifications, Preferences, on each device. They need a secure (https) address.
 - Requests can name a system. Admins can approve a member's or a system's requests automatically and limit how many each member sends in a week (Users & access, Request rules).
+- **Library care**: a page for games that may leave. An admin's clean-up rule lists games nobody has played for a long time, everyone can keep the ones they want, and an admin deletes the rest one by one. Nothing is deleted automatically.
+- **When this, then that**: rules that put new, updated or finished games in a collection or tell people about them.
+- Content warnings: choose topics such as violence or gambling, and a game's page warns you about them. The topics come from age rating boards and Steam.
+- Filter the catalog by what a game contains and by its accessibility options, such as subtitles, text size or adjustable difficulty. Games already in the library fetch theirs under Library tools, Accessibility options and Age ratings.
+- Show a saved filter in your own menu, under My views.
+- Lock a game's details so scans leave them alone, see who or what changed them, and put an old one back (game page, History, for librarians).
 
 ## [1.9.0] - 2026-12-28
 

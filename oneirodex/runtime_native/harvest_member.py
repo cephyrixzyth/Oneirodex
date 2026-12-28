@@ -857,8 +857,10 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_capture_routes(routes)
     register_gog_copy_routes(routes)
     from .household_member import register_household_routes
+    from .library_care import register_library_care_routes
 
     register_household_routes(routes)
+    register_library_care_routes(routes)
     return routes
 
 

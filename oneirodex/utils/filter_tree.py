@@ -37,9 +37,13 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import and_, exists, false, func, not_, or_, select, true
+from sqlalchemy import and_, cast, exists, false, func, not_, or_, select, true
+
+from sqlalchemy.dialects.postgresql import JSONB
 
 from oneirodex.models import Game, GameUpdate, PlayerPerspective
+from oneirodex.utils.access_features import FEATURES
+from oneirodex.utils.content_topics import TOPICS
 from oneirodex.utils.item_kind import parse_item_kinds_param
 from oneirodex.utils.library_health import (
     PATH_STATUS_EMPTY,
@@ -200,6 +204,23 @@ FIELDS: dict[str, tuple[str, tuple[str, ...] | None, Any]] = {
     'name': ('text', None, _name),
 }
 
+
+def _in_list(column, value):
+    """``column`` is a JSON list holding every wanted id."""
+    return cast(column, JSONB).contains(_as_list(value))
+
+
+def _content_topic(value, _ctx):
+    # Any of them: "violence, gambling" under a NOT means neither.
+    return or_(*(_in_list(Game.content_topics, topic) for topic in _as_list(value)))
+
+
+FIELDS['content_topic'] = ('enum_list', tuple(TOPICS), _content_topic)
+# All of them: a game that has one of two things somebody needs is no use to them.
+FIELDS['access_feature'] = ('enum_list', tuple(FEATURES), lambda value, _ctx: _in_list(Game.access_features, value))
+
+_VALUE_LABELS = {'content_topic': TOPICS, 'access_feature': FEATURES}
+
 _TRUTHY = frozenset({'1', 'true', 'yes', 'on', 1, True})
 
 
@@ -210,6 +231,8 @@ def describe_fields() -> list[dict[str, Any]]:
         row: dict[str, Any] = {'field': field, 'kind': kind}
         if allowed:
             row['values'] = list(allowed)
+        if field in _VALUE_LABELS:
+            row['labels'] = _VALUE_LABELS[field]
         out.append(row)
     return out
 

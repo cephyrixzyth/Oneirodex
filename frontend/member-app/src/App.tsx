@@ -135,6 +135,9 @@ const GameNightsPage = lazy(() =>
 const TogetherPage = lazy(() =>
   import('./pages/TogetherPage').then((m) => ({ default: m.TogetherPage })),
 )
+const LibraryCarePage = lazy(() =>
+  import('./pages/LibraryCarePage').then((m) => ({ default: m.LibraryCarePage })),
+)
 const FamilyPage = lazy(() => import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })))
 const SetCompletionPage = lazy(() =>
   import('./pages/SetCompletionPage').then((m) => ({ default: m.SetCompletionPage })),
@@ -181,6 +184,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/together', TogetherPage],
   ['/together/:roundId', TogetherPage],
   ['/family', FamilyPage],
+  ['/library-care', LibraryCarePage],
   ['/welcome', WelcomePage],
   ['/tokens', TokensPage],
   ['/user/invites', InvitesPage],

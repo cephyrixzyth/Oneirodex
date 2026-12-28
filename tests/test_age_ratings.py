@@ -75,10 +75,10 @@ def test_fetch_falls_back_to_legacy_fields(monkeypatch):
         return [{'category': 2, 'rating': 5}]
 
     monkeypatch.setattr('oneirodex.utils.igdb_api.make_igdb_api_request', fake)
-    assert ar.fetch_igdb_age_ratings(1942) == ['PEGI 18']
+    assert ar.labels_from_igdb(ar.fetch_igdb_age_rating_rows(1942)) == ['PEGI 18']
     assert len(calls) == 2
-    assert ar.fetch_igdb_age_ratings(2000000500) == []
-    assert ar.fetch_igdb_age_ratings('x') is None
+    assert ar.fetch_igdb_age_rating_rows(2000000500) == []
+    assert ar.fetch_igdb_age_rating_rows('x') is None
 
 
 def test_steam_required_age_maps_to_a_label():
@@ -174,11 +174,14 @@ def test_backfill_checks_unchecked_igdb_games(db_session, setup, monkeypatch):
     game = Game(uuid=str(uuid4()), name='Matched', library_uuid=lib.uuid, igdb_id=987654321)
     db_session.add(game)
     db_session.commit()
-    monkeypatch.setattr(ar, 'fetch_igdb_age_ratings',
-                        lambda igdb_id: ['PEGI 16'] if igdb_id == 987654321 else [])
+    monkeypatch.setattr(ar, 'fetch_igdb_age_rating_rows', lambda igdb_id: [
+        {'organization': {'name': 'PEGI'}, 'rating_category': {'rating': '16'},
+         'rating_content_descriptions': [{'description': 'Strong Violence'}]},
+    ] if igdb_id == 987654321 else [])
     result = ar.backfill_age_ratings(200)
     assert result['failed'] == 0 and result['checked'] >= 1
     db_session.refresh(game)
     assert game.age_ratings == ['PEGI 16'] and game.age_rating_years == 16
+    assert game.content_topics == ['violence']
     status = ar.age_rating_status()
     assert status['rated'] >= 4

@@ -26,6 +26,7 @@ class SavedFilterCreateBody(BaseModel):
     name: _Name
     tree: dict[str, Any]
     is_collection: bool = False
+    pinned: bool = False
 
 
 class SavedFilterUpdateBody(BaseModel):
@@ -41,6 +42,7 @@ class SavedFilterUpdateBody(BaseModel):
     name: _Name | None = None
     tree: dict[str, Any] | None = None
     is_collection: bool | None = None
+    pinned: bool | None = None
 
 
 class FilterPreviewBody(BaseModel):

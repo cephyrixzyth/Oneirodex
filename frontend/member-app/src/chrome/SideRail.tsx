@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { DEFAULT_RAIL_LOGO_URL, RailBrandMark, useShellConfig, useViewer } from '@oneirodex/ui'
 
 import { RailIcon } from './railIcons'
+import { PinnedViews } from './PinnedViews'
 import { PRIMARY_GROUP, getMoreGroups, getPrimaryLinks } from './navConfig'
 
 const COLLAPSED_GROUPS_KEY = 'od.rail.collapsedGroups'
@@ -250,6 +251,12 @@ export function SideRail({
                 </li>
               ))}
         </ul>
+
+        <PinnedViews
+          folded={!collapsed && collapsedGroups.has('views')}
+          onToggle={() => toggleGroup('views')}
+          onNavigate={onCloseDrawer}
+        />
 
         {groups.map((group) => {
           // Never fold a group while the rail is collapsed: the headings are

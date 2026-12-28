@@ -11,7 +11,8 @@ import { SmartCollections } from './SmartCollections'
 
 const TREE = { op: 'or', nodes: [{ field: 'is_vr', value: true }] }
 
-vi.mock('../api/savedFilters', () => ({
+vi.mock('../api/savedFilters', async () => ({
+  ...(await vi.importActual<typeof import('../api/savedFilters')>('../api/savedFilters')),
   fetchSavedFilters: vi.fn(async () => [
     { id: 1, name: 'Headset night', tree: TREE, is_collection: true, created: null, updated: null },
     {
