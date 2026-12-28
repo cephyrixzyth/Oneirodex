@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
+- Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.
+- Use a save in another emulator: a battery save can be downloaded in the form another emulator or a flash cartridge reads, and a file from one can become your cloud save. It covers Nintendo 64, DS, Game Boy Advance, Game Boy and PlayStation. The original is always kept.
+
 ## [1.9.0] - 2026-12-28
 
 **Please update soon:** this version fixes a privacy problem with PC saves uploaded by the companion. Updating is all that is needed; saves already on the server are covered and stay where they are.

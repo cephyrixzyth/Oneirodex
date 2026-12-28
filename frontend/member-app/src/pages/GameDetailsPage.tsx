@@ -470,7 +470,13 @@ export function GameDetailsPage() {
               // into the room (which asks before loading). Self-gates on playHref.
               id: 'saves',
               label: 'Saved states',
-              content: <DetailsSavesSection gameUuid={game.uuid} playHref={playHref} />,
+              content: (
+                <DetailsSavesSection
+                  gameUuid={game.uuid}
+                  playHref={playHref}
+                  platform={game.library_platform ?? undefined}
+                />
+              ),
             },
             {
               // R1/R2: only renders for a matched set that carries achievements.

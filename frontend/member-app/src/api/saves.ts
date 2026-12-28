@@ -8,7 +8,7 @@ import {
   type SaveTimelineEntry,
 } from '@oneirodex/api-client'
 
-import { memberResource, withMemberError } from './client'
+import { memberResource, send, withMemberError } from './client'
 
 export type {
   GameSave,
@@ -153,3 +153,54 @@ export function resumeHref(playHref: string | null, slotName: string): string | 
     return playHref
   }
 }
+
+/** One file a save can become. `native` ones can be the cloud save. */
+export interface SaveForm {
+  id: string
+  label: string
+  filename: string
+  native: boolean
+  /** The file itself, base64. */
+  data: string
+}
+
+export interface ConvertedSave {
+  /** What the source turned out to be. */
+  found: string
+  forms: SaveForm[]
+}
+
+/** Mirrors ENDINGS in utils/save_convert.py. */
+const CONVERTIBLE: Record<string, string[]> = {
+  N64: ['.srm', '.eep', '.sra', '.fla', '.mpk'],
+  NDS: ['.sav', '.dsv'],
+  GBA: ['.srm', '.sav'],
+  GB: ['.srm', '.sav'],
+  GBC: ['.srm', '.sav'],
+  PSX: ['.srm', '.mcr', '.mcd', '.mc', '.gme', '.vgs', '.vmp', '.mcs'],
+}
+
+export const convertibleEndings = (platform: string | undefined): string[] | null =>
+  CONVERTIBLE[platform ?? ''] ?? null
+
+function postSave<T>(gameUuid: string, file: File | null, use?: string): Promise<T> {
+  const query = new URLSearchParams()
+  if (file) query.set('name', file.name)
+  if (use) query.set('use', use)
+  return send(`/api/games/${encodeURIComponent(gameUuid)}/save-convert?${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file ?? '',
+    label: 'Save',
+  })
+}
+
+/** Every form of the file, or of the cloud battery save when there is no file. */
+export const convertSave = (gameUuid: string, file: File | null) =>
+  postSave<ConvertedSave>(gameUuid, file)
+
+/** Puts one form in the cloud battery save. The save it replaces stays in the history. */
+export const keepConvertedSave = (gameUuid: string, file: File | null, formId: string) =>
+  postSave<{ revision: number }>(gameUuid, file, formId)
+
+export const saveFormHref = (form: SaveForm) => `data:application/octet-stream;base64,${form.data}`

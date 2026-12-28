@@ -18,6 +18,7 @@ EXPECTED_USER_FKS = {
     'custom_emoji.uploaded_by_user_id': 'SET NULL',
     'detail_layout_presets.user_id': 'CASCADE',
     'duplicate_fix_logs.actor_user_id': None,
+    'game_captures.owner_id': 'CASCADE',
     'game_collections.owner_user_id': 'SET NULL',
     'invite_tokens.creator_user_id': None,
     'invite_tokens.used_by': None,

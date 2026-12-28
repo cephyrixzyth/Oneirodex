@@ -12,6 +12,7 @@ The JSON side is registered on the harvest routes (see ``harvest_member``):
     GET      /api/games/{uuid}/save-timeline
     GET/POST /api/games/{uuid}/playthroughs     POST {"name"} starts one
     PUT/DELETE /api/games/{uuid}/playthroughs/{id}
+    POST     /api/games/{uuid}/save-convert     a save file (or nothing) -> its other forms
     GET      /api/me/memory-cards
     GET      /api/me/memory-cards/{id}/{index}  one save as a file
 """
@@ -197,6 +198,60 @@ def playthrough(ctx: JsonContext):
     return _playthrough_call(runs.update, ctx.user, game, run_id, body_dict(ctx))
 
 
+def convert_save(ctx: JsonContext):
+    """The sent save, or the cloud battery save when none is sent, in its other forms.
+
+    ``?use=<id>`` puts that form in the cloud battery save instead. The save it
+    replaces stays in the history.
+    """
+    import base64
+    from io import BytesIO
+
+    from werkzeug.datastructures import FileStorage
+
+    from oneirodex.utils import emulator_saves as saves
+    from oneirodex.utils.play_url import library_platform_key
+    from oneirodex.utils.save_convert import ConvertError, read_save
+
+    game = require_game(ctx)
+    row = next((item for item in saves.list_saves(ctx.user.id, game.uuid)
+                if item.slot_name == saves.CLOUD_SRAM_SLOT), None)
+    try:
+        current = saves.read_save_bytes(row) if row else None
+    except FileNotFoundError:
+        current = None
+    sent, name = ctx.body or b'', str(ctx.query.get('name') or '')[:255]
+    if not sent and current is None:
+        raise ApiFailure('There is no battery save here yet. Choose a file.', 'not_found')
+    try:
+        found = read_save(library_platform_key(game), sent or current, name if sent else row.filename, current)
+    except ConvertError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    stem = ''.join(char for char in game.name if char.isprintable() and char not in '\\/:*?"<>|').strip(' .') or 'save'
+    use = ctx.query.get('use')
+    if use is None:
+        return {'found': found.found, 'forms': [
+            {'id': form.id, 'label': form.label, 'filename': stem + form.suffix, 'native': form.native,
+             'data': base64.b64encode(form.data).decode('ascii')} for form in found.targets]}
+    form = next((item for item in found.targets if item.native and item.id == use), None)
+    if form is None:
+        raise ApiFailure('That form cannot be the cloud save.', 'bad_request')
+    try:
+        stored = saves.store_save(
+            user_id=ctx.user.id, game_uuid=game.uuid, slot_name=saves.CLOUD_SRAM_SLOT,
+            file_storage=FileStorage(stream=BytesIO(form.data), filename=row.filename if row else f'{stem}.srm'),
+            expected_revision=row.revision if row else 0, device_name='Converted save')
+    except saves.SaveQuotaExceeded as exc:
+        raise ApiFailure(str(exc), exc.code) from None
+    except saves.SaveRevisionConflict:
+        raise ApiFailure('This save changed a moment ago. Try again.', 'conflict') from None
+    except RuntimeError as exc:
+        raise ApiFailure(str(exc), 'forbidden') from None
+    except ValueError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    return {'slot_name': stored.slot_name, 'revision': stored.revision}
+
+
 def memory_cards(ctx: JsonContext):
     from oneirodex.utils.memory_cards import member_cards
 
@@ -222,5 +277,7 @@ def register_save_routes(routes) -> None:
     routes.add('/api/games/{game_uuid}/playthroughs', ['GET', 'POST'], playthroughs, **small)
     routes.add('/api/games/{game_uuid}/playthroughs/{playthrough_id:int}', ['PUT', 'DELETE'],
                playthrough, **small)
+    routes.add('/api/games/{game_uuid}/save-convert', ['POST'], convert_save, write_scope='write:saves',
+               max_body=2 * 1024 * 1024 + 1024, raw_body=True)
     routes.add('/api/me/memory-cards', ['GET'], memory_cards)
     routes.add('/api/me/memory-cards/{file_id:int}/{index:int}', ['GET'], memory_card_save)

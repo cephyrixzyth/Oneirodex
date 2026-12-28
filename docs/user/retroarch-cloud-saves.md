@@ -45,6 +45,20 @@ The game page lists every kept save under **Save timeline**: browser saves, Retr
 
 When RetroArch syncs a PlayStation memory card (`.srm` or `.mcr` of 128 KB) or a PlayStation 2 card (`.ps2`), **Account → Save sync** lists the saves on it with the game each belongs to. **Download** gives you one save as a `.mcs` (PlayStation) or `.psu` (PlayStation 2) file, which memory card managers can import into another card.
 
+## Use a save in another emulator
+
+Emulators often keep the same battery save in differently wrapped files. On a game's page, under **Saved states**, **Use a save in another emulator** takes your cloud save or a file from your computer and lists every form it can become. **Download** gives you one, and **Use as my cloud save** puts a file's save in Oneirodex for browser play and RetroArch. The original is never changed, and a cloud save that is replaced stays in the history.
+
+| System | Reads | Gives |
+|---|---|---|
+| Nintendo 64 | `.srm`, `.eep`, `.sra`, `.fla`, `.mpk` | The one file RetroArch uses, or the separate files, also in flash cartridge byte order |
+| Nintendo DS | `.sav`, `.dsv` | `.sav` without DeSmuME's footer. DeSmuME reads it through its own import menu |
+| Game Boy Advance | `.sav`, `.srm` | `.sav` by save size, or the joined `.srm` of RetroArch's VBA cores |
+| Game Boy and Color | `.sav`, `.srm` | Either one. A clock kept inside the save is left out |
+| PlayStation | `.srm`, `.mcr`, `.mcd`, `.gme`, `.vgs`, `.vmp`, `.mcs` | A plain memory card. A single `.mcs` save lands on a new card |
+
+A file with an unknown size or marker is refused instead of guessed at. If RetroArch compressed the save, turn off SaveRAM Compression first. Saved states cannot be converted.
+
 ## For admins
 
 - The address follows the emulator save-sync switch. With save sync off, devices are refused.
