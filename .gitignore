@@ -118,6 +118,7 @@ oneirodex/static/library/zips/
 oneirodex/static/library/saves/
 oneirodex/static/library/retroarch/
 oneirodex/static/library/guides/
+oneirodex/static/library/capture_thumbs/
 oneirodex/static/library/themes/
 
 # Docker library host path (default mount point for persistent library data)

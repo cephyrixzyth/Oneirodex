@@ -125,6 +125,9 @@ const InvitesPage = lazy(() =>
 const LicensedCatalogPage = lazy(() =>
   import('./pages/LicensedCatalogPage').then((m) => ({ default: m.LicensedCatalogPage })),
 )
+const CapturesPage = lazy(() =>
+  import('./pages/CapturesPage').then((m) => ({ default: m.CapturesPage })),
+)
 const ShelfPage = lazy(() => import('./pages/ShelfPage').then((m) => ({ default: m.ShelfPage })))
 const SetCompletionPage = lazy(() =>
   import('./pages/SetCompletionPage').then((m) => ({ default: m.SetCompletionPage })),
@@ -161,6 +164,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/chat', ChatPage],
   ['/report', ReportIssuePage],
   ['/music', MusicPage],
+  ['/captures', CapturesPage],
   ['/calendar', CalendarPage],
   ['/ownership', OwnershipPage],
   ['/shelf', ShelfPage],

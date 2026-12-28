@@ -9,7 +9,7 @@ from sqlalchemy import Date, Numeric, SmallInteger
 
 from oneirodex.models.orm import db
 
-__all__ = ['UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
+__all__ = ['GameCapture', 'UserGameCopy', 'ListFeed', 'DevicePairing', 'PcSaveSnapshot', 'ControllerProfile', 'UserGameRating',
            'RetroarchFile', 'RetroarchFileVersion', 'SavePlaythrough', 'UserSecondFactor', 'UserPasskey',
            'GameGuide', 'UserGuidePlace', 'GameTrack', 'MusicPlaylist', 'UserPcSpecs',
            'UserHardware', 'HardwareReceipt', 'SpareKey', 'GameSeries', 'GameSeriesLookup',
@@ -482,3 +482,28 @@ class DownloadCacheLog(db.Model):
     inode = db.Column(db.BigInteger, nullable=False, default=0)
     position = db.Column(db.BigInteger, nullable=False, default=0)
     read_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class GameCapture(db.Model):
+    """A screenshot or clip found in the captures folder. The file itself is never changed.
+
+    ``owner_id`` is the member whose folder it is in. Without one, only admins
+    see it until they share it.
+    """
+
+    __tablename__ = 'game_captures'
+
+    id = db.Column(db.Integer, primary_key=True)
+    #: Below the captures folder, with ``/`` between folders.
+    path = db.Column(db.String(1024), nullable=False, unique=True)
+    kind = db.Column(db.String(8), nullable=False)  # image | clip
+    size = db.Column(db.BigInteger, nullable=False, default=0)
+    modified = db.Column(db.BigInteger, nullable=False, default=0)  # the file's mtime in ns
+    taken_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=True, index=True)
+    shared = db.Column(db.Boolean, nullable=False, default=False)
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='SET NULL'), nullable=True, index=True)
+    session_id = db.Column(db.Integer, db.ForeignKey('play_sessions.id', ondelete='SET NULL'), nullable=True,
+                           index=True)
+    #: How the game was found: steam | name | session, ``hand`` once somebody chose, None when it was not.
+    matched_by = db.Column(db.String(8), nullable=True)

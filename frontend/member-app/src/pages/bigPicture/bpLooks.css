@@ -28,11 +28,19 @@
   font-weight: 700;
 }
 
+/* The strip already names the row; its own heading stays for screen readers. */
+.od-bp--spotlight .od-bp__shelf-title > span,
+.od-bp--wheel .od-bp__shelf-title > span,
+.od-bp--wall .od-bp__shelf-title > span {
+  position: absolute;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .od-bp--spotlight .od-bp__shelf-title,
 .od-bp--wheel .od-bp__shelf-title,
 .od-bp--wall .od-bp__shelf-title {
   margin: 0;
-  font-size: 0;
 }
 
 .od-bp--spotlight .od-bp__shelf-title small,
@@ -40,7 +48,6 @@
 .od-bp--wall .od-bp__shelf-title small {
   display: block;
   margin: 0.4rem 0 0;
-  font-size: var(--od-bp-font-root);
 }
 
 /* Spotlight: one large cover in the middle, its neighbours stepping back. */

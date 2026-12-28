@@ -58,6 +58,7 @@ import { osSupportText } from '../utils/osSupport'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
+import { CapturesPanel } from '../components/CapturesPanel'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
 import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
 import { deviceCoreForGame } from '../utils/deviceCores'
@@ -518,6 +519,11 @@ export function GameDetailsPage() {
               content: isPcLibraryPlatform(game.library_platform) ? (
                 <ControllerProfilePanel gameUuid={game.uuid} />
               ) : null,
+            },
+            {
+              id: 'captures',
+              label: 'Captures',
+              content: <CapturesPanel gameUuid={game.uuid} />,
             },
             {
               id: 'walkthroughs',
