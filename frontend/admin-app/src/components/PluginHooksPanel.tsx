@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, PageStatus } from '@oneirodex/ui'
-import { getJson, postJson } from '../api/adminApi'
+import { deleteJson, getJson, postJson, putJson } from '../api/adminApi'
+import { PluginInstallForm } from './PluginInstallForm'
 
 type Hook = {
   slug: string
@@ -10,6 +11,7 @@ type Hook = {
   timeout_s: number
   webhook?: { host: string; signed: boolean } | null
   error: string | null
+  on?: boolean
 }
 
 type HookRun = {
@@ -28,6 +30,9 @@ type HookStatus = {
   events: string[]
   hooks: Hook[]
   runs: HookRun[]
+  install_enabled?: boolean
+  /** What was installed from this page, by folder name. */
+  installed?: Record<string, { source: string | null; by: string | null; at: string | null }>
 }
 
 const ENDPOINT = '/api/admin/plugin_hooks'
@@ -48,6 +53,7 @@ export function PluginHooksPanel() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [lastTest, setLastTest] = useState<HookRun | null>(null)
 
   useEffect(() => {
@@ -81,6 +87,23 @@ export function PluginHooksPanel() {
     }
   }
 
+  async function change(slug: string, work: () => Promise<unknown>) {
+    if (busy) return
+    setBusy(slug)
+    setError(null)
+    try {
+      await work()
+      setRemoving(null)
+      setReloadKey((key) => key + 1)
+    } catch (cause) {
+      setError(cause)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const reload = () => setReloadKey((key) => key + 1)
+
   return (
     <section className="od-admin-panel od-admin-panel--stacked" aria-labelledby="od-plugin-hooks">
       <h3 id="od-plugin-hooks" className="od-admin-panel-title">
@@ -105,6 +128,7 @@ export function PluginHooksPanel() {
               {status.hooks.map((hook) => (
                 <li key={hook.slug}>
                   <strong>{hook.name}</strong> <code>{hook.slug}</code>
+                  {hook.on === false ? ' · off' : ''}
                   {hook.error ? (
                     <span role="note"> · Not loaded: {hook.error}</span>
                   ) : (
@@ -119,15 +143,50 @@ export function PluginHooksPanel() {
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={!status.enabled || Boolean(hook.error) || busy !== null}
+                    disabled={
+                      !status.enabled || Boolean(hook.error) || hook.on === false || busy !== null
+                    }
                     onClick={() => void testRun(hook.slug)}
                   >
                     {busy === hook.slug ? 'Running…' : `Test ${hook.name}`}
-                  </Button>
+                  </Button>{' '}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      void change(hook.slug, () =>
+                        putJson(`${ENDPOINT}/${encodeURIComponent(hook.slug)}`, {
+                          on: hook.on === false,
+                        }),
+                      )
+                    }
+                  >
+                    {`Turn ${hook.on === false ? 'on' : 'off'} ${hook.name}`}
+                  </Button>{' '}
+                  {status.installed?.[hook.slug] ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={() =>
+                        removing === hook.slug
+                          ? void change(hook.slug, () =>
+                              deleteJson(`${ENDPOINT}/${encodeURIComponent(hook.slug)}`),
+                            )
+                          : setRemoving(hook.slug)
+                      }
+                    >
+                      {removing === hook.slug
+                        ? `Remove ${hook.name} and its data?`
+                        : `Remove ${hook.name}`}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
+          <PluginInstallForm enabled={status.install_enabled === true} onInstalled={reload} />
           {lastTest ? (
             <PageStatus announcement="status">
               <p>

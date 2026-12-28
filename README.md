@@ -118,7 +118,8 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - Seven-section admin rail (Dashboard · Libraries · Members · Experience · Play · Connections · System), Find tools, a folder picker on every path field, and built-in Help
 - Libraries & scans, scan jobs, unmatched, filters, release filters, extensions, image queue
 - **Game servers** page: household servers with status and join info, LAN discovery via Steam server query, and optional start / stop through Docker
-- **Event hooks** (`ENABLE_PLUGIN_HOOKS`): your own scripts run on scans, downloads, play sessions and notifications
+- **Event hooks** (`ENABLE_PLUGIN_HOOKS`): your own scripts run on scans, downloads, play sessions and notifications, and an admin can install them from the page if you allow it
+- **GOG installer copies** (off by default): keep the installers of games you bought on GOG, checked against GOG's checksums — [gog-copies.md](docs/admin/gog-copies.md)
 - **Ambient lighting** while a game plays: Hyperion.ng, Home Assistant, WLED or OpenRGB
 - Dashboard and **Ops** boards: services, queues, companions, watch folders, the log; `/pulse` and `/awake` probes — [ops-summary.md](docs/admin/ops-summary.md)
 - A **GPU tile** (NVIDIA NVML, or a BYO LibreHardwareMonitor / HWiNFO-class reader) and a **device list** of every companion, thin seat and shell that has sent a heartbeat — *n/a* when nothing answers, never a guess

@@ -33,4 +33,5 @@ const verbs = createJsonVerbs({
  * `postJsonResult` returns `{ ok, status, data }` without throwing on 4xx/5xx
  * (still redirects on 401). Used for scan conflict / 409 recovery.
  */
-export const { getJson, postJson, putJson, deleteJson, postForm, putForm, postJsonResult } = verbs
+export const { send, getJson, postJson, putJson, deleteJson, postForm, putForm, postJsonResult } =
+  verbs

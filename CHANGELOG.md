@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
 - Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.
 - Use a save in another emulator: a battery save can be downloaded in the form another emulator or a flash cartridge reads, and a file from one can become your cloud save. It covers Nintendo 64, DS, Game Boy Advance, Game Boy and PlayStation. The original is always kept.
+- GOG installer copies: an admin can keep the installers of games they bought on GOG on the server, for a chosen system and language, with owned add-ons and extras. Every file is checked against GOG's own checksum, a stopped copy goes on where it was, and a newer version is announced. It is off until `ENABLE_GOG_COPIES=true` is set.
+- Event-hook plugins can be installed from the Plugins page, from a zip or a link. You see what is inside first, and a plugin stays off until you turn it on. It needs `ENABLE_PLUGIN_INSTALL=true`; without it nothing changes. Hooks can also be switched on and off there.
 
 ## [1.9.0] - 2026-12-28
 

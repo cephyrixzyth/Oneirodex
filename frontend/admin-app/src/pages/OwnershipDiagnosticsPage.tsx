@@ -5,6 +5,7 @@ import { DataTable, type DataTableColumn } from '../components/DataTable'
 import { errorText } from '../utils/errorText'
 import { showToast } from '../utils/toast'
 import './OwnershipDiagnosticsPage.css'
+import { GogCopiesPanel } from '../components/GogCopiesPanel'
 import { Page } from '../components/Page'
 
 /**
@@ -357,6 +358,7 @@ export function OwnershipDiagnosticsPage() {
           {loadingMore ? 'Loading…' : 'Show more members'}
         </Button>
       ) : null}
+      <GogCopiesPanel />
     </Page>
   )
 }

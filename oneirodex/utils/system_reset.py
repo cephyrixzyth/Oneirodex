@@ -183,6 +183,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',
+        # Installer copies made with those accounts. The files stay.
+        'gog_copies',
         # Per-member store sync runs (LIB-04); meaningless without the account.
         'store_sync_jobs',
         'api_tokens',
