@@ -51,6 +51,7 @@ EXPECTED_USER_FKS = {
     'emulator_saves.user_id': 'CASCADE',
     'game_related_media.created_by_user_id': 'SET NULL',
     'game_requests.user_id': 'CASCADE',
+    'gog_copies.owner_id': 'SET NULL',
     'game_requests.resolved_by_user_id': 'SET NULL',
     'pc_cheats.created_by_user_id': 'SET NULL',
     'play_sessions.user_id': 'CASCADE',

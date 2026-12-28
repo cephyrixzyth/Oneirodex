@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { OwnershipDiagnosticsPage } from './OwnershipDiagnosticsPage'
 import { showToast } from '../utils/toast'
 
+// It has its own test, and its own requests would mix with the ones counted here.
+vi.mock('../components/GogCopiesPanel', () => ({ GogCopiesPanel: () => null }))
+
 vi.mock('../utils/toast', () => ({ showToast: vi.fn() }))
 
 function response(body: unknown, status = 200) {

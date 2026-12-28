@@ -51,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 #: Events a hook may subscribe to. ``*`` means all of them.
 KNOWN_EVENTS = ('scan', 'download', 'activity', 'notify', 'test')
+#: A file of this name in a plugin's folder switches it off.
+OFF_MARKER = '.off'
 DEFAULT_TIMEOUT_S = 30
 MAX_TIMEOUT_S = 300
 OUTPUT_LIMIT = 4096
@@ -79,9 +81,10 @@ class Hook:
     error: str | None = None
     webhook_url: str | None = field(default=None, repr=False)
     webhook_secret: str | None = field(default=None, repr=False)
+    on: bool = True
 
     def wants(self, event_type: str) -> bool:
-        return self.error is None and ('*' in self.events or event_type in self.events)
+        return self.on and self.error is None and ('*' in self.events or event_type in self.events)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -92,8 +95,8 @@ class Hook:
             'timeout_s': self.timeout_s,
             'webhook': self._webhook_summary(),
             'error': self.error,
+            'on': self.on,
         }
-
 
     def _webhook_summary(self) -> dict[str, Any] | None:
         # Many services put the credential in the path, so only the host is shown.
@@ -186,7 +189,9 @@ def load_hooks(root: Path | None = None) -> list[Hook]:
     hooks = []
     for folder in sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith('.')):
         if (folder / 'plugin.json').is_file():
-            hooks.append(_load_one(folder))
+            hook = _load_one(folder)
+            hook.on = not (folder / OFF_MARKER).exists()
+            hooks.append(hook)
     return hooks
 
 

@@ -348,12 +348,16 @@ def plugin_hooks(ctx: JsonContext):
     from oneirodex.utils import plugin_hooks as hooks
 
     if ctx.method == 'GET':
-        return hooks.status()
+        from oneirodex.utils import plugin_install
+
+        return {**hooks.status(), **plugin_install.status()}
     if not hooks.hooks_enabled():
         raise ApiFailure('Plugin hooks are off. Set ENABLE_PLUGIN_HOOKS=true.', 'unavailable')
     slug = str(body_dict(ctx).get('slug') or '').strip()
     if not slug:
         raise ApiFailure('slug is required', 'bad_request')
+    if any(hook.slug == slug and not hook.on for hook in hooks.get_runner().hooks(refresh=True)):
+        raise ApiFailure('This plugin is off. Turn it on first.', 'conflict')
     run = hooks.get_runner().run_now(slug, {
         'type': 'test', 'payload': {'message': 'Test run from the admin Plugins page'},
         'ts': time.time(),
@@ -361,6 +365,65 @@ def plugin_hooks(ctx: JsonContext):
     if run is None:
         raise ApiFailure('No hook with that folder name', 'not_found')
     return {'run': run.to_dict()}
+
+
+def _browser_admin(ctx: JsonContext) -> None:
+    # An API token can leak from a script; adding code to the server needs a person signed in.
+    if ctx.token is not None:
+        raise ApiFailure('Sign in on the admin page to change plugins.', 'forbidden')
+
+
+def plugin_package(ctx: JsonContext):
+    """Body: the zip itself, or {"url"}. Answers what is in it; ``?install=<sha256>`` installs it."""
+    import json
+
+    from oneirodex.utils import plugin_install
+    from oneirodex.utils.event_logging import log_system_event
+
+    _browser_admin(ctx)
+    if not plugin_install.install_enabled():
+        raise ApiFailure('Installing plugins is off. Set ENABLE_PLUGIN_HOOKS=true and ENABLE_PLUGIN_INSTALL=true.',
+                         'unavailable')
+    data, source = ctx.body or b'', str(ctx.query.get('name') or 'an uploaded file')
+    confirm = ctx.query.get('install')
+    try:
+        if data[:1] == b'{':
+            try:
+                source = str(json.loads(data).get('url') or '').strip()
+            except (ValueError, AttributeError):
+                raise ApiFailure('Send a zip file or a link.', 'bad_request') from None
+            data = plugin_install.fetch_package(source)
+        found = plugin_install.open_package(data, confirm=confirm, source=source, by=ctx.user.name)
+    except plugin_install.PluginError as exc:
+        raise ApiFailure(str(exc), 'bad_request') from None
+    if confirm is not None:
+        log_system_event(f'Plugin installed: {found["slug"]} ({found["sha256"][:12]})', 'plugin',
+                         audit_user=ctx.user.id)
+    return {'package': found, 'installed': confirm is not None}
+
+
+def plugin_one(ctx: JsonContext):
+    from oneirodex.utils import plugin_install
+    from oneirodex.utils.event_logging import log_system_event
+
+    _browser_admin(ctx)
+    slug = ctx.path_params['slug']
+    try:
+        if ctx.method == 'DELETE':
+            plugin_install.remove(slug)
+            done = 'removed'
+        else:
+            on = body_dict(ctx).get('on')
+            if not isinstance(on, bool):
+                raise ApiFailure('on must be true or false', 'bad_request')
+            plugin_install.switch(slug, on)
+            done = 'turned on' if on else 'turned off'
+    except LookupError:
+        raise ApiFailure('No plugin with that name', 'not_found') from None
+    except plugin_install.PluginError as exc:
+        raise ApiFailure(str(exc), 'conflict') from None
+    log_system_event(f'Plugin {done}: {slug}', 'plugin', audit_user=ctx.user.id)
+    return {'ok': True}
 
 
 # -- INSP-16 game-server power (admin) --------------------------------------
@@ -770,6 +833,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     routes.add('/api/admin/backup-restore', ['POST', 'DELETE'], admin_backup_restore, role='admin',
                max_body=1024)
     routes.add('/api/admin/backups/{name}', ['GET', 'DELETE'], admin_backup, role='admin')
+    routes.add('/api/admin/plugin_package', ['POST'], plugin_package, role='admin',
+               max_body=20 * 1024 * 1024, raw_body=True)
+    routes.add('/api/admin/plugin_hooks/{slug}', ['PUT', 'DELETE'], plugin_one, role='admin', max_body=1024)
     routes.add('/api/admin/plugin_hooks', ['GET', 'POST'], plugin_hooks, role='admin',
                max_body=1024)
     routes.add('/api/game-servers/{server_uuid}/power', ['GET', 'POST'], game_server_power,
@@ -784,10 +850,12 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
 
     register_media_routes(routes)
     from .captures_member import register_capture_routes
+    from .gog_copies_admin import register_gog_copy_routes
     from .collecting_member import register_collecting_routes
 
     register_collecting_routes(routes)
     register_capture_routes(routes)
+    register_gog_copy_routes(routes)
     return routes
 
 

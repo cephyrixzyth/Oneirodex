@@ -191,6 +191,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[CAPTURES] Could not start: {exc}")
             try:
+                # Copies of an admin's own GOG installers: off unless ENABLE_GOG_COPIES is set.
+                from oneirodex.utils.gog_copies import start_gog_copies
+                _record_handle(start_gog_copies(app))
+            except Exception as exc:
+                logger.warning(f"[GOG COPIES] Could not start: {exc}")
+            try:
                 # Backups on the schedule set on Admin > Server.
                 from oneirodex.utils.backup_settings import start_backup_scheduler
                 _record_handle(start_backup_scheduler(app))

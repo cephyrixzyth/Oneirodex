@@ -167,6 +167,13 @@
       "synthetic_fixture": "covered"
     },
     {
+      "foreign_key": "gog_copies.owner_id",
+      "on_delete": "SET NULL",
+      "disposition": "retain_shared_row_clear_user_reference",
+      "policy": "Retain shared, historical, or household content and clear the departing account attribution reference.",
+      "synthetic_fixture": "covered"
+    },
+    {
       "foreign_key": "invite_tokens.creator_user_id",
       "on_delete": "NO ACTION",
       "disposition": "delete_owned_invites",
