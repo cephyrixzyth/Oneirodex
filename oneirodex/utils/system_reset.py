@@ -106,6 +106,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'pc_cheats',
         # Walkthroughs and soundtrack listings (the music itself is in the game's folder).
         'game_guides',
+        # What is in the captures folder, read again from it. The files stay.
+        'game_captures',
         'game_tracks',
         # Which series the games belong to, as IGDB lists them.
         'game_series', 'game_series_lookups',

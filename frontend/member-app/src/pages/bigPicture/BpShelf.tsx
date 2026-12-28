@@ -59,7 +59,7 @@ export function BpShelf({
     return (
       <section className="od-bp__shelf od-bp__shelf--systems" aria-labelledby={headingId}>
         <h3 className="od-bp__shelf-title" id={headingId}>
-          {row.title}
+          <span>{row.title}</span>
           {row.subtitle ? <small>{row.subtitle}</small> : null}
         </h3>
         <div className="od-bp__row" role="listbox" aria-labelledby={headingId}>
@@ -94,7 +94,7 @@ export function BpShelf({
   return (
     <section className={`od-bp__shelf od-bp__shelf--${row.kind}`} aria-labelledby={headingId}>
       <h3 className="od-bp__shelf-title" id={headingId}>
-        {row.title}
+        <span>{row.title}</span>
         {row.subtitle ? <small>{row.subtitle}</small> : null}
       </h3>
       <div className="od-bp__row" role="listbox" aria-labelledby={headingId}>

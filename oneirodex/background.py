@@ -185,6 +185,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[DOWNLOAD CACHE] Could not start: {exc}")
             try:
+                # Screenshots and clips: idle unless their folder is mounted.
+                from oneirodex.utils.captures import start_captures_reader
+                _record_handle(start_captures_reader(app))
+            except Exception as exc:
+                logger.warning(f"[CAPTURES] Could not start: {exc}")
+            try:
                 # Backups on the schedule set on Admin > Server.
                 from oneirodex.utils.backup_settings import start_backup_scheduler
                 _record_handle(start_backup_scheduler(app))

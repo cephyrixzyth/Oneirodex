@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supportsWebRetroSaves } from '../../api/saves'
+import { SaveConvertPanel } from '../../components/SaveConvertPanel'
 import { SavedStatesPanel } from '../../components/SavedStatesPanel'
 import { SaveTimelinePanel } from '../../components/SaveTimelinePanel'
 
@@ -7,11 +8,14 @@ import { SaveTimelinePanel } from '../../components/SaveTimelinePanel'
 export function DetailsSavesSection({
   gameUuid,
   playHref,
+  platform,
 }: {
   gameUuid: string
   playHref: string | null
+  platform?: string
 }) {
   const [changes, setChanges] = useState(0)
+  const [kept, setKept] = useState(0)
   return (
     <>
       <SavedStatesPanel
@@ -19,7 +23,19 @@ export function DetailsSavesSection({
         gameUuid={gameUuid}
         playHref={supportsWebRetroSaves(playHref) ? playHref : null}
       />
-      <SaveTimelinePanel gameUuid={gameUuid} onChanged={() => setChanges((n) => n + 1)} />
+      <SaveTimelinePanel
+        key={`timeline-${kept}`}
+        gameUuid={gameUuid}
+        onChanged={() => setChanges((n) => n + 1)}
+      />
+      <SaveConvertPanel
+        gameUuid={gameUuid}
+        platform={platform}
+        onChanged={() => {
+          setChanges((n) => n + 1)
+          setKept((n) => n + 1)
+        }}
+      />
     </>
   )
 }

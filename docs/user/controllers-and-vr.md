@@ -25,6 +25,15 @@ Kid mode uses the same browse and open controls; parental ACL filters the list. 
 
 **Steam Deck / Steam Input:** If you launch the browser from Steam, Steam can remap controls. Oneirodex uses the browser Gamepad API — it does not ship a separate Steam Input profile yet.
 
+### Looks
+
+**Guide → Look** changes how Big Picture is arranged. The colours still come from your theme, and the choice is remembered on that screen, so a TV and a handheld can differ.
+
+- **Shelves:** rows of games, the usual look.
+- **Spotlight:** one row at a time over the focused game's own art.
+- **Wheel:** a turning list of titles. Up and down turn it, left and right change the row.
+- **Cover wall:** one row as a full screen of covers.
+
 **WebRetro / native emulators** use each core’s own binds — see [browser-play.md](browser-play.md).
 
 **Test a controller:** open **Play setup and diagnostics** on a game's page and press **Test controller**. Buttons light up as you press them and each stick shows its position, so a worn stick or a dead button is easy to spot.

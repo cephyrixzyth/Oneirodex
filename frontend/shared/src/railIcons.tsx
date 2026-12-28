@@ -181,6 +181,14 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M14.2 8.6l3.4-1.1 3 11.4-3.4 1.1z" />
     </>
   ),
+  // A framed picture: hills under a sun.
+  captures: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10" r="1.5" />
+      <path d="M4 17l5-4 3 2.5 4-4.5 5 5" />
+    </>
+  ),
   // Two notes on a beam.
   music: (
     <>
