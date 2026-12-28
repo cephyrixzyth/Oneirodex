@@ -608,7 +608,11 @@ def my_year_review_svg(ctx: JsonContext):
 
     from oneirodex.utils.year_review import build, share_svg
 
-    review = build(ctx.user, _review_year(ctx), offset_minutes=ctx.query.get('offset'))
+    month = ctx.query.get('month')
+    if month and (not month.isdecimal() or not 1 <= int(month) <= 12):
+        raise ApiFailure('Pick a month from 1 to 12.', 'bad_request')
+    review = build(ctx.user, _review_year(ctx), month=int(month) if month else None,
+                   offset_minutes=ctx.query.get('offset'))
     return Response(share_svg(review, ctx.user.name), media_type='image/svg+xml',
                     headers={'Cache-Control': 'private, max-age=300'})
 
@@ -858,9 +862,11 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_gog_copy_routes(routes)
     from .household_member import register_household_routes
     from .library_care import register_library_care_routes
+    from .playing import register_playing_routes
 
     register_household_routes(routes)
     register_library_care_routes(routes)
+    register_playing_routes(routes)
     return routes
 
 

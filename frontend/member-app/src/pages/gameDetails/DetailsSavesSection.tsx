@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supportsWebRetroSaves } from '../../api/saves'
+import { browserPlayerOf } from '../../api/saves'
 import { SaveConvertPanel } from '../../components/SaveConvertPanel'
 import { SavedStatesPanel } from '../../components/SavedStatesPanel'
 import { SaveTimelinePanel } from '../../components/SaveTimelinePanel'
@@ -21,7 +21,7 @@ export function DetailsSavesSection({
       <SavedStatesPanel
         key={changes}
         gameUuid={gameUuid}
-        playHref={supportsWebRetroSaves(playHref) ? playHref : null}
+        playHref={browserPlayerOf(playHref) ? playHref : null}
       />
       <SaveTimelinePanel
         key={`timeline-${kept}`}

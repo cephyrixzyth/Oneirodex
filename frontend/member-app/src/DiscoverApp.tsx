@@ -7,6 +7,7 @@ import { ContextBar } from './chrome/ContextBar'
 import { DiscoverShelf, formatEventEnds, rowItems } from './components/DiscoverShelf'
 import { DiscoverRowSettings } from './components/DiscoverRowSettings'
 import { DiscoverSurprise } from './components/DiscoverSurprise'
+import { ContinueStrip } from './components/ContinueStrip'
 import { PlayNext } from './components/PlayNext'
 import { ALL_ZONES, rememberDiscoverZones, useDiscoverZoneViews } from './components/discoverZones'
 import { PageStatus } from './components/PageStatus'
@@ -277,6 +278,7 @@ export function DiscoverApp() {
   return (
     <div ref={shelfRootRef}>
       {bar}
+      <ContinueStrip />
       {visible.map((section: any) => {
         const identifier = String(section.identifier || section.title || 'section')
         return (

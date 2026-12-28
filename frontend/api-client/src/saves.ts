@@ -11,6 +11,8 @@ export interface GameSave {
   encrypted: boolean
   revision: number
   updated_at: string | null
+  /** The screen as it was, at `savePictureUrl`. */
+  has_picture?: boolean
   /** True for a resumable state; false for SRAM. */
   is_state: boolean
 }

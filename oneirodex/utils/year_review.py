@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import html
 from calendar import month_name
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from xml.sax.saxutils import escape
 
 from sqlalchemy import extract, select
@@ -48,14 +48,18 @@ def years_played(user) -> list[int]:
     return sorted({int(year) for year in rows if year}, reverse=True)
 
 
-def build(user, year: int | None = None, *, offset_minutes=0, now: datetime | None = None) -> dict:
+def build(user, year: int | None = None, *, month: int | None = None, offset_minutes=0,
+          now: datetime | None = None) -> dict:
+    """One year, or one month of it."""
     from oneirodex.utils.library_acl import user_can_access_game
 
     now = now or datetime.now(timezone.utc)
     shift = timedelta(minutes=_clamp_offset(offset_minutes))
     year = int(year or (now + shift).year)
-    start = datetime(year, 1, 1, tzinfo=timezone.utc) - shift - timedelta(days=1)
-    end = datetime(year + 1, 1, 1, tzinfo=timezone.utc) - shift + timedelta(days=1)
+    first_day = date(year, month or 1, 1)
+    next_day = date(year + 1, 1, 1) if month in (None, 12) else date(year, month + 1, 1)
+    start = datetime.combine(first_day, time(), timezone.utc) - shift - timedelta(days=1)
+    end = datetime.combine(next_day, time(), timezone.utc) - shift + timedelta(days=1)
 
     rows = db.session.execute(
         select(PlaySession.started_at, PlaySession.duration_seconds, PlaySession.game_uuid,
@@ -86,7 +90,7 @@ def build(user, year: int | None = None, *, offset_minutes=0, now: datetime | No
         if game_uuid not in games:
             continue
         local = _aware(started_at) + shift
-        if local.year != year:
+        if not first_day <= local.date() < next_day:
             continue
         seconds = int(seconds or 0)
         day = local.date()
@@ -113,8 +117,8 @@ def build(user, year: int | None = None, *, offset_minutes=0, now: datetime | No
     total = sum(per_day.values())
 
     best_run = run = 0
-    cursor = date(year, 1, 1)
-    while cursor.year == year:
+    cursor = first_day
+    while cursor < next_day:
         run = run + 1 if per_day.get(cursor) else 0
         best_run = max(best_run, run)
         cursor += timedelta(days=1)
@@ -129,7 +133,7 @@ def build(user, year: int | None = None, *, offset_minutes=0, now: datetime | No
     ).all()
     finished_cards = []
     finished_ids = [uuid for uuid, _status, updated in finished
-                    if updated and (_aware(updated) + shift).year == year]
+                    if updated and first_day <= (_aware(updated) + shift).date() < next_day]
     if finished_ids:
         for game in db.session.execute(select(Game).where(Game.uuid.in_(finished_ids))).scalars():
             if user_can_access_game(user, game):
@@ -147,6 +151,7 @@ def build(user, year: int | None = None, *, offset_minutes=0, now: datetime | No
     weekday_index = max(range(7), key=lambda index: per_weekday[index]) if total else None
     return {
         'year': year,
+        'month': month_name[month] if month else None,
         'years': sorted(set(years_played(user)) | {year}, reverse=True),
         'total_seconds': total,
         'sessions': sum(entry['sessions'] for entry in per_game.values()),
@@ -177,6 +182,13 @@ def share_svg(review: dict, username: str) -> str:
     font = 'Segoe UI, Helvetica, Arial, sans-serif'
     user = escape(html.unescape(username or 'Player')[:40])
     hours = round(review['total_seconds'] / 3600)
+    title = f"{review['month']} {review['year']}" if review['month'] else f"{review['year']} in review"
+    title_size = 60 if review['month'] else 76
+    if review['month']:
+        day = review['busiest_day']
+        fact = f"Biggest day: {review['month']} {int(day['date'][-2:])}" if day else ''
+    else:
+        fact = f"Busiest month: {review['busiest_month'] or '-'}"
     lines = []
     for index, game in enumerate(review['top_games'][:5]):
         name = escape(html.unescape(game['name'] or 'Unknown game')[:42])
@@ -190,9 +202,8 @@ def share_svg(review: dict, username: str) -> str:
     games = '\n'.join(lines) or (
         f'  <text x="660" y="300" fill="#8b9bb4" font-family="{font}" font-size="24">No play yet</text>'
     )
-    month = escape(review.get('busiest_month') or '-')
     return f'''<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="{review['year']} in review">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="{title}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#1a1f2e"/>
@@ -202,12 +213,12 @@ def share_svg(review: dict, username: str) -> str:
   <rect width="1200" height="630" rx="24" fill="url(#bg)"/>
   <rect x="48" y="48" width="10" height="534" rx="5" fill="#3d8bfd"/>
   <text x="88" y="110" fill="#8b9bb4" font-family="{font}" font-size="28">Oneirodex · {user}</text>
-  <text x="88" y="200" fill="#f0f3f8" font-family="{font}" font-size="76" font-weight="700">{review['year']} in review</text>
+  <text x="88" y="200" fill="#f0f3f8" font-family="{font}" font-size="{title_size}" font-weight="700">{title}</text>
   <text x="88" y="320" fill="#3d8bfd" font-family="{font}" font-size="64" font-weight="700">{hours} h</text>
   <text x="88" y="360" fill="#8b9bb4" font-family="{font}" font-size="24">played across {review['games_played']} games</text>
   <text x="88" y="440" fill="#f0f3f8" font-family="{font}" font-size="36" font-weight="600">{review['active_days']} days</text>
   <text x="88" y="474" fill="#8b9bb4" font-family="{font}" font-size="22">with play · longest streak {review['longest_streak']}</text>
-  <text x="88" y="540" fill="#f0f3f8" font-family="{font}" font-size="30">Busiest month: {month}</text>
+  <text x="88" y="540" fill="#f0f3f8" font-family="{font}" font-size="30">{fact}</text>
   <text x="660" y="240" fill="#8b9bb4" font-family="{font}" font-size="24">Most played</text>
 {games}
 </svg>

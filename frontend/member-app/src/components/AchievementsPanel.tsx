@@ -6,6 +6,7 @@ import {
   type GameAchievementsResponse,
 } from '../api/achievements'
 import { showToast } from '../utils/toast'
+import { AchievementList } from './AchievementList'
 import { PageStatus } from './PageStatus'
 import './AchievementsPanel.css'
 
@@ -28,7 +29,6 @@ export function AchievementsPanel({ gameUuid }: { gameUuid: string }) {
   const [reloadTick, setReloadTick] = useState(0)
   const [nameDraft, setNameDraft] = useState('')
   const [saving, setSaving] = useState(false)
-  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     if (!gameUuid) return undefined
@@ -79,8 +79,6 @@ export function AchievementsPanel({ gameUuid }: { gameUuid: string }) {
   }
 
   const me = data?.me || null
-  const rows = me?.achievements || []
-  const visible = showAll ? rows : rows.slice(0, 12)
 
   return (
     <section
@@ -123,43 +121,7 @@ export function AchievementsPanel({ gameUuid }: { gameUuid: string }) {
                 {me.completion ? ` · ${me.completion}` : ''}
                 {me.earned_hardcore ? ` · ${me.earned_hardcore} hardcore` : ''}
               </p>
-              <ul className="od-achievements__list">
-                {visible.map((row) => (
-                  <li
-                    key={row.id}
-                    className="od-achievements__row"
-                    data-earned={row.earned ? 'true' : 'false'}
-                  >
-                    <img
-                      className="od-achievements__badge"
-                      src={row.badge_url}
-                      alt=""
-                      width={40}
-                      height={40}
-                      loading="lazy"
-                    />
-                    <span className="od-achievements__text">
-                      <strong className="od-achievements__title">{row.title}</strong>
-                      <span className="od-achievements__desc">{row.description}</span>
-                    </span>
-                    <span className="od-achievements__points">
-                      {row.points}
-                      <span className="visually-hidden"> points</span>
-                      {row.earned ? (
-                        <span className="od-achievements__earned" title="Earned">
-                          {' '}
-                          ✓
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {rows.length > visible.length ? (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-                  Show all {rows.length}
-                </Button>
-              ) : null}
+              <AchievementList gameUuid={gameUuid} me={me} />
             </>
           ) : (
             <form className="od-achievements__form" onSubmit={handleSaveName}>

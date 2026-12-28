@@ -10,11 +10,17 @@ export interface Achievement {
   earned: boolean
   earned_hardcore: boolean
   display_order: number
+  /** How many players earned it. */
+  awarded?: number
+  /** Can be lost for good by playing on. */
+  missable?: boolean
 }
 
 /** This member's progress on a set — absent when they gave no RA username. */
 export interface AchievementProgress {
   username: string
+  /** Everyone who played this set. */
+  players?: number
   total: number
   earned: number
   earned_hardcore: number
@@ -37,6 +43,15 @@ export interface GameAchievementsResponse {
   me: AchievementProgress | null
 }
 
+/** A friend's unlocks in the same set. */
+export interface AchievementFriend {
+  id: number
+  name: string
+  earned: number
+  total: number
+  earned_ids: number[]
+}
+
 export interface MyRetroAchievements {
   ra_username: string | null
   configured: boolean
@@ -51,6 +66,13 @@ export function createAchievementsApi(request: Requester) {
     forGame(gameUuid: string, signal?: AbortSignal): Promise<GameAchievementsResponse> {
       return request<GameAchievementsResponse>(
         `/api/games/${encodeURIComponent(gameUuid)}/achievements`,
+        { signal },
+      )
+    },
+
+    friends(gameUuid: string, signal?: AbortSignal): Promise<{ friends: AchievementFriend[] }> {
+      return request<{ friends: AchievementFriend[] }>(
+        `/api/games/${encodeURIComponent(gameUuid)}/achievements/friends`,
         { signal },
       )
     },

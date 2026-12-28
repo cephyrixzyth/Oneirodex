@@ -143,6 +143,32 @@
     );
   }
 
+  /* A small picture of the screen, for "where you left off". The drawing
+     buffer is only readable in the frame that drew it, so copy it there. A
+     hidden tab draws no frames: answer without one then. */
+  function takePicture(done) {
+    var canvasEl = document.getElementById('canvas');
+    var answered = false;
+    function answer(url) {
+      if (answered) return;
+      answered = true;
+      done({ ok: true, screen: url });
+    }
+    if (!canvasEl || !canvasEl.width || !canvasEl.height) { answer(null); return; }
+    window.setTimeout(function () { answer(null); }, 1000);
+    window.requestAnimationFrame(function () {
+      try {
+        var small = document.createElement('canvas');
+        small.width = Math.min(320, canvasEl.width);
+        small.height = Math.max(1, Math.round(canvasEl.height * small.width / canvasEl.width));
+        small.getContext('2d').drawImage(canvasEl, 0, 0, small.width, small.height);
+        answer(small.toDataURL('image/jpeg', 0.8));
+      } catch (err) {
+        answer(null);
+      }
+    });
+  }
+
   function pauseButton() {
     return document.getElementById('pause');
   }
@@ -424,6 +450,11 @@
           if (typeof Module !== 'undefined' && Module._cmd_savefiles) Module._cmd_savefiles();
         } catch (e2) {}
         exportWithRetries(done, previousTime, supportsState);
+        return;
+      }
+
+      if (type === 'od-screen') {
+        takePicture(done);
         return;
       }
 

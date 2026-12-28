@@ -26,6 +26,7 @@
     <div id="err" hidden></div>
   </div>
   <script src="/static/js/od_play_session.js"></script>
+  <script src="/static/js/od_keep_place.js"></script>
   <script>
     // Browser play engine B (BP-2). Same contract as the WebRetro room and the
     // Nostalgist pilot: the ROM is streamed from this origin over
@@ -55,12 +56,20 @@
       }
 
       // Absolute same-origin ROM URL, exactly as the pilot does it.
-      var romUrl = new URL('/api/downloadrom/' + encodeURIComponent(guid) + patchQuery, window.location.origin).href;
+      // The loader keeps a downloaded ROM in the browser and asks for its size
+      // with HEAD before using it again. The ROM route answers GET only, and
+      // the loader never recovers from that, so a game opened once would not
+      // open again. Nothing is kept (cacheLimit), and the extra parameter gives
+      // the address a name that copies kept earlier do not match.
+      var romAddress = new URL('/api/downloadrom/' + encodeURIComponent(guid) + patchQuery, window.location.origin);
+      romAddress.searchParams.set('player', 'emulatorjs');
+      var romUrl = romAddress.href;
 
       // EmulatorJS reads its configuration from globals set before loader.js.
       window.EJS_player = '#game';
       window.EJS_core = core;
       window.EJS_gameUrl = romUrl;
+      window.EJS_CacheLimit = 0;
       window.EJS_pathtodata = '/static/vendor/emulatorjs/data/';
       window.EJS_startOnLoaded = true;
       window.EJS_backgroundColor = '#0b0f14';
@@ -79,6 +88,21 @@
             var emulator = window.EJS_emulator;
             if (emulator) emulator[paused ? 'pause' : 'play']();
           },
+        });
+        var emulator = window.EJS_emulator;
+        if (!emulator || !emulator.gameManager.supportsStates()) return;
+        window.odKeepPlace.start({
+          gameUuid: guid,
+          slot: 'auto-emulatorjs',
+          save: async function () { return emulator.gameManager.getState(); },
+          load: async function (bytes) { emulator.gameManager.loadState(bytes); },
+          canvas: function () { return emulator.canvas; },
+          playing: function () { return !emulator.paused; },
+          say: function (text) { statusEl.textContent = text; },
+        });
+        document.getElementById('back').addEventListener('click', function (event) {
+          event.preventDefault();
+          window.odKeepPlace.leave(this.href);
         });
       };
       window.EJS_onLoadState = function () {

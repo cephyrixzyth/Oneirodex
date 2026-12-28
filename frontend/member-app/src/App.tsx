@@ -135,6 +135,7 @@ const GameNightsPage = lazy(() =>
 const TogetherPage = lazy(() =>
   import('./pages/TogetherPage').then((m) => ({ default: m.TogetherPage })),
 )
+const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })))
 const LibraryCarePage = lazy(() =>
   import('./pages/LibraryCarePage').then((m) => ({ default: m.LibraryCarePage })),
 )
@@ -164,6 +165,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/servers', GameServersPage],
   ['/backlog', BacklogPage],
   ['/year-review', YearReviewPage],
+  ['/goals', GoalsPage],
   ['/tier-list', TierListPage],
   ['/playtime', PlaytimePage],
   ['/activity', ActivityPage],

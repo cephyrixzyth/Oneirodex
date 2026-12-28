@@ -40,6 +40,7 @@ STATIC_MEMBER_TITLES = {
     '/captures': 'Captures',
     '/tier-list': 'Tier list',
     '/year-review': 'Year in review',
+    '/goals': 'Goals',
     '/servers': 'Game servers',
     '/pair': 'Pair a device',
     '/activity': 'Activity',

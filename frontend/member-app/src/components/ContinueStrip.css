@@ -1,0 +1,48 @@
+.od-continue {
+  margin: 0 0 var(--od-space-4);
+}
+
+.od-continue__heading {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-lg);
+}
+
+.od-continue__games {
+  display: flex;
+  gap: var(--od-space-3);
+  margin: 0;
+  padding: var(--od-space-2);
+  overflow-x: auto;
+  list-style: none;
+}
+
+.od-continue__game {
+  display: grid;
+  gap: var(--od-space-1);
+  width: 14rem;
+  color: var(--od-text);
+  text-decoration: none;
+}
+
+.od-continue__game img,
+.od-continue__blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2);
+}
+
+.od-continue__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-continue__when {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}

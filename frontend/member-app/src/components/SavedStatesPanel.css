@@ -26,7 +26,13 @@
   background: color-mix(in srgb, var(--od-surface-2) 70%, transparent);
 }
 
+.od-saved-states__picture {
+  width: 6rem;
+  border-radius: var(--od-radius-sm);
+}
+
 .od-saved-states__meta {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;

@@ -626,6 +626,8 @@ def fetch_member_progress(ra_username: str, ra_game_id: int) -> dict[str, Any] |
                 'points': int(entry.get('Points') or 0),
                 'badge_url': BADGE_URL.format(badge=str(entry.get('BadgeName') or '00000')),
                 'awarded': int(entry.get('NumAwarded') or 0),
+                # Can be lost for good by playing on, as the set's makers marked it.
+                'missable': str(entry.get('type') or entry.get('Type') or '').lower() == 'missable',
                 'earned': bool(entry.get('DateEarned')),
                 'earned_hardcore': bool(entry.get('DateEarnedHardcore')),
                 'display_order': int(entry.get('DisplayOrder') or 0),

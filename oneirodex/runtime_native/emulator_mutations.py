@@ -93,7 +93,7 @@ class EmulatorMutationData:
 
     def store_save(
         self, user_id, game_uuid, slot_name, filename, payload, *, expected_revision=None,
-        device_name=None,
+        device_name=None, picture=None, checkpoint=False,
     ):
         from werkzeug.datastructures import FileStorage
         from oneirodex.utils.emulator_saves import store_save
@@ -102,6 +102,7 @@ class EmulatorMutationData:
             user_id=user_id, game_uuid=game_uuid, slot_name=slot_name,
             file_storage=FileStorage(stream=BytesIO(payload), filename=filename),
             expected_revision=expected_revision, device_name=device_name,
+            picture=picture, checkpoint=checkpoint,
         )
 
     def read_save(self, row):
@@ -584,10 +585,15 @@ async def _dispatch(data, auth, request, game_uuid, operation, filename, flask_a
                     payload = await upload.read()
                     revision_value = first_form_value(form, 'expected_revision')
                     expected_revision = int(revision_value) if revision_value not in (None, '') else None
+                    picture = first_form_upload(form, 'picture')
+                    extra = {'picture': await picture.read()} if picture is not None else {}
+                    if first_form_value(form, 'checkpoint') == '1':
+                        extra['checkpoint'] = True
                     row = await run_blocking(data.store_save,
                         user.id, game_uuid, slot, getattr(upload, 'filename', None), payload,
                         expected_revision=expected_revision,
                         device_name=getattr(auth.token, 'name', None) or 'Browser',
+                        **extra,
                     )
                 except ValueError as exc:
                     from oneirodex.utils.emulator_saves import SaveRevisionConflict

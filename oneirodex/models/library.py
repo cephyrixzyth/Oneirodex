@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import ForeignKey, event
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import column_property, deferred, relationship
 
 from oneirodex.models.orm import db
 from oneirodex.models._base import JSONEncodedDict, UTCScanTime
@@ -250,6 +250,8 @@ class EmulatorSave(db.Model):
     encrypted = db.Column(db.Boolean, default=False, nullable=False)
     # The device or app that made this version, when it said.
     device_name = db.Column(db.String(100), nullable=True)
+    # What was on the screen when a state was saved: a small WebP.
+    picture = deferred(db.Column(db.LargeBinary, nullable=True))
     created_at = db.Column(
         db.DateTime,
         default=lambda: datetime.now(timezone.utc),
@@ -271,9 +273,14 @@ class EmulatorSave(db.Model):
             'size_bytes': self.size_bytes,
             'encrypted': bool(self.encrypted),
             'device_name': self.device_name,
+            'has_picture': bool(self.has_picture),
             'revision': self.revision,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+# Known without reading the picture itself.
+EmulatorSave.has_picture = column_property(EmulatorSave.__table__.c.picture.is_not(None))
 
 
 class EmulatorSaveGeneration(db.Model):

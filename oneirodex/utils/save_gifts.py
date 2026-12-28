@@ -53,6 +53,8 @@ def give_save(sender, game, slot_name: str, recipient_id) -> str:
         raise GiftError('Save not found', 'not_found')
     if not saves.is_state_slot(row):
         raise GiftError('Battery saves cannot be given, because they would replace your friend\'s own')
+    if saves.state_engine(row.slot_name) != 'webretro':
+        raise GiftError('A place kept by this player cannot be given')
     try:
         payload = saves.read_save_bytes(row)
     except FileNotFoundError:

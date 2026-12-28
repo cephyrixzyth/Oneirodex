@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import { ShellHarness } from '../testShell'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import * as api from '../api/achievements'
@@ -10,8 +11,14 @@ vi.mock('../api/achievements', async () => {
     ...actual,
     fetchGameAchievements: vi.fn(),
     saveRetroAchievementsUsername: vi.fn(),
+    fetchAchievementFriends: vi.fn().mockResolvedValue({ friends: [] }),
   }
 })
+
+vi.mock('../api/playing', () => ({
+  fetchNotebook: vi.fn().mockResolvedValue({ pins: [] }),
+  saveNotebook: vi.fn(),
+}))
 
 vi.mock('../utils/toast', () => ({
   showToast: vi.fn(),
@@ -48,7 +55,9 @@ test('renders nothing when no set carries achievements', async () => {
     unlocks_here: false,
     me: null,
   })
-  const { container } = render(<AchievementsPanel gameUuid={GAME_UUID} />)
+  const { container } = render(<AchievementsPanel gameUuid={GAME_UUID} />, {
+    wrapper: ShellHarness,
+  })
   await waitFor(() => {
     expect(container.querySelector('#achievements')).toBeNull()
   })
@@ -65,7 +74,7 @@ test('a matched set says it exists and that playing here does not unlock it', as
     unlocks_here: false,
     me: null,
   })
-  render(<AchievementsPanel gameUuid={GAME_UUID} />)
+  render(<AchievementsPanel gameUuid={GAME_UUID} />, { wrapper: ShellHarness })
   expect(await screen.findByRole('heading', { name: 'Achievements' })).toBeInTheDocument()
   expect(screen.getByText(/does not unlock them/i)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /view the set/i })).toHaveAttribute(
@@ -112,7 +121,7 @@ test('saving a username reloads and shows progress', async () => {
     configured: true,
   })
 
-  render(<AchievementsPanel gameUuid={GAME_UUID} />)
+  render(<AchievementsPanel gameUuid={GAME_UUID} />, { wrapper: ShellHarness })
   const input = await screen.findByLabelText(/RetroAchievements username/i)
   await userEvent.type(input, 'Player_1')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -146,7 +155,7 @@ test('long sets collapse to twelve until asked', async () => {
       achievements: Array.from({ length: 20 }, (_, i) => achievement(i + 1)),
     },
   })
-  render(<AchievementsPanel gameUuid={GAME_UUID} />)
+  render(<AchievementsPanel gameUuid={GAME_UUID} />, { wrapper: ShellHarness })
   expect(await screen.findAllByRole('listitem')).toHaveLength(12)
   await userEvent.click(screen.getByRole('button', { name: /Show all 20/ }))
   expect(screen.getAllByRole('listitem')).toHaveLength(20)

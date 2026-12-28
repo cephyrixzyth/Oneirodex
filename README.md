@@ -102,6 +102,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - **Shelf**: your physical copies and consoles with values and receipts, an insurance list, how complete each series is, spare keys to share, and download lists for modified consoles — [shelf.md](docs/user/shelf.md)
 - **Family and game nights**: plan an evening, vote on games, find something everyone wants to play, play-time limits and bedtimes for children, and alerts on phones — [family-and-game-nights.md](docs/user/family-and-game-nights.md)
 - **Library care**: content warnings, accessibility filters, your own views in the menu, locked details with undo, clean-up suggestions everyone can object to, and rules that do small jobs for you — [library-care.md](docs/user/library-care.md)
+- **Playing**: your place kept every 2 minutes with a picture, notes and checklists per game, play goals, and achievements next to your friends' — [playing.md](docs/user/playing.md)
 - Add installed games to **Steam as non-Steam shortcuts**, publish them to **Apollo / Sunshine** for Moonlight, run Windows builds on Linux through **umu / Proton / Wine**, install shipped **runtimes** on Windows, and per-game **controller layouts** via AntiMicroX
 - **Native ports** (such as recompiled N64 games) installed and launched by the companion from a `Ports/` folder beside the ROMs
 - Browser **Achievements panel** for RetroAchievements sets, and **Play patched** for translation patches (IPS · BPS · UPS · xdelta · PPF)
