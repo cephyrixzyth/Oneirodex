@@ -16,9 +16,9 @@ test('links installers from the release that matches the server version', () => 
     'href',
     `${base}/Oneirodex_1.6.9_x64-setup.exe`,
   )
-  expect(screen.getByRole('link', { name: 'Disk image (.dmg)' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'See the release page' })).toHaveAttribute(
     'href',
-    `${base}/Oneirodex_1.6.9_universal.dmg`,
+    'https://github.com/example/oneirodex/releases/tag/v1.6.9',
   )
   expect(screen.getByRole('link', { name: 'AppImage' })).toHaveAttribute(
     'href',
@@ -46,9 +46,9 @@ test('switches to the thin client installers from the same release', () => {
     'href',
     `${base}/OneirodexThin_1.6.9_x64-setup.exe`,
   )
-  expect(screen.getByRole('link', { name: 'Disk image (.dmg)' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'See the release page' })).toHaveAttribute(
     'href',
-    `${base}/OneirodexThin_1.6.9_universal.dmg`,
+    'https://github.com/example/oneirodex/releases/tag/v1.6.9',
   )
   expect(screen.getByRole('link', { name: 'AppImage' })).toHaveAttribute(
     'href',

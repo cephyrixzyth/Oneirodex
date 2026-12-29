@@ -9,7 +9,7 @@ function selected(event, inputs = {}) {
 }
 assert(selected('workflow_dispatch'));
 for (const event of ['push', 'pull_request']) assert(!selected(event));
-for (const name of ['probe_only', 'probe_family', 'packaged_smoke_only', 'windows_user_fixture_only',
+for (const name of ['packaged_smoke_only', 'windows_user_fixture_only',
   'linux_packaged_smoke_only', 'release_tag']) assert(!selected('workflow_dispatch', { [name]: true }), name);
 assert.equal(job.env.RELEASE_VISUAL_ALLOWED, '1');
 assert.deepEqual(job.services.postgres.ports, ['127.0.0.1:5432:5432']);

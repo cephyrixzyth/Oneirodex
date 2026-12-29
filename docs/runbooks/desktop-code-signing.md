@@ -39,9 +39,9 @@ No env vars or secrets are required for an unsigned build. Do **not** wire `bund
 
 ## GitHub Actions
 
-[`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml) builds **six** unsigned artifacts — full and thin, on Windows, macOS and Linux — and uploads each under `oneirodex-<flavor>-<platform>`. There is no signing step.
+[`.github/workflows/desktop-build.yml`](../../.github/workflows/desktop-build.yml) builds **four** unsigned artifacts — full and thin, on Windows and Linux — and uploads each under `oneirodex-<flavor>-<platform>`. There is no signing step.
 
-macOS builds `--target universal-apple-darwin`, so one `.dmg` covers Apple silicon and Intel; `macos-latest` alone would leave Intel Macs with nothing.
+macOS is not built on GitHub. [`scripts/build-mac-release.sh`](../../scripts/build-mac-release.sh) builds both flavors on a Mac with `--target universal-apple-darwin`, so one `.dmg` covers Apple silicon and Intel ([local-installers.md](local-installers.md)).
 
 `if-no-files-found: error` on the upload is deliberate: "bundling silently produced nothing" is the exact failure this workflow exists to catch.
 

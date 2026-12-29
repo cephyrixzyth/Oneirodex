@@ -22,11 +22,10 @@ for (const job of Object.values(current.jobs)) {
   }
 }
 const platforms = current.jobs.build.strategy.matrix.include.map(leg => leg.label + ':' + leg.flavor);
-assert.deepEqual(platforms.sort(), ['linux:full','linux:thin','macos:full','macos:thin','windows:full','windows:thin']);
+assert.deepEqual(platforms.sort(), ['linux:full','linux:thin','windows:full','windows:thin']);
 assert.equal(current.jobs.build['runs-on'], '${{ matrix.os }}');
 const installerMatrix = {
   linux: ['ubuntu-24.04', 'release', '', ['deb/*.deb', 'appimage/*.AppImage']],
-  macos: ['macos-latest', 'universal-apple-darwin/release', '-- --target universal-apple-darwin', ['dmg/*.dmg']],
   windows: ['windows-latest', 'release', '', ['nsis/*.exe']],
 };
 for (const leg of current.jobs.build.strategy.matrix.include) {
@@ -60,17 +59,17 @@ assert.deepEqual(releaseSteps.filter(s=>(s.uses||'').startsWith('actions/downloa
 const uploadedNames=Object.values(current.jobs).flatMap(job=>job.steps||[])
   .filter(s=>(s.uses||'').startsWith('actions/upload-artifact@')).map(s=>String(s.with.name));
 assert.deepEqual(uploadedNames.filter(n=>n.includes('matrix.flavor')),['oneirodex-${{ matrix.flavor }}-${{ matrix.label }}']);
-assert(uploadedNames.includes('oneirodex-macos-coalition-probe'));
+for (const job of Object.values(current.jobs)) assert(!/macos/i.test(String(job['runs-on'])), 'Mac builds run on our own Mac');
 for(const name of uploadedNames.filter(n=>!n.includes('matrix.flavor')))
   assert(!/^oneirodex-(full|thin)-/.test(name),'Diagnostics artifact would be attached to a release: '+name);
 const flavors=new Set(current.jobs.build.strategy.matrix.include.map(leg=>leg.flavor));
 assert.deepEqual([...flavors].sort(),['full','thin']);
-const guardIndex=releaseSteps.findIndex(s=>s.name==='Confirm exactly the eight installers will be attached');
+const guardIndex=releaseSteps.findIndex(s=>s.name==='Confirm exactly the six installers will be attached');
 const attachIndex=releaseSteps.findIndex(s=>s.name==='Attach to the release');
 assert(guardIndex>0&&guardIndex<attachIndex,'Installer set is confirmed before anything is attached');
 const guard = releaseSteps[guardIndex].run;
-assert.match(guard, /unexpected="\$\(find installers -type f ! -name '\*\.exe' ! -name '\*\.dmg' ! -name '\*\.deb' ! -name '\*\.AppImage' \| wc -l\)"/);
-assert.match(guard, /if \[ "\$count" -ne 8 \] \|\| \[ "\$unexpected" -ne 0 \]; then[\s\S]*?exit 1/);
+assert.match(guard, /unexpected="\$\(find installers -type f ! -name '\*\.exe' ! -name '\*\.deb' ! -name '\*\.AppImage' \| wc -l\)"/);
+assert.match(guard, /if \[ "\$count" -ne 6 \] \|\| \[ "\$unexpected" -ne 0 \]; then[\s\S]*?exit 1/);
 assert.equal(releaseSteps[attachIndex].with.files, 'installers/**/*');
 assert.equal(releaseSteps[attachIndex].with.fail_on_unmatched_files, true);
 for (const name of ['package_source_run','package_source_commit','package_archive_digest']) {
@@ -85,15 +84,14 @@ function selected(job,event,inputs={},tag=false) {
  const format=(pattern,value)=>pattern.replace('{0}',value);
  return !!Function('github','inputs','format','return ('+current.jobs[job].if+')')(github,inputs,format);
 }
-const names=['macos-coalition-probe','rust-checks','build','windows-packaged-probe','linux-packaged-probe','release'];
+const names=['rust-checks','build','windows-packaged-probe','linux-packaged-probe','release'];
 const cases=[
- ['push',{},false,[1,1,1,0,0,0]],['pull_request',{},false,[1,1,1,0,0,0]],
- ['push',{},true,[1,1,1,0,0,1]],['workflow_dispatch',{},false,[1,1,1,0,0,0]],
- ['workflow_dispatch',{probe_only:true},false,[1,0,0,0,0,0]],
- ['workflow_dispatch',{windows_user_fixture_only:true},false,[0,0,0,1,0,0]],
- ['workflow_dispatch',{packaged_smoke_only:true},false,[0,0,0,1,0,0]],
- ...[{}, {packaged_smoke_only:true},{windows_user_fixture_only:true},{probe_only:true},{probe_family:true},
-     {release_tag:'v1.1.9'}].map(extra=>['workflow_dispatch',{linux_packaged_smoke_only:true,...extra},false,[0,0,0,0,1,0]])
+ ['push',{},false,[1,1,0,0,0]],['pull_request',{},false,[1,1,0,0,0]],
+ ['push',{},true,[1,1,0,0,1]],['workflow_dispatch',{},false,[1,1,0,0,0]],
+ ['workflow_dispatch',{windows_user_fixture_only:true},false,[0,0,1,0,0]],
+ ['workflow_dispatch',{packaged_smoke_only:true},false,[0,0,1,0,0]],
+ ...[{}, {packaged_smoke_only:true},{windows_user_fixture_only:true},
+     {release_tag:'v1.1.9'}].map(extra=>['workflow_dispatch',{linux_packaged_smoke_only:true,...extra},false,[0,0,0,1,0]])
 ];
 for(const [event,inputs,tag,expected] of cases)
  assert.deepEqual(names.map(name=>Number(selected(name,event,inputs,tag))),expected,JSON.stringify({event,inputs,tag}));
