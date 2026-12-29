@@ -2,9 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   addFile,
   addRoom,
+  buildLayout,
+  dropLayout,
   fetchFiles,
+  fetchLayouts,
   fetchRoom,
   fetchRooms,
+  keepLayout,
   moveRoom,
   removeFile,
   removeRoom,
@@ -97,6 +101,8 @@ export function useArcadeBuilder(wanted: number) {
     [run, show, refresh],
   )
 
+  const loadLayouts = useCallback(() => fetchLayouts().then(({ layouts }) => layouts), [])
+
   return {
     rooms,
     most,
@@ -120,6 +126,22 @@ export function useArcadeBuilder(wanted: number) {
       run(async () => {
         await removeRoom(roomId)
         await refresh()
+      }),
+    loadLayouts,
+    keepLayout: (from: ArcadeRoom) =>
+      run(async () => (await keepLayout(from.id, from.name, '')).layout),
+    /** Builds a kept room: here, or as a new room. Gives the room it became. */
+    buildLayout: (layout: number, here: boolean) =>
+      run(async () => {
+        const answer = await buildLayout(layout, (here && latest.current) || undefined)
+        await refresh()
+        if (here) show(answer.room)
+        return answer.room.id
+      }),
+    dropLayout: (layout: number) =>
+      run(async () => {
+        await dropLayout(layout)
+        return true
       }),
     move: (roomId: number, step: -1 | 1) =>
       run(async () => setRooms((await moveRoom(roomId, step)).rooms)),
