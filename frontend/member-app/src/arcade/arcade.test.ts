@@ -1,18 +1,36 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openCabinet, type CabinetPage } from './cabinetPlayer'
+import type { ArcadeCabinet, ArcadeRoomCard } from '../api/arcade'
+import { boardFor, moveCabinet, nextChoice, settingFor } from './arcadeBoard'
+import { cabinetLook } from './cabinetLook'
+import type { ArcadeView } from './arcadeScene'
 import {
   blocks,
   CABINETS_PER_HALL,
   cabinetSpots,
   isFree,
+  LOBBY_BOARD,
   nearestCabinet,
   playSpot,
+  roomAt,
+  roomOffset,
   slide,
   START,
   teleportArc,
+  walls,
 } from './layout'
-import { createPacer, createPresses, PAD, readGamepad, readHands, type PadLike } from './pads'
+import {
+  createPacer,
+  createPanel,
+  createPresses,
+  PAD,
+  readGamepad,
+  readHands,
+  type PadLike,
+} from './pads'
+import { createCatch } from './practice'
 import { cleanSettings, DEFAULTS, loadSettings, saveSettings } from './settings'
+import { hallFloors, ownFloors } from './useArcadeFloors'
 
 const pad = (buttons: number[], axes: number[] = [], mapping = 'standard'): PadLike => ({
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i) })),
@@ -45,12 +63,30 @@ describe('the hall', () => {
   })
 
   it('stops at walls and cabinets, and slides along them', () => {
-    const wall = slide(0, 7, 0, 50, solid)
-    expect(isFree(wall.x, wall.z, solid)).toBe(true)
+    const wall = slide(0, 2, 0, 50, walls(1))
+    expect(isFree(wall.x, wall.z, walls(1))).toBe(true)
     // Straight at the middle row, in one long frame: it does not jump through.
     const row = slide(-2.7, 0, 5, 0.4, solid)
     expect(row.x).toBeLessThan(-1)
     expect(row.z).toBeCloseTo(0.4)
+  })
+
+  it('joins the lobby and the rooms with doors, and nothing else', () => {
+    const lobby = blocks([], { board: LOBBY_BOARD })
+    const floor = [...walls(3), ...lobby]
+    const end = slide(0, 2.7, 0, -200, floor)
+    expect(roomAt(end.z, 3)).toBe(2)
+    // Beside the door is a wall.
+    expect(roomAt(slide(-3, 0, 0, -200, floor).z, 3)).toBe(-1)
+    // Without rooms the lobby is closed.
+    expect(roomAt(slide(0, 2.7, 0, -200, walls(0)).z, 0)).toBe(-1)
+    for (const room of [-1, 0, 1, 2]) expect(roomAt(roomOffset(room), 3)).toBe(room)
+  })
+
+  it('leaves a free spot open to walk over', () => {
+    const { x, z } = spots[0]
+    expect(isFree(x, z, blocks(spots, { stands: spots.map((_, i) => i !== 0) }))).toBe(true)
+    expect(isFree(x, z, blocks(spots, { stands: spots.map(() => true) }))).toBe(false)
   })
 
   it('lets somebody who is inside a cabinet walk out', () => {
@@ -109,6 +145,31 @@ describe('controls', () => {
     expect(sent).toEqual(['1:8:1', '1:8:0'])
   })
 
+  it('gives a cabinet its own buttons and a four-way stick', () => {
+    const plain = new Set([PAD.B, PAD.UP, PAD.LEFT])
+    expect(createPanel()(plain)).toBe(plain)
+    const swapped = createPanel([PAD.A, PAD.B, -1, -1, -1, -1])
+    expect(swapped(new Set([PAD.B, PAD.Y, PAD.START]))).toEqual(new Set([PAD.A, PAD.START]))
+    const maze = createPanel(undefined, true)
+    expect(maze(new Set([PAD.LEFT]))).toEqual(new Set([PAD.LEFT]))
+    // The newest direction wins, and the old one is back when it is let go.
+    expect(maze(new Set([PAD.LEFT, PAD.UP]))).toEqual(new Set([PAD.UP]))
+    expect(maze(new Set([PAD.LEFT, PAD.UP]))).toEqual(new Set([PAD.UP]))
+    expect(maze(new Set([PAD.LEFT]))).toEqual(new Set([PAD.LEFT]))
+  })
+
+  it('plays the practice game to the end', () => {
+    const game = createCatch(() => 0.5)
+    // Everything falls down the middle, where the player stands.
+    for (let i = 0; i < 60 * 60 + 10; i++) game.step(new Set())
+    expect(game.over).toBe(true)
+    expect(game.score).toBeGreaterThan(50)
+    const away = createCatch(() => 0.5)
+    for (let i = 0; i < 60 * 60; i++) away.step(new Set([PAD.LEFT]))
+    expect(away.x).toBe(24)
+    expect(away.score).toBeLessThan(3)
+  })
+
   it.each([60, 72, 90, 120])('runs 60 game frames a second on a %i Hz screen', (rate) => {
     const due = createPacer()
     let frames = 0
@@ -120,6 +181,110 @@ describe('controls', () => {
   it('does not race to catch up after a pause', () => {
     const due = createPacer()
     expect(due(5000)).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('floors and cabinets', () => {
+  const game = { uuid: 'g-1', name: 'Dot Tester', platform: 'ARCADE', cover_url: null }
+
+  it('spreads every game over halls and floors', () => {
+    const floors = hallFloors(9, 'arcade', 'a|b')
+    expect(floors.map(({ name, rooms }) => [name, rooms.length])).toEqual([
+      ['Ground floor', 8],
+      ['Floor 1', 1],
+    ])
+    expect(floors[1].rooms[0]).toMatchObject({ key: 'hall|arcade|9|a|b', name: 'Hall 9' })
+  })
+
+  it('puts own rooms on the floors that have any', () => {
+    const room = (id: number, floor: number) =>
+      ({ id, floor, name: `R${id}`, look: 'neon', music_id: id === 2 ? 7 : null }) as ArcadeRoomCard
+    const floors = ownFloors([room(1, 0), room(2, 0), room(3, 4)])
+    expect(floors.map(({ name, rooms }) => [name, rooms.map(({ key }) => key)])).toEqual([
+      ['Ground floor', ['room|1', 'room|2']],
+      ['Floor 4', ['room|3']],
+    ])
+    expect(floors[0].rooms.map(({ musicUrl }) => musicUrl)).toEqual([
+      '',
+      '/api/arcade/files/7/content',
+    ])
+  })
+
+  it('moves a cabinet, and swaps when the spot is taken', () => {
+    const at = (spot: number, number: number) => ({ spot, number, games: [game] })
+    const spots = (list: ArcadeCabinet[]) => list.map(({ spot, number }) => [number, spot])
+    expect(spots(moveCabinet([at(0, 1), at(5, 2)], 0, 5))).toEqual([
+      [1, 5],
+      [2, 0],
+    ])
+    expect(spots(moveCabinet([at(0, 1), at(5, 2)], 0, 9))).toEqual([
+      [1, 9],
+      [2, 5],
+    ])
+  })
+
+  it('looks the same on every visit, and follows choices', () => {
+    const cabinet = { spot: 0, games: [game] }
+    expect(cabinetLook(cabinet)).toEqual(cabinetLook({ ...cabinet, spot: 9 }))
+    expect(cabinetLook({ ...cabinet, style: 'waves', color: '#112233' })).toMatchObject({
+      style: 'waves',
+      color: '#112233',
+    })
+    expect(cabinetLook({ spot: 0, games: [{ ...game, platform: 'GB' }] })).toMatchObject({
+      picture: 'lcd',
+      panel: 'two',
+    })
+    // Nobody sees its game any more: it still stands there.
+    expect(cabinetLook({ spot: 0, games: [] }).shape).toBe('upright')
+    expect(nextChoice({ ...cabinet, shape: 'wide' }, 'shape')).toEqual({ shape: 'upright' })
+    expect(nextChoice(cabinet, 'games')).toEqual({})
+  })
+
+  it('offers on the board only what can be done', () => {
+    const view: ArcadeView = {
+      room: 0,
+      at: 0,
+      game,
+      games: 1,
+      choice: 0,
+      machine: null,
+      message: '',
+      core: '',
+      cores: [],
+      inVr: true,
+      moving: false,
+    }
+    const board = (change: Partial<Parameters<typeof boardFor>[0]> = {}) =>
+      boardFor({
+        page: 'cabinet',
+        roomsFrom: 0,
+        view,
+        settings: DEFAULTS,
+        headset: true,
+        floors: hallFloors(12, 'all', ''),
+        floor: 0,
+        cabinet: null,
+        checks: null,
+        problem: '',
+        ...change,
+      })
+    const actions = (made: ReturnType<typeof board>) => made.buttons.map(({ action }) => action)
+    // A cabinet of the "every game" halls cannot be painted.
+    expect(actions(board())).not.toContain('set style')
+    expect(actions(board({ cabinet: { spot: 0, games: [game] } }))).toContain('set style')
+    const rooms = board({ page: 'rooms', roomsFrom: 10 })
+    expect(actions(rooms).filter((action) => action.startsWith('go'))).toEqual([
+      'go 0 -1',
+      'go 1 2',
+      'go 1 3',
+    ])
+    expect(actions(board({ page: 'main' }))).toContain('vr')
+  })
+
+  it('changes settings from the board within their limits', () => {
+    expect(settingFor('taller', { ...DEFAULTS, height: 0.5 })).toEqual({ height: 0.5 })
+    expect(settingFor('quality', { ...DEFAULTS, quality: 'high' })).toEqual({ quality: 'auto' })
+    expect(settingFor('rooms', DEFAULTS)).toBeNull()
   })
 })
 
