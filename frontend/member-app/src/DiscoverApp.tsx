@@ -43,7 +43,8 @@ export function arrangeDiscoverSections(
   return pinned.concat(rest)
 }
 
-const rowId = (section: any) => String(section.identifier || section.title || 'section')
+const rowId = (section: { identifier?: string | null; title?: string | null }) =>
+  String(section.identifier || section.title || 'section')
 
 const sameRows = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index])
