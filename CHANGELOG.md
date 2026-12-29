@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Voice and screen sharing work without LiveKit. Members join a voice channel, a game party or the household lobby and talk from browser to browser; a bar on every page mutes, shares the screen and leaves. No container, keys or extra ports are needed: remove the `livekit` service, its ports and the `LIVEKIT_*` variables. `ENABLE_VOICE` replaces `ENABLE_LIVEKIT`; if your `.env` still says `ENABLE_LIVEKIT=false`, voice stays off until you set `ENABLE_VOICE=true`. The microphone needs an HTTPS address, and members outside your home network need `WEBRTC_ICE_SERVERS`.
 - The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
 - Friends in one arcade look different from each other from the start, also when nobody picked a color.
 - The download page for the desktop apps sends Mac users to the release page. Mac files are no longer built on GitHub, so they can come later than the others.

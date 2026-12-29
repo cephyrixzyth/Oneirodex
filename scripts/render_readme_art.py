@@ -319,7 +319,7 @@ CARDS = [
     ("social", "chat", "Social & support", [
         "Rooms, spaces, threads, reactions, DMs",
         "Friends dock, pop-out, presence",
-        "Optional LiveKit voice & screenshare",
+        "Voice & screen sharing",
         "Report issue → admin inbox → GitHub",
     ]),
     ("admin", "admin", "Admin & ops", [

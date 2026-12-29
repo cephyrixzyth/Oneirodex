@@ -273,7 +273,6 @@ Sidecars are **opt-in** — not started with bare `app` + `db`.
 
 | Profile | Enable | App env |
 |---|---|---|
-| `livekit` | `docker compose --profile livekit up -d` | `ENABLE_LIVEKIT=true` + `LIVEKIT_URL` + **your own** `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` (no `--dev`, no built-in pair; empty keys = container refuses to start) — [livekit-unraid.md](livekit-unraid.md) |
 | `clamav` | `docker compose --profile clamav up -d` | `ENABLE_MALWARE_SCAN=true`, `CLAMAV_HOST=clamav` |
 | `challenge` | `docker compose --profile challenge up -d` | `ENABLE_CHALLENGE_SOLVER=true`, `CHALLENGE_SOLVER_URL=http://trawl:8191` — [challenge-solver-unraid.md](challenge-solver-unraid.md) |
 | `artwork` | `docker compose --profile artwork up -d` | `ENABLE_AI_ARTWORK=true`, `AI_ARTWORK_URL=http://sdnext:7860` — **CPU-only here**, see below |
@@ -386,7 +385,7 @@ Use this loop while Unraid-testing so the team can report status **without Disco
 |---|---|---|
 | Readiness | `curl -f http://<unraid-ip>:5006/awake` | HTTP 200 (DB + init) |
 | Liveness | `curl -f http://<unraid-ip>:5006/pulse` | HTTP 200 (process up) |
-| Ops glance | Admin → Ops (`/admin/ops`) — polls `/admin/api/ops/summary` ~15s | `host` / `library` OK; `issues` not flagging games RO as bad; disk % stays **Warning / Info** (not Action required); **Services** = LiveKit · malware/ClamAV · companions · queues · game_servers |
+| Ops glance | Admin → Ops (`/admin/ops`) — polls `/admin/api/ops/summary` ~15s | `host` / `library` OK; `issues` not flagging games RO as bad; disk % stays **Warning / Info** (not Action required); **Services** = voice · malware/ClamAV · companions · queues · game_servers |
 | Scan progress | Admin → Scan jobs **or** Ops `scans.jobs[]` | `status` + `folders_success` / `folders_failed` / `total_folders` (+ `current_processing`); aliases `progress` / `errors` OK |
 | Container logs | `docker compose logs -f app` (and `db` / profile sidecars) | No crash loops; theme sync / `[OK]` lines |
 
@@ -424,7 +423,7 @@ Full matrix: [themes-reset.md](../admin/themes-reset.md).
 
 0. `curl -f http://<host>:5006/pulse` and `/awake` both succeed (Unraid Docker health should track `/awake`)
 0a. After Jul 27 SSE/pg_hba fixes: `docker compose up -d --force-recreate db` then rebuild/restart **app** from a tree that includes `docker/postgres/pg_hba.conf` + ASGI activity SSE — [container-wont-start §3b](container-wont-start.md#3b-postgres-up-but-pg_hba-rejects-app-no-encryption) · [admin Discover hang](../admin/troubleshooting.md#spa-navigates-but-pagesadmin-hang-discover-stuck-on-loading)
-0b. Admin → Ops (`/admin/ops`): **Services** tile shows LiveKit · malware/ClamAV · companions · queues · game_servers (via `/admin/api/ops/summary`)
+0b. Admin → Ops (`/admin/ops`): **Services** tile shows voice · malware/ClamAV · companions · queues · game_servers (via `/admin/api/ops/summary`)
 0c. Console trees: leaf libs under `/storage/.../_console-gaming/...` only — not family roots; skip-dir is backup, not a substitute ([§ Console leaf libraries](#console--emulator-leaf-libraries))
 1. First-boot logs show theme tokens OK (or Reset Default Themes after `GENERATOR_VERSION` 9)
 2. Discover/Library: View Source includes **`member-app.css`** and `member-app.js`
@@ -444,7 +443,7 @@ Full matrix: [themes-reset.md](../admin/themes-reset.md).
 16. **Emulator play**: WebRetro cores for mapped platforms; cloud save button; .cht select when uploaded
 17. Companion (optional): Install/Apply; assist packs when ENABLE_GAME_ASSISTS
 18. **Social**: `/activity`, `/chat`, `/notifications`, `/report` load; admin `/admin/support` inbox
-19. **LiveKit** (optional): `ENABLE_LIVEKIT` + `--profile livekit` — Activity voice lobby mints token ([livekit-unraid.md](livekit-unraid.md))
+19. **Voice**: join the Activity voice lobby from two devices over HTTPS ([voice.md](voice.md))
 
 Operator sign-off: tick the list above after `build --no-cache` + Reset Default Themes, then mark Unraid smoke done (local strategy notes).
 

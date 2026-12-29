@@ -88,7 +88,7 @@ const KEYWORDS: Record<string, string> = {
   '/admin/noctiflux': 'compress chd rvz convert unpack hellfiles file processing',
   '/admin/arr':
     'prowlarr jackett qbittorrent torrent indexer indexers torznab acquire flaresolverr cloudflare challenge solver',
-  '/admin/chat_emoji': 'voice livekit lobby rooms community chat stoat matrix',
+  '/admin/chat_emoji': 'voice lobby rooms community chat stoat matrix',
   '/admin/features':
     'modules process flags env malware clamav ambient lighting hyperion home assistant',
   '/admin/achievements': 'retroachievements cheevos',
@@ -99,7 +99,7 @@ const KEYWORDS: Record<string, string> = {
 /**
  * Names admin pages had before the regroup (admin regroup V1, 2026-12), each
  * pointing at where that page lives now. Operators search by the name they
- * remember; without these, "LiveKit voice" or "Ops glance" finds nothing.
+ * remember; without these, "Household voice" or "Ops glance" finds nothing.
  */
 export const FORMER_PAGE_NAMES: Array<{ label: string; href: string }> = [
   { label: 'Ops glance', href: '/admin/dashboard' },
@@ -119,7 +119,7 @@ export const FORMER_PAGE_NAMES: Array<{ label: string; href: string }> = [
   { label: 'Support inbox', href: '/admin/support' },
   { label: 'Store connections', href: '/admin/ownership' },
   { label: 'Meta / Quest', href: '/admin/igdb_settings#artwork' },
-  { label: 'LiveKit voice', href: '/admin/chat_emoji#community' },
+  { label: 'Household voice', href: '/admin/chat_emoji#community' },
   { label: 'Arr module', href: '/admin/arr' },
   { label: 'Indexers', href: '/admin/arr' },
   { label: 'RetroAchievements', href: '/admin/achievements' },

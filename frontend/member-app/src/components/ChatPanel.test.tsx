@@ -56,11 +56,8 @@ function baseFetch({
     if (url.includes('/api/chat/channels') && !url.includes('/messages')) {
       return jsonOk({ channels })
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return jsonOk({ enabled: true })
-    }
-    if (url.includes('/api/rtc/token')) {
-      return jsonOk({ room: 'household:lobby', url: 'wss://livekit.example' })
     }
     return jsonOk({})
   }
@@ -143,13 +140,13 @@ test('renders image attachment thumb and file download link', async () => {
   )
 })
 
-test('room header hides Voice and Screenshare until a voice client ships', async () => {
+test('room header offers voice and screen sharing when the server has voice on', async () => {
   stubFetch(baseFetch({ attachStatus: 404 }))
   const { container } = render(<ChatPanel />)
 
   expect(await screen.findByPlaceholderText(/message household/i)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^voice$/i })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^screenshare$/i })).not.toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /^voice$/i })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^share screen$/i })).toBeInTheDocument()
   expect(container.textContent).not.toMatch(/discord/i)
 })
 

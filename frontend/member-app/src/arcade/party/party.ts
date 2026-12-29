@@ -14,7 +14,7 @@ import {
 } from '../../api/arcadeParty'
 import type { CabinetPlayer } from '../cabinetPlayer'
 import { isHouse } from '../houseGames'
-import { createMesh, type LineState, type Mesh } from './mesh'
+import { createMesh, type LineState, type Mesh } from '../../voice/mesh'
 import {
   packPose,
   readAlong,

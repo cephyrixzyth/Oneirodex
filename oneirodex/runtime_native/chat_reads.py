@@ -304,7 +304,7 @@ class ChatReadData(ChatDirectory):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import ChatSpace
         from oneirodex.utils.chat_spaces import create_channel
-        from oneirodex.utils.livekit_rtc import voice_room_name
+        from oneirodex.utils.voice_rooms import voice_room_name
 
         space = db.session.get(ChatSpace, space_id)
         if space is None or space.archived_at is not None:
@@ -324,7 +324,7 @@ class ChatReadData(ChatDirectory):
         from oneirodex.runtime_native.db_session import native_db as db
         from oneirodex.models import ChatChannel, ChatSpace
         from oneirodex.utils.chat_spaces import user_is_space_member
-        from oneirodex.utils.livekit_rtc import voice_room_name
+        from oneirodex.utils.voice_rooms import voice_room_name
         from oneirodex.utils.role_catalog import normalize_role
 
         space = db.session.get(ChatSpace, space_id)

@@ -41,7 +41,7 @@ beforeEach(() => {
           if (url.includes('/api/social/friends')) {
             return { ok: true, json: async () => ({ friends: [] }) }
           }
-          if (url.includes('/api/rtc/status')) {
+          if (url.includes('/api/voice')) {
             return { ok: true, json: async () => ({ enabled: false }) }
           }
           return { ok: true, json: async () => ({}) }

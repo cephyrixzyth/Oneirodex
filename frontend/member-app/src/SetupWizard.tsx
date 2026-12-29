@@ -411,9 +411,9 @@ export function SetupWizard({
               <summary>Other optional services</summary>
               <p>
                 IGDB and email were offered in earlier steps. Keyless catalogue sources work
-                automatically. LiveKit voice, *arr connections, unofficial store links, support
-                integrations, and several community services use installation environment settings;
-                you can review them under Connections › Metadata after setup.
+                automatically. *arr connections, unofficial store links, support integrations, and
+                several community services use installation environment settings; you can review
+                them under Connections › Metadata after setup.
               </p>
             </details>
           </>

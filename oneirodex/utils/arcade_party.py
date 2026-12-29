@@ -53,7 +53,7 @@ def ice_servers() -> list[dict]:
 
 def may_talk(user) -> bool:
     """Children follow the household's own switch for the voice lobby."""
-    from oneirodex.utils.livekit_rtc import children_allowed_in_lobby
+    from oneirodex.utils.voice_rooms import children_allowed_in_lobby
     from oneirodex.utils.role_catalog import normalize_role
 
     return normalize_role(getattr(user, 'role', None)) != 'child' or children_allowed_in_lobby()

@@ -268,7 +268,7 @@ from oneirodex.utils import emulator_saves, remote_play, save_crypto, tokens
 from oneirodex.utils import custom_emoji, emulator_cheats
 from oneirodex.utils import arr_connectors, chat_attachments
 from oneirodex.utils.clients import igdb as igdb_client
-from oneirodex.utils import chat, chat_spaces, event_visibility, livekit_rtc, cover_selection
+from oneirodex.utils import chat, chat_spaces, event_visibility, voice_rooms, cover_selection
 from oneirodex.utils import notifications, smtp
 from oneirodex.utils import store_sync_jobs, store_connection_status, store_ownership, store_sync_all
 from oneirodex.utils import artwork_apply, cover_art_stock, cover_art_studio, static_urls

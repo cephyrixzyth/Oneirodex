@@ -43,7 +43,7 @@ beforeEach(() => {
         }),
       }
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return { ok: true, json: async () => ({ enabled: false }) }
     }
     if (/\/api\/chat\/channels\/\d+\/attachments/.test(url)) {

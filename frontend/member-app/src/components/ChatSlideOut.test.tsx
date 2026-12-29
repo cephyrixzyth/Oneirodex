@@ -40,7 +40,7 @@ function defaultChatFetch() {
         }),
       }
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return { ok: true, json: async () => ({ enabled: false }) }
     }
     if (/\/api\/chat\/channels\/\d+\/attachments/.test(url)) {
@@ -135,7 +135,7 @@ test('create room posts to channels API', async () => {
         }),
       }
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return { ok: true, json: async () => ({ enabled: false }) }
     }
     if (/\/api\/chat\/channels\/\d+\/attachments/.test(url)) {
@@ -192,7 +192,7 @@ function mockChatFetch({
     if (url.includes('/api/chat/channels') && !url.includes('/messages')) {
       return { ok: true, json: async () => ({ channels: list }) }
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return { ok: true, json: async () => ({ enabled: false }) }
     }
     if (/\/api\/chat\/channels\/\d+\/attachments/.test(url)) {
@@ -288,7 +288,7 @@ test('leave household channel refreshes list and shows muted badge', async () =>
     if (url.includes('/api/chat/channels') && !url.includes('/messages')) {
       return { ok: true, json: async () => ({ channels: list }) }
     }
-    if (url.includes('/api/rtc/status')) {
+    if (url.includes('/api/voice')) {
       return { ok: true, json: async () => ({ enabled: false }) }
     }
     if (/\/api\/chat\/channels\/\d+\/attachments/.test(url)) {

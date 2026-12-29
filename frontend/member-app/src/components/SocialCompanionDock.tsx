@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom'
 import { Button } from '@oneirodex/ui'
 import { requestOpenChatPanel } from '../hooks/chatPanelApi'
 import { acceptFriend, requestFriend } from '../api/social'
-import { VOICE_CLIENT_AVAILABLE } from '../api/rtc'
+import { useVoiceOn } from '../voice/useVoiceDoor'
 import {
-  mintPartyToken,
   OPEN_SOCIAL_EVENT,
   openDirectMessage,
   openSocialPopoutWindow,
@@ -22,7 +21,7 @@ import { showToast } from '../utils/toast'
 import { PageStatus } from './PageStatus'
 import './SocialCompanionDock.css'
 
-function FriendRow({ row, gameUuid, onMessage, onInvite, onShare, busyKey }: LooseProps) {
+function FriendRow({ row, gameUuid, onMessage, onInvite, onShare, busyKey, voiceOn }: LooseProps) {
   const user = row.user || {}
   const presence = user.presence || {}
   const status = presence.status || 'offline'
@@ -58,13 +57,12 @@ function FriendRow({ row, gameUuid, onMessage, onInvite, onShare, busyKey }: Loo
         >
           DM
         </button>
-        {VOICE_CLIENT_AVAILABLE ? (
+        {voiceOn ? (
           <button
             type="button"
             className="od-social-dock__mini"
-            disabled={busyKey === `invite-${key}`}
             onClick={() => onInvite(user)}
-            title="Invite to party voice"
+            title="Copy a link to party voice"
           >
             Party
           </button>
@@ -131,6 +129,7 @@ export function SocialCompanionDock({
   const [pinned, setPinned] = useState(() => readCompanionPinned(true))
   const [busyKey, setBusyKey] = useState<any>(null)
   const [toast, setToast] = useState<any>(null)
+  const voiceOn = useVoiceOn()
   const [addName, setAddName] = useState('')
   // SSE only while the companion is open — closed dock must not hold
   // /api/activity/stream (single-worker uvicorn + sync SSE starved the SPA).
@@ -193,22 +192,12 @@ export function SocialCompanionDock({
   }
 
   async function handleInvite(user: any) {
-    const key = `invite-${user.id}`
-    setBusyKey(key)
+    const path = partyInvitePath(gameUuid)
     try {
-      const token = await mintPartyToken({ gameUuid })
-      const path = partyInvitePath(gameUuid)
-      const absolute = `${window.location.origin}${path}`
-      try {
-        await navigator.clipboard.writeText(absolute)
-        notify(`Party invite copied for ${user.name} (${token.room})`)
-      } catch {
-        notify(`Party room ready: ${token.room}. Open Activity to join voice.`)
-      }
-    } catch (err: any) {
-      notify(err.message || 'Party invite unavailable — enable LiveKit or open Activity.', 'warn')
-    } finally {
-      setBusyKey(null)
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`)
+      notify(`Voice link copied for ${user.name}. Paste it into chat or a message.`)
+    } catch {
+      notify(`Voice link: ${path}`)
     }
   }
 
@@ -365,6 +354,7 @@ export function SocialCompanionDock({
                 row={row}
                 gameUuid={gameUuid}
                 busyKey={busyKey}
+                voiceOn={voiceOn}
                 onMessage={handleMessage}
                 onInvite={handleInvite}
                 onShare={handleShare}

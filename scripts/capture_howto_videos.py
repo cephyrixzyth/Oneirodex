@@ -439,7 +439,7 @@ SECTIONS: list[Section] = [
             Step("Rooms are household channels — general, looking for players, whatever you add.",
                  hover('text=looking-for-players'), hold=2),
             Step("Messages take reactions, replies and threads.", hover('button:has-text("Reply")'), hold=2),
-            Step("Voice and Screenshare open a LiveKit session for the room when an admin has enabled it.",
+            Step("Voice and Screenshare start a talk with everybody in the room.",
                  hover('button:has-text("Voice")'), hold=2.5),
             Step("Switch to another room.", click(['button:has-text("looking-for-players")',
                                                   'text=looking-for-players'], "another room"), hold=1.5),
@@ -591,7 +591,7 @@ SECTIONS: list[Section] = [
                  nav("/admin/ops", 2_600), required=True, poster=True),
             Step("Tiles resize and the layout is yours; Reset layout puts it back.",
                  hover('button:has-text("Reset layout")'), hold=2),
-            Step("Services shows LiveKit, the malware scanner, companions and queues.", scroll(420, 1), hold=2.5),
+            Step("Services shows voice, the malware scanner, companions and queues.", scroll(420, 1), hold=2.5),
             Step("The recent log is filterable by level, type and text, and Full log opens the whole thing.",
                  scroll(500, 1), hold=2.5),
             Step("The same numbers are on slash pulse and slash awake for your monitoring.", hold=2),
@@ -936,7 +936,7 @@ no store keys, so:
 - **Browser play itself** — the WebRetro cores are fetched at first boot and
   the capture box keeps outbound traffic off, so the Play button is shown but
   not pressed.
-- **Voice** — LiveKit is off in the capture env; the Voice and Screenshare
+- **Voice** — the capture has one person in it; the Voice and Screenshare
   buttons are shown, no session is joined.
 - **IGDB metadata, release dates, store deals in Discover** — whatever the
   instance could fetch without keys is what you see; an empty calendar or

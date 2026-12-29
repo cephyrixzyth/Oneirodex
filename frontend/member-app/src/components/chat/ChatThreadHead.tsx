@@ -1,4 +1,4 @@
-import { VOICE_CLIENT_AVAILABLE } from '../../api/rtc'
+import { useVoiceOn } from '../../voice/useVoiceDoor'
 import type { ChatChannel } from './chatTypes'
 /** The thread header: room name, mute / archive / leave / voice, expand and close. */
 export function ChatThreadHead({
@@ -30,6 +30,7 @@ export function ChatThreadHead({
   toggleMute: () => Promise<void>
   voiceOpen: boolean
 }) {
+  const voiceOn = useVoiceOn()
   return (
     <div className="od-chat-thread__head">
       <div className="od-chat-thread__title">
@@ -46,7 +47,7 @@ export function ChatThreadHead({
       <div className="od-chat-thread__actions">
         {active ? (
           <>
-            {VOICE_CLIENT_AVAILABLE ? (
+            {voiceOn ? (
               <>
                 <button
                   type="button"
@@ -62,9 +63,9 @@ export function ChatThreadHead({
                   className="od-chat-icon-btn od-chat-icon-btn--accent"
                   onClick={() => openVoice({ screenshare: true })}
                   aria-pressed={voiceOpen && preferScreenshare}
-                  title="Request screenshare (may be blocked for child accounts)"
+                  title="Join voice and share your screen"
                 >
-                  Screenshare
+                  Share screen
                 </button>
               </>
             ) : null}

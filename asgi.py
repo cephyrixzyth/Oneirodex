@@ -664,8 +664,6 @@ class LazyASGIApp:
             '/api/updates/scan',
             '/api/news/gaming',
             '/api/news/free-games',
-            '/api/rtc/status',
-            '/api/rtc/token',
             '/browse_games',
         })
 

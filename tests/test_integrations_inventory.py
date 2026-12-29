@@ -55,7 +55,6 @@ def test_inventory_covers_core_providers(app, db_session):
         'steamgriddb',
         'smtp',
         'oidc',
-        'livekit',
         'support',
         'meta_quest',
         'hltb',

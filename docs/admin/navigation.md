@@ -18,7 +18,7 @@ sub-section is one rail row; the pages inside it are *not* in the rail.
 | Section | Sub-sections (pages) |
 |---|---|
 | Settings | **Library & matching** (Server settings, Scan / match policy, ROM reference sets, Quality profiles, Storage) · **Play & emulation** (Emulators, Remote play) · **Presentation** (Themes, Cover Art Studio, Detail layout, Attract mode) · **Extend** (AI assist, Plugins & exports) |
-| Integrations | **Metadata & art** (IGDB, Artwork & secondary, including the RetroAchievements connection) · **Stores & ownership** (Store connections, Meta / Quest) · **Messaging & identity** (SMTP, OIDC / SSO, Community chat, Chat emoji, LiveKit voice) · **Acquisition** (Arr module, Indexers) |
+| Integrations | **Metadata & art** (IGDB, Artwork & secondary, including the RetroAchievements connection) · **Stores & ownership** (Store connections, Meta / Quest) · **Messaging & identity** (SMTP, OIDC / SSO, Community chat, Chat emoji, Voice) · **Acquisition** (Arr module, Indexers) |
 
 Each page has one home. The Support inbox is under Users; ES-DE / Pegasus export
 is part of Plugins & exports.
