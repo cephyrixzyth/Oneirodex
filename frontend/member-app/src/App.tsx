@@ -116,6 +116,7 @@ const UpdatesPage = lazy(() =>
   import('./pages/UpdatesPage').then((m) => ({ default: m.UpdatesPage })),
 )
 const VrPage = lazy(() => import('./pages/VrPage').then((m) => ({ default: m.VrPage })))
+const ArcadePage = lazy(() => import('./pages/ArcadePage').then((m) => ({ default: m.ArcadePage })))
 const WishlistPage = lazy(() =>
   import('./pages/WishlistPage').then((m) => ({ default: m.WishlistPage })),
 )
@@ -210,6 +211,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/tokens', TokensPage],
   ['/user/invites', InvitesPage],
   ['/vr', VrPage],
+  ['/arcade', ArcadePage],
   ['/trailers', TrailersPage],
   ['/help', HelpPage],
 ]
