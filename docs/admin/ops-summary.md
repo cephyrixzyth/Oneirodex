@@ -78,7 +78,7 @@ Disk pressure alone never forces `overall: bad`/`warn` or `category: action`/`wa
 | Field | Meaning |
 |---|---|
 | `version` | The product version, read from the tracked `VERSION` file (one source; a test asserts `app_version` agrees with it) |
-| `commit` / `built_at` | The commit the image was built from and when, stamped at build time by `scripts/ops/unraid_ship_update_now.py`. **`null` for a hand-built image** — the tile reads *no build stamp* rather than guessing |
+| `commit` / `built_at` | The commit the image was built from and when, stamped at build time from `ONEIRODEX_BUILD_SHA` and `ONEIRODEX_BUILT_AT`. **`null` for a hand-built image** — the tile reads *no build stamp* rather than guessing |
 | `schema_revision` | What the database is actually stamped at (`alembic_version`) |
 | `schema_head` | What *this code* expects, read from the migration scripts. `null` when the chain has branched, which is worth seeing rather than hiding behind `heads[0]` |
 | `migration_pending` | `schema_revision != schema_head`. **`null` means "could not tell"**, which is deliberately not `false` — the one wrong answer here would be a reassuring one at the moment an operator is checking |
