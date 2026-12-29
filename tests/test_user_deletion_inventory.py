@@ -91,6 +91,8 @@ EXPECTED_USER_FKS = {
     'device_pairings.user_id': 'CASCADE',
     'list_feeds.user_id': 'CASCADE',
     'user_game_copies.user_id': 'CASCADE',
+    'arcade_rooms.user_id': 'CASCADE',
+    'arcade_files.user_id': 'CASCADE',
     'user_game_status.user_id': None,
     'user_owned_titles.user_id': 'CASCADE',
     'chat_channel_members.user_id': 'CASCADE',

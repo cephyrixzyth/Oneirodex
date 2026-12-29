@@ -16,8 +16,16 @@ export interface ArcadeSettings {
   scale: number
   /** Raises a seated player to standing eye height. */
   seated: boolean
-  quality: RoomQuality
+  /** 'auto' starts in the middle and steps down when the picture stutters. */
+  quality: RoomQuality | 'auto'
   volume: number
+  /** The hum of the room, footsteps, coins. */
+  ambience: number
+  /** A room's own music. */
+  music: number
+  /** Cabinets play their clips and sounds while nobody is at them. */
+  attract: boolean
+  attractSound: boolean
   /** Carry on where you left a game, with its high scores. */
   keepPlace: boolean
 }
@@ -31,8 +39,12 @@ export const DEFAULTS: ArcadeSettings = {
   height: 0,
   scale: 1,
   seated: false,
-  quality: 'standard',
+  quality: 'auto',
   volume: 0.6,
+  ambience: 0.4,
+  music: 0.3,
+  attract: true,
+  attractSound: false,
   keepPlace: true,
 }
 
@@ -43,6 +55,8 @@ export const RANGES = {
   height: { min: -0.5, max: 0.5, step: 0.05 },
   scale: { min: 0.5, max: 1.5, step: 0.1 },
   volume: { min: 0, max: 1, step: 0.05 },
+  ambience: { min: 0, max: 1, step: 0.05 },
+  music: { min: 0, max: 1, step: 0.05 },
 } as const
 
 const KEY = 'od-arcade-settings'
@@ -52,7 +66,10 @@ export function cleanSettings(raw: unknown): ArcadeSettings {
   const result = { ...DEFAULTS }
   if (given.move === 'teleport') result.move = 'teleport'
   if (given.turn === 'smooth') result.turn = 'smooth'
-  if (given.quality === 'low' || given.quality === 'high') result.quality = given.quality
+  if (given.quality === 'low' || given.quality === 'standard' || given.quality === 'high')
+    result.quality = given.quality
+  if (given.attract === false) result.attract = false
+  if (given.attractSound === true) result.attractSound = true
   if (given.seated === true) result.seated = true
   if (given.keepPlace === false) result.keepPlace = false
   for (const [key, range] of Object.entries(RANGES) as [

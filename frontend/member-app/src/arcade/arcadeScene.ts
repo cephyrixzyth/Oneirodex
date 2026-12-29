@@ -1,48 +1,84 @@
 import { prefersLessMotion } from '@oneirodex/ui'
 import * as THREE from 'three'
-import type { ArcadeGame } from '../api/arcade'
+import type { ArcadeAttract, ArcadeCabinet, ArcadeGame, Look } from '../api/arcade'
 import { createObservatoryLighting } from '../pages/roomLighting'
-import { createRoomPost, roomPixelRatio } from '../pages/roomPost'
-import {
-  buildCabinets,
-  canvasTexture,
-  COIN_SLOT,
-  drawIdle,
-  drawMarquee,
-  gameHue,
-  SCREEN,
-} from './cabinetMesh'
+import { createRoomPost, roomPixelRatio, type RoomQuality } from '../pages/roomPost'
+import { createAttract } from './attract'
 import { openCabinet, type CabinetPlayer, type PlayerState } from './cabinetPlayer'
-import { buildBoard, buildHall, type BoardButton } from './hall'
+import { createCabinetRoom, type CabinetRoom, type Face } from './cabinetRoom'
+import { buildBoard, disposeTree, type BoardButton } from './hall'
 import { createHands } from './hands'
-import { blocks, cabinetSpots, nearestCabinet, PLAY_DISTANCE, playSpot, START } from './layout'
-import { createPacer, createPresses, PAD, PLAY_KEYS, readGamepad, readHands } from './pads'
+import {
+  cabinetSpots,
+  ENTRY,
+  nearestCabinet,
+  playSpot,
+  PRACTICE_SPOT,
+  roomAt,
+  roomDepth,
+  roomOffset,
+  START,
+  walls,
+  type Block,
+} from './layout'
+import { ROOM_LOOKS } from './looks'
+import {
+  createPacer,
+  createPanel,
+  createPresses,
+  PAD,
+  PLAY_KEYS,
+  readGamepad,
+  readHands,
+} from './pads'
+import { openPractice, PRACTICE } from './practice'
+import { createRoomSound } from './roomSound'
 import type { ArcadeSettings } from './settings'
 import { createViewer } from './viewer'
 
 const ARCADE_PLATFORMS = ['ARCADE', 'NEOGEO']
-/** How far down to look at a cabinet's screen from where its player stands. */
-const PLAY_PITCH = -0.27
 const PLAY_FOV = 42
-/** Half of what has to fit across: the screen and a little of the cabinet. */
-const PLAY_WIDTH = 0.36 / 0.88
 
-/** A tall phone picture needs a wider view, or the sides of the screen fall off. */
-export function playFov(aspect: number) {
-  const needed = THREE.MathUtils.radToDeg(2 * Math.atan(PLAY_WIDTH / aspect))
+/**
+ * How wide to look at a machine: half of what has to fit across is the screen
+ * and a little of the cabinet. A tall phone picture needs a wider view, or the
+ * sides of the screen fall off.
+ */
+export function playFov(aspect: number, width = 0.6, away = 0.88) {
+  const needed = THREE.MathUtils.radToDeg(2 * Math.atan((width / 2 + 0.06) / away / aspect))
   return Math.min(95, Math.max(PLAY_FOV, needed))
 }
 
+export interface PlannedRoom {
+  key: string
+  name: string
+  look: Look
+  flicker?: boolean
+  musicUrl?: string
+}
+/** One floor: a lobby, and rooms in a row behind it. */
+export interface ArcadePlan {
+  name: string
+  rooms: PlannedRoom[]
+}
+
 export interface ArcadeView {
-  /** The cabinet somebody stands at, or -1. */
+  /** The room somebody is in; -1 is the lobby. */
+  room: number
+  /** The spot of the cabinet somebody stands at, or -1. */
   at: number
   game: ArcadeGame | null
+  /** How many games that cabinet holds, and which one is on. */
+  games: number
+  choice: number
   /** Null while the machine is off. */
   machine: PlayerState | null
   message: string
   core: string
   cores: string[]
   inVr: boolean
+  /** A cabinet is being moved, and waits for its new spot. */
+  moving: boolean
 }
 
 export interface ArcadeBoard {
@@ -51,15 +87,22 @@ export interface ArcadeBoard {
   buttons: BoardButton[]
 }
 
-interface ArcadeHost {
+export interface ArcadeHost {
   settings: ArcadeSettings
   onView: (view: ArcadeView) => void
   onBoard: (action: string) => void
   onGraphicsLost: () => void
+  /** The cabinets of a room, asked for when somebody comes near. */
+  loadRoom: (key: string) => Promise<ArcadeCabinet[]>
+  attract: (uuid: string) => Promise<ArcadeAttract>
+  /** The engine somebody chose for a game before, on this device. */
+  engineFor: (uuid: string) => string
+  onMove: (from: number, to: number) => void
 }
 
 export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   let settings = host.settings
+  let quality: RoomQuality = settings.quality === 'auto' ? 'standard' : settings.quality
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -68,43 +111,204 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   renderer.xr.enabled = true
   renderer.xr.setReferenceSpaceType('local-floor')
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#07070d')
+  const background = new THREE.Color('#07070d')
+  scene.background = background
   const disposeEnvironment = createObservatoryLighting(renderer, scene)
   const root = new THREE.Group()
   scene.add(root)
-  const { floor } = buildHall(root)
   const board = buildBoard(root)
   const spots = cabinetSpots()
-  const solid = blocks(spots)
-  const { cabinets, materials, paint } = buildCabinets(root, spots)
+  /** Everything in the way on this floor; the same list all the time, filled anew. */
+  const solid: Block[] = []
   const viewer = createViewer(scene, solid)
   const post = createRoomPost(renderer, scene, viewer.camera)
   const calm = prefersLessMotion()
-
-  // -- what is on each cabinet ----------------------------------------------
-  const faces = cabinets.map((cabinet) => {
-    const marquee = canvasTexture(512, 148)
-    const idle = canvasTexture(400, 300)
-    const lit = new THREE.MeshBasicMaterial({ map: marquee.texture })
-    const screen = new THREE.MeshBasicMaterial({ map: idle.texture })
-    return {
-      ...cabinet,
-      marqueeArt: marquee,
-      idleArt: idle,
-      lit,
-      idleMaterial: screen,
-      game: null as ArcadeGame | null,
-      cover: undefined as HTMLImageElement | undefined,
-      prompt: '',
-    }
-  })
-  let gamesRevision = 0
+  const sound = createRoomSound(settings)
+  const attract = createAttract(host.attract)
   let disposed = false
 
-  function idlePrompt(index: number) {
-    const face = faces[index]
+  // -- the light goes along with the player -----------------------------------
+  // Few lights and no shadows: a headset draws all of this twice, 72 times a
+  // second. Their number never changes, because that would build every
+  // material again.
+  const sky = new THREE.HemisphereLight('#6a63c9', '#2a1638', 1.5)
+  root.add(sky)
+  const lamps = [
+    [-2.7, 0.15],
+    [2.7, 0.15],
+    [-2.7, -0.21],
+    [2.7, -0.21],
+  ].map(([x, along]) => {
+    const light = new THREE.PointLight('#ffffff', 9, 9, 1.6)
+    root.add(light)
+    return { light, x, along }
+  })
+  /** What the running game throws into the room. */
+  const screenLight = new THREE.PointLight('#ffffff', 0, 4.5, 1.6)
+  root.add(screenLight)
+  const sample = document.createElement('canvas')
+  sample.width = 4
+  sample.height = 3
+  const sampler = sample.getContext('2d', { willReadFrequently: true })
+  let sampled = 0
+
+  // -- the floor ----------------------------------------------------------------
+  let plan: ArcadePlan = { name: '', rooms: [] }
+  let planKey = ''
+  const rooms = new Map<number, CabinetRoom>()
+  let here = -1
+  /** A cabinet to walk up to as soon as it stands. */
+  let wanted: { room: number; spot: number } | null = null
+
+  function gather() {
+    solid.length = 0
+    solid.push(...walls(plan.rooms.length))
+    for (const room of rooms.values()) solid.push(...room.solid)
+  }
+  function open(index: number) {
+    if (rooms.has(index) || disposed) return
+    const lobby = index < 0
+    const planned = plan.rooms[index]
+    const next = plan.rooms[index + 1]
+    const room = createCabinetRoom(root, {
+      index,
+      spots: lobby ? [PRACTICE_SPOT] : spots,
+      glass: quality !== 'low',
+      shell: {
+        look: ROOM_LOOKS[planned?.look || plan.rooms[0]?.look || 'neon'],
+        ahead: next ? (lobby ? 'ARCADE' : next.name) : null,
+        behind: lobby ? null : index ? plan.rooms[index - 1].name : 'LOBBY',
+        lobby,
+      },
+    })
+    rooms.set(index, room)
+    if (lobby) room.setCabinets([{ spot: 0, games: [PRACTICE], style: 'stars', marquee: 'bulbs' }])
+    else
+      host.loadRoom(planned.key).then(
+        (cabinets) => {
+          if (rooms.get(index) === room) fill(room, cabinets)
+        },
+        () => {},
+      )
+    gather()
+    lampsFor()
+  }
+  function fill(room: CabinetRoom, cabinets: ArcadeCabinet[]) {
+    const busy = at?.room === room ? at.face.index : -1
+    if (busy >= 0) {
+      // The machine somebody plays stays on when it is still the same.
+      const now = cabinets.find((cabinet) => cabinet.spot === busy)
+      if (!now?.games.some(({ uuid }) => uuid === at?.face.game?.uuid)) leave()
+      else if (player) return
+    }
+    room.faces.forEach((face) => face && attract.drop(face))
+    room.setCabinets(cabinets)
+    if (busy >= 0) at = null
+    gather()
+    room.faces.forEach((_face, index) => drawFace(room, index, true))
+    if (wanted?.room === room.index) {
+      const { spot } = wanted
+      wanted = null
+      approach(spot)
+    }
+    report()
+  }
+  function close(index: number) {
+    const room = rooms.get(index)
+    if (!room || at?.room === room) return
+    room.faces.forEach((face) => face && attract.drop(face))
+    rooms.delete(index)
+    room.dispose()
+    gather()
+  }
+  /** Opens what somebody can see or soon will, and clears away what lies far behind. */
+  function lookAround() {
+    const { z } = viewer.headAt()
+    const count = plan.rooms.length
+    const now = roomAt(z, count)
+    const along = z - roomOffset(now)
+    const half = roomDepth(now) / 2
+    const near = quality === 'low' ? 4 : 7
+    open(now)
+    if (now + 1 < count && along < -half + near) open(now + 1)
+    if (now >= 0 && along > half - near) open(now - 1)
+    for (const index of [...rooms.keys()])
+      if (
+        Math.abs(index - now) > 1 ||
+        (index > now && along > -half + near + 3) ||
+        (index < now && along < half - near - 3)
+      )
+        close(index)
+    for (const room of rooms.values()) if (room.veil) room.veil.visible = !rooms.has(room.index + 1)
+    if (now !== here) {
+      here = now
+      enter()
+    }
+  }
+  function enter() {
+    const room = rooms.get(here)
+    if (room) board.putAt(room.board, room.offset)
+    lampsFor()
+    sound.setMusic(plan.rooms[here]?.musicUrl || '')
+    report()
+  }
+  function lampsFor() {
+    const look = ROOM_LOOKS[plan.rooms[here]?.look || plan.rooms[0]?.look || 'neon']
+    const depth = roomDepth(here)
+    background.set(look.haze)
+    sky.color.set(look.sky)
+    sky.groundColor.set(look.ground)
+    sky.intensity = look.ambient
+    lamps.forEach(({ light, x, along }, index) => {
+      light.color.set(look.neon[index === 0 || index === 3 ? 0 : 1])
+      light.intensity = look.lamps
+      light.position.set(x, 3, roomOffset(here) + along * depth)
+    })
+  }
+  /** Lamps that fail now and then: slowly, and never for people who asked for calm. */
+  function flicker(time: number) {
+    const planned = plan.rooms[here]
+    if (!planned?.flicker || calm) return
+    const { lamps: full } = ROOM_LOOKS[planned.look]
+    lamps.forEach(({ light }, index) => {
+      const beat = Math.sin(Math.floor(time / 420) * 12.9898 + index * 78.2) * 43758.5453
+      light.intensity = beat - Math.floor(beat) < 0.12 ? full * 0.25 : full
+    })
+  }
+
+  /** Builds a floor. The same floor again changes nothing. */
+  function setPlan(next: ArcadePlan, room = -1) {
+    const key = JSON.stringify(next)
+    if (key !== planKey) {
+      planKey = key
+      plan = next
+      leave()
+      attract.clear()
+      for (const opened of rooms.values()) opened.dispose()
+      rooms.clear()
+      goRoom(Math.min(room, next.rooms.length - 1))
+    } else if (room !== here) goRoom(room)
+  }
+  /** Straight to a room, as with the lift. */
+  function goRoom(index: number) {
+    leave()
+    const spot = index < 0 ? START : ENTRY
+    const offset = roomOffset(index)
+    viewer.goTo(spot.x, offset + spot.z, spot.yaw, { pitch: 0, now: true })
+    here = index
+    open(index)
+    for (const other of [...rooms.keys()]) if (Math.abs(other - index) > 1) close(other)
+    enter()
+  }
+  /** New cabinets for a room, when somebody changed them. */
+  function setCabinets(key: string, cabinets: ArcadeCabinet[]) {
+    for (const room of rooms.values())
+      if (room.index >= 0 && plan.rooms[room.index].key === key) fill(room, cabinets)
+  }
+
+  function idlePrompt(room: CabinetRoom, face: Face) {
     if (!face.game) return ''
-    if (player && at === index) {
+    if (player && at?.room === room && at.face === face) {
       const state = player.state()
       if (state === 'failed') return 'OUT OF ORDER'
       if (state === 'time-up') return 'TIME IS UP'
@@ -112,79 +316,42 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     return ARCADE_PLATFORMS.includes(face.game.platform) ? 'INSERT COIN' : 'COIN TO PLAY'
   }
-  function drawFace(index: number, force = false) {
-    const face = faces[index]
-    const prompt = idlePrompt(index)
-    if (!face.game || !face.idleArt.context || (!force && prompt === face.prompt)) return
-    face.prompt = prompt
-    drawIdle(
-      face.idleArt.context,
-      { title: face.game.name, prompt },
-      gameHue(face.game.name),
-      face.cover,
-    )
-    face.idleArt.texture.needsUpdate = true
-  }
-  function setGames(games: ArcadeGame[]) {
-    const revision = ++gamesRevision
-    const kept = player?.game.uuid
-    if (kept && games[at]?.uuid !== kept) leave()
-    faces.forEach((face, index) => {
-      const game = games[index] || null
-      face.game = game
-      face.cover = undefined
-      face.prompt = ''
-      paint(index, game ? gameHue(game.name) : null)
-      face.marquee.material = game ? face.lit : materials.off
-      if (face.screen.material !== live?.material)
-        face.screen.material = game ? face.idleMaterial : materials.off
-      if (!game) return
-      if (face.marqueeArt.context) {
-        drawMarquee(face.marqueeArt.context, game.name, gameHue(game.name))
-        face.marqueeArt.texture.needsUpdate = true
-      }
-      drawFace(index, true)
-      if (!game.cover_url) return
-      const cover = new Image()
-      // Covers from elsewhere may only be drawn when their server allows it.
-      cover.crossOrigin = 'anonymous'
-      cover.onload = () => {
-        if (disposed || revision !== gamesRevision) return
-        face.cover = cover
-        drawFace(index, true)
-      }
-      cover.src = game.cover_url
-    })
-    report()
+  function drawFace(room: CabinetRoom, index: number, force = false) {
+    const face = room.faces[index]
+    face?.redraw(idlePrompt(room, face), force)
   }
 
   // -- the machine that is on ------------------------------------------------
   let player: CabinetPlayer | null = null
-  let at = -1
+  /** The cabinet somebody stands at. */
+  let at: { room: CabinetRoom; face: Face } | null = null
   let coins = 0
   let wasRunning = false
   /** Machines being switched off: their last frames still have to run. */
   const closing = new Set<CabinetPlayer>()
-  let live: {
-    material: THREE.MeshBasicMaterial
-    texture: THREE.CanvasTexture
-    key: string
-  } | null = null
+  let live: { texture: THREE.CanvasTexture; key: string } | null = null
   const presses = createPresses((who, button, value) => player?.press(who, button, value))
+  let panel = createPanel()
   const due = createPacer()
   const keys = new Set<string>()
   const touches = new Set<number>()
+  let moving = false
 
   let last = ''
   function report() {
+    const face = at?.face
     const view: ArcadeView = {
-      at,
-      game: at < 0 ? null : faces[at].game,
+      room: here,
+      at: face ? face.index : -1,
+      game: face?.game || null,
+      games: face?.cabinet.games.length || 0,
+      choice: face?.choice || 0,
       machine: player ? player.state() : null,
       message: player?.message() || '',
       core: player?.core() || '',
       cores: player?.cores() || [],
       inVr: Boolean(session),
+      moving,
     }
     const key = JSON.stringify(view)
     if (key === last || disposed) return
@@ -193,15 +360,14 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
 
   function dropLive() {
-    if (!live) return
-    live.texture.dispose()
-    live.material.dispose()
+    live?.texture.dispose()
     live = null
+    screenLight.intensity = 0
   }
-  function showLive() {
+  function showLive(time: number) {
     const picture = player?.canvas()
-    if (!player || !picture || !picture.width || player.state() !== 'running') return
-    const face = faces[at]
+    if (!at || !picture || !picture.width || player?.state() !== 'running') return
+    const { face, room } = at
     const key = `${picture.width}x${picture.height}`
     if (!live || live.key !== key || live.texture.image !== picture) {
       dropLive()
@@ -209,77 +375,132 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       texture.colorSpace = THREE.SRGBColorSpace
       texture.generateMipmaps = false
       texture.minFilter = THREE.LinearFilter
-      live = { texture, key, material: new THREE.MeshBasicMaterial({ map: texture }) }
-      const shape = picture.width / picture.height
-      const wide = Math.min(SCREEN.width, SCREEN.height * shape)
-      face.screen.scale.set(wide, wide / shape, 1)
-      face.screen.material = live.material
+      live = { texture, key }
+      face.show(texture, picture.width / picture.height, 240)
+      const { screen } = face.info
+      const reach = screen.z + 0.35
+      screenLight.position.set(
+        face.spot.x + Math.sin(face.spot.yaw) * reach,
+        // A table shines up: a light close above it would burn out its panel.
+        screen.y + (screen.tilt < -1 ? 0.75 : 0.12),
+        room.offset + face.spot.z + Math.cos(face.spot.yaw) * reach,
+      )
     }
     live.texture.needsUpdate = true
+    if (time - sampled < 120 || !sampler) return
+    // The picture's average colour, a few times a second.
+    sampled = time
+    sampler.drawImage(picture, 0, 0, 4, 3)
+    const { data } = sampler.getImageData(0, 0, 4, 3)
+    let [r, g, b] = [0, 0, 0]
+    for (let i = 0; i < data.length; i += 4) {
+      r += data[i]
+      g += data[i + 1]
+      b += data[i + 2]
+    }
+    const most = Math.max(r, g, b, 1)
+    screenLight.color.lerp(new THREE.Color(r / most, g / most, b / most), 0.5)
+    const strength = (most / (12 * 255)) * 5
+    screenLight.intensity += (strength - screenLight.intensity) * 0.5
   }
-  function resetScreen(index: number) {
-    const face = faces[index]
-    face.screen.scale.set(SCREEN.width, SCREEN.height, 1)
-    face.screen.material = face.game ? face.idleMaterial : materials.off
+  function resetScreen(face: Face, room: CabinetRoom) {
+    face.rest()
     dropLive()
-    drawFace(index, true)
+    drawFace(room, face.index, true)
   }
 
   function switchOff() {
-    if (!player) return
+    if (!player || !at) return
     const old = player
-    const index = at
     presses.release()
     player = null
     coins = 0
     wasRunning = false
     closing.add(old)
     void old.close().finally(() => closing.delete(old))
-    resetScreen(index)
+    resetScreen(at.face, at.room)
   }
   function switchOn(core?: string) {
-    const game = at < 0 ? null : faces[at].game
-    if (!game) return
+    const game = at?.face.game
+    if (!at || !game) return
     switchOff()
-    player = openCabinet(game, { volume: settings.volume, keepPlace: settings.keepPlace, core })
-    drawFace(at)
+    attract.drop(at.face)
+    panel = createPanel(at.face.cabinet.buttons, at.face.cabinet.four_way)
+    player =
+      game.uuid === PRACTICE.uuid
+        ? openPractice()
+        : openCabinet(game, {
+            volume: settings.volume,
+            keepPlace: settings.keepPlace,
+            core: core || game.core || host.engineFor(game.uuid) || undefined,
+          })
+    drawFace(at.room, at.face.index)
   }
-  function stand(index: number) {
-    if (at === index) return
+  function stand(room: CabinetRoom | null, face: Face | null) {
+    if ((at?.face || null) === face) return
     switchOff()
-    at = index
+    at = room && face ? { room, face } : null
     report()
   }
-  /** Walks up to a cabinet. */
+  /** Where to stand and how to look, to play a machine. */
+  function placeAt(room: CabinetRoom, face: Face) {
+    const spot = playSpot(face.spot, face.info.stand)
+    return { ...spot, z: spot.z + room.offset }
+  }
+  /** Walks up to a cabinet of the room somebody is in. */
   function approach(index: number) {
-    if (!faces[index]?.game) return
-    const spot = playSpot(spots[index])
-    stand(index)
-    viewer.goTo(spot.x, spot.z, spot.yaw, { pitch: PLAY_PITCH, now: calm || Boolean(session) })
+    const room = rooms.get(here)
+    const face = room?.faces[index]
+    if (!room || !face?.game) return
+    const spot = placeAt(room, face)
+    stand(room, face)
+    viewer.goTo(spot.x, spot.z, spot.yaw, {
+      pitch: face.info.pitch,
+      now: calm || Boolean(session),
+    })
+  }
+  /** Goes to a cabinet anywhere on this floor. */
+  function visit(room: number, spot: number) {
+    if (room !== here) goRoom(room)
+    const opened = rooms.get(room)
+    if (opened?.faces.some(Boolean)) approach(spot)
+    else wanted = { room, spot }
   }
   function coin() {
-    if (at < 0 || !faces[at].game) return
+    const game = at?.face.game
+    if (!at || !game) return
+    sound.wake()
+    sound.coin()
     if (!player || player.state() === 'failed') switchOn()
     else player.wake()
-    if (ARCADE_PLATFORMS.includes(faces[at].game!.platform)) {
-      if (player?.state() === 'running') presses.tap(PAD.COIN, performance.now())
-      else coins++
+    if (ARCADE_PLATFORMS.includes(game.platform)) {
+      if (player?.state() === 'running' && wasRunning) presses.tap(PAD.COIN, performance.now())
+      else if (game.uuid !== PRACTICE.uuid) coins++
     }
     report()
   }
   function leave() {
-    if (at < 0) return
+    if (!at) return
     switchOff()
-    at = -1
+    at = null
     keys.clear()
     touches.clear()
+    report()
+  }
+  /** The next game of a cabinet that holds several. */
+  function otherGame(step: number) {
+    if (!at || at.face.cabinet.games.length < 2) return
+    switchOff()
+    attract.drop(at.face)
+    at.room.choose(at.face, at.face.choice + step)
+    drawFace(at.room, at.face.index, true)
     report()
   }
   const machineOn = () => Boolean(player) && player?.state() !== 'failed'
 
   function runMachine(time: number, elapsed: number) {
     closing.forEach((old) => old.pump(time))
-    if (!player) return
+    if (!player || !at) return
     const gamepads = Array.from(navigator.getGamepads?.() || []).filter((pad) => pad !== null)
     const first = new Set<number>(touches)
     for (const key of keys) if (key in PLAY_KEYS) first.add(PLAY_KEYS[key])
@@ -289,7 +510,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       if (index === 0) down.forEach((button) => first.add(button))
       else presses.update(index, down, time)
     })
-    presses.update(0, first, time)
+    presses.update(0, panel(first), time)
     for (let i = due(elapsed); i > 0; i--) player.pump(time)
     const running = player.state() === 'running'
     if (running && !wasRunning) {
@@ -297,10 +518,40 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       // Boards check themselves first, and lose a coin that comes too early.
       for (; coins > 0; coins--) presses.tap(PAD.COIN, time, 2500)
     }
-    if (running !== wasRunning && !running && live) resetScreen(at)
+    if (running !== wasRunning && !running && live) resetScreen(at.face, at.room)
     wasRunning = running
-    showLive()
-    if (!running) drawFace(at)
+    showLive(time)
+    if (!running) drawFace(at.room, at.face.index)
+  }
+
+  // -- moving a cabinet ---------------------------------------------------------
+  const marks = new THREE.Group()
+  root.add(marks)
+  const markGeometry = new THREE.RingGeometry(0.24, 0.34, 28).rotateX(-Math.PI / 2)
+  const markMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dffa0') })
+  function startMove() {
+    const room = rooms.get(here)
+    if (!at || !room || here < 0) return
+    switchOff()
+    moving = true
+    marks.position.z = room.offset
+    room.faces.forEach((face, index) => {
+      if (face) return
+      const mark = new THREE.Mesh(markGeometry, markMaterial)
+      mark.position.set(spots[index].x, 0.03, spots[index].z)
+      mark.scale.setScalar(1.3)
+      mark.userData.spot = index
+      marks.add(mark)
+    })
+    report()
+  }
+  function endMove(to?: number) {
+    if (!moving) return
+    const from = at?.face.index
+    moving = false
+    marks.clear()
+    if (to !== undefined && from !== undefined && to !== from) host.onMove(from, to)
+    report()
   }
 
   // -- walking and looking on a screen ---------------------------------------
@@ -325,7 +576,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
         tilt = -axis(3)
       }
       const use = Boolean(pad.buttons[0]?.pressed)
-      if (use && !padUsed && at >= 0) coin()
+      if (use && !padUsed && at) coin()
       padUsed = use
     }
     if (!forward && !right && !turn && !tilt) return
@@ -339,34 +590,54 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   /** Standing at a cabinet follows from where the head is, unless a machine holds it. */
   function noticeCabinet() {
-    if (viewer.gliding) return
+    if (viewer.gliding || moving) return
     const { x, z } = viewer.headAt()
-    if (player) {
-      const stand = playSpot(spots[at])
-      if (Math.hypot(stand.x - x, stand.z - z) > PLAY_DISTANCE + 0.9) leave()
+    if (player && at) {
+      const spot = placeAt(at.room, at.face)
+      if (Math.hypot(spot.x - x, spot.z - z) > at.face.info.stand + 0.9) leave()
       return
     }
-    const near = nearestCabinet(x, z, spots, 0.75)
-    stand(near >= 0 && faces[near].game ? near : -1)
+    const room = rooms.get(here)
+    const near = room ? nearestCabinet(x, z - room.offset, room.spots, 0.75) : -1
+    const face = room?.faces[near]
+    if (room && face?.game) stand(room, face)
+    else stand(null, null)
   }
 
   const ray = new THREE.Raycaster()
-  const targets = cabinets.map((cabinet) => cabinet.target)
   function point(from: THREE.Raycaster) {
     // The targets are invisible, which a ray does not mind.
-    const hit = from.intersectObjects([board.face, floor, ...targets], false)[0]
-    if (!hit) return
-    if (hit.object === board.face) {
+    const targets: THREE.Object3D[] = [board.face, ...marks.children]
+    for (const room of rooms.values()) {
+      if (room.floor) targets.push(room.floor)
+      if (room.lift) targets.push(room.lift)
+      if (Math.abs(room.index - here) < 1)
+        room.faces.forEach((face) => face && targets.push(face.target))
+    }
+    const hit = from.intersectObjects(targets, false)[0]
+    if (!hit) {
+      endMove()
+      return
+    }
+    const { object } = hit
+    const isFloor = [...rooms.values()].some((room) => room.floor === object)
+    if (object === board.face) {
       const action = hit.uv && board.actionAt(hit.uv)
       if (action) host.onBoard(action)
-    } else if (hit.object === floor) {
+    } else if (object === rooms.get(-1)?.lift) host.onBoard('rooms')
+    else if (moving) {
+      const index = object.userData.spot ?? object.userData.cabinet
+      endMove(typeof index === 'number' ? index : undefined)
+    } else if (isFloor) {
       if (session && settings.move === 'walk') return
       if (session) viewer.teleport(hit.point.x, hit.point.z)
       else viewer.goTo(hit.point.x, hit.point.z, viewer.headYaw(), { now: calm })
     } else {
-      const index = hit.object.userData.cabinet as number
-      if (index === at) coin()
-      else approach(index)
+      const index = object.userData.cabinet as number
+      if (at?.face.index !== index) approach(index)
+      // The sign on top changes the game, the rest takes a coin.
+      else if (at.face.cabinet.games.length > 1 && hit.point.y > 1.74) otherGame(1)
+      else coin()
     }
   }
 
@@ -376,7 +647,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     solid,
     settings: () => settings,
     playing: machineOn,
-    slot: () => (at < 0 ? null : cabinets[at].place.localToWorld(slotAt.copy(COIN_SLOT))),
+    slot: () => (at ? at.face.place.localToWorld(slotAt.copy(at.face.info.slot)) : null),
     coin,
     leave,
     point,
@@ -386,8 +657,34 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   let session: XRSession | null = null
   /** The headset says where the head is with its first frame, not before. */
   let settle = 0
+  /** Where somebody stood on the screen, to start from there in the headset. */
+  let resume = START
   let previous = 0
   let graphicsLost = false
+  let looked = 0
+  const step = { x: 0, z: 0 }
+  function footsteps() {
+    const { x, z } = viewer.headAt()
+    const far = Math.hypot(x - step.x, z - step.z)
+    step.x = x
+    step.z = z
+    // A jump by teleport or lift is not a step.
+    if (far > 0.004 && far < 0.5) sound.walked(far)
+  }
+  /** With automatic graphics: one step down when most frames of the last seconds came late. */
+  let frames = 0
+  let late = 0
+  function watchSpeed(elapsed: number) {
+    if (settings.quality !== 'auto' || quality === 'low' || !elapsed) return
+    frames++
+    if (elapsed > (session ? 17 : 34)) late++
+    if (frames < 240) return
+    const slow = late > frames * 0.5
+    frames = late = 0
+    if (!slow) return
+    quality = quality === 'high' ? 'standard' : 'low'
+    applyQuality()
+  }
   function frame(time: number) {
     if (disposed || graphicsLost) return
     const elapsed = previous ? Math.min(250, time - previous) : 0
@@ -395,7 +692,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const seconds = Math.min(0.1, elapsed / 1000)
     if (session) {
       if (settle > 0 && --settle === 0) {
-        const spot = at >= 0 ? playSpot(spots[at]) : START
+        const spot = at ? placeAt(at.room, at.face) : resume
         viewer.place(spot.x, spot.z, spot.yaw)
       }
       hands.tick(seconds)
@@ -403,14 +700,40 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       viewer.tick(seconds)
       moveOnScreen(seconds)
       const { camera } = viewer
-      const wanted = machineOn() ? playFov(camera.aspect) : 60
-      if (Math.abs(camera.fov - wanted) > 0.1) {
-        camera.fov += (wanted - camera.fov) * (calm ? 1 : 1 - Math.exp(-seconds * 8))
+      const { screen, stand: away } = at?.face.info || {}
+      const wide =
+        machineOn() && screen && away ? playFov(camera.aspect, screen.width, away - screen.z) : 60
+      if (Math.abs(camera.fov - wide) > 0.1) {
+        camera.fov += (wide - camera.fov) * (calm ? 1 : 1 - Math.exp(-seconds * 8))
         camera.updateProjectionMatrix()
       }
     }
-    if (!settle) noticeCabinet()
-    runMachine(performance.now(), elapsed)
+    const now = performance.now()
+    if (!settle) {
+      if (now - looked > 250) {
+        looked = now
+        lookAround()
+        const { x, z } = viewer.headAt()
+        const room = rooms.get(here)
+        const most = { low: 1, standard: 3, high: 5 }[quality]
+        if (room && here >= 0)
+          attract.tick(
+            now,
+            room.faces,
+            { x, z, offset: room.offset },
+            player ? at?.face || null : null,
+            settings,
+            most,
+          )
+      }
+      noticeCabinet()
+      footsteps()
+    }
+    for (const room of rooms.values()) room.tick(now)
+    flicker(now)
+    sound.tick(now, machineOn())
+    runMachine(now, elapsed)
+    watchSpeed(elapsed)
     report()
     post.render()
   }
@@ -421,30 +744,40 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       : document.visibilityState === 'hidden'
     renderer.setAnimationLoop(disposed || graphicsLost || asleep ? null : frame)
     player?.pause(asleep)
-    if (asleep) release()
+    sound.pause(asleep)
+    if (asleep) {
+      attract.pause()
+      release()
+    }
   }
   function resize() {
     if (disposed || renderer.xr.isPresenting) return
     const { width, height } = canvas.getBoundingClientRect()
     if (!width || !height) return
-    renderer.setPixelRatio(roomPixelRatio(settings.quality, window.devicePixelRatio))
+    renderer.setPixelRatio(roomPixelRatio(quality, window.devicePixelRatio))
     renderer.setSize(width, height, false)
     post.setSize(width, height)
     viewer.camera.aspect = width / height
     viewer.camera.updateProjectionMatrix()
   }
-  function applySettings(next: ArcadeSettings) {
-    const volume = settings.volume !== next.volume
-    settings = next
-    viewer.apply(next)
-    post.setQuality(next.quality)
-    if (volume) player?.volume(next.volume)
+  function applyQuality() {
+    post.setQuality(quality)
     // Headsets: a smaller picture and softer edges, where nobody looks straight at them.
     if (!renderer.xr.isPresenting)
-      renderer.xr.setFramebufferScaleFactor({ low: 0.75, standard: 1, high: 1.2 }[next.quality])
-    renderer.xr.setFoveation({ low: 1, standard: 0.6, high: 0.2 }[next.quality])
-    scene.environmentIntensity = next.quality === 'low' ? 0.2 : 0.35
+      renderer.xr.setFramebufferScaleFactor({ low: 0.75, standard: 1, high: 1.2 }[quality])
+    renderer.xr.setFoveation({ low: 1, standard: 0.6, high: 0.2 }[quality])
+    scene.environmentIntensity = quality === 'low' ? 0.2 : 0.35
     resize()
+  }
+  function applySettings(next: ArcadeSettings) {
+    const volume = settings.volume !== next.volume
+    if (settings.quality !== next.quality)
+      quality = next.quality === 'auto' ? 'standard' : next.quality
+    settings = next
+    viewer.apply(next)
+    sound.apply(next)
+    if (volume) player?.volume(next.volume)
+    applyQuality()
   }
 
   // -- mouse, touch and keys ----------------------------------------------------
@@ -454,6 +787,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 }
     canvas.setPointerCapture?.(event.pointerId)
     canvas.focus({ preventScroll: true })
+    sound.wake()
     player?.wake()
   }
   const move = (event: PointerEvent) => {
@@ -494,9 +828,15 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   ]
   const keyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.code === 'Escape' && at >= 0 && player) {
+    if (event.code === 'Escape' && (moving || (at && player))) {
       event.preventDefault()
-      leave()
+      if (moving) endMove()
+      else leave()
+      return
+    }
+    if (event.code === 'KeyN' && at && !machineOn() && at.face.cabinet.games.length > 1) {
+      event.preventDefault()
+      otherGame(1)
       return
     }
     const mine = machineOn()
@@ -505,6 +845,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!mine) return
     event.preventDefault()
     if (event.repeat) return
+    sound.wake()
     player?.wake()
     if (!machineOn() && ['Enter', 'Space', 'Digit5'].includes(event.code)) coin()
     else keys.add(event.code)
@@ -557,7 +898,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       const { x, z } = viewer.headAt()
       const yaw = viewer.headYaw()
       viewer.flat()
-      if (at >= 0) approachAgain()
+      if (at) approachAgain()
       else viewer.place(x, z, yaw)
       loop()
       resize()
@@ -565,6 +906,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     next.addEventListener('end', end, { once: true })
     next.addEventListener('visibilitychange', loop)
+    const { x, z } = viewer.headAt()
+    resume = { x, z, yaw: viewer.headYaw() }
     session = next
     try {
       await renderer.xr.setSession(next)
@@ -577,17 +920,23 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     report()
   }
   function approachAgain() {
-    const spot = playSpot(spots[at])
-    viewer.goTo(spot.x, spot.z, spot.yaw, { pitch: PLAY_PITCH, now: true })
+    if (!at) return
+    const spot = placeAt(at.room, at.face)
+    viewer.goTo(spot.x, spot.z, spot.yaw, { pitch: at.face.info.pitch, now: true })
   }
 
   applySettings(settings)
   loop()
   return {
-    setGames,
+    setPlan,
+    setCabinets,
+    goRoom,
+    visit,
+    otherGame,
+    startMove,
+    endMove: () => endMove(),
     setBoard: (next: ArcadeBoard) => board.draw(next.title, next.lines, next.buttons),
     setSettings: applySettings,
-    approach,
     coin,
     leave,
     start: () => {
@@ -617,24 +966,15 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       listeners.forEach(([target, name, listener]) => target.removeEventListener(name, listener))
       observer.disconnect()
       hands.dispose()
+      sound.dispose()
+      attract.clear()
       dropLive()
-      faces.forEach((face) => {
-        face.marqueeArt.texture.dispose()
-        face.idleArt.texture.dispose()
-        face.lit.dispose()
-        face.idleMaterial.dispose()
-      })
-      root.traverse((item) => {
-        if (!(item instanceof THREE.Mesh)) return
-        item.geometry.dispose()
-        for (const material of [item.material].flat() as (THREE.Material & {
-          map?: THREE.Texture | null
-        })[]) {
-          material.map?.dispose()
-          material.dispose()
-        }
-        if (item instanceof THREE.InstancedMesh) item.dispose()
-      })
+      for (const room of rooms.values()) room.dispose()
+      rooms.clear()
+      marks.clear()
+      markGeometry.dispose()
+      markMaterial.dispose()
+      disposeTree(root)
       post.dispose()
       disposeEnvironment()
       renderer.dispose()
