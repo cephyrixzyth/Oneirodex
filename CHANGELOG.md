@@ -7,83 +7,136 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-29
+
+The biggest update so far: an arcade you can walk through, alone or with friends, and many new ways to play, plan, collect and look after a library.
+
+**After updating:** the database updates itself on the first start; make a backup first, as before any update. Everything that is off by default stays off until you set its variable:
+
+| To turn on | Set |
+|---|---|
+| Apps on a handheld | `ENABLE_HANDHELD_APPS=true` |
+| Play together from a link | `ENABLE_PLAY_LINKS=true` |
+| Web page and Flash games | `ENABLE_WEB_GAMES=true` |
+| World records | `ENABLE_SPEEDRUN_RECORDS=true` |
+| Barcode lookup in a public list | `ENABLE_BARCODE_LOOKUP=true` |
+| Game Pass and EA Play marks on the wishlist | `ENABLE_SUBSCRIPTION_CHECK=true` |
+| GOG installer copies | `ENABLE_GOG_COPIES=true` and a folder at `/gog-copies` |
+| Installing plugins | `ENABLE_PLUGIN_HOOKS=true` and `ENABLE_PLUGIN_INSTALL=true` |
+| Captures | a folder at `/captures` |
+| Shelf for Jellyfin, Emby or Kodi | an empty, writable folder at `/media-shelf` |
+| Game server panel | `GAME_SERVER_PANEL_URL` and `GAME_SERVER_PANEL_KEY` |
+
+On Unraid, edit the container and use "Add another Path, Port, Variable, Label or Device". With Compose, put them in `.env`.
+
+**Not tried on the real thing yet:** VR headsets, phones and TVs, handheld apps, and most of the outside services were tested with simulators and stand-ins only. Please report what does not work.
+
 ### Added
 
+#### The arcade
+
+- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
+- **Your own arcade.** Build rooms on several floors, choose which cabinet stands where, and give each its games (up to twelve), shape, paint, sign, picture, controls and your own art, clip and sound. Rooms can fill themselves with new games. The arcade has a lobby with a practice machine, doors between rooms, demo pictures on machines nobody plays, room sound, automatic graphics and a check that says why a cabinet does not work. Guide: `docs/user/arcade.md`.
+- **Living rooms in the arcade.** Consoles, TVs, shelves with your games, handhelds and furniture that you pick up, stack, throw and plug together, with several consoles on at once. Read a game's manual in the room, hang posters, use your own wallpaper, and keep copies of rooms to go back to. In a headset you see your hands, and bare hands work where the headset follows them.
+- **A game room in the arcade.** Bowling, skeeball, basketball, darts, air hockey, whack a mole, a punching machine and two shooters of our own for one or two guns, on a screen or with your hands in a headset. Best scores and sixteen achievements are kept and hang on the wall.
+- **Light guns in the arcade.** Plug a Zapper, Super Scope, Menacer, Justifier, Light Phaser or GunCon into the games made for them and aim with the mouse, a finger or a headset controller, with recoil, vibration, reloading beside the screen and an aim adjustment.
+- **Friends in the arcade.** Open your arcade and up to five others walk in, in a headset or on a screen. You see each other as figures with a color and a hat, hear voices from where people stand, watch each other's games on the machine itself, and play along as player two or take turns. The host can invite, lock the door, silence or remove somebody, call everybody and connect everybody again. Pictures and voices go straight from browser to browser. For friends outside your home, an admin can set `ARCADE_ICE_SERVERS`.
 - **More rooms and more life in the arcade.** A cinema with tapes of your own clips and subtitles, a bar with a jukebox, and a VIP room. TVs have channels from your clips and captures and can show a window of your computer, boom boxes play cassettes with your music or a game's soundtrack, and a guitar and a drum machine can be played. Friends see and hear all of it too. Lobbies have windows with the real time of day and season, stairs between floors, decorations for holidays and small things to find; guests walk around and play. Take photos and hang them up, light up dark corners with a flashlight, and put up to four cabinets into your real room with a headset that can show it.
 - **Your own cabinets in 3D.** Use your own `.glb` model with a picture or color for each part, or open a cabinet pack (a ZIP with a `description.yaml`). Keep single cabinets, share cabinets and rooms with other members of the server, and copy theirs. Rooms can have rules, such as red lights when a coin drops. Admins can limit clips and storage with `ARCADE_CLIP_MAX_MB` and `ARCADE_FILES_MAX_GB`.
-- **Friends in the arcade.** Open your arcade and up to five others walk in, in a headset or on a screen. You see each other as figures with a color and a hat, hear voices from where people stand, watch each other's games on the machine itself, and play along as player two or take turns. The host can invite, lock the door, silence or remove somebody, call everybody and connect everybody again. Pictures and voices go straight from browser to browser. For friends outside your home, an admin can set `ARCADE_ICE_SERVERS`.
-- **Light guns in the arcade.** Plug a Zapper, Super Scope, Menacer, Justifier, Light Phaser or GunCon into the games made for them and aim with the mouse, a finger or a headset controller, with recoil, vibration, reloading beside the screen and an aim adjustment.
-- **A game room in the arcade.** Bowling, skeeball, basketball, darts, air hockey, whack a mole, a punching machine and two shooters of our own for one or two guns, on a screen or with your hands in a headset. Best scores and sixteen achievements are kept and hang on the wall.
-- **Living rooms in the arcade.** Consoles, TVs, shelves with your games, handhelds and furniture that you pick up, stack, throw and plug together, with several consoles on at once. Read a game's manual in the room, hang posters, use your own wallpaper, and keep copies of rooms to go back to. In a headset you see your hands, and bare hands work where the headset follows them.
-- **Your own arcade.** Build rooms on several floors, choose which cabinet stands where, and give each its games (up to twelve), shape, paint, sign, picture, controls and your own art, clip and sound. Rooms can fill themselves with new games. The arcade has a lobby with a practice machine, doors between rooms, demo pictures on machines nobody plays, room sound, automatic graphics and a check that says why a cabinet does not work. Guide: `docs/user/arcade.md`.
-- Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
-- Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.
+
+#### Playing in the browser
+
+- Browser games keep your place every 2 minutes in all three players, with a small picture of the screen. Discover shows them under Continue in the browser.
+- Clips from the browser player: record picture and sound, or keep the last half minute, and keep a clip with the game when the captures folder is writable.
+- Slow and fast play from a quarter to five times the speed, and an option for less button delay on light systems, in the browser player.
+- Translate the text on a browser game's screen, using a model in your own Ollama that can read pictures. Off until an admin names one.
+- **Second screen**: a phone or tablet beside you follows the game you play and shows its manual, maps, notes, achievements and scores.
+- **Play together from a link**: friends see and hear your browser game and play as player 2, 3 or 4, from their own browser and without an account. A phone can be the gamepad. Off until `ENABLE_PLAY_LINKS=true` is set.
+- **Web page and Flash games** from the PC, Mac and Other libraries play in the browser, in a sandbox, and keep their saves in your account. Off until `ENABLE_WEB_GAMES=true` is set.
 - Use a save in another emulator: a battery save can be downloaded in the form another emulator or a flash cartridge reads, and a file from one can become your cloud save. It covers Nintendo 64, DS, Game Boy Advance, Game Boy and PlayStation. The original is always kept.
-- GOG installer copies: an admin can keep the installers of games they bought on GOG on the server, for a chosen system and language, with owned add-ons and extras. Every file is checked against GOG's own checksum, a stopped copy goes on where it was, and a newer version is announced. It is off until `ENABLE_GOG_COPIES=true` is set.
-- Event-hook plugins can be installed from the Plugins page, from a zip or a link. You see what is inside first, and a plugin stays off until you turn it on. It needs `ENABLE_PLUGIN_INSTALL=true`; without it nothing changes. Hooks can also be switched on and off there.
+- Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.
+- **Guest mode**: lend your browser with a PIN. A guest can look around and play, and nothing else.
+- **Show what you play** on a stream, on the sign of a cabinet or on a small display, with an address you can take back (Ways to play).
+
+#### Playing together
+
 - **Game nights**: pick a date, invite people, vote on what to play, and get a reminder before it starts. Your nights can be added to a phone or desktop calendar.
+- Game nights keep a list of what to bring and split shared costs among those who come.
 - **Pick a game**: say who is playing, and everyone answers yes or no to games from the library until you agree. It works on each person's phone or by passing one device around.
+- **Tournaments**: knockouts, double knockouts and leagues between the people here, also with players who have no account.
+- **Scores and runs** on a game's page: household boards for points, times and fewest, a timer with splits, and challenge runs with rules of your own.
+- The world's fastest times below the household's own on a game's page. Off until `ENABLE_SPEEDRUN_RECORDS=true` is set.
+- **Play-alongs**: play one game at the same time. What people write about a part stays hidden until you have finished it too.
+- **Board games**: the ones in the house, what fits tonight by players and time, who played and who won. Lists from a CSV file or a BoardGameGeek export can be brought in.
+
+#### Families and alerts
+
 - **Family**: minutes a day and a bedtime for each child account. Browser games warn before the end and then pause, children can ask for more time, and admins get a summary every Monday.
 - Alerts on a phone or computer, also while Oneirodex is closed. Off until you turn them on under Notifications, Preferences, on each device. They need a secure (https) address.
-- Requests can name a system. Admins can approve a member's or a system's requests automatically and limit how many each member sends in a week (Users & access, Request rules).
-- **Library care**: a page for games that may leave. An admin's clean-up rule lists games nobody has played for a long time, everyone can keep the ones they want, and an admin deletes the rest one by one. Nothing is deleted automatically.
-- **When this, then that**: rules that put new, updated or finished games in a collection or tell people about them.
+- **Private games**: keep a game out of what other people see of you.
 - Content warnings: choose topics such as violence or gambling, and a game's page warns you about them. The topics come from age rating boards and Steam.
-- Filter the catalog by what a game contains and by its accessibility options, such as subtitles, text size or adjustable difficulty. Games already in the library fetch theirs under Library tools, Accessibility options and Age ratings.
-- Show a saved filter in your own menu, under My views.
-- Lock a game's details so scans leave them alone, see who or what changed them, and put an old one back (game page, History, for librarians).
-- Browser games keep your place every 2 minutes in all three players, with a small picture of the screen. Discover shows them under Continue in the browser.
-- Notes and a checklist for each game, private unless you share them with the household.
+
+#### Your own play
+
+- **Up next**: your own ordered list of games to play, also on Discover and in Big Picture.
 - **Goals**: finish games, play a number of hours or finish one game by a date. They fill in as you play.
-- A picture of your month or year to save and share.
+- Things you do again every day or week, such as a daily reward, with how long you kept them up (Goals).
+- Notes and a checklist for each game, private unless you share them with the household.
 - Achievements show which ones can be missed for good, and what friends who share their activity have earned.
+- **Name that game**: describe a game you half remember and see which ones in the library fit, and why.
+- A picture of your month or year to save and share.
+- A picture of the covers you played, bigger the longer you played them (Playtime).
+- Hours played elsewhere: read them from a CSV file on the Playtime page. A newer file replaces the older hours, and they can be taken out again.
+- What you spent inside a game, and what an hour of it cost you. Only you see it.
+
+#### Collecting
+
 - **Scan boxes** (Shelf): add boxed games by barcode, with a scanner, the camera or a photo. Barcodes are remembered for the household. Asking a public barcode list is possible with `ENABLE_BARCODE_LOOKUP`, off by default.
 - Copies can have photos, separate grades for game, box and manual, a grading company and certificate, and fields of your own. Games that are not in the library can be on the shelf too.
 - What a copy was worth is kept over time and drawn as a line, with links to a price guide and to finished eBay sales.
 - **Swap list** (Shelf): show others which copies you would swap, and ask for theirs.
 - Print the shelf as cards, with a code on each that opens the game.
 - Tap or scan to play: a code or NFC tag for a box or card opens or starts the game.
-- Big Picture can sort and filter with the controller, and send a friend a ready-made reply without typing (Guide). The replies are also in Chat, where you can change them.
-- Pictures from your own library when a device sits idle, also in Big Picture. Choose it in Preferences.
-- Menu sounds in four styles, and a game's own soundtrack played softly on its page and in Big Picture. Both are off until you turn them on, on each device.
-- **Arrange my room**: place figures of finished games, covers and furniture in the 3D library room, and visit a friend's room when they open it to you.
-- Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
-- Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
-- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
+- Bring a collection kept in a spreadsheet onto the Shelf. You see every row before it is saved.
+
+#### Look and big screen
+
 - Preferences, Look & density: your own accent colour, text size, spacing, motion, side menu size and panel titles, on top of any theme. They follow your account and apply in the admin pages too.
 - Discover's rows and the sections of a game's page are panels: move, narrow, fold or hide them, or open one in its own window. Default, One column and Two columns are ready to use, next to layouts you save yourself.
-- **Tournaments**: knockouts, double knockouts and leagues between the people here, also with players who have no account.
-- **Scores and runs** on a game's page: household boards for points, times and fewest, a timer with splits, and challenge runs with rules of your own.
-- **Play-alongs**: play one game at the same time. What people write about a part stays hidden until you have finished it too.
-- **Up next**: your own ordered list of games to play, also on Discover and in Big Picture.
-- **Name that game**: describe a game you half remember and see which ones in the library fit, and why.
-- **Private games**: keep a game out of what other people see of you.
-- **Guest mode**: lend your browser with a PIN. A guest can look around and play, and nothing else.
-- The wishlist can say what Game Pass or EA Play already includes, and what is about to leave. Off until `ENABLE_SUBSCRIPTION_CHECK=true` is set; `SUBSCRIPTION_MARKET` chooses the country.
-- **Second screen**: a phone or tablet beside you follows the game you play and shows its manual, maps, notes, achievements and scores.
-- Clips from the browser player: record picture and sound, or keep the last half minute, and keep a clip with the game when the captures folder is writable.
-- Slow and fast play from a quarter to five times the speed, and an option for less button delay on light systems, in the browser player.
-- Translate the text on a browser game's screen, using a model in your own Ollama that can read pictures. Off until an admin names one.
-- Turn on the gaming PC or the TV from Ways to play or Big Picture, by Wake-on-LAN or through Home Assistant.
+- Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
+- Big Picture can sort and filter with the controller, and send a friend a ready-made reply without typing (Guide). The replies are also in Chat, where you can change them.
 - Big Picture can say the names of what you move to. Off until you turn it on.
-- The library as a shelf in Jellyfin, Emby or Kodi: Oneirodex writes a folder of titles with covers and descriptions those programs can show (`MEDIA_SHELF_DIR`).
-- The desktop companion says in plain words why a game does not start, and can clear cut-off installs and downloads no game uses.
-- **Apps on a handheld**: apps made for a RomM server can sign in to Oneirodex, browse, download and keep battery saves in step. Off until `ENABLE_HANDHELD_APPS=true` is set; each device gets its own password under Account, Consoles.
-- Bring a collection kept in a spreadsheet onto the Shelf. You see every row before it is saved.
-- Hours played elsewhere: read them from a CSV file on the Playtime page. A newer file replaces the older hours, and they can be taken out again.
-- Download the library as a spreadsheet, or as RetroArch playlists for another device (Systems, Export packs).
-- Handheld sync can fill a card up to a size you set, with your favorites and the best games of every system.
-- **Play together from a link**: friends see and hear your browser game and play as player 2, 3 or 4, from their own browser and without an account. A phone can be the gamepad. Off until `ENABLE_PLAY_LINKS=true` is set.
-- **Show what you play** on a stream, on the sign of a cabinet or on a small display, with an address you can take back (Ways to play).
-- **Web page and Flash games** from the PC, Mac and Other libraries play in the browser, in a sandbox, and keep their saves in your account. Off until `ENABLE_WEB_GAMES=true` is set.
+- Menu sounds in four styles, and a game's own soundtrack played softly on its page and in Big Picture. Both are off until you turn them on, on each device.
+- Pictures from your own library when a device sits idle, also in Big Picture. Choose it in Preferences.
+- **Arrange my room**: place figures of finished games, covers and furniture in the 3D library room, and visit a friend's room when they open it to you.
+- Turn on the gaming PC or the TV from Ways to play or Big Picture, by Wake-on-LAN or through Home Assistant.
+
+#### Library, reading and music
+
+- **Library care**: a page for games that may leave. An admin's clean-up rule lists games nobody has played for a long time, everyone can keep the ones they want, and an admin deletes the rest one by one. Nothing is deleted automatically.
+- **When this, then that**: rules that put new, updated or finished games in a collection or tell people about them.
+- Filter the catalog by what a game contains and by its accessibility options, such as subtitles, text size or adjustable difficulty. Games already in the library fetch theirs under Library tools, Accessibility options and Age ratings.
+- Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
+- Show a saved filter in your own menu, under My views.
+- Lock a game's details so scans leave them alone, see who or what changed them, and put an old one back (game page, History, for librarians).
+- Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
 - Soundtracks play **music in a console's own format** (NSF, SPC, VGM, GBS and more) and tracker modules.
-- **Board games**: the ones in the house, what fits tonight by players and time, who played and who won. Lists from a CSV file or a BoardGameGeek export can be brought in.
-- Game nights keep a list of what to bring and split shared costs among those who come.
-- Things you do again every day or week, such as a daily reward, with how long you kept them up (Goals).
-- What you spent inside a game, and what an hour of it cost you. Only you see it.
-- A picture of the covers you played, bigger the longer you played them (Playtime).
+- Download the library as a spreadsheet, or as RetroArch playlists for another device (Systems, Export packs).
+
+#### Wishlist and requests
+
+- Requests can name a system. Admins can approve a member's or a system's requests automatically and limit how many each member sends in a week (Users & access, Request rules).
+- The wishlist can say what Game Pass or EA Play already includes, and what is about to leave. Off until `ENABLE_SUBSCRIPTION_CHECK=true` is set; `SUBSCRIPTION_MARKET` chooses the country.
 - The wishlist can look up Steam prices, discounts and demos for your open wishes when you ask it to.
-- The world's fastest times below the household's own on a game's page. Off until `ENABLE_SPEEDRUN_RECORDS=true` is set.
+
+#### Other devices and administration
+
+- **Apps on a handheld**: apps made for a RomM server can sign in to Oneirodex, browse, download and keep battery saves in step. Off until `ENABLE_HANDHELD_APPS=true` is set; each device gets its own password under Account, Consoles.
+- Handheld sync can fill a card up to a size you set, with your favorites and the best games of every system.
+- The desktop companion says in plain words why a game does not start, and can clear cut-off installs and downloads no game uses.
+- The library as a shelf in Jellyfin, Emby or Kodi: Oneirodex writes a folder of titles with covers and descriptions those programs can show (`MEDIA_SHELF_DIR`).
+- GOG installer copies: an admin can keep the installers of games they bought on GOG on the server, for a chosen system and language, with owned add-ons and extras. Every file is checked against GOG's own checksum, a stopped copy goes on where it was, and a newer version is announced. It is off until `ENABLE_GOG_COPIES=true` is set.
+- Event-hook plugins can be installed from the Plugins page, from a zip or a link. You see what is inside first, and a plugin stays off until you turn it on. It needs `ENABLE_PLUGIN_INSTALL=true`; without it nothing changes. Hooks can also be switched on and off there.
 - Admins can start and stop game servers that run in a Pterodactyl or Pelican panel.
 - The emulator release watch knows ten more emulators.
 
@@ -96,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The 3D rooms and the arcade could stay empty on the page in a Quest browser before and after entering VR.
 - A game opens a second time in the EmulatorJS player instead of stopping with an error.
 - The main browser player no longer takes the keyboard back while you type a save name or use its buttons by keyboard.
+- `ENABLE_PLUGIN_HOOKS` in `.env` reaches the app when it is started with `docker-compose.yml`.
 
 ## [1.9.0] - 2026-12-28
 

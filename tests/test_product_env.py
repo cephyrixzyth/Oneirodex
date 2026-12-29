@@ -7,6 +7,8 @@ that, so a well-meaning re-introduction of the legacy prefix fails here first.
 
 from pathlib import Path
 
+import pytest
+
 from product_env import PREFIX, getenv_product, getenv_product_int
 
 REPO = Path(__file__).resolve().parents[1]
@@ -60,3 +62,15 @@ def test_compose_passes_library_roots_into_the_container():
     assert '- ONEIRODEX_LIBRARY_ROOTS=${ONEIRODEX_LIBRARY_ROOTS:-}' in text
     # The legacy key must not linger as a second, duplicate entry.
     assert 'GT_LIBRARY_ROOTS' not in text
+
+
+@pytest.mark.parametrize('name', [
+    'ENABLE_HANDHELD_APPS', 'ENABLE_PLAY_LINKS', 'WEBRTC_ICE_SERVERS', 'ENABLE_WEB_GAMES',
+    'ENABLE_PLUGIN_HOOKS', 'ENABLE_PLUGIN_INSTALL', 'ENABLE_GOG_COPIES', 'ENABLE_BARCODE_LOOKUP',
+    'ENABLE_SUBSCRIPTION_CHECK', 'SUBSCRIPTION_MARKET', 'ENABLE_SPEEDRUN_RECORDS',
+    'GAME_SERVER_PANEL_URL', 'GAME_SERVER_PANEL_KEY', 'ARCADE_ICE_SERVERS',
+])
+def test_compose_passes_optional_switches_into_the_container(name):
+    """A switch set only in .env must reach the app, or it looks broken."""
+    text = (REPO / 'docker-compose.yml').read_text(encoding='utf-8')
+    assert f'      - {name}\n' in text
