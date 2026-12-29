@@ -211,7 +211,7 @@ export async function browseModCatalog(
   const data =
     (await getJson(modsUrl(gameUuid, `/catalog?${params}`), {
       signal,
-      label: 'Could not browse the catalogue',
+      label: 'Could not browse the catalog',
     })) ?? {}
   return {
     source: String(data.source || source),

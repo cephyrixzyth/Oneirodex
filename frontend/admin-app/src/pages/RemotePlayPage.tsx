@@ -199,7 +199,7 @@ export function RemotePlayPage() {
             connection hints — it does not run Sunshine/Wolf in the app container.
           </p>
           <div className="od-admin-actions-row">
-            <Button type="submit" disabled={busy || loadFailed}>
+            <Button variant="primary" type="submit" disabled={busy || loadFailed}>
               {busy ? 'Saving…' : 'Save settings'}
             </Button>
           </div>

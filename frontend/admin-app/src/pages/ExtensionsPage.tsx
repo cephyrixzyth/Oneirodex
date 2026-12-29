@@ -216,7 +216,7 @@ export function ExtensionsPage() {
 
   if (loading) {
     return (
-      <Page title="File Extensions">
+      <Page title="File extensions">
         <PageStatus loading loadingMessage="Loading allowed extensions…" />
       </Page>
     )
@@ -224,7 +224,7 @@ export function ExtensionsPage() {
 
   if (error && items.length === 0) {
     return (
-      <Page title="File Extensions">
+      <Page title="File extensions">
         <PageStatus error={error} />
         <AdminLink className="od-btn" to="/libraries">
           Back to libraries
@@ -245,7 +245,7 @@ export function ExtensionsPage() {
 
   return (
     <Page
-      title="File Extensions"
+      title="File extensions"
       className="od-ext-page"
       lede={
         <>
@@ -256,7 +256,7 @@ export function ExtensionsPage() {
       }
     >
       {/* UID-014. An empty extension list is the state worth shouting about:
-          scans would recognise nothing at all, and the page otherwise reports
+          scans would recognize nothing at all, and the page otherwise reports
           that as a quiet "0" in a table. */}
       <MetricStrip
         label="Extensions"
@@ -265,7 +265,7 @@ export function ExtensionsPage() {
             id: 'total',
             label: 'Extensions',
             value: items.length,
-            hint: 'recognised on scan',
+            hint: 'recognized on scan',
             tone: items.length === 0 ? 'action' : 'good',
           },
           { id: 'archives', label: 'Archives', value: totals.archives, tone: 'info' },
@@ -279,7 +279,7 @@ export function ExtensionsPage() {
       <PageStatus error={error} />
 
       <form className="od-admin-panel od-ext-add" onSubmit={onAddSubmit}>
-        <div className="od-admin-actions-row od-admin-actions-row--end od-admin-actions-row--flush">
+        <div className="od-admin-actions-row od-admin-actions-row--end od-admin-actions-row--flush od-field-row">
           <label className="od-admin-field od-admin-field--grow od-admin-field--flush">
             Add extension
             <input

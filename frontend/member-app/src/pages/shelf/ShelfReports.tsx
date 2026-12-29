@@ -138,7 +138,11 @@ export function ShelfReports({ shelf, reload }: { shelf: Shelf; reload: () => un
   return (
     <section className="od-myshelf-report">
       <div className="od-myshelf__bar">
-        <div className="od-myshelf__chips" role="group" aria-label="List">
+        <div
+          className="od-myshelf__chips od-filter-chip-group--compact"
+          role="group"
+          aria-label="List"
+        >
           {(Object.keys(REPORTS) as Report[]).map((id) => (
             <button
               key={id}

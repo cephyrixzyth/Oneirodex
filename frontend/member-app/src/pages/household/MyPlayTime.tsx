@@ -43,7 +43,7 @@ export function MyPlayTime() {
       {data.asked ? (
         <p role="status">You asked for more time. You get a notice when there is an answer.</p>
       ) : (
-        <form className="od-thing-actions" onSubmit={(event) => void ask(event)}>
+        <form className="od-thing-actions od-field-row" onSubmit={(event) => void ask(event)}>
           <label className="od-household__check">
             Ask for
             <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>

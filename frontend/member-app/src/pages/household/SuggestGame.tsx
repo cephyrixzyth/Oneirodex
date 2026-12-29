@@ -38,7 +38,11 @@ export function SuggestGame({
   const shown = found?.filter((game) => !listed.includes(game.uuid))
   return (
     <div className="od-household__suggest">
-      <form className="od-thing-actions" role="search" onSubmit={(event) => void search(event)}>
+      <form
+        className="od-thing-actions od-field-row"
+        role="search"
+        onSubmit={(event) => void search(event)}
+      >
         <input
           type="search"
           aria-label={label}

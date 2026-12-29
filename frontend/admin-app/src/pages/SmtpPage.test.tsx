@@ -20,20 +20,20 @@ test('loads safe settings, saves blank password, and tests the saved connection 
     .mockResolvedValueOnce({ success: true, result: 'connected' })
     .mockResolvedValueOnce({ success: true, status: 'success', message: 'saved' })
   render(<SmtpPage />)
-  expect(await screen.findByRole('heading', { name: 'SMTP Settings' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'SMTP settings' })).toBeVisible()
   await waitFor(() => expect(document.title).toBe('SMTP · Oneirodex Admin'))
   const port = await screen.findByLabelText('Port')
-  expect(screen.getByLabelText(/SMTP Server/)).toBeRequired()
+  expect(screen.getByLabelText(/SMTP server/)).toBeRequired()
   expect(screen.getByLabelText('Enable SMTP')).toHaveAttribute('id', 'smtp_enabled')
-  expect(screen.getByLabelText(/SMTP Server/)).toHaveAttribute('id', 'smtp_server')
+  expect(screen.getByLabelText(/SMTP server/)).toHaveAttribute('id', 'smtp_server')
   expect(port).toHaveAttribute('id', 'smtp_port')
   expect(screen.getByLabelText('Username')).toHaveAttribute('id', 'smtp_username')
   expect(screen.getByLabelText('Password')).toHaveAttribute('id', 'smtp_password')
   expect(screen.getByLabelText('Use TLS')).toHaveAttribute('id', 'smtp_use_tls')
-  expect(screen.getByLabelText('Default Sender Email')).toHaveAttribute('id', 'smtp_default_sender')
+  expect(screen.getByLabelText('Default sender email')).toHaveAttribute('id', 'smtp_default_sender')
   expect(screen.getByLabelText('Password')).toHaveValue('')
   const saveActions = screen
-    .getByRole('button', { name: 'Save Settings' })
+    .getByRole('button', { name: 'Save settings' })
     .closest('.od-smtp-actions')
   const settingsFields = screen.getByRole('group', { name: 'Connection settings' })
   expect(saveActions).not.toBeNull()
@@ -41,13 +41,13 @@ test('loads safe settings, saves blank password, and tests the saved connection 
     saveActions!.compareDocumentPosition(settingsFields!) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
   fireEvent.change(port, { target: { value: '2525' } })
-  expect(screen.getByRole('button', { name: 'Test Settings' })).toBeEnabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Test Settings' }))
+  expect(screen.getByRole('button', { name: 'Test settings' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Test settings' }))
   expect(
     await screen.findByText('SMTP connection successful. No email was sent.'),
   ).toBeInTheDocument()
   expect(postJson).toHaveBeenCalledWith('/admin/smtp_test')
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByText('SMTP settings saved successfully')).toBeInTheDocument()
   expect(postJson).toHaveBeenCalledWith(
     '/admin/smtp_settings',
@@ -59,8 +59,8 @@ test('connection test failure shows one persistent page error', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings: state })
   vi.mocked(postJson).mockResolvedValue({ success: false, message: 'SMTP connection failed' })
   render(<SmtpPage />)
-  await screen.findByLabelText(/SMTP Server/)
-  fireEvent.click(screen.getByRole('button', { name: 'Test Settings' }))
+  await screen.findByLabelText(/SMTP server/)
+  fireEvent.click(screen.getByRole('button', { name: 'Test settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'SMTP connection failed: SMTP connection failed',
   )
@@ -72,11 +72,11 @@ test('load failure guards save and test; retry recovers', async () => {
     .mockResolvedValueOnce({ settings: state })
   render(<SmtpPage />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Settings unavailable')
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Test Settings' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Test settings' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading settings' }))
-  expect(await screen.findByLabelText(/SMTP Server/)).toHaveValue('smtp.example.com')
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeEnabled()
+  expect(await screen.findByLabelText(/SMTP server/)).toHaveValue('smtp.example.com')
+  expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled()
 })
 
 test('save failure retains draft including replacement password', async () => {
@@ -85,20 +85,20 @@ test('save failure retains draft including replacement password', async () => {
   render(<SmtpPage />)
   const password = await screen.findByLabelText('Password')
   fireEvent.change(password, { target: { value: 'draft-test-password' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Error saving SMTP settings: Could not save SMTP settings',
   )
   expect(password).toHaveValue('draft-test-password')
-  expect(screen.getByRole('button', { name: 'Test Settings' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Test settings' })).toBeEnabled()
 })
 
 test('editing a field clears stale action feedback', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings: state })
   vi.mocked(postJson).mockRejectedValue(new Error('Could not save SMTP settings'))
   render(<SmtpPage />)
-  const server = await screen.findByLabelText(/SMTP Server/)
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  const server = await screen.findByLabelText(/SMTP server/)
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not save SMTP settings')
   fireEvent.change(server, { target: { value: 'smtp.updated.example' } })
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
@@ -108,13 +108,13 @@ test('disabled SMTP still tests the saved configuration, and help remains availa
   vi.mocked(getJson).mockResolvedValue({ settings: { ...state, smtp_enabled: false } })
   vi.mocked(postJson).mockResolvedValue({ success: true, result: 'connected' })
   render(<SmtpPage />)
-  await screen.findByLabelText(/SMTP Server/)
-  expect(screen.getByRole('button', { name: 'Test Settings' })).toBeEnabled()
+  await screen.findByLabelText(/SMTP server/)
+  expect(screen.getByRole('button', { name: 'Test settings' })).toBeEnabled()
   expect(screen.getByRole('button', { name: 'SMTP help' })).toHaveAttribute(
     'aria-haspopup',
     'dialog',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Test Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test settings' }))
   expect(
     await screen.findByText('SMTP connection successful. No email was sent.'),
   ).toBeInTheDocument()
@@ -124,17 +124,17 @@ test('disabled SMTP still tests the saved configuration, and help remains availa
 test('SMTP heading help opens accessible guidance and traps focus until closed', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings: state })
   render(<SmtpPage />)
-  await screen.findByLabelText(/SMTP Server/)
+  await screen.findByLabelText(/SMTP server/)
 
   const trigger = screen.getByRole('button', { name: 'SMTP help' })
   expect(trigger).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(trigger)
 
-  const dialog = await screen.findByRole('dialog', { name: 'How to Get SMTP Server Information' })
+  const dialog = await screen.findByRole('dialog', { name: 'How to get SMTP server information' })
   expect(trigger).toHaveAttribute('aria-expanded', 'true')
   expect(
     screen.getByRole('heading', {
-      name: /Internet Service Provider’s SMTP Server \(Recommended\)/,
+      name: /Internet Service Provider’s SMTP server \(Recommended\)/,
     }),
   ).toBeVisible()
   expect(screen.getByText('Contact your ISP’s customer support')).toBeVisible()
@@ -155,7 +155,7 @@ test('SMTP heading help opens accessible guidance and traps focus until closed',
   expect(trigger).toHaveFocus()
 
   fireEvent.click(trigger)
-  await screen.findByRole('dialog', { name: 'How to Get SMTP Server Information' })
+  await screen.findByRole('dialog', { name: 'How to get SMTP server information' })
   fireEvent.click(screen.getByRole('button', { name: /^Close$/ }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(trigger).toHaveFocus()
@@ -165,12 +165,12 @@ test('legacy save posts form values without the modern API field restrictions', 
   vi.mocked(getJson).mockResolvedValue({ settings: { ...state, smtp_enabled: false } })
   vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'saved' })
   render(<SmtpPage />)
-  const server = await screen.findByLabelText(/SMTP Server/)
-  const sender = screen.getByLabelText('Default Sender Email')
+  const server = await screen.findByLabelText(/SMTP server/)
+  const sender = screen.getByLabelText('Default sender email')
   const legacyLongValue = 'x'.repeat(256)
   fireEvent.change(server, { target: { value: legacyLongValue } })
   fireEvent.change(sender, { target: { value: 'not-an-email' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByText('SMTP settings saved successfully')).toBeInTheDocument()
   expect(postJson).toHaveBeenCalledWith(
     '/admin/smtp_settings',

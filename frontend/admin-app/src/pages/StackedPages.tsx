@@ -128,7 +128,7 @@ export function LookPage() {
     <Stacked
       section="experience"
       row="Look"
-      lede="Themes, loading motifs and interface switches. Cover art lives in Art studio."
+      lede="Themes, loading motifs and interface switches. Cover art lives in Cover Art Studio."
       elements={{
         Themes: (
           <>

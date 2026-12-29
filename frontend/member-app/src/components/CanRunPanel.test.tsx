@@ -53,5 +53,5 @@ test('asks for the PC once, then compares', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save my PC' }))
   expect(savePcSpecs).toHaveBeenCalledWith({ cpu: '', gpu: '', ram_gb: '16', free_gb: '' })
   expect(await screen.findByText(/^Yes, on lower settings/)).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByText(/recognise your processor/)).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByText(/recognize your processor/)).toBeInTheDocument())
 })

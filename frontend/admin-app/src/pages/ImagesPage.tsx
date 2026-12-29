@@ -30,7 +30,7 @@ function ImagesShell({ embedded, children }: { embedded: boolean; children: Reac
       {children}
     </div>
   ) : (
-    <Page title="Art & images" lede={lede}>
+    <Page title="Artwork" lede={lede}>
       {children}
     </Page>
   )

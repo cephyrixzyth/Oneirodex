@@ -72,7 +72,7 @@ test('a member sees the tracked list with the pack default loader, and no contro
   // The row has no loader of its own, so the pack default shows and says so
   const chip = screen.getByText('bepinex')
   expect(chip.getAttribute('title')).toBe('Pack default loader')
-  expect(screen.queryByRole('button', { name: 'Browse catalogue' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Browse catalog' })).toBeNull()
   expect(screen.queryByText('Add a mod')).toBeNull()
 })
 
@@ -110,7 +110,7 @@ test('a librarian adds a catalogue hit as a tracked row with the registry page a
   const user = userEvent.setup()
   render(<ModsPanel gameUuid="g1" canEdit />)
   await screen.findByText('Configuration Manager')
-  await user.click(screen.getByRole('button', { name: 'Browse catalogue' }))
+  await user.click(screen.getByRole('button', { name: 'Browse catalog' }))
   expect(await screen.findByText('BepInExPack')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Registry page' }).getAttribute('href')).toContain(
     '/p/bbepis/BepInExPack/',
@@ -137,7 +137,7 @@ test('catalogue data with an unsafe URL is shown as text, not a clickable link',
   const user = userEvent.setup()
   render(<ModsPanel gameUuid="g1" canEdit />)
   await screen.findByText('Configuration Manager')
-  await user.click(screen.getByRole('button', { name: 'Browse catalogue' }))
+  await user.click(screen.getByRole('button', { name: 'Browse catalog' }))
   expect(await screen.findByText('BepInExPack')).toBeInTheDocument()
   expect(screen.getByText('Registry link unavailable').tagName).toBe('SPAN')
   expect(screen.queryByRole('link', { name: 'Registry page' })).toBeNull()
@@ -160,7 +160,7 @@ test('the drawer says when a registry had no data rather than showing an empty l
   const user = userEvent.setup()
   render(<ModsPanel gameUuid="g1" canEdit />)
   await screen.findByText('Configuration Manager')
-  await user.click(screen.getByRole('button', { name: 'Browse catalogue' }))
+  await user.click(screen.getByRole('button', { name: 'Browse catalog' }))
   expect(await screen.findByText('Modrinth had no data for this title.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Add to list' })).toBeNull()
 })
@@ -308,7 +308,7 @@ test('catalogue: a hit with dependencies is added with them, and a tracked hit o
   const user = userEvent.setup()
   render(<ModsPanel gameUuid="g1" canEdit />)
   await screen.findByText('Configuration Manager')
-  await user.click(screen.getByRole('button', { name: 'Browse catalogue' }))
+  await user.click(screen.getByRole('button', { name: 'Browse catalog' }))
   expect(await screen.findByText('Big Mod')).toBeTruthy()
   expect(screen.getByText('Needs: BepInExPack')).toBeTruthy()
   expect(screen.getByText('update: v19.0')).toBeTruthy()

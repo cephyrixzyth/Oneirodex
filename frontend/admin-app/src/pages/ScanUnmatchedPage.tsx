@@ -58,7 +58,7 @@ export function ScanUnmatchedPage() {
 
   return (
     <Page
-      title="Unmatched folders"
+      title="Unmatched"
       lede="Review unmatched folders and duplicate candidates from scan management."
       className="od-scan-unmatched-page"
     >

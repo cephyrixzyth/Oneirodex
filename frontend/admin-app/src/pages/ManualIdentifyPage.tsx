@@ -64,7 +64,6 @@ export function ManualIdentifyPage() {
       actions={
         <Button
           variant="primary"
-          size="lg"
           type="submit"
           form="od-manual-identify-form"
           disabled={saving || !options || Boolean(loadError) || !identifyFieldsValid}
@@ -149,7 +148,6 @@ export function ManualIdentifyPage() {
           <div className="od-admin-actions-row">
             <Button
               variant="primary"
-              size="lg"
               type="button"
               onClick={() => void loadIgdbId()}
               aria-label="Search IGDB by ID"
@@ -164,7 +162,7 @@ export function ManualIdentifyPage() {
         </div>
       </section>
       <div className="od-manual-identify__custom-id-action">
-        <Button size="lg" type="button" onClick={() => void addNonCatalogGame()}>
+        <Button type="button" onClick={() => void addNonCatalogGame()}>
           Add non-catalog game
         </Button>
       </div>
@@ -198,12 +196,10 @@ export function ManualIdentifyPage() {
             role="group"
             aria-label="Metadata provider searches"
           >
-            <Button variant="primary" size="lg" type="submit" disabled={searchBusy}>
+            <Button variant="primary" type="submit" disabled={searchBusy}>
               {searchBusy ? `Searching ${searchSource}…` : 'Search all sources'}
             </Button>
             <Button
-              variant="primary"
-              size="lg"
               type="button"
               onClick={() => void search()}
               disabled={customIdMode || searchBusy}
@@ -213,8 +209,6 @@ export function ManualIdentifyPage() {
             {METADATA_SOURCES.map((source) => (
               <Button
                 key={source}
-                variant="primary"
-                size="lg"
                 type="button"
                 onClick={() => void searchProvider(source)}
                 disabled={searchBusy}

@@ -168,7 +168,7 @@ export function IgdbSettingsPage() {
           <svg className="od-igdb-instructions__chevron" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m6 9 6 6 6-6" />
           </svg>
-          Show Instructions
+          Show instructions
         </summary>
         <div className="od-igdb-instructions__body">
           <h2>How to Get Your IGDB API Credentials</h2>
@@ -190,7 +190,7 @@ export function IgdbSettingsPage() {
               </ul>
             </li>
             <li>After registering, you&apos;ll receive your Client ID</li>
-            <li>Click &quot;New Secret&quot; to generate your Client Secret</li>
+            <li>Click &quot;New Secret&quot; to generate your Client secret</li>
           </ol>
           <p className="od-igdb-instructions__note">
             <strong>Note:</strong> IGDB is owned by Twitch, which is why credentials are obtained
@@ -232,7 +232,7 @@ export function IgdbSettingsPage() {
             </div>
             <div className="od-igdb-form__group">
               <label className="od-admin-field" htmlFor="igdb_client_secret">
-                Client Secret
+                Client secret
               </label>
               <div className="od-igdb-secret-field">
                 <input
@@ -291,10 +291,10 @@ export function IgdbSettingsPage() {
           </p>
           <div className="od-admin-actions-row od-igdb-actions">
             <Button variant="primary" type="submit" disabled={disabled}>
-              {busy ? 'Working…' : 'Save Settings'}
+              {busy ? 'Working…' : 'Save settings'}
             </Button>
             <Button aria-describedby="igdb-test-help" disabled={disabled} onClick={testConnection}>
-              Test Connection
+              Test connection
             </Button>
           </div>
           {message ? (

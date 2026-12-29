@@ -6,7 +6,7 @@ import { errorText } from '../utils/errorText'
 const ENDPOINT = '/api/admin/integrations/metadata-providers'
 const FIELDS = [
   ['steam', 'Steam', 'Stage D App ID / exact title and PC enrichment. Never a download queue.'],
-  ['gog', 'GOG', 'Stage D exact title and PC enrichment. DRM-free catalogue only.'],
+  ['gog', 'GOG', 'Stage D exact title and PC enrichment. DRM-free catalog only.'],
   ['epic', 'Epic Games Store', 'Stage D exact title and PC enrichment. Ownership links only.'],
   [
     'hash_identify',
@@ -26,7 +26,7 @@ const FIELDS = [
   [
     'vndb',
     'VNDB',
-    'Keyless visual-novel catalogue for exact titles: description, date, developer, content tags and a safe-rated cover.',
+    'Keyless visual-novel catalog for exact titles: description, date, developer, content tags and a safe-rated cover.',
   ],
   [
     'meta_quest',
@@ -122,6 +122,7 @@ export function MetadataProvidersSettingsPanel() {
       ) : null}
       <div className="od-admin-actions">
         <Button
+          variant="primary"
           className="od-btn--accent"
           disabled={!providers || loading || busy}
           onClick={() => void save()}

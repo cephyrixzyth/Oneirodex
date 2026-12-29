@@ -286,7 +286,7 @@ export function ScanMatchSettingsPage() {
           ) : null}
 
           <div className="od-admin-actions-row">
-            <Button type="submit" disabled={!canSave}>
+            <Button variant="primary" type="submit" disabled={!canSave}>
               {busy ? 'Saving…' : 'Save settings'}
             </Button>
           </div>

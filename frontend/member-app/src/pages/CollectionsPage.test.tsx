@@ -92,7 +92,7 @@ test('shows empty state when no collections', async () => {
   renderPage()
 
   expect(
-    await screen.findByText('No collections yet. Create your first shelf with the form above.'),
+    await screen.findByText('No collections yet. Create your first one with the form above.'),
   ).toBeInTheDocument()
 })
 
@@ -107,7 +107,7 @@ test('shows retry control when the request fails', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Try again/i }))
 
   expect(
-    await screen.findByText('No collections yet. Create your first shelf with the form above.'),
+    await screen.findByText('No collections yet. Create your first one with the form above.'),
   ).toBeInTheDocument()
 })
 
@@ -126,10 +126,10 @@ test('creates a collection and shows it in the list', async () => {
 
   renderPage()
 
-  await screen.findByText('No collections yet. Create your first shelf with the form above.')
+  await screen.findByText('No collections yet. Create your first one with the form above.')
 
   await userEvent.type(screen.getByLabelText('Name'), 'Roguelites')
-  await userEvent.click(screen.getByRole('button', { name: 'Create shelf' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Create collection' }))
 
   expect(collectionsApi.createCollection).toHaveBeenCalledWith({
     name: 'Roguelites',
@@ -147,13 +147,13 @@ test('explains when a whitespace-only collection name is submitted', async () =>
 
   renderPage()
 
-  await screen.findByText('No collections yet. Create your first shelf with the form above.')
+  await screen.findByText('No collections yet. Create your first one with the form above.')
   await userEvent.type(screen.getByLabelText('Name'), '   ')
-  await userEvent.click(screen.getByRole('button', { name: 'Create shelf' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Create collection' }))
 
   expect(collectionsApi.createCollection).not.toHaveBeenCalled()
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Enter a shelf name before creating it.',
+    'Enter a collection name before creating it.',
   )
 })
 
@@ -335,7 +335,7 @@ test('new chrome puts the create form behind one button', async () => {
   expect(screen.queryByRole('heading', { name: 'Collections' })).toBeNull()
   expect(screen.queryByPlaceholderText('Cozy co-op nights')).toBeNull()
 
-  const newShelf = screen.getByRole('button', { name: /New shelf/ })
+  const newShelf = screen.getByRole('button', { name: /New collection/ })
   expect(newShelf.className).not.toContain('od-cbtn--primary')
   expect(newShelf.querySelector('svg')).toBeNull()
   await user.click(newShelf)
@@ -353,7 +353,7 @@ test('the empty state points at the control that actually exists', async () => {
       </ShellHarness>
     </MemoryRouter>,
   )
-  expect(await screen.findByText(/from New shelf above/)).toBeInTheDocument()
+  expect(await screen.findByText(/from New collection above/)).toBeInTheDocument()
 })
 
 test('new chrome still says which collection you are looking at', async () => {

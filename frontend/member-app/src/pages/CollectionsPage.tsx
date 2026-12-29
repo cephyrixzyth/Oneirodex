@@ -50,7 +50,7 @@ export function CollectionsPage() {
       return
     }
     if (!trimmedName) {
-      setCreateError(new Error('Enter a shelf name before creating it.'))
+      setCreateError(new Error('Enter a collection name before creating it.'))
       return
     }
 
@@ -106,16 +106,17 @@ export function CollectionsPage() {
     <>
       {useNewChrome ? (
         <ContextBar
-          summary={collections ? `${collections.length} shelves` : null}
+          summary={
+            collections
+              ? `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`
+              : null
+          }
           actions={
-            /* "New shelf", with the same glyph the rail uses for Collections.
-               The page calls them shelves in its own copy and its own count, so
-               a button labelled "New collection" was the only place the word
-               changed — which is why there appeared to be "no way to make
-               shelves". A Collection *is* a shelf; see models.Collection. */
+            /* One word for the thing on this page: collection. "Shelf" is a
+               different page now (the physical copies a member owns). */
             /* Quiet bar chrome: no primary fill, no icon. Wash only while the
                popover is open (aria-expanded) — see od-appbar contextbar rules. */
-            <Popover label="New shelf">
+            <Popover label="New collection">
               <form className="od-collections__form" onSubmit={handleCreate}>
                 <label className="od-collections__field">
                   Name
@@ -147,7 +148,7 @@ export function CollectionsPage() {
                   Public
                 </label>
                 <button type="submit" className="od-cbtn od-cbtn--primary" disabled={creating}>
-                  {creating ? 'Creating…' : 'Create shelf'}
+                  {creating ? 'Creating…' : 'Create collection'}
                 </button>
                 {createError ? (
                   <PageStatus
@@ -168,7 +169,7 @@ export function CollectionsPage() {
               <h1>Collections</h1>
             </div>
             <p className="od-more-page__lede">
-              Curated shelves you and others share across the library.
+              Collections you and others share across the library.
             </p>
 
             <form className="od-collections__form" onSubmit={handleCreate}>
@@ -202,7 +203,7 @@ export function CollectionsPage() {
                 Public
               </label>
               <button type="submit" className="od-cbtn od-cbtn--primary" disabled={creating}>
-                {creating ? 'Creating…' : 'Create shelf'}
+                {creating ? 'Creating…' : 'Create collection'}
               </button>
               {createError ? (
                 <PageStatus
@@ -224,15 +225,15 @@ export function CollectionsPage() {
           loading={loading}
           error={error}
           errorMessage="Unable to load collections."
-          loadingMessage="Loading shelves…"
+          loadingMessage="Loading collections…"
           onRetry={reload}
         />
 
         {!error && collections && collections.length === 0 ? (
           <EmptyNote>
             {useNewChrome
-              ? 'No collections yet. Create your first one from New shelf above.'
-              : 'No collections yet. Create your first shelf with the form above.'}
+              ? 'No collections yet. Create your first one from New collection above.'
+              : 'No collections yet. Create your first one with the form above.'}
           </EmptyNote>
         ) : null}
 

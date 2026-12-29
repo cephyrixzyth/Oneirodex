@@ -147,7 +147,7 @@ export function ScanUnmatchedTable({
                 >
                   Search name
                 </label>
-                <div className="od-scan-unmatched__name-edit">
+                <div className="od-scan-unmatched__name-edit od-field-row">
                   <input
                     id={`unmatched-name-${row.id}`}
                     type="text"
@@ -260,7 +260,7 @@ export function ScanUnmatchedTable({
                 <span
                   className={`od-scan-unmatched__status-label od-scan-unmatched__status-label--${String(row.status || 'unknown').toLowerCase()}`}
                 >
-                  {row.status || 'Unknown'}
+                  {row.status === 'Ignore' ? 'Ignored' : row.status || 'Unknown'}
                 </span>
                 {row.why_unmatched ||
                 row.unmatched_reason ||

@@ -126,7 +126,7 @@ describe('ScansPage queued jobs', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(document.title).toBe('Scan Jobs · Oneirodex Admin'))
+    await waitFor(() => expect(document.title).toBe('Activity · Oneirodex Admin'))
   })
 
   test('cancels a queued scan and refreshes the job list', async () => {

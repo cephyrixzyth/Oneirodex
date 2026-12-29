@@ -85,7 +85,7 @@ export function AddToCollection({
       setOpen(false)
       onAdded?.()
     } catch (err: any) {
-      showToast(err?.message || 'Could not add to that shelf.', 'error')
+      showToast(err?.message || 'Could not add to that collection.', 'error')
     } finally {
       setBusyUuid(null)
     }
@@ -113,17 +113,19 @@ export function AddToCollection({
           {error ? (
             <PageStatus
               error={error}
-              errorMessage="Could not load your shelves."
+              errorMessage="Could not load your collections."
               className="od-add-collection__note"
             />
           ) : null}
 
           {!error && collections === null ? (
-            <p className="od-add-collection__note">Loading shelves…</p>
+            <p className="od-add-collection__note">Loading collections…</p>
           ) : null}
 
           {collections?.length === 0 ? (
-            <p className="od-add-collection__note">No shelves yet — make one from Collections.</p>
+            <p className="od-add-collection__note">
+              No collections yet — make one from Collections.
+            </p>
           ) : null}
 
           {collections?.map((collection: any) => (

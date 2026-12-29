@@ -49,7 +49,7 @@ export function ModCatalogDrawer({
         setNote(result.note || '')
       } catch (err) {
         if (signal?.aborted) return
-        setError(err instanceof Error ? err.message : 'Could not browse the catalogue')
+        setError(err instanceof Error ? err.message : 'Could not browse the catalog')
         setHits(null)
         setStatus('unavailable')
       } finally {
@@ -94,13 +94,13 @@ export function ModCatalogDrawer({
     <Modal
       open={open}
       onClose={onClose}
-      label="Browse mod catalogue"
+      label="Browse mod catalog"
       panelClassName="od-modcat__panel"
       lockScroll
     >
       <div className="od-modcat">
         <div className="od-modcat__head">
-          <h3 className="od-modcat__title">Browse a mod catalogue</h3>
+          <h3 className="od-modcat__title">Browse a mod catalog</h3>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>
@@ -117,7 +117,7 @@ export function ModCatalogDrawer({
             void run()
           }}
         >
-          <div className="od-modcat__sources" role="tablist" aria-label="Catalogue source">
+          <div className="od-modcat__sources" role="tablist" aria-label="Catalog source">
             {MOD_CATALOG_SOURCES.map((row) => (
               <Button
                 key={row.id}

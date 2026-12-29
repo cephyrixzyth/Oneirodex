@@ -508,7 +508,7 @@ test('the IGDB skip action bypasses required credential fields and advances setu
     'noopener noreferrer',
   )
   expect(screen.getByLabelText('Client ID')).toBeInTheDocument()
-  expect(screen.getByLabelText('Client Secret')).toBeInTheDocument()
+  expect(screen.getByLabelText('Client secret')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save IGDB and continue' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Skip and continue' }))
 

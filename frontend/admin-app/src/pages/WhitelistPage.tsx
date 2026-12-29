@@ -117,7 +117,7 @@ export function WhitelistPage() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <Button type="submit" disabled={busy || loading}>
+        <Button variant="primary" type="submit" disabled={busy || loading}>
           {busy ? 'Saving…' : 'Add email'}
         </Button>
       </form>

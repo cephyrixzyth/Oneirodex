@@ -148,8 +148,8 @@ test('crops replacement artwork before submitting the library update', async () 
   const source = new File(['original-image'], 'cover.jpg', { type: 'image/jpeg' })
   fireEvent.change(input, { target: { files: [source] } })
   await screen.findByRole('img', { name: 'Crop library image' })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save Image' })).toBeEnabled())
-  fireEvent.click(await screen.findByRole('button', { name: 'Save Image' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save image' })).toBeEnabled())
+  fireEvent.click(await screen.findByRole('button', { name: 'Save image' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save library' }))
 
   await waitFor(() =>

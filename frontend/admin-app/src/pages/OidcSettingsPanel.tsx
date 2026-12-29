@@ -230,7 +230,7 @@ export function OidcSettingsPanel() {
                 onChange={(event) => update('oidc_role_map', event.target.value)}
               />
             </label>
-            <Button type="submit" disabled={disabled}>
+            <Button variant="primary" type="submit" disabled={disabled}>
               {saving ? 'Saving...' : 'Save OIDC settings'}
             </Button>
           </fieldset>

@@ -1,4 +1,5 @@
-.od-pair-device__form {
+.od-pair-device .od-pair-device__form {
+  --od-field-row-font: var(--od-font-lg);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
