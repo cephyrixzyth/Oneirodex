@@ -25,7 +25,7 @@ function node() {
     };
 }
 
-async function open({ saves = [], writable = true, replies = [], state = new Uint8Array([1, 2, 3]) } = {}) {
+async function open({ saves = [], writable = true, replies = [], state = new Uint8Array([1, 2, 3]), resume } = {}) {
     const posts = [];
     const said = [];
     const loaded = [];
@@ -57,7 +57,7 @@ async function open({ saves = [], writable = true, replies = [], state = new Uin
     });
     window.odKeepPlace.start({
         gameUuid: 'g', slot: 'auto-nostalgist', canvas: () => null, say: (text) => said.push(text),
-        save: async () => state, load: async (bytes) => loaded.push([...bytes]),
+        save: async () => state, load: async (bytes) => loaded.push([...bytes]), resume,
     });
     await settle();
     return {
@@ -68,6 +68,17 @@ async function open({ saves = [], writable = true, replies = [], state = new Uin
 }
 
 const mine = { slot_name: 'auto-nostalgist', revision: 4, updated_at: '2026-03-01T10:00:00Z', has_picture: true };
+
+// A cabinet opens the kept place unasked, and keeps it when you step away.
+{
+    const game = await open({ saves: [mine], resume: true });
+    assert.deepEqual(game.loaded, [[7, 8, 9]]);
+    assert.equal(game.bar(), undefined, 'nothing to answer');
+    await game.window.odKeepPlace.keep();
+    await settle();
+    assert.equal(game.posts.length, 1);
+    assert.equal(game.where.href, null, 'the page stays');
+}
 
 // Saves every few minutes; only the first of a sitting keeps what it replaces.
 {

@@ -128,17 +128,37 @@
         statusEl.textContent = 'State loaded';
       };
 
-      statusEl.textContent = 'Loading ' + core + '…';
-      var loader = document.createElement('script');
-      loader.src = window.EJS_pathtodata + 'loader.js';
-      loader.onerror = function () {
-        fail(
-          'EmulatorJS is not installed on this server (no ' + window.EJS_pathtodata +
-          'loader.js). The operator fetches it with scripts/fetch-emulatorjs.sh; ' +
-          'until then Play uses WebRetro.'
-        );
-      };
-      document.body.appendChild(loader);
+      function load() {
+        statusEl.textContent = 'Loading ' + core + '…';
+        var loader = document.createElement('script');
+        loader.src = window.EJS_pathtodata + 'loader.js';
+        loader.onerror = function () {
+          fail(
+            'EmulatorJS is not installed on this server (no ' + window.EJS_pathtodata +
+            'loader.js). The operator fetches it with scripts/fetch-emulatorjs.sh; ' +
+            'until then Play uses WebRetro.'
+          );
+        };
+        document.body.appendChild(loader);
+      }
+
+      if (core !== 'arcade') {
+        load();
+        return;
+      }
+      // An arcade game is a whole set under its own name, plus the parent and
+      // system sets it leans on. The server says which of those it has.
+      fetch('/api/arcade/games/' + encodeURIComponent(guid) + '/launch', {
+        credentials: 'same-origin', cache: 'no-store',
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok) throw new Error(body.error || 'This game could not be opened.');
+          core = window.EJS_core = body.core;
+          window.EJS_gameUrl = new URL(body.game_url, window.location.origin).href;
+          window.EJS_externalFiles = body.files;
+          load();
+        });
+      }).catch(function (err) { fail(err.message); });
     })();
   </script>
 </body>

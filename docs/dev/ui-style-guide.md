@@ -103,8 +103,6 @@ When contributing a shared pattern:
    see the shared export and its theme behavior. The framework-neutral icon
    manifest is the canonical source for migrated glyphs; the current catalog
    still reads the React icon map.
-   The source coverage gaps and pack key sets are tracked in
-   `docs/_private/evidence/icon-catalog-parity-2026-10-09.md`.
 4. For filters, reuse `DataTable` search/column filtering when that behavior
    fits. Otherwise show app-owned filter markup as a clearly labeled pattern;
    do not present it as a shared export until one exists.
