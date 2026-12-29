@@ -652,7 +652,7 @@ def build_game_details_payload(game, user) -> dict:
         'is_admin': is_admin,
         'can_edit': can_edit,
         'can_cleanup_versions': can_cleanup_versions,
-        **browse_play_fields(game),
+        **browse_play_fields(game, look_inside=True),
         **game_card_flags(game),
         # INSP-40 -- headset records behind the ways-to-play VR row (deep links only)
         'vr_profiles': [row.to_dict() for row in (getattr(game, 'vr_profiles', None) or [])],

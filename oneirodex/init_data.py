@@ -26,7 +26,7 @@ DEFAULT_ALLOWED_FILE_TYPES = [
     'mgw', 'ssd', 'dsd', 'uef', 'bbc',
     'do', 'po', '2mg', 'nib', 'car', 'hdf', 'adz', 'g64', 'd71',
     'fds', 'unf', 'unif', 'vb', 'vboy', 'ciso', 'dol', 'smd', 'v64',
-    'col', 'ngp', 'ws', 'wsc',
+    'col', 'ngp', 'ws', 'wsc', 'swf',
 ]
 
 

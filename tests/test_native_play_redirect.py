@@ -70,7 +70,7 @@ def _client(monkeypatch, *, game, can_access=True, playable=False):
     )
     monkeypatch.setattr(
         'oneirodex.utils.play_url.browse_play_fields',
-        lambda _game: {
+        lambda _game, **_look: {
             'can_play_in_browser': playable,
             'play_url': 'https://play.example.invalid/game' if playable else None,
         },

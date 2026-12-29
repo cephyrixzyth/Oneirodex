@@ -161,8 +161,12 @@ def library_platform_key(game) -> str | None:
     return str(platform)
 
 
-def browse_play_fields(game) -> dict[str, Any]:
-    """Fields for GameCard play / demo links."""
+def browse_play_fields(game, *, look_inside: bool = False) -> dict[str, Any]:
+    """Fields for GameCard play / demo links.
+
+    ``look_inside`` also opens the game's folder or .zip to see whether it is a
+    web page game. That is a disk read for each game, so lists leave it out.
+    """
     key = library_platform_key(game)
     surface = cheat_surface_for_platform(key)
     engines = play_engine_fields()
@@ -186,6 +190,12 @@ def browse_play_fields(game) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 — cosmetics never block play
             payload['play_room'] = None
         return payload
+
+    from oneirodex.utils import web_games
+
+    page_game = web_games.play_fields(game, inside=look_inside)
+    if page_game:
+        return finish(page_game)
 
     mode = play_mode_for_platform(key)
     if not key:

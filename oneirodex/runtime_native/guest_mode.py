@@ -36,7 +36,7 @@ _READ = (
     '/api/hltb/stats', '/api/icon-packs', '/api/layouts/detail', '/api/library', '/api/library_platforms',
     '/api/loading-icon', '/api/locale', '/api/music', '/api/news', '/api/onei/world', '/api/palette/suggest',
     '/api/player_perspectives', '/api/remember', '/api/room-games', '/api/search', '/api/series',
-    '/api/set-completion', '/api/theme', '/api/themes', '/api/trailers', '/api/vr', '/api/me/guest',
+    '/api/set-completion', '/api/theme', '/api/themes', '/api/trailers', '/api/vr', '/api/web-games', '/api/me/guest',
 )
 #: The member's own things about a game, under the paths above.
 _OWN = re.compile(r'/api/games/[^/]+/(notebook|history|copies|captures|achievements|play-log|guides|runs|private|play-room)(/|$)')

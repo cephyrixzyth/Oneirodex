@@ -168,7 +168,7 @@ def music_audio(ctx: JsonContext):
     path, media = _call(soundtracks.track_file, track, game)
     if not is_safe_path(str(path), get_allowed_base_directories(ctx.flask_app))[0]:
         raise ApiFailure('Track not found', 'not_found')
-    return FileResponse(path, media_type=media,
+    return FileResponse(_call(soundtracks.heard, track, path), media_type=media,
                         headers={'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'})
 
 

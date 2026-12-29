@@ -33,6 +33,7 @@ def test_release_license_inventory_fails_if_emulatorjs_license_is_missing(tmp_pa
         "oneirodex/static/vendor/THIRD-PARTY-NOTICES.md",
         "oneirodex/static/vendor/webretro/LICENSE",
         "oneirodex/static/vendor/nostalgist/LICENSE",
+        "oneirodex/static/vendor/ruffle/LICENSE_MIT",
     ):
         destination = tmp_path / relative
         destination.parent.mkdir(parents=True, exist_ok=True)

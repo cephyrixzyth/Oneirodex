@@ -23,6 +23,7 @@ project's canonical `LICENSE` file next to its code as well.
 | [WebRetro](https://github.com/BinBashBanana/webretro) | 6.5 | MIT | Copyright (c) 2021 BinBashBanana — from [upstream LICENSE](https://github.com/BinBashBanana/webretro/blob/v6.5/LICENSE); the vendored JS has no banner |
 | [Nostalgist.js](https://github.com/arianrhodsandlot/nostalgist) | 0.21.1 | MIT | Copyright (c) 2023 arianrhodsandlot — from [upstream LICENSE](https://github.com/arianrhodsandlot/nostalgist/blob/v0.21.1/LICENSE) |
 | [EmulatorJS](https://github.com/EmulatorJS/EmulatorJS) | 4.2.3 | GPL-3.0 | EmulatorJS contributors — from the pinned [v4.2.3 LICENSE](https://github.com/EmulatorJS/EmulatorJS/blob/v4.2.3/LICENSE), also copied to [emulatorjs/LICENSE](emulatorjs/LICENSE) |
+| [Ruffle](https://github.com/ruffle-rs/ruffle) | 0.8.0 | MIT or Apache-2.0 | Ruffle contributors, from the release's own [LICENSE_MIT](ruffle/LICENSE_MIT) and [LICENSE_APACHE](ruffle/LICENSE_APACHE). Fetched during the Docker image build; plays Flash games when `ENABLE_WEB_GAMES` is on |
 
 ## The MIT licence
 

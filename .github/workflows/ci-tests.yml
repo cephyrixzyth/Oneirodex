@@ -74,6 +74,9 @@ jobs:
           # branch red with no repo change behind it.
           pip install -r requirements-dev.txt
 
+      - name: Install the sound-chip libraries the image ships
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgme0 libopenmpt0t64
+
       - name: Check production Python for undefined names
         run: python scripts/check_undefined_names.py
 
@@ -333,6 +336,7 @@ jobs:
           node tests/js/od_play_session.test.mjs
           node tests/js/od_keep_place.test.mjs
           node tests/js/od_invite.test.mjs
+          node tests/js/od_web_storage.test.mjs
 
       - name: Run CSS token lint
         working-directory: .

@@ -77,6 +77,8 @@ Route: `/music`
 
 Put music files (MP3, FLAC, OGG, Opus, M4A or WAV) in a folder named `Soundtrack` or `OST` inside a game's folder, or in a `Music` folder inside its `Extras` or `Bonus` folder. The game's page then has a **Soundtrack** tab, and **Music** in the menu plays the whole library: mixes from everything, from games you played lately or from your favorites, and playlists of your own. The player stays at the bottom while you move around. A scan finds new soundtracks; librarians can also press **Look for soundtracks**. Track names come from the file names. Files stay where they are.
 
+Music in a console's own format plays as well: NSF and NSFE (NES), SPC (Super Nintendo), VGM, VGZ and GYM (Mega Drive and others), GBS (Game Boy), HES (PC Engine), KSS (MSX), AY and SAP, and tracker modules (MOD, XM, S3M, IT). One such file often holds the whole soundtrack; each piece is a track of its own. The server turns a track into sound when it is played.
+
 ## Systems hub
 
 Systems are grouped by manufacturer. Both manufacturer groups and the systems
