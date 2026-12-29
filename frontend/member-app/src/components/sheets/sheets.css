@@ -1,0 +1,12 @@
+.od-sheet {
+  margin-top: 1.25rem;
+}
+
+.od-sheet p {
+  max-width: 44rem;
+}
+
+.od-sheet__rows {
+  max-height: 18rem;
+  overflow: auto;
+}

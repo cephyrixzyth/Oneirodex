@@ -58,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Big Picture can say the names of what you move to. Off until you turn it on.
 - The library as a shelf in Jellyfin, Emby or Kodi: Oneirodex writes a folder of titles with covers and descriptions those programs can show (`MEDIA_SHELF_DIR`).
 - The desktop companion says in plain words why a game does not start, and can clear cut-off installs and downloads no game uses.
+- **Apps on a handheld**: apps made for a RomM server can sign in to Oneirodex, browse, download and keep battery saves in step. Off until `ENABLE_HANDHELD_APPS=true` is set; each device gets its own password under Account, Consoles.
+- Bring a collection kept in a spreadsheet onto the Shelf. You see every row before it is saved.
+- Hours played elsewhere: read them from a CSV file on the Playtime page. A newer file replaces the older hours, and they can be taken out again.
+- Download the library as a spreadsheet, or as RetroArch playlists for another device (Systems, Export packs).
+- Handheld sync can fill a card up to a size you set, with your favorites and the best games of every system.
 
 ### Changed
 

@@ -423,6 +423,21 @@
   gap: 0.55rem;
 }
 
+.od-systems-exports__folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+.od-systems-exports__folder label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: var(--od-font-sm);
+}
+
 /* --- Room treatment on system tiles (FEAT-D5) ----------------------------- */
 /* The room colours are dark ones; a light theme lowers --od-room-tint and
    --od-room-ink so the tile stays paper with a hint of the room. */

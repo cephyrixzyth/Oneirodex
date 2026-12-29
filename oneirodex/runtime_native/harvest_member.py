@@ -327,14 +327,19 @@ def game_server_discover(ctx: JsonContext):
 # -- INSP-27 handheld custom-firmware sync -----------------------------------
 
 def handheld_manifest(ctx: JsonContext):
+    import re
+
     from starlette.responses import PlainTextResponse
 
     from oneirodex.utils import handheld_sync as handheld
 
     cfw = str(ctx.query.get('cfw') or '').strip().lower()
     source = str(ctx.query.get('source') or 'favorites').strip()
+    fit = str(ctx.query.get('fit') or '').strip().replace(',', '.')
     try:
-        rows = handheld.build_manifest(ctx.user, cfw=cfw, source=source)
+        if fit and not (re.fullmatch(r'\d{1,5}(\.\d{1,3})?', fit) and float(fit) > 0):
+            raise handheld.HandheldError('fit is a size in GB, such as 64')
+        rows = handheld.build_manifest(ctx.user, cfw=cfw, source=source, fit_gb=float(fit) if fit else None)
     except handheld.HandheldError as exc:
         raise ApiFailure(str(exc), exc.code) from None
     return PlainTextResponse(handheld.render_manifest(rows, cfw=cfw),
@@ -866,6 +871,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_capture_routes(routes)
     register_gog_copy_routes(routes)
     from .devices_member import register_device_routes
+    from .handheld_apps import register_handheld_app_routes
+    from .sheets_member import register_sheet_routes
     from .evenings import register_evening_routes
     from .guest_mode import register_guest_mode_routes
     from .household_member import register_household_routes
@@ -879,6 +886,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_playing_routes(routes)
     register_evening_routes(routes)
     register_device_routes(routes)
+    register_handheld_app_routes(routes)
+    register_sheet_routes(routes)
     register_guest_mode_routes(routes)
     register_copy_routes(routes)
     register_room_routes(routes)
@@ -886,10 +895,11 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
 
 
 def mount_harvest_member_routes(app: FastAPI, flask_app, **kwargs):
+    from .handheld_apps import mount_handheld_apps
     from .retroarch_dav import mount_retroarch_dav
-
     from .second_factor import mount_second_factor_routes
 
     mount_retroarch_dav(app, flask_app, **kwargs)
+    mount_handheld_apps(app, flask_app, **kwargs)
     mount_second_factor_routes(app, flask_app, **kwargs)
     return build_harvest_member_routes(flask_app, **kwargs).mount(app)

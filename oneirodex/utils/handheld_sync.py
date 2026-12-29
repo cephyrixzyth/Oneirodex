@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from itertools import zip_longest
 
 from sqlalchemy import select
 
@@ -83,7 +84,7 @@ LAYOUTS: dict[str, FirmwareLayout] = {
 }
 
 SRAM_SLOT = 'cloud-sram'
-SOURCES = ('favorites', 'collection')
+SOURCES = ('favorites', 'collection', 'mix')
 MAX_GAMES = 2000
 
 
@@ -121,7 +122,36 @@ def _games_for_source(user, source: str):
             raise HandheldError('Collection not found', 'not_found')
         games = [item.game for item in sorted(collection.items, key=lambda i: i.position)]
         return [g for g in games if isinstance(g, Game)][:MAX_GAMES]
-    raise HandheldError('source must be favorites or collection:<uuid>')
+    if kind == 'mix':
+        return _mix(user)
+    raise HandheldError('source must be favorites, mix or collection:<uuid>')
+
+
+def _mix(user) -> list:
+    """Favorites, then every system's best games in turn, so a small card is not filled by one system."""
+    from sqlalchemy.orm import joinedload
+
+    from oneirodex.models import Game, Library
+    from oneirodex.platform import LibraryPlatform
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils.library_acl import apply_game_access_filters
+
+    favorites = list(getattr(user, 'favorites', None) or [])
+    query = apply_game_access_filters(db.session.query(Game), user).join(Library).options(joinedload(Game.library)).where(
+        Library.platform.in_([LibraryPlatform[name] for name in SYSTEM_FOLDERS]))
+    systems: dict[str, list] = {}
+    for game in query.order_by(Game.total_rating.desc().nulls_last(), Game.name, Game.id).limit(MAX_GAMES * 5):
+        systems.setdefault(game.library.platform.name, []).append(game)
+    mixed = [game for turn in zip_longest(*systems.values()) for game in turn if game is not None]
+    return (favorites + mixed)[:MAX_GAMES]
+
+
+def _weight(path: str) -> int:
+    """How much of the card a game takes. An archive is counted as it is stored here."""
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    return sum(os.path.getsize(os.path.join(folder, name)) for folder, _folders, names in os.walk(path)
+               for name in names if not os.path.islink(os.path.join(folder, name)))
 
 
 #: Files ``/api/downloadrom`` repackages (extracts an archive, bundles a
@@ -129,19 +159,23 @@ def _games_for_source(user, source: str):
 REPACKAGED = frozenset({'.zip', '.7z', '.rar', '.gz', '.cue', '.gdi', '.ccd'})
 
 
-def build_manifest(user, *, cfw: str, source: str = 'favorites') -> list[tuple]:
+def build_manifest(user, *, cfw: str, source: str = 'favorites', fit_gb: float | None = None) -> list[tuple]:
     """Rows for the device.
 
     ``('rom', uuid, bytes, '<folder>/<file>')`` for a file served as is, or
     ``('rom', uuid, 0, '<folder>/')`` when the server repackages it and the
     client takes the name from the download. ``('save', uuid, revision,
     unix_time)`` for each game with a battery save on the server.
+    ``fit_gb`` keeps the games together under that size; one too big for what
+    is left is passed over for smaller ones behind it.
     """
     from oneirodex.utils.emulator_saves import list_saves
     from oneirodex.utils.library_acl import user_can_access_game
 
     if cfw not in LAYOUTS:
         raise HandheldError(f'cfw must be one of: {", ".join(sorted(LAYOUTS))}')
+    # Makers count a gigabyte as 1000 megabytes, and so does the size on the card.
+    room = None if fit_gb is None else int(fit_gb * 1000 ** 3)
     rows: list[tuple] = []
     seen: set[str] = set()
     for game in _games_for_source(user, source):
@@ -152,6 +186,14 @@ def build_manifest(user, *, cfw: str, source: str = 'favorites') -> list[tuple]:
         path = game.full_disk_path or ''
         if not folder or not path or not os.path.exists(path):
             continue
+        if room is not None:
+            try:
+                weight = _weight(path)
+            except OSError:
+                continue
+            if weight > room:
+                continue
+            room -= weight
         name = _clean(os.path.basename(path.rstrip('/\\')))
         if os.path.isfile(path) and os.path.splitext(name)[1].lower() not in REPACKAGED and name:
             rows.append(('rom', game.uuid, os.path.getsize(path), f'{folder}/{name}'))

@@ -6,6 +6,7 @@ import { roomIdForPlatform, roomStyle } from '../chrome/playRooms'
 import { isNativePcPlatform } from '../chrome/regions'
 import { PageStatus } from '../components/PageStatus'
 import { SystemGlyph } from '../components/systemMotifArt'
+import { ExportPacksSection } from './systems/ExportPacksSection'
 import './SystemsPage.css'
 
 const COLLAPSED_FAMILIES_KEY = 'od.systems.collapsedFamilies'
@@ -398,38 +399,5 @@ export function SystemsPage() {
         )
       })}
     </div>
-  )
-}
-
-function ExportPacksSection() {
-  return (
-    <section className="od-systems-exports" aria-labelledby="od-systems-exports-title">
-      <h2 id="od-systems-exports-title" className="od-systems-group__title">
-        Export packs
-      </h2>
-      {/* Buttons lead, prose follows. In a narrow column the two downloads are
-          the only actionable part; the paragraph explaining what the files are
-          is small print you read once.
-
-          Pills, not boxes — same call as Open path on Game details. These are
-          optional exports for other frontends, and a boxed button reads with
-          the same weight as the console tiles below it, which are the reason
-          anyone is on this page. A pill says "secondary, take it or leave it"
-          without shrinking the target. */}
-      <div className="od-systems-exports__actions">
-        <a className="od-btn od-btn--sm od-btn--pill" href="/api/export/esde">
-          ES-DE gamelist.xml
-        </a>
-        <a className="od-btn od-btn--sm od-btn--pill" href="/api/export/pegasus?platform=Library">
-          Pegasus metadata
-        </a>
-      </div>
-      <p className="od-systems-exports__lede">
-        Optional downloads for other frontends — not required to browse here. <strong>ES-DE</strong>{' '}
-        gets a <code>gamelist.xml</code> (EmulationStation Desktop Edition style list).{' '}
-        <strong>Pegasus</strong> gets a metadata pack for its frontend. File paths stay portable
-        under your library roots so home/NAS mounts are not leaked.
-      </p>
-    </section>
   )
 }
