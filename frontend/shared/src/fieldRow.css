@@ -1,0 +1,52 @@
+/* A field with its button on one line: search and Search, add and Add.
+ *
+ * Fields and buttons have different natural heights, and most field styles
+ * carry a bottom margin for stacking in a form. Side by side that left the
+ * button shorter than its field and sitting above or below it. Inside a
+ * `.od-field-row` every control has one height and no outer margin, so they
+ * line up whichever way the row itself is laid out.
+ *
+ * The class is repeated because the page and theme rules it settles use two
+ * classes and an element. */
+.od-field-row {
+  --od-field-row-h: 2.25rem;
+  --od-field-row-font: var(--od-font-md);
+}
+
+.od-admin-main :where(.od-field-row) {
+  --od-field-row-h: 2.65rem;
+}
+
+@media (pointer: coarse) {
+  .od-field-row,
+  .od-admin-main .od-field-row {
+    --od-field-row-h: 2.75rem;
+  }
+}
+
+.od-field-row.od-field-row.od-field-row
+  :is(input, select):not(
+    :where([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])
+  ) {
+  box-sizing: border-box;
+  height: var(--od-field-row-h);
+  min-height: var(--od-field-row-h);
+  margin-block-end: 0;
+  padding-block: 0;
+  font-size: var(--od-field-row-font);
+}
+
+.od-field-row.od-field-row.od-field-row .od-btn {
+  box-sizing: border-box;
+  min-height: var(--od-field-row-h);
+  margin-block: 0;
+}
+
+.od-field-row.od-field-row.od-field-row label {
+  margin-block-end: 0;
+}
+
+/* The word above a field is the small label size, on every page. */
+.od-field-row > label {
+  font-size: var(--od-font-sm);
+}

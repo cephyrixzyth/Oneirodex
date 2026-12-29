@@ -45,21 +45,21 @@ test('loads artwork into the shared admin page and uploads a selected kind throu
     </MemoryRouter>,
   )
 
-  expect(await screen.findByRole('heading', { name: /Edit Images/ })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Cover Image' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Artwork Search' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /Edit images/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Cover image' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Artwork search' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Screenshots' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Other artwork' })).toBeInTheDocument()
   const sections = screen.getAllByRole('heading', {
-    name: /^(Cover Image|Artwork Search|Screenshots|Other artwork)$/,
+    name: /^(Cover image|Artwork search|Screenshots|Other artwork)$/,
   })
   expect(sections.map((section) => section.textContent)).toEqual([
-    'Cover Image',
-    'Artwork Search',
+    'Cover image',
+    'Artwork search',
     'Screenshots',
     'Other artwork',
   ])
-  const artworkSection = screen.getByRole('region', { name: 'Artwork Search' })
+  const artworkSection = screen.getByRole('region', { name: 'Artwork search' })
   expect(within(artworkSection).getByRole('button', { name: 'Refresh from IGDB' })).toBeEnabled()
   expect(screen.getAllByText('Fixture Game', { exact: true }).length).toBeGreaterThan(0)
   expect(screen.getByRole('img', { name: 'Fixture Game cover' })).toHaveAttribute(
@@ -96,7 +96,7 @@ test('does not offer provider refresh until the game artwork record loads', asyn
   )
 
   expect(await screen.findByText('Game not found.')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: /Edit Images/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /Edit images/ })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Refresh from IGDB' })).not.toBeInTheDocument()
 })
 

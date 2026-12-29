@@ -97,7 +97,7 @@ export function NightNeeds({
         </ul>
       ) : null}
       {data && open ? (
-        <form className="od-thing-actions" onSubmit={(event) => void addBring(event)}>
+        <form className="od-thing-actions od-field-row" onSubmit={(event) => void addBring(event)}>
           <input
             type="text"
             required

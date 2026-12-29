@@ -28,6 +28,12 @@ const AREAS = [
   'other',
 ]
 
+const AREA_NAMES: Record<string, string> = { oidc: 'OIDC', webretro: 'Browser play' }
+
+/** How a stored area or deploy value reads in the list. */
+const areaLabel = (value: string) =>
+  AREA_NAMES[value] ?? value.charAt(0).toUpperCase() + value.slice(1)
+
 /**
  * Seed the form from the query string, for reports opened from somewhere.
  *
@@ -405,7 +411,7 @@ export function ReportIssuePage() {
               >
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
-                    {a}
+                    {areaLabel(a)}
                   </option>
                 ))}
               </select>
@@ -445,7 +451,7 @@ export function ReportIssuePage() {
                   >
                     {['Unraid', 'Compose', 'native', 'other'].map((d) => (
                       <option key={d} value={d}>
-                        {d}
+                        {areaLabel(d)}
                       </option>
                     ))}
                   </select>
@@ -546,6 +552,7 @@ export function ReportIssuePage() {
 
         <div className="od-report__actions">
           <Button
+            variant="primary"
             type="submit"
             disabled={
               busy ||

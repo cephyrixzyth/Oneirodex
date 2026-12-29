@@ -84,7 +84,7 @@ export function ListFeedsPanel({ shelves }: { shelves: Shelf[] }) {
         A feed link lets a feed reader or another site follow a list. Anyone with the link can see
         the game names on it, so share it with care and revoke it when you are done.
       </p>
-      <div className="od-collections__feed-form">
+      <div className="od-collections__feed-form od-field-row">
         <label>
           List{' '}
           <select value={choice} onChange={(event) => setChoice(event.target.value)}>

@@ -167,7 +167,7 @@ export function stateSentence(connection: StoreConnection): string {
       return 'Your administrator turned store ownership off.'
     case 'import_only':
       return IMPORT_SOURCES.has(connection.provider)
-        ? `Import a ${connection.name} library export. It is a snapshot, correct as of the import.`
+        ? `Import a library export from ${connection.name}. It is a snapshot, correct as of the import.`
         : 'Import a list of what you own. It is a snapshot, correct as of the import.'
     case 'not_configured':
       return SETUP_TEXT[connection.setup.missing || ''] || 'Live sync is not set up on this server.'

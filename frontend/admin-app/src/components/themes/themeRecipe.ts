@@ -71,7 +71,7 @@ export type ReadingProblem = {
 const READ_AS = {
   text: 'Text',
   muted: 'Quiet text',
-  accent: 'Links and icons in the accent colour',
+  accent: 'Links and icons in the accent color',
 }
 
 /** Colours that are hard to read on this theme's own page and panels. */

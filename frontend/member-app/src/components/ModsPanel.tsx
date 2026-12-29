@@ -157,7 +157,7 @@ export function ModsPanel({ gameUuid, canEdit = false }: { gameUuid: string; can
         <h2 id="od-mods-heading">Mods</h2>
         {canEdit ? (
           <Button type="button" size="sm" pill onClick={() => setBrowsing(true)}>
-            Browse catalogue
+            Browse catalog
           </Button>
         ) : null}
       </div>
@@ -199,7 +199,7 @@ export function ModsPanel({ gameUuid, canEdit = false }: { gameUuid: string; can
       {!loading && mods.length === 0 ? (
         <p className="od-mods__muted">
           No mods tracked for this title yet.
-          {canEdit ? ' Add one below or browse a catalogue.' : ''}
+          {canEdit ? ' Add one below or browse a catalog.' : ''}
         </p>
       ) : null}
 

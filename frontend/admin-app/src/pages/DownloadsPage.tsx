@@ -102,7 +102,7 @@ export function DownloadsPage() {
     },
   ]
   return (
-    <Page title="Download requests" lede="Review zip jobs queued by members, newest first.">
+    <Page title="Requests" lede="Review zip jobs queued by members, newest first.">
       <PageStatus
         loading={loading && rows.length === 0}
         loadingMessage="Loading download requests…"

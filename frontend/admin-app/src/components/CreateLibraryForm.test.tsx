@@ -93,8 +93,8 @@ test('crops library artwork to PNG before creating and queueing the library', as
     target: { files: [source] },
   })
   await screen.findByRole('img', { name: 'Crop library image' })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save Image' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Save Image' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save image' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Save image' }))
   fireEvent.click(screen.getByRole('button', { name: 'Create library and start scan' }))
 
   await waitFor(() =>

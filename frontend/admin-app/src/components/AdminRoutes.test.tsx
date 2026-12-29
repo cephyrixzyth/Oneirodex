@@ -46,7 +46,7 @@ function LocationProbe() {
 const CASES = [
   ['/admin', 'Health'],
   ['/admin/dashboard', 'Health'],
-  ['/admin/support', 'Support inbox'],
+  ['/admin/support', 'Support'],
   ['/admin/help', 'Admin help'],
   ['/admin/invites', 'Access'],
   ['/admin/whitelist', 'Access'],
@@ -72,11 +72,11 @@ const CASES = [
   ['/admin/scan-controls', 'Libraries'],
   ['/add_game_manual', 'Identify game'],
   ['/game_edit/123e4567-e89b-12d3-a456-426614174000', 'Edit game entry'],
-  ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
-  ['/admin/unmatched', 'Unmatched folders'],
-  ['/admin/themes/readme', 'Creating Your Own Theme'],
+  ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Edit images'],
+  ['/admin/unmatched', 'Unmatched'],
+  ['/admin/themes/readme', 'Creating your own theme'],
   ['/admin/art_studio', 'Cover Art Studio'],
-  ['/admin/images', 'Art & images'],
+  ['/admin/images', 'Artwork'],
   ['/admin/extensions', 'Rules'],
   ['/admin/ops', 'Health'],
   ['/admin/ops/history', 'Health'],
@@ -90,12 +90,12 @@ const CASES = [
   ['/scan_management?active_tab=tools', 'Libraries'],
   ['/scan_management?active_tab=manual', 'Manual identify'],
   ['/scan_manual_folder', 'Manual identify'],
-  ['/scan_management?active_tab=unmatched', 'Unmatched folders'],
+  ['/scan_management?active_tab=unmatched', 'Unmatched'],
   ['/scan_management?active_tab=scan_filters', 'Rules'],
   ['/scan_management?active_tab=file_extensions', 'Rules'],
   ['/admin/ai', 'Plugins & AI'],
   ['/admin/arr', 'Downloads'],
-  ['/admin/detail_layout', 'Detail layout'], // React body since H-D.5; same h1 as the card
+  ['/admin/detail_layout', 'Game page'], // React body since H-D.5; same h1 as the card
   // unknown admin path -> the old switch default
   ['/admin/something-unrouted', 'Admin'],
 ]
@@ -112,7 +112,7 @@ describe('AdminRoutes path -> page', () => {
     const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
     // The old URL opens its own panel; the others stay folded to one line.
     expect(toggle('File extensions')).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('heading', { name: 'File Extensions', level: 2 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'File extensions', level: 2 })).toBeInTheDocument()
     for (const name of ['Scan filters', 'Scan / match policy', 'ROM reference sets']) {
       expect(toggle(name)).toHaveAttribute('aria-expanded', 'false')
     }
@@ -148,7 +148,7 @@ describe('AdminRoutes path -> page', () => {
 
   test('legacy scan jobs deep link opens the dedicated full-history page', async () => {
     mountAt('/scan_management?active_tab=jobs#scan-jobs')
-    expect(await screen.findByRole('heading', { name: 'Scan jobs', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Activity', level: 1 })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Automatic scan' })).not.toBeInTheDocument()
   })
 
@@ -159,7 +159,7 @@ describe('AdminRoutes path -> page', () => {
         <LocationProbe />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Scan jobs', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Activity', level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       '/scan_management?active_tab=jobs',
     )
@@ -180,7 +180,7 @@ describe('AdminRoutes path -> page', () => {
         <LocationProbe />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Scan jobs', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Activity', level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       '/scan_management?active_tab=jobs',
     )
@@ -224,7 +224,7 @@ describe('AdminRoutes path -> page', () => {
         <LocationProbe />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Unmatched folders' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Unmatched' })).toBeInTheDocument()
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       '/scan_management?active_tab=unmatched',
     )
@@ -254,7 +254,7 @@ describe('AdminRoutes path -> page', () => {
         <LocationProbe />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Unmatched folders' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Unmatched' })).toBeInTheDocument()
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       '/scan_management?active_tab=unmatched',
     )

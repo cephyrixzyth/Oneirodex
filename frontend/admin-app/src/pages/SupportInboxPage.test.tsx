@@ -100,7 +100,7 @@ test('failed loading stops progress, retains title and retries', async () => {
   )
   render(<SupportInboxPage />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Inbox unavailable')
-  expect(screen.getByRole('heading', { name: 'Support inbox' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Support' })).toBeInTheDocument()
   expect(document.querySelector('[aria-busy="true"]')).toBeNull()
   expect(screen.queryByLabelText('Support')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Try again' }))

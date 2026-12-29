@@ -89,11 +89,11 @@ export function StatisticsPage() {
     ['Libraries', totals?.libraries],
     ['Members', totals?.users],
     ['Downloads', totals?.downloads],
-    ['Favourites', totals?.favorites],
+    ['Favorites', totals?.favorites],
     ['Library size', totals?.library_bytes == null ? 'n/a' : formatBytes(totals.library_bytes)],
   ] as const
   return (
-    <Page title="Statistics" lede="Downloads, top titles, and library activity.">
+    <Page title="Stats" lede="Downloads, top titles, and library activity.">
       <PageStatus
         loading={loading && !stats}
         loadingMessage="Loading statistics…"

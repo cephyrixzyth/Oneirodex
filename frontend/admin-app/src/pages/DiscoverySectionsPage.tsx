@@ -62,7 +62,7 @@ export function DiscoverySectionsPage() {
   return (
     <Page
       className="od-discovery-sections"
-      title="Discovery sections"
+      title="Home"
       lede="Drag to reorder, toggle visibility, or add a custom shelf (manual game list or library / platform / genre filter). Built-in shelves can be reordered and hidden but not deleted."
       actions={
         <Button variant="primary" disabled={disabled} onClick={() => openEditor()}>

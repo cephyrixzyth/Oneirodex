@@ -176,7 +176,7 @@ function Members({ run, busy, act }: { run: ChallengeRun; busy: boolean; act: Ru
         </ul>
       ) : null}
       {run.mine ? (
-        <form className="od-thing-actions" onSubmit={(event) => void add(event)}>
+        <form className="od-thing-actions od-field-row" onSubmit={(event) => void add(event)}>
           <input
             type="text"
             required

@@ -10,16 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The side menu is wider and easier to read: 212 px with larger names and even rows, 62 px as icons only, and full-size rows in the phone drawer. Small and Large in Preferences still change it.
+- Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.
+- Wording matches across pages: button names and headings use one style, spelling is American throughout, and the Collections page says collection where it said shelf.
+- Admin pages carry the name of the menu entry that opens them, such as **People**, **Activity** and **Stores**. **Find tools** still finds them by their old names.
+- The main save button is the highlighted one on the admin settings pages and the report form. **Identify game** highlights **Search all sources**, and the single sources beside it are plain buttons.
 - The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
 - Friends in one arcade look different from each other from the start, also when nobody picked a color.
 - The download page for the desktop apps sends Mac users to the release page. Mac files are no longer built on GitHub, so they can come later than the others.
 
 ### Fixed
 
+- **Add to collection** on a game's page opened a list that could not be seen, because it was cut off at the edge of its row.
+- On a phone, the tabs on a game's page ran underneath the panel's fold and hide buttons.
 - A second friend who pressed **Play as player two** took the place from the one who had it. Now they ask, and the one who plays decides.
 - Several friends who watch the same machine, or are called by the host, no longer stand inside each other.
 - With **Guests finish their game before I play** you wait beside the guest, not inside them, and step up to the machine when they are done.
 - The A to Z letters above the catalog are centered on wide screens instead of sitting to the left.
+- The icon in the browser tab is no longer squeezed to half its width in Firefox.
 
 ## [1.10.0] - 2026-12-29
 

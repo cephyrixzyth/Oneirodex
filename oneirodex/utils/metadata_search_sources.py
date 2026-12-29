@@ -27,7 +27,7 @@ def build_metadata_search_sources() -> dict:
             {'id': 'gog', 'name': 'GOG', 'needs_key': False, 'ownership_only': False},
             {'id': 'epic', 'name': 'Epic Games Store', 'needs_key': False, 'ownership_only': True},
             {'id': 'itch', 'name': 'itch.io', 'needs_key': False, 'ownership_only': False},
-            {'id': 'giantbomb', 'name': 'GiantBomb', 'needs_key': True, 'ownership_only': False},
+            {'id': 'giantbomb', 'name': 'Giant Bomb', 'needs_key': True, 'ownership_only': False},
             {
                 'id': 'mobygames',
                 'name': 'MobyGames',

@@ -18,8 +18,8 @@ test('matches the legacy page title and places instructions before credentials',
 
   expect(await screen.findByRole('heading', { name: 'IGDB API Settings' })).toBeInTheDocument()
   await waitFor(() => expect(document.title).toBe('IGDB metadata · Oneirodex Admin'))
-  const instructions = screen.getByText('Show Instructions').closest('details')
-  const form = screen.getByRole('button', { name: 'Save Settings' }).closest('form')
+  const instructions = screen.getByText('Show instructions').closest('details')
+  const form = screen.getByRole('button', { name: 'Save settings' }).closest('form')
   expect(instructions).not.toBeNull()
   expect(instructions).not.toHaveAttribute('open')
   expect(form).not.toBeNull()
@@ -28,7 +28,7 @@ test('matches the legacy page title and places instructions before credentials',
   expect(
     instructions!.compareDocumentPosition(form!) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
-  expect(screen.getByLabelText('Client Secret')).toHaveAttribute(
+  expect(screen.getByLabelText('Client secret')).toHaveAttribute(
     'placeholder',
     'Saved. Leave blank to keep it',
   )
@@ -51,7 +51,7 @@ test('saved secret is never populated; dirty drafts can test saved settings and 
   vi.mocked(getJson).mockResolvedValue({ settings })
   vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'saved' })
   render(<IgdbSettingsPage />)
-  const secret = await screen.findByLabelText('Client Secret')
+  const secret = await screen.findByLabelText('Client secret')
   expect(secret).toHaveValue('')
   expect(secret).toHaveAttribute('type', 'password')
   fireEvent.change(secret, { target: { value: 'new-test-secret-value' } })
@@ -61,8 +61,8 @@ test('saved secret is never populated; dirty drafts can test saved settings and 
     'aria-pressed',
     'true',
   )
-  expect(screen.getByRole('button', { name: 'Test Connection' })).toBeEnabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByText('IGDB settings saved successfully')).toBeInTheDocument()
   expect(screen.getAllByText('IGDB settings saved successfully')).toHaveLength(1)
   expect(showToast).not.toHaveBeenCalled()
@@ -77,7 +77,7 @@ test('saved secret is never populated; dirty drafts can test saved settings and 
     'true',
   )
   expect(screen.getByText(/A secret is saved/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   expect(await screen.findByText('IGDB API test successful')).toBeInTheDocument()
   expect(postJson).toHaveBeenCalledWith('/admin/test_igdb')
 })
@@ -88,20 +88,20 @@ test('load failure guards saving and retry restores safe state', async () => {
     .mockResolvedValueOnce({ settings })
   render(<IgdbSettingsPage />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Config unavailable')
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading settings' }))
   expect(await screen.findByLabelText('Client ID *')).toHaveValue('review-client-01234567')
-  expect(screen.getByRole('button', { name: 'Save Settings' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled()
 })
 
 test('failed save retains draft; missing credentials reach the legacy test endpoint', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings: { ...settings, secret_present: false } })
   vi.mocked(postJson).mockRejectedValue(new Error('Save unavailable'))
   render(<IgdbSettingsPage />)
-  const secret = await screen.findByLabelText('Client Secret')
-  expect(screen.getByRole('button', { name: 'Test Connection' })).toBeEnabled()
+  const secret = await screen.findByLabelText('Client secret')
+  expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled()
   vi.mocked(postJson).mockRejectedValueOnce(new Error('IGDB settings not configured'))
-  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   await waitFor(() =>
     expect(showToast).toHaveBeenCalledWith(
       'IGDB API test failed: IGDB settings not configured',
@@ -111,7 +111,7 @@ test('failed save retains draft; missing credentials reach the legacy test endpo
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(postJson).toHaveBeenCalledWith('/admin/test_igdb')
   fireEvent.change(secret, { target: { value: 'draft-test-secret-value' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Save unavailable')
   expect(secret).toHaveValue('draft-test-secret-value')
   expect(screen.getByRole('link', { name: 'Twitch Developer Console' })).toHaveAttribute(
@@ -126,9 +126,9 @@ test('blocks credentials under the legacy minimum before saving', async () => {
   })
   render(<IgdbSettingsPage />)
   const clientId = await screen.findByLabelText('Client ID *')
-  const secret = screen.getByLabelText('Client Secret')
+  const secret = screen.getByLabelText('Client secret')
   fireEvent.change(clientId, { target: { value: 'x'.repeat(19) } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Client ID and Secret must be at least 20 characters long',
   )
@@ -145,9 +145,9 @@ test('marks a non-empty short replacement secret invalid but leaves a blank secr
   vi.mocked(getJson).mockResolvedValue({ settings: { ...settings, secret_present: false } })
   render(<IgdbSettingsPage />)
   const clientId = await screen.findByLabelText('Client ID *')
-  const secret = screen.getByLabelText('Client Secret')
+  const secret = screen.getByLabelText('Client secret')
   fireEvent.change(clientId, { target: { value: 'c'.repeat(20) } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Client ID and Secret must be at least 20 characters long',
   )
@@ -156,7 +156,7 @@ test('marks a non-empty short replacement secret invalid but leaves a blank secr
   expect(postJson).not.toHaveBeenCalled()
 
   fireEvent.change(secret, { target: { value: 's'.repeat(19) } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(secret).toHaveAttribute('aria-invalid', 'true')
   expect(postJson).not.toHaveBeenCalled()
 })
@@ -166,8 +166,8 @@ test('allows a blank replacement when the saved secret is being retained', async
   vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'saved' })
   render(<IgdbSettingsPage />)
   await screen.findByLabelText('Client ID *')
-  expect(screen.getByLabelText('Client Secret')).toHaveValue('')
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  expect(screen.getByLabelText('Client secret')).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByText('IGDB settings saved successfully')).toBeInTheDocument()
   await waitFor(() =>
     expect(postJson).toHaveBeenCalledWith('/admin/igdb_settings', {
@@ -184,7 +184,7 @@ test('save trims pasted whitespace from the client ID and secret', async () => {
   const clientId = await screen.findByLabelText('Client ID *')
   const submittedId = ` ${'x'.repeat(20)} `
   fireEvent.change(clientId, { target: { value: submittedId } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
   expect(await screen.findByText('IGDB settings saved successfully')).toBeInTheDocument()
   expect(screen.getAllByText('IGDB settings saved successfully')).toHaveLength(1)
   expect(showToast).not.toHaveBeenCalled()
@@ -194,13 +194,13 @@ test('save trims pasted whitespace from the client ID and secret', async () => {
   })
 })
 
-test('Test Connection saves a newly pasted secret first, then tests it', async () => {
+test('Test connection saves a newly pasted secret first, then tests it', async () => {
   vi.mocked(getJson).mockResolvedValue({ settings })
   vi.mocked(postJson).mockResolvedValue({ status: 'success', message: 'ok' })
   render(<IgdbSettingsPage />)
-  const secret = await screen.findByLabelText('Client Secret')
+  const secret = await screen.findByLabelText('Client secret')
   fireEvent.change(secret, { target: { value: '  pasted-new-secret-value-123\n' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   expect(await screen.findByText('IGDB API test successful')).toBeInTheDocument()
   expect(vi.mocked(postJson).mock.calls).toEqual([
     [
@@ -220,8 +220,8 @@ test('a failed test shows the reason without the legacy prefix', async () => {
     new Error('Invalid API response: Twitch rejected the client secret.'),
   )
   render(<IgdbSettingsPage />)
-  await screen.findByLabelText('Client Secret')
-  fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }))
+  await screen.findByLabelText('Client secret')
+  fireEvent.click(screen.getByRole('button', { name: 'Test connection' }))
   await waitFor(() =>
     expect(showToast).toHaveBeenCalledWith(
       'IGDB API test failed: Twitch rejected the client secret.',

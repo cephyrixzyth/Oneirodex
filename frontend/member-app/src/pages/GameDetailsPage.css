@@ -324,6 +324,49 @@
   font-weight: 600;
 }
 
+/* Every button in a pill is one size, whichever component drew it. */
+.od-details-page .od-action-bar > :is(.od-btn, .od-action-bar__btn) {
+  min-height: 2.25rem;
+  font-size: var(--od-font-md);
+  font-weight: 500;
+}
+
+/* The rating keeps a line of its own above the action bar. */
+.od-details-page__hero .od-rating {
+  display: flex;
+  margin-block-end: var(--od-space-3);
+}
+
+/* "Add to collection" is one more segment of its pill: the pill draws the
+   border and the divider, and must not clip the list that opens below it. */
+.od-details-page__quick-row--seg:has(> .od-add-collection) {
+  overflow: visible;
+}
+
+.od-details-page__quick-row--seg:has(> .od-add-collection) > .od-btn:first-child {
+  border-start-start-radius: var(--od-radius-sm);
+  border-end-start-radius: var(--od-radius-sm);
+}
+
+.od-details-page__quick-row--seg > .od-add-collection {
+  align-items: stretch;
+}
+
+.od-details-page__quick-row--seg > .od-add-collection > .od-cbtn {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.od-details-page__quick-row--seg > :not(:first-child).od-add-collection {
+  border-inline-start: 1px solid var(--od-border);
+}
+
+.od-details-page__hero .od-play-diagnostics {
+  margin-block-start: var(--od-space-3);
+}
+
 /* Inside the pill the opened queue reads as the pill's lower shelf, split
    from the buttons by the same hairline the segments use. */
 .od-details-page .od-action-bar > .od-action-bar__queue {
@@ -343,6 +386,7 @@
   }
 
   .od-details-page__quick-row--seg > .od-btn,
+  .od-details-page__quick-row--seg > .od-add-collection,
   .od-details-page__quick-row--seg > .od-pop {
     flex: 1 1 0;
     min-width: 0;
@@ -929,4 +973,12 @@
   .od-details-page
   > :is(.od-details-page__backdrop, .od-details-page__crumbs, .od-details-page__top) {
   display: none;
+}
+
+/* Phones show the panel's fold and hide buttons in its corner; the tabs stop
+   short of them instead of scrolling underneath. */
+@media (max-width: 700px) {
+  .od-details-board .od-details-tabs__list {
+    margin-inline-end: 4.5rem;
+  }
 }

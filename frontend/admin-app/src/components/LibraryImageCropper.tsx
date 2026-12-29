@@ -298,7 +298,7 @@ export function LibraryImageCropper({
           Cancel
         </Button>
         <Button type="button" className="od-btn--accent" onClick={saveCrop} disabled={!cropReady}>
-          Save Image
+          Save image
         </Button>
       </footer>
     </Modal>

@@ -213,7 +213,7 @@ export function OwnershipDiagnosticsPage() {
 
   if (error && !data) {
     return (
-      <Page title="Store connections">
+      <Page title="Stores">
         <PageStatus
           error
           errorMessage="Unable to load store connection diagnostics."
@@ -224,7 +224,7 @@ export function OwnershipDiagnosticsPage() {
   }
   if (!data) {
     return (
-      <Page title="Store connections">
+      <Page title="Stores">
         <PageStatus loading loadingMessage="Loading store connections" />
       </Page>
     )
@@ -304,7 +304,7 @@ export function OwnershipDiagnosticsPage() {
     .map(([store]) => store)
   return (
     <Page
-      title="Store connections"
+      title="Stores"
       className="od-own-diag"
       lede={
         <>

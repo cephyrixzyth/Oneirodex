@@ -67,5 +67,6 @@ export function installThemeFavicon() {
     )
     schedule()
   }
-  glyph.src = '/static/newstyle/oneirodex_glyph.svg'
+  // Change `v` with the file, so a cached older drawing is not used again.
+  glyph.src = '/static/newstyle/oneirodex_glyph.svg?v=20261229'
 }

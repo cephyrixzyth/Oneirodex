@@ -97,7 +97,7 @@ test('metadata setup keeps the wide IGDB layout and full-width credential guide'
   expect(await screen.findByRole('heading', { name: 'Connect game metadata' })).toBeInTheDocument()
   expect(document.querySelector('.auth-pilot__form--igdb')).toBeInTheDocument()
   expect(screen.getByLabelText('Client ID')).toBeInTheDocument()
-  expect(screen.getByLabelText('Client Secret')).toBeInTheDocument()
+  expect(screen.getByLabelText('Client secret')).toBeInTheDocument()
   expect(screen.getByText('How do I get IGDB credentials?')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save IGDB and continue' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Skip and continue' })).toBeInTheDocument()

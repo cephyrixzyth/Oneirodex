@@ -135,18 +135,13 @@ export function EditGameImagesPage() {
   const title = gameName || 'Edit game images'
   return (
     <Page
-      title={
-        <>
-          <span className="od-edit-game-images__eyebrow">Library · Artwork</span>
-          <span className="od-edit-game-images__title">Edit Images</span>
-        </>
-      }
-      documentTitle="Edit Images"
+      title="Edit images"
       lede={
         <>
           <strong>{title}</strong>
-          <br />
-          Cover, screenshots, and artwork search. Changes apply to the library item immediately.
+          <span>
+            Cover, screenshots, and artwork search. Changes apply to the library item immediately.
+          </span>
         </>
       }
       actions={
@@ -161,7 +156,7 @@ export function EditGameImagesPage() {
             className="od-cbtn"
             to={`/admin/images?game=${encodeURIComponent(gameUuid)}&name=${encodeURIComponent(title)}`}
           >
-            Art &amp; images
+            Artwork
           </AdminLink>
         </div>
       }
@@ -183,7 +178,7 @@ export function EditGameImagesPage() {
       {images ? (
         <>
           <CollapsibleAdminCard
-            title="Cover Image"
+            title="Cover image"
             className="od-edit-game-images__panel"
             headingId="od-game-cover-title"
           >
@@ -232,7 +227,7 @@ export function EditGameImagesPage() {
           >
             <div className="od-edit-game-images__section-heading">
               <h2 id="od-artwork-search-title" className="od-admin-panel-title">
-                Artwork Search
+                Artwork search
               </h2>
               <Button
                 className="od-btn--secondary"

@@ -8,12 +8,13 @@
   background: color-mix(in srgb, var(--od-surface) 88%, transparent);
 }
 
-.od-household__heading {
-  margin: var(--od-space-3) 0 var(--od-space-2);
+/* Set apart from the buttons above it. */
+.od-household .od-household__heading {
+  margin: var(--od-space-6) 0 var(--od-space-2);
   font-size: var(--od-font-lg);
 }
 
-.od-household__card > .od-household__heading:first-child {
+.od-household .od-household__card > .od-household__heading:first-child {
   margin-top: 0;
 }
 

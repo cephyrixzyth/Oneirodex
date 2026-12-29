@@ -767,7 +767,7 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 .od-igdb-form__fieldset {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--od-space-6) + var(--od-space-5) + var(--od-space-1));
+  gap: var(--od-space-5);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -788,8 +788,8 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 }
 
 .od-igdb-settings-page .od-igdb-form__group > input.od-admin-input {
-  width: 95%;
-  height: 38px;
+  width: 100%;
+  height: 39.6px;
   margin: 0;
   padding: 0.5rem;
   border-radius: var(--od-radius-xs);
@@ -3007,6 +3007,9 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   align-items: center;
   gap: 0.5rem;
 }
+.od-admin-main .od-admin-actions-row--end {
+  align-items: flex-end;
+}
 .od-admin-main .od-table :is(th, td) {
   padding-block: 0.62rem;
   vertical-align: middle;
@@ -3317,6 +3320,18 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
   margin: 0.25rem 0;
 }
 
+/* `.od-admin-panel label` makes every label a block, which dropped the gap
+   between the tick box and its words. */
+.od-admin-main .od-admin-check {
+  display: flex;
+}
+
+.od-admin-main
+  :is(label.od-admin-field, .od-admin-field > label, label[for])
+  > :is(input[type='checkbox'], input[type='radio']) {
+  margin-inline-end: 0.5rem;
+}
+
 /* A tick box lines up with the first line of its label and never shrinks when
    the label wraps on a phone. */
 .od-admin-main label > :is(input[type='checkbox'], input[type='radio']) {
@@ -3346,6 +3361,37 @@ body.od-shell-host > #admin-legacy-content.od-admin-legacy:has(.od-admin-fill) {
 
 .od-admin-main input[type='file']:not(:disabled)::file-selector-button:hover {
   border-color: var(--od-accent);
+}
+
+/* Panels, tables and headings that follow each other keep one gap. These had
+   none, so their borders ran into each other. */
+.od-admin-main
+  :is(.od-admin-page, .od-admin-panel)
+  > :is(.od-admin-panel, .od-admin-subhead, ol)
+  + .od-admin-panel,
+.od-admin-main form.od-admin-panel + :is(.od-admin-subhead, .od-table-wrap) {
+  margin-block-start: 0.85rem;
+}
+
+.od-admin-main .od-admin-page form.od-admin-panel + h2.od-admin-subhead,
+.od-admin-main .od-admin-check + .od-btn,
+.od-admin-main .od-table-wrap + .od-admin-lede {
+  margin-block-start: 0.85rem;
+}
+
+.od-admin-main .od-admin-page > .od-cbtn {
+  margin-block-start: 0.85rem;
+}
+
+.od-image-queue-head,
+.od-image-queue-stats,
+.od-image-queue-filters {
+  margin-block-end: 0.75rem;
+}
+
+.od-igdb-instructions + *,
+.od-image-queue-actions + .od-admin-lede {
+  margin-block-start: 0.75rem;
 }
 
 /* Hand-rolled tables scroll in their own box, like the shared one. */

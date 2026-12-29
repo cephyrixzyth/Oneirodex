@@ -93,7 +93,7 @@ export function PairDevicePage() {
           </div>
         </div>
       ) : (
-        <form className="od-pair-device__form" onSubmit={submit}>
+        <form className="od-pair-device__form od-field-row" onSubmit={submit}>
           <label>
             Pairing code
             <input

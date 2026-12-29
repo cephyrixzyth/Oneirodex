@@ -125,7 +125,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
   return (
     <CollapsibleAdminCard title="Theme editor" className="od-theme-editor">
       <p>
-        Pick a room and five colours. A saved theme is offered to every member in Preferences, and
+        Pick a room and five colors. A saved theme is offered to every member in Preferences, and
         its text can be pasted into another Oneirodex.
       </p>
       <div className="od-theme-editor__work">
@@ -161,7 +161,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
             </select>
           </div>
           <fieldset className="od-theme-editor__colours">
-            <legend>Colours</legend>
+            <legend>Colors</legend>
             {COLOUR_FIELDS.map(({ key, label }) => (
               <label key={key}>
                 <input
@@ -181,7 +181,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
         {wrongLight ? (
           <p>
             {room.name} is a {room.light ? 'light' : 'dark'} room. Choose a{' '}
-            {room.light ? 'lighter' : 'darker'} page colour, or another room.
+            {room.light ? 'lighter' : 'darker'} page color, or another room.
           </p>
         ) : null}
         {problems.length ? (
@@ -195,18 +195,22 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
                     Use {problem.fix}
                   </Button>
                 ) : (
-                  'Move the page and panel colours closer together first.'
+                  'Move the page and panel colors closer together first.'
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <p>Every text colour is easy to read on this page and its panels.</p>
+          <p>Every text color is easy to read on this page and its panels.</p>
         )}
       </PageStatus>
 
       <div className="od-admin-actions-row">
-        <Button disabled={busy || !draft.name.trim() || Boolean(wrongLight)} onClick={save}>
+        <Button
+          variant="primary"
+          disabled={busy || !draft.name.trim() || Boolean(wrongLight)}
+          onClick={save}
+        >
           {editing ? 'Save changes' : 'Save theme'}
         </Button>
         {editing ? (
@@ -220,7 +224,7 @@ export function ThemeEditor({ onSaved }: { onSaved: () => void }) {
       </div>
 
       <form
-        className="od-theme-editor__paste"
+        className="od-theme-editor__paste od-field-row"
         onSubmit={(event) => {
           event.preventDefault()
           readPasted()

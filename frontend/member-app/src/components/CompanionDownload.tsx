@@ -149,8 +149,8 @@ export function CompanionDownload() {
             ))}
           </ul>
           <p className="od-companion-download__next">
-            After installing, create a <strong>{chosen.token}</strong> token below and paste it into
-            the app&apos;s Connect screen.
+            After installing, create a <strong>{chosen.token}</strong> token on this page and paste
+            it into the app&apos;s Connect screen.
           </p>
         </>
       ) : (

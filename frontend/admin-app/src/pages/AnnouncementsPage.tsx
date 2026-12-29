@@ -105,7 +105,7 @@ export function AnnouncementsPage() {
           />{' '}
           Publish immediately
         </label>
-        <Button type="submit" disabled={saving}>
+        <Button variant="primary" type="submit" disabled={saving}>
           {saving ? 'Saving…' : publishNow ? 'Publish announcement' : 'Save draft'}
         </Button>
       </form>
