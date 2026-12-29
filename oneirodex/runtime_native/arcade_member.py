@@ -33,6 +33,13 @@ def arcade_games(ctx: JsonContext):
     per_page = _number(ctx.query.get('per_page'), 'per_page', 24, PER_PAGE)
     words = str(ctx.query.get('q') or '').strip()[:100]
     query = cabinet_games(ctx.user, kind)
+    if platform := str(ctx.query.get('platform') or ''):
+        from oneirodex.models import Library
+        from oneirodex.platform import LibraryPlatform
+
+        if platform not in LibraryPlatform.__members__:
+            raise ApiFailure('Unknown system', 'bad_request')
+        query = query.where(Library.platform == LibraryPlatform[platform])
     if words:
         query = query.where(Game.name.icontains(words, autoescape=True))
     total = db.session.execute(
@@ -75,9 +82,8 @@ def _set_path(ctx: JsonContext, game) -> str:
 def arcade_launch(ctx: JsonContext):
     """The engine and the files a player needs for one game."""
     from oneirodex.utils.arcade_sets import (
-        ARCADE_CORES, allowed_companions, arcade_browser_ready, is_arcade_platform,
+        ARCADE_CORES, allowed_companions, arcade_browser_ready, cabinet_core, is_arcade_platform,
     )
-    from oneirodex.utils.emulatorjs import emulatorjs_core_for_platform
     from oneirodex.utils.play_url import library_platform_key
     from oneirodex.utils.security import get_allowed_base_directories
 
@@ -98,7 +104,7 @@ def arcade_launch(ctx: JsonContext):
             'game_url': base + quote(os.path.basename(path)),
             'files': {'/' + name: base + quote(name) for name in others},
         }
-    core = emulatorjs_core_for_platform(platform)
+    core = cabinet_core(platform)
     if core is None:
         raise ApiFailure('This system does not run on a cabinet', 'bad_request')
     return {
@@ -211,6 +217,47 @@ def arcade_room_move(ctx: JsonContext):
     return {'rooms': _call(store.move, ctx.user, ctx.path_params['room_id'], body_dict(ctx).get('step'))}
 
 
+def arcade_systems(ctx: JsonContext):
+    """The systems a console can be, with how many games this member has for each."""
+    from sqlalchemy import func
+
+    from oneirodex.models import Game, Library
+    from oneirodex.platform import LibraryPlatform
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils.arcade_rooms import cabinet_games
+    from oneirodex.utils.arcade_things import HANDHELDS, console_platforms
+
+    counts = {getattr(key, 'name', str(key)): count for key, count in db.session.execute(
+        cabinet_games(ctx.user, 'console').with_only_columns(Library.platform, func.count(Game.id))
+        .order_by(None).group_by(Library.platform)).all()}
+    return {'systems': [
+        {'platform': key, 'name': LibraryPlatform[key].value, 'games': counts.get(key, 0),
+         'handheld': key in HANDHELDS}
+        for key in sorted(console_platforms(), key=lambda key: (-counts.get(key, 0), LibraryPlatform[key].value))]}
+
+
+def arcade_layouts(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    if ctx.method == 'POST':
+        body = body_dict(ctx)
+        room_id = body.get('room_id')
+        if type(room_id) is not int:
+            raise ApiFailure('Choose a room', 'bad_request')
+        return {'layout': _call(store.keep_layout, ctx.user, room_id, body)}, 201
+    return {'layouts': store.layouts(ctx.user)}
+
+
+def arcade_layout(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    layout_id = ctx.path_params['layout_id']
+    if ctx.method == 'DELETE':
+        _call(store.drop_layout, ctx.user, layout_id)
+        return {'removed': True}
+    return {'room': _change(store.use_layout, ctx.user, layout_id, body_dict(ctx))}
+
+
 def arcade_files(ctx: JsonContext):
     from oneirodex.utils import arcade_files as store
 
@@ -253,6 +300,9 @@ def register_arcade_routes(routes: JsonRoutes):
     routes.add('/api/arcade/rooms', ['GET', 'POST'], arcade_rooms, max_body=4096)
     routes.add('/api/arcade/rooms/{room_id:int}', ['GET', 'PUT', 'DELETE'], arcade_room, max_body=65_536)
     routes.add('/api/arcade/rooms/{room_id:int}/move', ['POST'], arcade_room_move, max_body=64)
+    routes.add('/api/arcade/systems', ['GET'], arcade_systems)
+    routes.add('/api/arcade/layouts', ['GET', 'POST'], arcade_layouts, max_body=131_072)
+    routes.add('/api/arcade/layouts/{layout_id:int}', ['POST', 'DELETE'], arcade_layout, max_body=256)
     routes.add('/api/arcade/files', ['GET', 'POST'], arcade_files, max_body=MAX_BYTES, raw_body=True)
     routes.add('/api/arcade/files/{file_id:int}', ['PUT', 'DELETE'], arcade_file, max_body=1024)
     routes.add('/api/arcade/files/{file_id:int}/content', ['GET'], arcade_file_content)

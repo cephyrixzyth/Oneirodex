@@ -117,3 +117,20 @@
 .od-arcade__checks [data-state='bad'] strong {
   color: var(--od-danger);
 }
+
+.od-arcade__den {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.od-arcade__machines {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.od-arcade__machines .od-arcade__controls {
+  margin-top: 0.35rem;
+}

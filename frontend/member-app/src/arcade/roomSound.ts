@@ -113,6 +113,11 @@ export function createRoomSound(first: ArcadeSettings) {
       step.connect(filter).connect(gain).connect(side).connect(master)
       step.start(0, Math.random() * 3, 0.14)
     },
+    /** Something lands, or a cartridge goes in. */
+    thud(loud: number) {
+      tone(95 + Math.random() * 40, 0.12, 0.35 * loud, 0, 'triangle')
+      tone(48, 0.16, 0.3 * loud)
+    },
     /** Machines somewhere in the hall make themselves heard now and then. */
     tick(time: number, playing: boolean) {
       if (time < nextBlip) return

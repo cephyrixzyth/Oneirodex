@@ -11,6 +11,7 @@ import {
   type ArcadeKind,
   type ArcadeRoom,
   type ArcadeRoomCard,
+  type ArcadeThing,
 } from '../api/arcade'
 import type { ArcadePlan } from './arcadeScene'
 import { CABINETS_PER_HALL } from './layout'
@@ -45,6 +46,8 @@ export function ownFloors(rooms: ArcadeRoomCard[]): ArcadePlan[] {
       key: `room|${room.id}`,
       name: room.name,
       look: room.look,
+      kind: room.kind,
+      paper: room.paper,
       flicker: room.flicker,
       musicUrl: room.music_id ? arcadeFileUrl(room.music_id) : '',
     })
@@ -68,6 +71,7 @@ function firstSource(): ArcadeSource | null {
 export function useArcadeFloors(
   words: string,
   onChanged: (key: string, cabinets: ArcadeCabinet[]) => void,
+  onThings: (key: string, things: ArcadeThing[]) => void = () => {},
 ) {
   const [chosen, setChosen] = useState<ArcadeSource | null>(firstSource)
   const [rooms, setRooms] = useState<ArcadeRoomCard[] | null>(null)
@@ -79,6 +83,9 @@ export function useArcadeFloors(
   const own = useRef(new Map<string, ArcadeRoom>())
   const changed = useRef(onChanged)
   changed.current = onChanged
+  const moved = useRef(onThings)
+  moved.current = onThings
+  const saving = useRef<Promise<unknown>>(Promise.resolve())
 
   // Somebody's own arcade opens first, once there is one.
   const source: ArcadeSource = chosen || (rooms?.length ? 'mine' : 'all')
@@ -165,6 +172,32 @@ export function useArcadeFloors(
     [load],
   )
 
+  const loadThings = useCallback(
+    async (key: string): Promise<ArcadeThing[]> => {
+      await load(key)
+      return own.current.get(key)?.things || []
+    },
+    [load],
+  )
+  /** Keeps where everything in a living room lies now. The room shows it already. */
+  const keepThings = useCallback((key: string, things: ArcadeThing[]) => {
+    const done = saving.current.then(async () => {
+      const room = own.current.get(key)
+      if (!room) return
+      try {
+        own.current.set(key, (await saveRoom(room, { things })).room)
+      } catch (err) {
+        // Changed somewhere else meanwhile: that is what stands there now.
+        const { room: now } = await fetchRoom(room.id)
+        own.current.set(key, now)
+        moved.current(key, now.things)
+        throw err
+      }
+    })
+    saving.current = done.catch(() => {})
+    return done
+  }, [])
+
   return {
     source,
     setSource(next: ArcadeSource) {
@@ -183,6 +216,8 @@ export function useArcadeFloors(
     retry: () => setRetry((count) => count + 1),
     load,
     edit,
+    loadThings,
+    keepThings,
   }
 }
 

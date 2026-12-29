@@ -9,9 +9,12 @@ export const DOOR = { width: 1.9, height: 2.5 }
 /** Distance from the middle of a cabinet to where its player stands. */
 export const PLAY_DISTANCE = 0.98
 export const START = { x: 0, z: 2.7, yaw: 0 }
+/** A living room is smaller than a hall of cabinets. */
+export const DEN_DEPTH = 8
 /** Just inside the door of a room. */
-export const ENTRY = { x: 0, z: 7.3, yaw: 0 }
+export const entry = (depth: number) => ({ x: 0, z: depth / 2 - 1.2, yaw: 0 })
 export const BOARD = { x: 2.9, z: 5, yaw: -0.5 }
+export const DEN_BOARD = { x: -3.5, z: 2.9, yaw: 0.6 }
 export const LOBBY_BOARD = { x: 2.5, z: -0.4, yaw: -0.55 }
 export const LIFT = { x: -5.2, z: -0.6, yaw: Math.PI / 2 }
 export const PRACTICE_SPOT = { x: 4.62, z: 2.3, yaw: -Math.PI / 2 }
@@ -85,42 +88,49 @@ export function blocks(
   return list
 }
 
-/** Where the middle of a room is along the row: -1 is the lobby, 0 the first room behind it. */
-export function roomOffset(index: number) {
-  if (index < 0) return 0
-  return -(LOBBY.depth / 2 + WALL) - HALL.depth / 2 - index * (HALL.depth + WALL)
-}
-export function roomDepth(index: number) {
-  return index < 0 ? LOBBY.depth : HALL.depth
-}
-/** The room somebody at z is in, among `count` rooms behind the lobby. */
-export function roomAt(z: number, count: number) {
-  const back = -LOBBY.depth / 2 - WALL / 2
-  if (z > back) return -1
-  return Math.min(count - 1, Math.floor((back - z) / (HALL.depth + WALL)))
-}
-
-/** The walls of a floor with `count` rooms: the way through is a door in the middle. */
-export function walls(count: number): Block[] {
-  const half = HALL.width / 2
-  const front = LOBBY.depth / 2
-  const end = roomOffset(count - 1) - roomDepth(count - 1) / 2
-  const far = 50
-  const list = [
-    { minX: half, maxX: far, minZ: end - far, maxZ: far },
-    { minX: -far, maxX: -half, minZ: end - far, maxZ: far },
-    { minX: -half, maxX: half, minZ: front, maxZ: far },
-    { minX: -half, maxX: half, minZ: end - far, maxZ: end },
-  ]
-  for (let index = 0; index < count; index++) {
-    const minZ = roomOffset(index) + HALL.depth / 2
-    list.push(
-      { minX: -half, maxX: -DOOR.width / 2, minZ, maxZ: minZ + WALL },
-      { minX: DOOR.width / 2, maxX: half, minZ, maxZ: minZ + WALL },
-    )
+/** The rooms of a floor, one behind the other: -1 is the lobby, 0 the first room behind it. */
+export function createRow(depths: number[]) {
+  const middles: number[] = []
+  let back = -LOBBY.depth / 2
+  for (const depth of depths) {
+    middles.push(back - WALL - depth / 2)
+    back -= WALL + depth
   }
-  return list
+  const middle = (index: number) => (index < 0 ? 0 : middles[index])
+  const depth = (index: number) => (index < 0 ? LOBBY.depth : depths[index])
+  return {
+    /** Where the middle of a room is. */
+    middle,
+    depth,
+    /** The room somebody at z is in. */
+    at(z: number) {
+      let index = -1
+      while (index + 1 < depths.length && z < middle(index) - depth(index) / 2 - WALL / 2) index++
+      return index
+    },
+    /** The way through is a door in the middle of each wall. */
+    walls(): Block[] {
+      const half = HALL.width / 2
+      const front = LOBBY.depth / 2
+      const far = 50
+      const list = [
+        { minX: half, maxX: far, minZ: back - far, maxZ: far },
+        { minX: -far, maxX: -half, minZ: back - far, maxZ: far },
+        { minX: -half, maxX: half, minZ: front, maxZ: far },
+        { minX: -half, maxX: half, minZ: back - far, maxZ: back },
+      ]
+      depths.forEach((_depth, index) => {
+        const minZ = middle(index) + depth(index) / 2
+        list.push(
+          { minX: -half, maxX: -DOOR.width / 2, minZ, maxZ: minZ + WALL },
+          { minX: DOOR.width / 2, maxX: half, minZ, maxZ: minZ + WALL },
+        )
+      })
+      return list
+    },
+  }
 }
+export type Row = ReturnType<typeof createRow>
 
 const BODY = 0.24
 

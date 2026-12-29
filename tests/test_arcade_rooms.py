@@ -198,3 +198,67 @@ def test_a_member_who_leaves_takes_the_arcade_along(world, db_session):
     db_session.commit()
     assert db_session.query(ArcadeRoom).count() == 0
     assert db_session.query(ArcadeFile).count() == 0
+
+
+def test_a_den_starts_furnished_and_keeps_where_things_lie(world):
+    call, games = world['call'], world['games']
+    room = _room(world, name='Den', kind='den', fill='all')
+    assert (room['kind'], room['look'], room['fill'], room['cabinets']) == ('den', 'home', '', [])
+    kinds = [thing['kind'] for thing in room['things']]
+    assert {'tube_tv', 'console', 'shelf', 'couch', 'bin'} <= set(kinds)
+    # What a new den holds passes the same check as what is sent.
+    picture = call('POST', '/files?name=label.png', content=_png()).json()['file']
+    things = [*room['things'], {'id': 'cart1', 'kind': 'media', 'at': [1, 0.5, -1], 'turn': [0, 0.7, 0, 0.7],
+                                'game': {'uuid': games['Gamma'].uuid}, 'file': picture['id'], 'frozen': True}]
+    saved = call('PUT', f"/rooms/{room['id']}", {'revision': room['revision'], 'things': things,
+                                                 'paper': {'wall': picture['id'], 'floor': 999_999}})
+    assert saved.status_code == 200, saved.text
+    after = saved.json()['room']
+    cart = after['things'][-1]
+    assert cart['game']['name'] == games['Gamma'].name
+    assert (cart['turn'], cart['frozen'], cart['file']) == ([0, 0.7071, 0, 0.7071], True, picture['id'])
+    assert after['paper'] == {'wall': picture['id']}
+
+
+@pytest.mark.parametrize('change', [
+    {'kind': 'tank'}, {'at': [0, 0]}, {'at': [0, 99, 0]}, {'at': [0, True, 0]}, {'turn': [0, 0, 0, 0]}, {'id': 'A b'},
+    {'platform': 'PS2'}, {'platform': ''}, {'volume': 3}, {'color': 'red'}, {'game': {'uuid': 'nope'}},
+])
+def test_a_den_refuses_nonsense(world, change):
+    room = _room(world, kind='den')
+    thing = {'id': 'c1', 'kind': 'console', 'at': [0, 0, 0], 'platform': 'NES', **change}
+    answer = world['call']('PUT', f"/rooms/{room['id']}", {'revision': 1, 'things': [thing]})
+    assert answer.status_code == 400, answer.text
+
+
+def test_a_room_can_be_kept_and_built_again(world):
+    call, games = world['call'], world['games']
+    room = _room(world, name='Den', kind='den')
+    path = f"/rooms/{room['id']}"
+    one = [{'id': 'cart1', 'kind': 'media', 'at': [1, 0, 0], 'game': {'uuid': games['Gamma'].uuid}}]
+    room = call('PUT', path, {'revision': 1, 'things': one}).json()['room']
+    kept = call('POST', '/layouts', {'room_id': room['id'], 'name': 'One cart',
+                                     'picture': 'data:image/webp;base64,AAAA'}).json()['layout']
+    assert call('POST', '/layouts', {'room_id': room['id'], 'picture': 'javascript:1'}).status_code == 400
+    room = call('PUT', path, {'revision': room['revision'], 'things': []}).json()['room']
+    layout = f"/layouts/{kept['id']}"
+    assert call('POST', layout, {'room_id': room['id'], 'revision': 1}).status_code == 409
+    back = call('POST', layout, {'room_id': room['id'], 'revision': room['revision']}).json()['room']
+    assert [thing['id'] for thing in back['things']] == ['cart1']
+    new = call('POST', layout, {}).json()['room']
+    assert new['id'] != room['id'] and new['name'] == 'One cart' and len(new['things']) == 1
+    # Kept rooms belong to one member.
+    assert call('GET', '/layouts', user='other').json()['layouts'] == []
+    assert call('POST', layout, {}, user='other').status_code == 404
+    assert call('DELETE', layout, user='other').status_code == 404
+    assert call('DELETE', layout).status_code == 200
+
+
+def test_systems_and_games_of_one_system(world):
+    call, games = world['call'], world['games']
+    systems = {item['platform']: item for item in call('GET', '/systems').json()['systems']}
+    assert systems['NES']['games'] >= 1 and systems['GB']['handheld'] and 'PS2' not in systems
+    found = call('GET', '/games?platform=NES&per_page=48').json()['games']
+    assert games['Gamma'].uuid in [game['uuid'] for game in found]
+    assert {game['platform'] for game in found} == {'NES'}
+    assert call('GET', '/games?platform=TOASTER').status_code == 400
