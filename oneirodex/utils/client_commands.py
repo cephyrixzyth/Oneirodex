@@ -46,7 +46,7 @@ _OPEN_PATH_MAX_LEN = 4096
 
 
 def rom_patch_apply_enabled() -> bool:
-    """True when companion Flips apply is allowed (ENABLE_ROM_PATCH_APPLY)."""
+    """True when the companion may apply patches (ENABLE_ROM_PATCH_APPLY)."""
     from oneirodex.utils.runtime_config import get_runtime_config
 
     config = get_runtime_config()
@@ -375,7 +375,7 @@ def enqueue_client_command(
     if cleaned_action == 'apply_patch':
         if not rom_patch_apply_enabled():
             raise ValueError(
-                'ROM patch apply is disabled. Set ENABLE_ROM_PATCH_APPLY=true and configure Flips.'
+                'ROM patch apply is disabled. Set ENABLE_ROM_PATCH_APPLY=true.'
             )
         if cleaned_kind != 'extra' or not cleaned_version:
             raise ValueError('apply_patch requires kind=extra and version_uuid')

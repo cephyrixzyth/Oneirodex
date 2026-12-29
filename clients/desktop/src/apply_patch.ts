@@ -1,6 +1,6 @@
 /**
- * Companion ROM patch apply (Flips IPS/BPS) — Phase 3.
- * Stages under app_data/patches/ (ACL-safe); unit tests mock Flips invoke.
+ * Companion ROM patch apply with the companion's own patcher.
+ * Stages under app_data/patches/ (ACL-safe); unit tests mock the native command.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -184,7 +184,7 @@ export async function stagePatchFile(opts: {
 }
 
 /**
- * Invoke Flips against staged paths under app_data/patches.
+ * Apply a staged patch to a copy of the game, on this computer.
  */
 export async function kickoffApplyPatch(opts: {
   gameUuid: string
@@ -195,11 +195,11 @@ export async function kickoffApplyPatch(opts: {
   if (!isTauriRuntime()) {
     return {
       ok: false,
-      error: 'Companion runtime required to apply patches (or apply manually with Flips)',
+      error: 'Companion runtime required to apply patches',
     }
   }
   try {
-    const result = await invoke<{ output_path: string }>('run_flips_apply', {
+    const result = await invoke<{ output_path: string }>('apply_rom_patch', {
       patchPath: opts.patchPath,
       romPath: opts.romPath,
       outputPath: opts.outputPath || null,
@@ -226,8 +226,8 @@ function dispositionFilename(header: string | null): string | null {
 }
 
 /**
- * INSP-20: let the server apply the patch (xdelta, PPF, UPS, or when Flips is
- * not set up) and save the patched ROM under app_data/patches/{gameUuid}/.
+ * INSP-20: let the server apply the patch (an xdelta patch with compressed
+ * sections, or a game this computer could not patch) and save the patched ROM under app_data/patches/{gameUuid}/.
  * The server checks the patch against its own copy of the ROM first.
  */
 export async function fetchServerPatchedRom(opts: {

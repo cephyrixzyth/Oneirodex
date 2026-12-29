@@ -324,7 +324,6 @@ class Config(object):
     # DAT unique-hash: open zip/7z/rar and hash inner dump when outer archive hash misses.
     # Default ON; set DAT_HASH_INNER_ARCHIVE=0 to skip (scan stays basename/outer-hash only).
     DAT_HASH_INNER_ARCHIVE = _env_bool('DAT_HASH_INNER_ARCHIVE', True)
-    FLIPS_PATH = os.getenv('FLIPS_PATH', '')
     ENABLE_PATCH_CATALOG = _env_bool('ENABLE_PATCH_CATALOG', True)
     PATCH_CATALOG_PATH = os.getenv('PATCH_CATALOG_PATH', '')
     ENABLE_ROM_AI_TRANSLATE = _env_bool('ENABLE_ROM_AI_TRANSLATE', True)

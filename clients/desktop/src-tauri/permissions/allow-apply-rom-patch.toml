@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-apply-rom-patch"
+description = "Allow applying a game patch under app_data/patches"
+commands.allow = ["apply_rom_patch"]

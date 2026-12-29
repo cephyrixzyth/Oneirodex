@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The desktop companion applies translation patches itself: IPS, BPS, UPS, PPF and xdelta, with no other program. Flips and `FLIPS_PATH` are no longer used.
 - Voice and screen sharing work without LiveKit. Members join a voice channel, a game party or the household lobby and talk from browser to browser; a bar on every page mutes, shares the screen and leaves. No container, keys or extra ports are needed: remove the `livekit` service, its ports and the `LIVEKIT_*` variables. `ENABLE_VOICE` replaces `ENABLE_LIVEKIT`; if your `.env` still says `ENABLE_LIVEKIT=false`, voice stays off until you set `ENABLE_VOICE=true`. The microphone needs an HTTPS address, and members outside your home network need `WEBRTC_ICE_SERVERS`.
 - The side menu is wider and easier to read: 212 px with larger names and even rows, 62 px as icons only, and full-size rows in the phone drawer. Small and Large in Preferences still change it.
 - Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.
