@@ -80,9 +80,16 @@ build tauri:build:thin OneirodexThin
 FILES=("$OUT/Oneirodex_${VERSION}_universal.dmg" "$OUT/OneirodexThin_${VERSION}_universal.dmg")
 (cd "$OUT" && shasum -a 256 "${FILES[@]##*/}")
 if [ "$UPLOAD" = "1" ]; then
-  # Without --clobber: a file already on the release is never replaced.
-  gh release upload "$TAG" "${FILES[@]}" --repo "$SLUG"
-  echo "==> attached to $TAG"
+  # A file already on the release is never replaced.
+  PRESENT="$(gh release view "$TAG" --repo "$SLUG" --json assets --jq '.assets[].name')"
+  for file in "${FILES[@]}"; do
+    if grep -qxF "${file##*/}" <<<"$PRESENT"; then
+      echo "==> ${file##*/} is already on $TAG, left alone"
+    else
+      gh release upload "$TAG" "$file" --repo "$SLUG"
+      echo "==> ${file##*/} attached to $TAG"
+    fi
+  done
 else
   echo "==> in $OUT; add --upload to attach them to the release"
 fi
