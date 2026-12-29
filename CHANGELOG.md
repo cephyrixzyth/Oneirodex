@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.
 - Wording matches across pages: button names and headings use one style, spelling is American throughout, and the Collections page says collection where it said shelf.
+- Admin pages carry the name of the menu entry that opens them, such as **People**, **Activity** and **Stores**. **Find tools** still finds them by their old names.
 - The main save button is the highlighted one on the admin settings pages and the report form. **Identify game** highlights **Search all sources**, and the single sources beside it are plain buttons.
 - The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
 - Friends in one arcade look different from each other from the start, also when nobody picked a color.

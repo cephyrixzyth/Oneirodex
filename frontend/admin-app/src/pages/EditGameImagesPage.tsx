@@ -156,7 +156,7 @@ export function EditGameImagesPage() {
             className="od-cbtn"
             to={`/admin/images?game=${encodeURIComponent(gameUuid)}&name=${encodeURIComponent(title)}`}
           >
-            Art &amp; images
+            Artwork
           </AdminLink>
         </div>
       }

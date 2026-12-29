@@ -92,7 +92,7 @@ test('shows redacted per-member state, household presence and repair only where 
     vi.fn(() => response(BODY)),
   )
   renderPage()
-  expect(await screen.findByRole('heading', { name: 'Store connections' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Stores' })).toBeInTheDocument()
   expect(screen.getByText('Not configured')).toBeInTheDocument()
   expect(screen.getByText(/Rows marked “Household sign-in”/)).toBeInTheDocument()
   const gogRow = screen.getByRole('row', { name: /GOG/ })

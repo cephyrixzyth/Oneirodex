@@ -27,7 +27,7 @@ const SECTION_HOME = {
   themes: { href: '/admin/themes', label: 'Themes' },
   help: { href: '/admin/help', label: 'Admin help' },
   announcements: { href: '/admin/announcements', label: 'Announcements' },
-  support: { href: '/admin/support', label: 'Support inbox' },
+  support: { href: '/admin/support', label: 'Support' },
   invites: { href: '/admin/invites', label: 'Invites' },
   users: { href: '/admin/users', label: 'Users home' },
   integrations: { href: '/admin/integrations', label: 'Integrations home' },

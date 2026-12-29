@@ -29,7 +29,7 @@ function Children() {
       {data && !data.length ? (
         <EmptyNote>
           There are no child accounts. Give an account the child role under{' '}
-          <a href="/admin/users">Users &amp; access</a>, and it shows up here.
+          <a href="/admin/users">Admin, People</a>, and it shows up here.
         </EmptyNote>
       ) : null}
       {data?.map((child) => (

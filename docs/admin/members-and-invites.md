@@ -124,7 +124,7 @@ Each genre or theme filter accepts up to 100 names, with each name limited to
 
 ## Request rules
 
-Requests on the wishlist wait for a librarian. **Admin → Users & access → Request rules** can take work off them:
+Requests on the wishlist wait for a librarian. **Admin → People → Request rules** can take work off them:
 
 - **Approve everything from** a member, or **for** a system. Either is enough. The request is approved as it arrives and shows as approved on the wishlist.
 - **Requests per member in 7 days** sets a limit. Members see how many they have left. Requests for games that turned out to be in the library do not count, and librarians and admins have no limit.

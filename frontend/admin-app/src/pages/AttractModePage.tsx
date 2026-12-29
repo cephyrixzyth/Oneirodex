@@ -133,7 +133,7 @@ export function AttractModePage() {
     }
   }
   return (
-    <Page title="Attract mode" className="od-attract">
+    <Page title="Attract" className="od-attract">
       <PageStatus
         loading={loading}
         loadingMessage="Loading attract mode settings…"
