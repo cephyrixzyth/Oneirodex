@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 from urllib.parse import quote
 
-from .json_routes import ApiFailure, JsonContext, JsonRoutes, require_game
+from .household_member import _call
+from .json_routes import ApiFailure, JsonContext, JsonRoutes, body_dict, require_game
 
 PER_PAGE = 48
 
@@ -16,27 +17,14 @@ def _number(value, name: str, default: int, most: int) -> int:
     return min(int(raw), most)
 
 
-def _cabinet_platforms(kind: str) -> list:
-    from oneirodex.platform import LibraryPlatform
-    from oneirodex.utils.arcade_sets import ARCADE_PLATFORMS
-    from oneirodex.utils.emulatorjs import EJS_CORE_BY_PLATFORM
-
-    consoles = [key for key in EJS_CORE_BY_PLATFORM if key not in ARCADE_PLATFORMS]
-    keys = {'arcade': list(ARCADE_PLATFORMS), 'console': consoles}.get(kind)
-    return [LibraryPlatform[key] for key in (keys or [*ARCADE_PLATFORMS, *consoles])]
-
-
 def arcade_games(ctx: JsonContext):
     """Games the bundled player can run on a cabinet, for this member."""
     from sqlalchemy import func, select
-    from sqlalchemy.orm import joinedload
 
-    from oneirodex.models import Game, Image, Library
+    from oneirodex.models import Game
     from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils.arcade_rooms import cabinet_games, game_cards
     from oneirodex.utils.arcade_sets import arcade_browser_ready
-    from oneirodex.utils.library_acl import apply_game_access_filters
-    from oneirodex.utils.play_url import library_platform_key
-    from oneirodex.utils.vr_catalog import cover_url_for_game
 
     kind = str(ctx.query.get('kind') or 'all')
     if kind not in ('all', 'arcade', 'console'):
@@ -44,27 +32,19 @@ def arcade_games(ctx: JsonContext):
     page = _number(ctx.query.get('page'), 'page', 1, 100_000)
     per_page = _number(ctx.query.get('per_page'), 'per_page', 24, PER_PAGE)
     words = str(ctx.query.get('q') or '').strip()[:100]
-    query = (
-        select(Game).join(Library, Library.uuid == Game.library_uuid)
-        .where(Library.platform.in_(_cabinet_platforms(kind)), Game.full_disk_path.isnot(None))
-    )
+    query = cabinet_games(ctx.user, kind)
     if words:
         query = query.where(Game.name.icontains(words, autoescape=True))
-    query = apply_game_access_filters(query, ctx.user)
     total = db.session.execute(
         select(func.count()).select_from(query.order_by(None).subquery())
     ).scalar_one()
-    rows = db.session.execute(
-        query.options(joinedload(Game.library)).order_by(func.lower(Game.name), Game.id)
+    order = db.session.execute(
+        query.with_only_columns(Game.uuid).order_by(func.lower(Game.name), Game.id)
         .limit(per_page).offset((page - 1) * per_page)
-    ).scalars().unique().all()
+    ).scalars().all()
+    cards = game_cards(ctx.user, order)
     return {
-        'games': [{
-            'uuid': game.uuid,
-            'name': game.name,
-            'platform': library_platform_key(game),
-            'cover_url': cover_url_for_game(game, db.session, Game, Image),
-        } for game in rows],
+        'games': [cards[uuid] for uuid in order if uuid in cards],
         'total': total,
         'page': page,
         'pages': max(1, -(-total // per_page)),
@@ -166,7 +146,113 @@ def arcade_set_file(ctx: JsonContext):
     return StreamingResponse(_chunks(handle), media_type='application/octet-stream', headers=headers)
 
 
+def arcade_attract(ctx: JsonContext):
+    """What a cabinet shows while nobody plays it: a clip somebody recorded, and pictures of the game."""
+    from sqlalchemy import select
+
+    from oneirodex.models import Image
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils import captures
+    from oneirodex.utils.game_details_payload import _static_image_url, local_image_on_disk
+
+    game = require_game(ctx)
+    clips = captures.listing(ctx.user, game_uuid=game.uuid, kind='clip')['captures']
+    pictures = db.session.execute(
+        select(Image.url).where(Image.game_uuid == game.uuid, Image.image_type == 'screenshot',
+                                Image.is_downloaded.is_(True)).order_by(Image.id).limit(12)
+    ).scalars().all()
+    return {
+        'clip': f"/api/captures/{clips[0]['id']}/file" if clips else None,
+        'pictures': [_static_image_url(url) for url in pictures if url and local_image_on_disk(url)][:6],
+    }
+
+
+def arcade_check(ctx: JsonContext):
+    from oneirodex.utils import arcade_check as checker
+    from oneirodex.utils.security import get_allowed_base_directories
+
+    return {'checks': checker.check(ctx.user, require_game(ctx), get_allowed_base_directories(ctx.flask_app))}
+
+
+def _change(fn, *args):
+    from oneirodex.runtime_native.db_session import native_db as db
+    from oneirodex.utils.arcade_rooms import Changed
+
+    try:
+        return _call(fn, *args)
+    except Changed:
+        db.session.rollback()
+        raise ApiFailure('This room was changed on another device. It has been loaded again.', 'conflict') from None
+
+
+def arcade_rooms(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    if ctx.method == 'POST':
+        return {'room': _call(store.create, ctx.user, body_dict(ctx))}, 201
+    return {'rooms': store.listing(ctx.user), 'most': store.MAX_ROOMS}
+
+
+def arcade_room(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    room_id = ctx.path_params['room_id']
+    if ctx.method == 'DELETE':
+        _call(store.remove, ctx.user, room_id)
+        return {'removed': True}
+    if ctx.method == 'PUT':
+        return {'room': _change(store.update, ctx.user, room_id, body_dict(ctx))}
+    return {'room': store.one(ctx.user, _call(store.find, ctx.user, room_id))}
+
+
+def arcade_room_move(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    return {'rooms': _call(store.move, ctx.user, ctx.path_params['room_id'], body_dict(ctx).get('step'))}
+
+
+def arcade_files(ctx: JsonContext):
+    from oneirodex.utils import arcade_files as store
+
+    if ctx.method == 'POST':
+        return {'file': _call(store.add, ctx.user, str(ctx.query.get('name') or ''), ctx.body or b'')}, 201
+    return {'files': store.mine(ctx.user)}
+
+
+def arcade_file(ctx: JsonContext):
+    from oneirodex.utils import arcade_files as store
+
+    file_id = ctx.path_params['file_id']
+    if ctx.method == 'DELETE':
+        _call(store.remove, ctx.user, file_id)
+        return {'removed': True}
+    return {'file': _call(store.rename, ctx.user, file_id, body_dict(ctx).get('title'))}
+
+
+def arcade_file_content(ctx: JsonContext):
+    from starlette.responses import FileResponse
+
+    from oneirodex.utils import arcade_files as store
+
+    row = _call(store.find, ctx.user, ctx.path_params['file_id'])
+    path = store.path_of(row)
+    if not path.is_file():
+        raise ApiFailure('The file is missing on the server', 'not_found')
+    return FileResponse(path, media_type=row.media_type,
+                        headers={'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'})
+
+
 def register_arcade_routes(routes: JsonRoutes):
+    from oneirodex.utils.arcade_files import MAX_BYTES
+
     routes.add('/api/arcade/games', ['GET'], arcade_games)
     routes.add('/api/arcade/games/{game_uuid}/launch', ['GET'], arcade_launch)
     routes.add('/api/arcade/games/{game_uuid}/sets/{name}', ['GET'], arcade_set_file)
+    routes.add('/api/arcade/games/{game_uuid}/attract', ['GET'], arcade_attract)
+    routes.add('/api/arcade/games/{game_uuid}/check', ['GET'], arcade_check)
+    routes.add('/api/arcade/rooms', ['GET', 'POST'], arcade_rooms, max_body=4096)
+    routes.add('/api/arcade/rooms/{room_id:int}', ['GET', 'PUT', 'DELETE'], arcade_room, max_body=65_536)
+    routes.add('/api/arcade/rooms/{room_id:int}/move', ['POST'], arcade_room_move, max_body=64)
+    routes.add('/api/arcade/files', ['GET', 'POST'], arcade_files, max_body=MAX_BYTES, raw_body=True)
+    routes.add('/api/arcade/files/{file_id:int}', ['PUT', 'DELETE'], arcade_file, max_body=1024)
+    routes.add('/api/arcade/files/{file_id:int}/content', ['GET'], arcade_file_content)
