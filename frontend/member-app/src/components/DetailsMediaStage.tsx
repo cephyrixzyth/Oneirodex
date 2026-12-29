@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './DetailsMediaStage.css'
-import { Button } from '@oneirodex/ui'
-
-function prefersReducedMotion() {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+import { Button, prefersLessMotion } from '@oneirodex/ui'
 
 function embedWithoutAutoplay(src: any) {
   try {
@@ -44,8 +37,8 @@ export function DetailsMediaStage({
 }: LooseProps) {
   const items = useMemo(() => stageItems(videoEmbeds, shownShots), [videoEmbeds, shownShots])
   const [selected, setSelected] = useState(0)
-  const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion)
-  const [videoArmed, setVideoArmed] = useState(() => !prefersReducedMotion())
+  const [reducedMotion, setReducedMotion] = useState(prefersLessMotion)
+  const [videoArmed, setVideoArmed] = useState(() => !prefersLessMotion())
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -53,7 +46,7 @@ export function DetailsMediaStage({
     }
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
     const sync = () => {
-      const reduced = query.matches
+      const reduced = prefersLessMotion()
       setReducedMotion(reduced)
       if (reduced) {
         setVideoArmed(false)

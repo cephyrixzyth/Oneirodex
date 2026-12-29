@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, prefersLessMotion } from '@oneirodex/ui'
 import { useLocation } from 'react-router-dom'
 import { AdminLink } from '../components/AdminLink'
 import { Page } from '../components/Page'
@@ -71,7 +71,7 @@ export function ScanControlsPage() {
     const frame = window.requestAnimationFrame(() => {
       target.scrollIntoView?.({
         block: 'start',
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        behavior: prefersLessMotion() ? 'auto' : 'smooth',
       })
       target.focus({ preventScroll: true })
     })

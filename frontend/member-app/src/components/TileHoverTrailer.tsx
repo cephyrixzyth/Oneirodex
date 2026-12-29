@@ -1,19 +1,20 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
-import { isDirectVideoUrl, mutedHoverTrailerSrc, prefersReducedMotion } from '../utils/detailsMedia'
+import { isDirectVideoUrl, mutedHoverTrailerSrc } from '../utils/detailsMedia'
 import './TileHoverTrailer.css'
 
 /** Delay so scanning the grid does not fire a trailer on every tile. */
 export const HOVER_TRAILER_MS = 280
 
 function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(prefersReducedMotion)
+  const [reduced, setReduced] = useState(prefersLessMotion)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return undefined
     }
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => setReduced(query.matches)
+    const sync = () => setReduced(prefersLessMotion())
     sync()
     query.addEventListener('change', sync)
     return () => query.removeEventListener('change', sync)

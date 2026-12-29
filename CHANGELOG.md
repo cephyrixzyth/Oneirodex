@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
 - Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
 - **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
+- Preferences, Look & density: your own accent colour, text size, spacing, motion, side menu size and panel titles, on top of any theme. They follow your account and apply in the admin pages too.
+- Discover's rows and the sections of a game's page are panels: move, narrow, fold or hide them, or open one in its own window. Default, One column and Two columns are ready to use, next to layouts you save yourself.
 
 ### Changed
 

@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import * as THREE from 'three'
 import {
   arcadeFileUrl,
@@ -142,7 +143,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   const solid: Block[] = []
   const viewer = createViewer(scene, solid)
   const post = createRoomPost(renderer, scene, viewer.camera)
-  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const calm = prefersLessMotion()
   const sound = createRoomSound(settings)
   const attract = createAttract(host.attract)
   let disposed = false

@@ -8,7 +8,6 @@ import {
   isVersionPathMissing,
   mutedHoverTrailerSrc,
   parseVideoUrls,
-  prefersReducedMotion,
   showsRetroarchCheats,
   trailerEmbedUrls,
   youtubeDemoLink,
@@ -64,7 +63,6 @@ test('mutedHoverTrailerSrc passes through direct video files', () => {
   expect(mutedHoverTrailerSrc('https://cdn.example.com/t.mp4')).toBe(
     'https://cdn.example.com/t.mp4',
   )
-  expect(prefersReducedMotion()).toBe(false)
 })
 
 test('trailerEmbedUrls prefers trailers[].embed_url over video_urls', () => {

@@ -110,6 +110,33 @@
 .od-preferences__theme-group {
   margin: 0.75rem 0;
 }
+.od-preferences__accent {
+  margin-block-end: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+.od-preferences__accent input {
+  width: 5rem;
+  height: 2.75rem;
+  padding: 0.25rem;
+  border: 1px solid var(--od-border, #2c453a);
+  border-radius: 9px;
+  background: var(--od-surface, #101a17);
+  cursor: pointer;
+}
+.od-preferences__secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.od-preferences__theme-group > .od-preferences__accent-note {
+  margin: -0.4rem 0 0.8rem;
+  color: var(--od-text, #f2f4f8);
+}
+.od-preferences__accent-note:empty {
+  display: none;
+}
 .od-preferences__theme-group h4 {
   margin: 0;
   font-size: 0.9rem;

@@ -42,6 +42,7 @@ const detailsPayload = {
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
   vi.mocked(showToast).mockReset()
   vi.mocked(initiateGameDownload).mockReset()
   vi.mocked(queueClientCommand).mockReset()
@@ -86,11 +87,11 @@ beforeEach(() => {
   })
 })
 
-function renderDetails(uuid = detailsPayload.uuid, role = 'user') {
+function renderDetails(uuid = detailsPayload.uuid, role = 'user', hash = '') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ShellConfigProvider value={{ role }}>
-        <MemoryRouter initialEntries={[`/game_details/${uuid}`]}>
+        <MemoryRouter initialEntries={[`/game_details/${uuid}${hash}`]}>
           <Routes>
             <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
             <Route path="/library" element={<div>Library</div>} />
@@ -858,9 +859,12 @@ test('librarian capability can remove missing versions via cleanup_orphans', asy
 
 /**
  * The media stage sits beside the hero in the top band; Summary/About and the
- * Details rail share the fold below it; the library tools follow in the flow
- * as tabs, never inside the content grid.
+ * Details rail are panels below it; the library tools follow in a panel of
+ * their own, as tabs.
  */
+const panel = (id: string) =>
+  document.querySelector<HTMLElement>(`.od-details-board [data-widget="${id}"]`)
+
 test('media sits in the top band and the tools follow as tabs', async () => {
   renderDetails()
 
@@ -870,15 +874,12 @@ test('media sits in the top band and the tools follow as tabs', async () => {
   expect(top!.querySelector('.od-details-page__hero')).toBeTruthy()
   expect(top!.querySelector('.od-details-media')).toBeTruthy()
 
-  const fold = document.querySelector('.od-details-page__fold')
-  const grid = fold!.querySelector('.od-details-page__content-grid')
-  expect(grid).toBeTruthy()
-  expect(grid!.querySelector('.od-details-page__section--summary')).toBeTruthy()
-  expect(grid!.querySelector('.od-details-page__section--facts')).toBeTruthy()
+  expect(panel('story')!.querySelector('.od-details-page__section--summary')).toBeTruthy()
+  expect(panel('facts')!.querySelector('.od-details-page__section--facts')).toBeTruthy()
 
-  const flow = document.querySelector('.od-details-page__flow')
+  const flow = panel('tools')
   expect(flow).toBeTruthy()
-  expect(grid!.contains(flow)).toBe(false)
+  expect(top!.contains(flow)).toBe(false)
   const tabs = within(flow! as HTMLElement).getByRole('tablist', { name: 'Library tools' })
   expect(await within(tabs).findByRole('tab', { name: 'Versions' })).toHaveAttribute(
     'aria-selected',
@@ -920,7 +921,7 @@ test('screenshot thumbnails form one horizontal strip', async () => {
   expect(strip!.querySelectorAll('.od-details-media__thumb')).toHaveLength(4)
 })
 
-test('facts rail stays in the grid when there is no summary', async () => {
+test('facts stay on the board when there is no summary', async () => {
   stubFetch((url: any) => {
     if (String(url).includes('/details')) {
       return Promise.resolve({
@@ -951,10 +952,9 @@ test('facts rail stays in the grid when there is no summary', async () => {
   renderDetails()
 
   expect(await screen.findByRole('heading', { name: 'Celeste' })).toBeInTheDocument()
-  const grid = document.querySelector('.od-details-page__content-grid')
-  expect(grid!.querySelector('.od-details-page__section--summary')).toBeNull()
-  expect(grid!.querySelector('.od-details-page__section--facts')).toBeTruthy()
-  const flow = document.querySelector('.od-details-page__flow')
+  expect(panel('story')).toBeNull()
+  expect(panel('facts')!.querySelector('.od-details-page__section--facts')).toBeTruthy()
+  const flow = panel('tools')
   expect(
     within(flow! as HTMLElement).getByRole('heading', { name: 'Versions' }),
   ).toBeInTheDocument()
@@ -1050,5 +1050,35 @@ test('media stage sits beside the summary when trailers exist', async () => {
     'https://www.youtube.com/embed/abc123DEF',
   )
   expect(document.querySelector('.od-details-page__top--media')).toBeTruthy()
-  expect(document.querySelector('.od-details-page__content-grid')).toBeTruthy()
+  expect(panel('story')).toBeTruthy()
+})
+
+test('a panel can be hidden, stays hidden, and comes back from Arrange', async () => {
+  const user = userEvent.setup()
+  const first = renderDetails()
+  await screen.findByRole('heading', { name: 'Celeste' })
+  await user.click(screen.getByRole('button', { name: 'Hide Details' }))
+  expect(panel('facts')).toBeNull()
+  first.unmount()
+
+  // The arrangement belongs to the member, not to one game.
+  renderDetails()
+  await screen.findByRole('heading', { name: 'Celeste' })
+  expect(panel('facts')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Arrange panels' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Show Details' }))
+  expect(panel('facts')).toBeTruthy()
+})
+
+test('a link into the tools brings a hidden tools panel back', async () => {
+  const user = userEvent.setup()
+  const first = renderDetails()
+  await screen.findByRole('heading', { name: 'Celeste' })
+  await user.click(screen.getByRole('button', { name: 'Hide Library tools' }))
+  expect(panel('tools')).toBeNull()
+  first.unmount()
+
+  renderDetails(detailsPayload.uuid, 'user', '#updates')
+  await screen.findByRole('heading', { name: 'Celeste' })
+  await waitFor(() => expect(panel('tools')).toBeTruthy())
 })

@@ -8,10 +8,13 @@ import {
   AuthSessionBoundary,
   Button,
   PageStatus,
+  applyLook,
   errorFromResponse,
+  type LookValues,
 } from '@oneirodex/ui'
 import { App } from './App'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
+import '@oneirodex/ui/look.css'
 import { showToast } from './utils/toast'
 import './styles.css'
 
@@ -27,6 +30,7 @@ interface RuntimeBootstrap {
     scripts: string[]
   }
   preferences_url: string
+  look?: LookValues
   rail_logo_url?: string
 }
 
@@ -110,6 +114,7 @@ async function prepareRuntime() {
   document.documentElement.dataset.themeSaved = data.theme.saved || data.theme.name
   document.documentElement.dataset.themeOwner = String(data.user.id)
   document.documentElement.dataset.chrome = 'v2'
+  if (data.look) applyLook(data.look)
   const meta = document.createElement('meta')
   meta.name = 'csrf-token'
   meta.content = data.csrf_token
