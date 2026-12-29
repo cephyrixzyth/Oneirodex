@@ -1,20 +1,42 @@
 import * as THREE from 'three'
-import type { ArcadeGame, ArcadeThing } from '../../api/arcade'
-import type { CabinetPlayer, PlayerState } from '../cabinetPlayer'
+import {
+  arcadeFileUrl,
+  type ArcadeChannel,
+  type ArcadeGame,
+  type ArcadeThing,
+} from '../../api/arcade'
+import { openCabinet, type CabinetPlayer, type PlayerState } from '../cabinetPlayer'
 import { canvasTexture } from '../cabinetArt'
+import type { HandState } from '../hands'
 import type { Block, Spot } from '../layout'
+import { PAD } from '../pads'
 import type { ArcadeSettings } from '../settings'
 import { openBook, PAGE, type Book } from './books'
 import { createItem, drawQuiet, fillShelf, LED, showInside, showOn, type Item } from './items'
+import { padAt, PADS } from './extraModels'
+import {
+  FIRST_BEAT,
+  openDrums,
+  openGuitar,
+  type Beat,
+  type DrumMachine,
+  type Guitar,
+} from './instruments'
 import { createMachines } from './machines'
 import { shelfIndex, slotOf, slotOnShelf } from './models'
+import { openMusic, type Song } from './musicPlayer'
 import { createPhysics } from './physics'
+import { openChannels, openFilm, openWindow } from './screenPlayers'
 import {
   fits,
   footprint,
+  hasPlug,
+  isInstrument,
   isTv,
+  LOADS,
   newId,
   plays,
+  runs,
   sizeOf,
   THINGS,
   tidy,
@@ -39,6 +61,16 @@ export interface DenThingView {
   /** Of a shelf: which part of its games, and of how many. */
   page: number
   pages: number
+  /** What is in it or plays right now. */
+  title: string
+  /** Something is in it that could play. */
+  loaded: boolean
+  channel: number
+  text: string
+  notes: Beat
+  tempo: number
+  /** A drum machine goes round. */
+  rolling: boolean
 }
 export interface DenView {
   things: DenThingView[]
@@ -54,6 +86,10 @@ export interface DenView {
   /** Something to tell, in a sentence. */
   note: string
   canUndo: boolean
+  /** What a TV without a console receives. */
+  channels: string[]
+  /** What the jukebox that is on has in it. */
+  songs: string[]
 }
 
 export type DenAction =
@@ -80,6 +116,19 @@ export type DenAction =
   | 'volume'
   | 'shelf-on'
   | 'shelf-back'
+  | 'channel'
+  | 'skip'
+  | 'skip-back'
+  | 'pause'
+  | 'song'
+  | 'window'
+  | 'write'
+  | 'beat'
+  | 'tempo'
+  | 'roll'
+  | 'hit'
+
+export type DenExtra = ArcadeGame | string | number | Beat | MediaStream
 
 export interface DenHost {
   settings: () => ArcadeSettings
@@ -93,6 +142,14 @@ export interface DenHost {
   /** Somebody starts or stops playing; the room moves the player there. */
   onFocus: (id: string | null) => void
   thud: (loud: number) => void
+  channels: () => Promise<ArcadeChannel[]>
+  /** Everything a jukebox can play, and the soundtrack of one game. */
+  songs: () => Promise<Song[]>
+  soundtrack: (uuid: string) => Promise<Song[]>
+  /** What is outside the windows. */
+  outside: THREE.Material
+  /** Hands in a headset; null on a screen. */
+  hands: () => HandState[] | null
 }
 
 interface Grip {
@@ -105,8 +162,34 @@ interface Grip {
   trail: { time: number; at: THREE.Vector3; turn: THREE.Quaternion }[]
 }
 
-const FURNITURE = ['shelf', 'table', 'stand', 'couch', 'bed', 'lamp', 'plant']
+const FURNITURE = ['shelf', 'table', 'stand', 'couch', 'bed', 'lamp', 'plant'].concat([
+  'counter',
+  'stool',
+  'jukebox',
+  'rope',
+  'model',
+])
+/** What can be put into something. */
+const LOOSE = ['media', 'tape', 'cassette']
+/** Something is in it, so it can be switched on. */
+const loaded = (thing: ArcadeThing) =>
+  plays(thing)
+    ? Boolean(thing.game)
+    : thing.kind in LOADS
+      ? Boolean(thing.file || thing.album)
+      : true
+const contentKey = ({ game, file, album }: ArcadeThing) => `${game?.uuid} ${file} ${album}`
+const accepts = (into: ArcadeThing, thing: ArcadeThing) =>
+  LOADS[into.kind]
+    ? LOADS[into.kind] === thing.kind
+    : plays(into) && thing.kind === 'media' && fits(into.platform, thing.game?.platform)
 const SETTLE_MS = 1200
+const QUIET: Partial<Record<ArcadeThing['kind'], string>> = {
+  jukebox: 'PICK A SONG',
+  boombox: 'PLAY',
+  drums: 'TAP TO PLAY',
+}
+const CHORD_KEYS: number[] = [PAD.B, PAD.A, PAD.Y, PAD.X, PAD.L, PAD.R]
 
 /** A living room: consoles, TVs, shelves full of games, and things to pick up and throw. */
 export function createDen(
@@ -116,10 +199,20 @@ export function createDen(
 ) {
   const items = new Map<string, Item>()
   const physics = createPhysics(options.depth)
-  const machines = createMachines(host.settings)
+  const machines = createMachines()
+  let channels: ArcadeChannel[] | null = null
   const shared = {
     body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }),
     unseen: new THREE.MeshBasicMaterial(),
+    view: host.outside,
+    measured(id: string) {
+      // Not while its item is still being made.
+      queueMicrotask(() => {
+        if (disposed || !items.has(id)) return
+        redo(id)
+        measure()
+      })
+    },
   }
   const cableMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#17181d'),
@@ -157,7 +250,9 @@ export function createDen(
   const list = () => [...items.values()].map(({ thing }) => thing)
   /** As it is kept: consoles are switched off when somebody comes back. */
   const plain = () =>
-    list().map((thing) => (plays(thing) && thing.on ? { ...thing, on: undefined } : thing))
+    list().map((thing) =>
+      (runs(thing) || isInstrument(thing)) && thing.on ? { ...thing, on: undefined } : thing,
+    )
   const touch = () => (changedAt = performance.now())
 
   // -- things come and go -------------------------------------------------------
@@ -201,7 +296,7 @@ export function createDen(
     for (const thing of things) {
       const known = items.get(thing.id)
       if (known && JSON.stringify(known.thing) === JSON.stringify(thing)) continue
-      const wasOn = known && machines.has(thing.id) && known.thing.game?.uuid === thing.game?.uuid
+      const wasOn = known && machines.has(thing.id) && contentKey(known.thing) === contentKey(thing)
       if (known) {
         if (!wasOn) take(thing.id)
         else {
@@ -209,10 +304,20 @@ export function createDen(
           items.delete(thing.id)
         }
       }
-      put({ ...thing, on: wasOn ? true : plays(thing) ? undefined : thing.on })
+      put({
+        ...thing,
+        on: wasOn ? true : runs(thing) || isInstrument(thing) ? undefined : thing.on,
+      })
     }
     measure()
     restock()
+    if (!channels && things.some(isTv)) {
+      channels = []
+      host.channels().then(
+        (found) => (channels = found),
+        () => {},
+      )
+    }
   }
   function measure() {
     solid = list()
@@ -253,44 +358,136 @@ export function createDen(
     if (focus === id) return
     focus = id
     const grip = [...grips.values()].find((hand) => hand.id === id)
+    const kindOf = (thing: string) => items.get(thing)?.thing.kind || ''
+    const byHand = ['handheld', 'guitar', 'drums']
     // Nobody has to squeeze all through a game.
     if (grip) grip.sticky = true
-    else if (id && items.get(id)?.thing.kind === 'handheld') held = id
-    else if (!id && held && items.get(held)?.thing.kind === 'handheld') held = null
+    else if (id && byHand.includes(kindOf(id)) && !host.hands()) {
+      physics.hold(id)
+      held = id
+    } else if (!id && held && byHand.includes(kindOf(held))) {
+      const { thing } = items.get(held)!
+      held = null
+      // It drops onto what is below, the right way up.
+      if (thing.kind !== 'handheld') thing.turn = yawTurn(yawOf(thing.turn))
+      physics.letGo(thing)
+      touch()
+    }
     host.onFocus(id)
+  }
+  /** What a thing runs once it is switched on. */
+  function machineFor(item: Item, core?: string): CabinetPlayer | null {
+    const { thing } = item
+    const { id, game, file, album, words } = thing
+    const { volume, keepPlace } = host.settings()
+    const name = thing.title || THINGS[thing.kind].label
+    if (plays(thing))
+      return (
+        (game &&
+          openCabinet(game, {
+            volume,
+            keepPlace,
+            core: core || host.engineFor(game.uuid) || undefined,
+            gun: host.gunFor(game),
+          })) ||
+        null
+      )
+    if (thing.kind === 'vcr' && file)
+      return openFilm({
+        id: String(file),
+        title: name,
+        url: arcadeFileUrl(file),
+        words: words ? arcadeFileUrl(words) : undefined,
+        keepPlace,
+      })
+    if (thing.kind === 'boombox')
+      return openMusic({
+        id: `music:${file || album?.slice(0, 20)}`,
+        name,
+        songs: () =>
+          album
+            ? host.soundtrack(album)
+            : Promise.resolve([{ title: name, url: arcadeFileUrl(file!) }]),
+      })
+    if (thing.kind === 'jukebox')
+      return openMusic({ id: 'jukebox', name: 'Jukebox', songs: host.songs, shuffle: true })
+    if (isTv(thing) && channels?.length)
+      return openChannels(channels, thing.channel || 1, (channel) => {
+        const now = items.get(id)?.thing
+        if (now) now.channel = channel
+        touch()
+      })
+    if (thing.kind === 'guitar') return openGuitar()
+    if (thing.kind === 'drums')
+      return openDrums(() => {
+        const now = items.get(id)?.thing || thing
+        return { notes: now.notes || FIRST_BEAT, tempo: now.tempo || 100 }
+      })
+    return null
+  }
+  /** An instrument sounds as soon as somebody touches it. */
+  function bench<T extends Guitar | DrumMachine>(id: string): T | null {
+    const item = items.get(id)
+    const running = machines.player(id)
+    if (running?.friend || !item) return null
+    if (running) return running as T
+    const made = machineFor(item)
+    if (made) {
+      machines.start(id, made)
+      item.thing.on = true
+    }
+    return made as T | null
   }
   function power(id: string, on = !items.get(id)?.thing.on) {
     // Who switched it on, switches it off.
     if (machines.player(id)?.friend) return
     const item = items.get(id)
-    if (!item || !plays(item.thing)) return
+    if (!item || !runs(item.thing)) return
     if (!on) {
       machines.drop(id)
       item.thing.on = undefined
       if (focus === id) setFocus(null)
       return
     }
-    const { game } = item.thing
-    if (!game) {
-      say(`Put a game in first.`)
+    if (!loaded(item.thing)) {
+      say(`Put a ${item.thing.kind in LOADS ? LOADS[item.thing.kind] : 'game'} in first.`)
       return
     }
-    if (item.thing.kind === 'console' && !tvOf(item)) {
-      say('This console is not plugged into a TV.')
+    if (hasPlug(item.thing) && !tvOf(item)) {
+      say('It is not plugged into a TV.')
+      return
+    }
+    const machine = machineFor(item)
+    if (!machine) {
+      say('No channels yet. Clips among your arcade files and in Captures become channels.')
       return
     }
     if (item.lid) closing.set(id, performance.now())
     item.thing.on = true
-    machines.start(id, game, host.engineFor(game.uuid) || undefined, host.gunFor(game))
+    machines.start(id, machine)
   }
   const tvOf = (item: Item) => (item.thing.tv ? items.get(item.thing.tv) : undefined)
+  /** Where its picture is: on itself, or on the TV it is plugged into. */
+  const screenOf = (item: Item) => (hasPlug(item.thing) ? tvOf(item) : item)
   function insert(id: string, mediaId: string) {
     const item = items.get(id)
     const media = items.get(mediaId)?.thing
-    if (!item || !media?.game) return false
-    if (!fits(item.thing.platform, media.game.platform)) {
-      say(`${media.game.name} does not fit into this one.`)
+    if (!item || !media) return false
+    if (!accepts(item.thing, media)) {
+      say(`${media.game?.name || THINGS[media.kind].label} does not fit into this one.`)
       return false
+    }
+    if (item.thing.kind in LOADS) {
+      if (loaded(item.thing)) eject(id)
+      const { file, words, album, title } = media
+      take(mediaId)
+      Object.assign(item.thing, { file, words, album, title })
+      host.thud(0.5)
+      // As these machines did: in with the tape, and it plays.
+      power(id, true)
+      if (item.thing.on) say(`${title || THINGS[media.kind].label} plays.`)
+      touch()
+      return true
     }
     if (item.thing.game) eject(id)
     const { game, file } = media
@@ -304,7 +501,7 @@ export function createDen(
     }
     showInside(item, shared.body)
     host.thud(0.5)
-    say(`${game.name} is in. Press the power button.`)
+    say(`${game!.name} is in. Press the power button.`)
     touch()
     restock()
     return true
@@ -312,13 +509,15 @@ export function createDen(
   const local = new THREE.Vector3()
   function eject(id: string): string | null {
     const item = items.get(id)
+    const deck = item && LOADS[item.thing.kind]
     const game = item?.thing.game
-    if (!item || !game) {
-      say('There is no game in it.')
+    if (!item || !(deck ? loaded(item.thing) : game)) {
+      say('There is nothing in it.')
       return null
     }
     power(id, false)
-    const { file } = item.thing
+    const { file, words, album, title } = item.thing
+    if (deck) Object.assign(item.thing, { words: undefined, album: undefined, title: undefined })
     item.thing.game = undefined
     item.thing.file = undefined
     if (item.lid) item.thing.open = true
@@ -329,11 +528,14 @@ export function createDen(
       .toArray()
     const media: ArcadeThing = {
       id: newId(list()),
-      kind: 'media',
+      kind: deck || 'media',
       at: [x, y, z],
       turn: [...item.thing.turn],
-      game,
+      ...(game ? { game } : {}),
       ...(file ? { file } : {}),
+      ...(deck && words ? { words } : {}),
+      ...(deck && album ? { album } : {}),
+      ...(deck && title ? { title } : {}),
     }
     put(media)
     physics.letGo(media, [0, 1.4, 0], [1.5, 0, 0])
@@ -423,13 +625,12 @@ export function createDen(
   /** Inserts, bins or puts back what is let go of near the right thing. */
   function handOver(id: string, reach: number) {
     const item = items.get(id)
-    if (!item || item.thing.kind !== 'media') return false
+    if (!item || !LOOSE.includes(item.thing.kind)) return false
     const at = new THREE.Vector3(...item.thing.at)
     for (const other of items.values()) {
-      if (!plays(other.thing)) continue
+      if (!accepts(other.thing, item.thing)) continue
       const slot = other.place.localToWorld(local.set(...slotOf(other.thing).at)).sub(root.position)
-      if (slot.distanceTo(at) < reach && fits(other.thing.platform, item.thing.game?.platform))
-        return insert(other.thing.id, id)
+      if (slot.distanceTo(at) < reach) return insert(other.thing.id, id)
     }
     return false
   }
@@ -522,14 +723,22 @@ export function createDen(
     const offset = close
       ? kind === 'handheld'
         ? [0, -0.012, -0.2]
-        : [0, 0, -0.34]
-      : [0.2, -0.17, -0.5 - sizeOf(item.thing)[2] / 2]
+        : kind === 'guitar'
+          ? [0.16, -0.36, -0.62]
+          : kind === 'drums'
+            ? [0, -0.2, -0.5]
+            : [0, 0, -0.34]
+      : kind === 'guitar'
+        ? [0.42, -0.8, -0.9]
+        : [0.2, -0.17, -0.5 - sizeOf(item.thing)[2] / 2]
     position.set(offset[0], offset[1], offset[2]).applyMatrix4(head.matrixWorld).sub(root.position)
     head.getWorldQuaternion(turn)
-    const flat = kind === 'media' || kind === 'handheld' || kind === 'book'
+    const flat = ['handheld', 'book', 'drums', ...LOOSE].includes(kind)
     turn.multiply(
       new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(close ? Math.PI / 2 : flat ? 0.9 : 0, 0, 0),
+        kind === 'guitar'
+          ? new THREE.Euler(0, close ? -0.12 : 0, close ? 1.15 : 0.3)
+          : new THREE.Euler(close ? (kind === 'drums' ? 0.75 : Math.PI / 2) : flat ? 0.9 : 0, 0, 0),
       ),
     )
     pose(item, position, turn)
@@ -630,7 +839,7 @@ export function createDen(
   }
   function strings() {
     for (const item of items.values()) {
-      if (item.thing.kind !== 'console') continue
+      if (!hasPlug(item.thing)) continue
       const { id } = item.thing
       const tv = tvOf(item)
       if (!tv) {
@@ -697,7 +906,7 @@ export function createDen(
     }
     if (inHand && inHand !== id) {
       const carried = items.get(inHand)?.thing
-      if (carried?.kind === 'media' && plays(thing)) {
+      if (carried && LOOSE.includes(carried.kind) && (plays(thing) || thing.kind in LOADS)) {
         insert(id, inHand)
         return
       }
@@ -725,19 +934,31 @@ export function createDen(
         if (thing.on) setFocus(id)
       } else if (thing.kind === 'handheld') pick(id, hand, pointer, false, true)
       else say('Take a game from the shelf and put it in.')
+    } else if (thing.kind === 'vcr') {
+      if (thing.on) setFocus(id)
+      else power(id, true)
+    } else if (thing.kind === 'boombox') power(id)
+    else if (thing.kind === 'jukebox') {
+      if (thing.on) machines.player(id)?.skip?.(1)
+      else power(id, true)
+    } else if (thing.kind === 'drums') {
+      const pad = padAt(inside.x, inside.z)
+      const drums = bench<DrumMachine>(id)
+      if (pad >= 0) drums?.hit(pad)
+      else drums?.roll(!drums.rolling)
+    } else if (thing.kind === 'guitar') {
+      if (bench(id)) setFocus(id)
     } else if (isTv(thing)) {
-      const plugged = list().filter(({ tv, kind }) => tv === id && kind === 'console')
-      const on = plugged.filter(({ on: lit }) => lit)
-      const next = newest(on) || plugged.find(({ game }) => game)
-      if (!next)
-        say(
-          plugged.length
-            ? 'Put a game into its console first.'
-            : 'Nothing is plugged into this TV.',
-        )
+      const plugged = list().filter(({ tv }) => tv === id)
+      const on = [...plugged, thing].filter(({ on: lit }) => lit)
+      const next =
+        newest(on) || plugged.find(loaded) || (channels?.length || !plugged.length ? thing : null)
+      if (!next) say('Put something into the machine it is plugged into first.')
       else {
-        if (!next.on) power(next.id, true)
-        if (next.on) setFocus(next.id)
+        const was = next.on
+        if (!was) power(next.id, true)
+        // A film starts while people still walk about; another click sits down.
+        if (next.on && (was || plays(next))) setFocus(next.id)
       }
     } else if (thing.kind === 'shelf') {
       const taken = fromShelf(id, shelfIndex(inside.x, inside.y))
@@ -797,7 +1018,36 @@ export function createDen(
     touch()
   }
 
-  function command(action: DenAction, id = chosen, extra?: ArcadeGame | string | number) {
+  /** Moves something on a wall sideways until it covers nothing else there. */
+  function beside(id: string) {
+    const item = items.get(id)
+    if (!item) return
+    const { thing } = item
+    const along = Math.abs(thing.at[0]) > 5 ? 2 : 0
+    const most = (along ? options.depth / 2 : 5.2) - sizeOf(thing)[0] / 2 - 0.1
+    const from = thing.at[along]
+    const inTheWay = () => {
+      const [w, h] = sizeOf(thing)
+      return list().some((other) => {
+        if (other.id === id || !THINGS[other.kind].wall) return false
+        const [ow, oh] = sizeOf(other)
+        return (
+          Math.abs(other.at[2 - along] - thing.at[2 - along]) < 0.1 &&
+          Math.abs(other.at[along] - thing.at[along]) < (w + ow) / 2 + 0.16 &&
+          thing.at[1] < other.at[1] + oh &&
+          other.at[1] < thing.at[1] + h
+        )
+      })
+    }
+    for (let step = 0; step < 90 && inTheWay(); step++) {
+      const shift = Math.ceil((step + 1) / 2) * 0.1 * (step % 2 ? -1 : 1)
+      if (Math.abs(from + shift) <= most) thing.at[along] = from + shift
+    }
+    redo(id)
+    touch()
+  }
+
+  function command(action: DenAction, id = chosen, extra?: DenExtra) {
     const item = items.get(id)
     switch (action) {
       case 'undo': {
@@ -864,7 +1114,7 @@ export function createDen(
         toggleLid(id)
         return
       case 'cable':
-        if (thing.kind !== 'console') return
+        if (!hasPlug(thing)) return
         wiring = id
         say('Now choose the TV it should go to.')
         return
@@ -881,7 +1131,7 @@ export function createDen(
         say('Choose a place in the room.')
         return
       case 'insert': {
-        if (!plays(thing) || typeof extra !== 'object') return
+        if (!plays(thing) || typeof extra !== 'object' || !('uuid' in extra)) return
         // From wherever it lies, or off the shelf.
         const lying = list().find(({ kind, game }) => kind === 'media' && game?.uuid === extra.uuid)
         if (lying) insert(id, lying.id)
@@ -900,7 +1150,7 @@ export function createDen(
       }
       case 'plug': {
         const tv = items.get(String(extra))
-        if (thing.kind === 'console' && tv && isTv(tv.thing)) connect(id, tv.thing.id)
+        if (hasPlug(thing) && tv && isTv(tv.thing)) connect(id, tv.thing.id)
         return
       }
       case 'volume':
@@ -916,6 +1166,64 @@ export function createDen(
         touch()
         return
       }
+      case 'channel': {
+        if (!isTv(thing)) return
+        const wanted = Number(extra) || (thing.channel || 0) + 1
+        const count = channels?.length || 1
+        thing.channel = ((wanted - 1 + count) % count) + 1
+        power(id, false)
+        power(id, true)
+        touch()
+        return
+      }
+      case 'skip':
+      case 'skip-back':
+        machines.player(id)?.skip?.(action === 'skip' ? 1 : -1)
+        return
+      case 'pause':
+        machines.player(id)?.press(0, PAD.START, 1)
+        return
+      case 'song': {
+        if (!thing.on) power(id, true)
+        const music = machines.player(id)
+        if (music && 'play' in music) (music as ReturnType<typeof openMusic>).play(Number(extra))
+        return
+      }
+      case 'window':
+        if (!isTv(thing) || !(extra instanceof MediaStream)) return
+        thing.on = true
+        machines.start(
+          id,
+          openWindow(extra, () => power(id, false)),
+        )
+        return
+      case 'write':
+        if (thing.kind !== 'neon') return
+        thing.text = String(extra).slice(0, 24)
+        redo(id)
+        touch()
+        return
+      case 'beat':
+        if (Array.isArray(extra)) thing.notes = [...extra] as Beat
+        touch()
+        return
+      case 'tempo':
+        thing.tempo = Math.round(Math.min(240, Math.max(40, Number(extra) || 100)))
+        touch()
+        return
+      case 'roll': {
+        const drums = thing.kind === 'drums' ? bench<DrumMachine>(id) : null
+        drums?.roll(!drums.rolling)
+        return
+      }
+      case 'hit':
+        if (thing.kind === 'drums') bench<DrumMachine>(id)?.hit(Number(extra) || 0)
+        else if (thing.kind === 'guitar') {
+          const guitar = bench<Guitar>(id)
+          if (typeof extra === 'number') guitar?.press(0, CHORD_KEYS[extra], 1)
+          else guitar?.strum()
+        }
+        return
       case 'turn':
         thing.turn = yawTurn(yawOf(thing.turn) + Math.PI / 4)
         redo(id)
@@ -933,11 +1241,65 @@ export function createDen(
     }
   }
 
+  // -- hands on instruments --------------------------------------------------------
+  const sides = new Map<string, number>()
+  const fingertip = new THREE.Vector3()
+  /** A hand that moves across the strings, or down onto a pad. */
+  function touches() {
+    const hands = host.hands()
+    if (!hands) return
+    for (const item of items.values()) {
+      const { id, kind } = item.thing
+      if (kind !== 'guitar' && kind !== 'drums') continue
+      const holder = [...grips.values()].find((grip) => grip.id === id)?.pointer
+      if (kind === 'guitar' && !holder) continue
+      hands.forEach(({ pointer, buzz }, index) => {
+        if (pointer === holder) return
+        const at = item.place.worldToLocal(pointer.getWorldPosition(fingertip))
+        const key = `${id} ${index}`
+        const before = sides.get(key)
+        if (kind === 'guitar') {
+          const near = at.y > 0.08 && at.y < 0.55 && Math.abs(at.z) < 0.2 && Math.abs(at.x) < 0.2
+          if (!near) {
+            sides.delete(key)
+            return
+          }
+          if (before !== undefined && before * at.x < 0) {
+            bench<Guitar>(id)?.strum(at.x < 0, Math.min(1, 0.45 + Math.abs(at.x - before) * 9))
+            buzz(0.3, 18)
+          }
+          if (Math.abs(at.x) > 0.004) sides.set(key, at.x)
+          return
+        }
+        const pad = at.y > -0.05 && at.y < 0.3 ? padAt(at.x, at.z) : -1
+        if (
+          pad >= 0 &&
+          before !== undefined &&
+          before > PADS[0][1] + 0.02 &&
+          at.y <= PADS[0][1] + 0.02
+        ) {
+          bench<DrumMachine>(id)?.hit(pad, Math.min(1, 0.4 + (before - at.y) * 16))
+          buzz(0.5, 22)
+        }
+        sides.set(key, at.y)
+      })
+    }
+  }
+  function songsOf() {
+    const jukebox = list().find(({ kind, on }) => kind === 'jukebox' && on)
+    const music = jukebox && machines.player(jukebox.id)
+    if (!music || !('songs' in music)) return []
+    return (music as ReturnType<typeof openMusic>)
+      .songs()
+      .slice(0, 300)
+      .map(({ title, album }) => (album ? `${title}, ${album}` : title))
+  }
+
   // -- every frame --------------------------------------------------------------------
   const ear = new THREE.Vector3()
   function loud(id: string) {
     const item = items.get(id)
-    const screen = item?.thing.kind === 'handheld' ? item : item && tvOf(item)
+    const screen = item && screenOf(item)
     if (!screen) return 0
     const away = screen.place.getWorldPosition(position).distanceTo(ear)
     const near = Math.max(0, 1 - Math.max(0, away - 1.6) / 7)
@@ -948,6 +1310,7 @@ export function createDen(
     const seconds = Math.min(0.1, elapsed / 1000)
     host.head().getWorldPosition(ear)
     carry(now)
+    touches()
     let bump = 0
     const busy = physics.tick(seconds, (id, at, way, speed) => {
       const item = items.get(id)
@@ -961,7 +1324,7 @@ export function createDen(
       const since = thrown.get(id)
       if (since === undefined) return
       if (now - since > 2500) thrown.delete(id)
-      else if (item.thing.kind === 'media' && now - since > 60) later.push(id)
+      else if (LOOSE.includes(item.thing.kind) && now - since > 60) later.push(id)
     })
     if (bump) host.thud(bump)
     // Not while the physics counts its bodies.
@@ -1005,27 +1368,23 @@ export function createDen(
       if (item.glow) item.glow.color.set(thing.on ? '#ffe9c4' : '#4a4238')
       if (!screen) continue
       screen.material.uniforms.time.value = (now / 1000) % 10
-      const source =
-        thing.kind === 'handheld'
-          ? thing.on
-            ? thing
-            : undefined
-          : newest(list().filter((other) => other.tv === thing.id && other.on))
+      const source = isTv(thing)
+        ? newest(list().filter((other) => (other === thing || other.tv === thing.id) && other.on))
+        : thing.on
+          ? thing
+          : undefined
       const picture = source ? machines.picture(source.id) : null
       const player = source ? machines.player(source.id) : null
       drawQuiet(
         item,
         !source
-          ? thing.kind === 'handheld'
-            ? thing.game
-              ? 'POWER TO PLAY'
-              : 'NO GAME'
-            : 'NO SIGNAL'
+          ? QUIET[thing.kind] ||
+              (thing.kind === 'handheld' ? (thing.game ? 'POWER TO PLAY' : 'NO GAME') : 'NO SIGNAL')
           : player?.state() === 'failed'
             ? 'NO PICTURE'
             : player?.state() === 'time-up'
               ? 'TIME IS UP'
-              : `${source.game?.name || ''}\n…`,
+              : `${player?.game.name || ''}\n…`,
       )
       showOn(item, player?.state() === 'running' ? picture : null)
     }
@@ -1038,6 +1397,7 @@ export function createDen(
     }
   }
   const later: string[] = []
+  const corner = new THREE.Vector3(5.1, 3.2, options.depth / 2 - 0.1)
 
   return {
     setThings,
@@ -1057,7 +1417,7 @@ export function createDen(
     lend(id: string, player: CabinetPlayer | null) {
       const item = items.get(id)
       if (player && item) {
-        machines.lend(id, player)
+        machines.start(id, player)
         item.thing.on = true
       } else if (machines.player(id)?.friend) {
         if (focus === id) setFocus(null)
@@ -1071,19 +1431,29 @@ export function createDen(
     pause: machines.pause,
     /** Starts the console at hand again with another engine. */
     tryCore(core?: string) {
-      const game = focus ? items.get(focus)?.thing.game : null
-      if (focus && game && !machines.player(focus)?.friend)
-        machines.start(
-          focus,
-          game,
-          core || host.engineFor(game.uuid) || undefined,
-          host.gunFor(game),
-        )
+      const item = focus ? items.get(focus) : null
+      if (!focus || !item?.thing.game || machines.player(focus)?.friend) return
+      const machine = machineFor(item, core)
+      if (machine) machines.start(focus, machine)
+    },
+    /** What is on here for everybody to see, though nobody holds its buttons. */
+    showing(): { id: string; player: CabinetPlayer } | null {
+      const on = list().filter(({ id }) => {
+        const player = machines.player(id)
+        return player && !player.friend && player.state() === 'running'
+      })
+      // A picture is worth more to friends than a song.
+      const best = newest(
+        on.filter((thing) => screenOf(items.get(thing.id)!)?.thing.kind !== 'jukebox'),
+      )
+      const { id } = best || newest(on) || {}
+      const player = id ? machines.player(id) : null
+      return id && player ? { id, player } : null
     },
     /** The screen a light gun is aimed at. */
     gunScreen() {
       const item = focus ? items.get(focus) : undefined
-      const screen = item && (item.thing.kind === 'console' ? tvOf(item) : item)?.screen
+      const screen = item && plays(item.thing) ? screenOf(item)?.screen : null
       return screen
         ? {
             mesh: screen.mesh,
@@ -1095,7 +1465,7 @@ export function createDen(
     /** Where to stand to play, and how to look; null for something in the hand. */
     placeFor(id: string): (Spot & { pitch: number; width: number; away: number }) | null {
       const item = items.get(id)
-      const tv = item && item.thing.kind === 'console' ? tvOf(item) : null
+      const tv = item && (hasPlug(item.thing) ? tvOf(item) : isTv(item.thing) ? item : null)
       if (!tv?.screen) return null
       const { at, width } = tv.screen.at
       const middle = tv.place.localToWorld(new THREE.Vector3(...at)).sub(root.position)
@@ -1114,10 +1484,32 @@ export function createDen(
     /** Light from the screen that is played, in front of it. */
     glowAt(id: string) {
       const item = items.get(id)
-      const tv = item && tvOf(item)
-      if (!tv?.screen) return null
+      const tv = item && screenOf(item)
+      if (!tv) return null
+      if (!tv.screen) return tv.place.localToWorld(new THREE.Vector3(0, 0.6, 0.3))
       const [x, y, z] = tv.screen.at.at
       return tv.place.localToWorld(new THREE.Vector3(x, y + 0.1, z + 0.4))
+    },
+    get windows() {
+      return list().some(({ kind }) => kind === 'window')
+    },
+    /** A poster on the wall somebody looks at. */
+    hang(file: number) {
+      const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(
+        host.head().getWorldQuaternion(turn),
+      )
+      const at = host.head().getWorldPosition(new THREE.Vector3()).sub(root.position)
+      const thing: ArcadeThing = {
+        id: newId(list()),
+        kind: 'poster',
+        at: [0, 1, 0],
+        turn: [0, 0, 0, 1],
+        file,
+      }
+      put(thing)
+      place(thing.id, at.addScaledVector(ahead, 8).clamp(corner.clone().negate(), corner))
+      beside(thing.id)
+      chosen = thing.id
     },
     /** How bright the room is: dim once every lamp in it is off. */
     get light() {
@@ -1140,7 +1532,8 @@ export function createDen(
       const thing = grip && items.get(grip.id)?.thing
       if (!grip || !thing) return false
       if (reading?.id === grip.id) void turnPage(1)
-      else if (plays(thing) && thing.game) apply(grip.id, new THREE.Vector3(...thing.at), hand)
+      else if ((plays(thing) && thing.game) || isInstrument(thing))
+        apply(grip.id, new THREE.Vector3(...thing.at), hand)
       else if (!aimed) letGo(hand)
       else return false
       return true
@@ -1225,6 +1618,13 @@ export function createDen(
             color: thing.color || '',
             page: (thing.page || 0) + 1,
             pages: item.shelf ? shelves.get(shelfKey(item))?.pages || 1 : 1,
+            title: player?.title?.() || thing.title || '',
+            loaded: loaded(thing),
+            channel: thing.channel || 0,
+            text: thing.text || '',
+            notes: thing.notes || FIRST_BEAT,
+            tempo: thing.tempo || 100,
+            rolling: Boolean(player && 'rolling' in player && player.rolling),
           }
         }),
         focus: focus || '',
@@ -1237,6 +1637,8 @@ export function createDen(
           : null,
         note,
         canUndo: undo.length > 0,
+        channels: (channels || []).map(({ name }) => name),
+        songs: songsOf(),
       }
     },
     dispose() {

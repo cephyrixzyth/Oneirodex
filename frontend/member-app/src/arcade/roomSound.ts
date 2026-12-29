@@ -135,6 +135,13 @@ export function createRoomSound(first: ArcadeSettings) {
       music.volume = settings.music
       if (context && !quiet && settings.music > 0) void music.play().catch(() => {})
     },
+    /** A short sound of somebody's own, once. */
+    play(url: string) {
+      if (quiet || settings.ambience === 0) return
+      const once = new Audio(url)
+      once.volume = Math.min(1, settings.ambience * 1.6)
+      void once.play().catch(() => {})
+    },
     coin() {
       tone(1320, 0.12, 0.25, 0, 'triangle')
       tone(1980, 0.35, 0.2, 0.07, 'triangle')

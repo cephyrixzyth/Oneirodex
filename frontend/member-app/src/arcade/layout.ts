@@ -88,6 +88,8 @@ export function blocks(
   return list
 }
 
+/** Nothing but the floor of somebody's own room. */
+
 /** The rooms of a floor, one behind the other: -1 is the lobby, 0 the first room behind it. */
 export function createRow(depths: number[]) {
   const middles: number[] = []

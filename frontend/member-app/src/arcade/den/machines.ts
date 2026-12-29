@@ -1,8 +1,6 @@
 import * as THREE from 'three'
-import type { ArcadeGame } from '../../api/arcade'
-import { openCabinet, type CabinetPlayer } from '../cabinetPlayer'
+import type { CabinetPlayer } from '../cabinetPlayer'
 import { createPacer } from '../pads'
-import type { ArcadeSettings } from '../settings'
 
 interface Machine {
   player: CabinetPlayer
@@ -16,7 +14,7 @@ interface Machine {
 }
 
 /** Several consoles on at once. Only `most` of them run, the others keep their last picture. */
-export function createMachines(settings: () => ArcadeSettings) {
+export function createMachines() {
   const running = new Map<string, Machine>()
   const closing = new Set<CabinetPlayer>()
   let count = 0
@@ -33,21 +31,8 @@ export function createMachines(settings: () => ArcadeSettings) {
     has: (id: string) => running.has(id),
     player: (id: string) => running.get(id)?.player || null,
     since: (id: string) => running.get(id)?.since || 0,
-    start(id: string, game: ArcadeGame, core?: string, gun?: string) {
-      drop(id)
-      const { volume, keepPlace } = settings()
-      running.set(id, {
-        player: openCabinet(game, { volume, keepPlace, core, gun }),
-        due: createPacer(),
-        texture: null,
-        key: '',
-        since: ++count,
-        loud: -1,
-        resting: false,
-      })
-    },
-    /** Shows a machine that runs at a friend's. */
-    lend(id: string, player: CabinetPlayer) {
+    /** Switches a machine on; it can also be one that runs at a friend's. */
+    start(id: string, player: CabinetPlayer) {
       drop(id)
       running.set(id, {
         player,
@@ -88,10 +73,11 @@ export function createMachines(settings: () => ArcadeSettings) {
       const order = [...running.entries()].sort(
         ([a, x], [b, y]) => Number(b === focus) - Number(a === focus) || y.since - x.since,
       )
-      order.forEach(([id, machine], index) => {
+      let heavy = 0
+      order.forEach(([id, machine]) => {
         const { player } = machine
         // One that is still starting runs too, or it would never be ready.
-        const rest = index >= most && player.state() === 'running'
+        const rest = !player.light && heavy++ >= most && player.state() === 'running'
         if (rest !== machine.resting) {
           machine.resting = rest
           player.pause(rest)

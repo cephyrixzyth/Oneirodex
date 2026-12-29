@@ -6,19 +6,29 @@ import {
   STYLES,
   type ArcadeCabinet,
   type ArcadeCheck,
+  type ThingKind,
 } from '../api/arcade'
 import type { ArcadeBoard, ArcadePlan, ArcadeView } from './arcadeScene'
 import { cabinetLook } from './cabinetLook'
 import { FINISH_LABELS, MARQUEE_LABELS, PICTURE_LABELS, SHAPE_LABELS, STYLE_LABELS } from './labels'
+import { extraButtons } from './den/extraButtons'
 import { denLine, thingName } from './den/names'
-import { isTv, plays, THINGS } from './den/things'
+import { hasPlug, isTv, plays, THINGS } from './den/things'
 import { gunFor, GUNS } from './guns/kinds'
 import { isHouse } from './houseGames'
 import { partyBoard, type PartyBoardState } from './party/partyBoard'
 import type { ArcadeSettings } from './settings'
 
-export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check' | 'thing' | 'guns' | 'party'
+export type BoardPage =
+  'main' | 'rooms' | 'cabinet' | 'check' | 'thing' | 'guns' | 'party' | 'tools'
 const ROOMS_PER_PAGE = 10
+/** Things with a loudspeaker of their own, besides TVs. */
+const LOUD: Partial<Record<ThingKind, true>> = {
+  boombox: true,
+  jukebox: true,
+  guitar: true,
+  drums: true,
+}
 
 interface BoardState {
   page: BoardPage
@@ -164,6 +174,33 @@ export function boardFor(state: BoardState): ArcadeBoard {
       ],
     }
   }
+  if (state.page === 'tools')
+    return {
+      title: 'Tools and guests',
+      lines: [
+        view.said || 'A photo hangs itself up in your own living rooms.',
+        'F is the flashlight, on a keyboard.',
+      ],
+      buttons: [
+        back,
+        { label: view.light ? 'Flashlight: on' : 'Flashlight: off', action: 'torch' },
+        { label: 'Take a photo', action: 'photo' },
+        {
+          label: `Guests: ${{ none: 'nobody', some: 'a few', many: 'many' }[settings.visitors]}`,
+          action: 'visitors',
+        },
+        {
+          label: settings.waitTurn ? 'Guests finish first' : 'Guests make room',
+          action: 'wait-turn',
+          disabled: settings.visitors === 'none',
+        },
+        {
+          label: `Outside: ${{ clock: 'as it is', day: 'day', evening: 'evening', night: 'night' }[settings.outside]}`,
+          action: 'outside',
+        },
+        { label: settings.festive ? 'Holidays: on' : 'Holidays: off', action: 'festive' },
+      ],
+    }
   if (state.page === 'thing' && view.den) {
     const { den } = view
     const thing = den.things.find(({ id }) => id === den.chosen)
@@ -183,10 +220,15 @@ export function boardFor(state: BoardState): ArcadeBoard {
                     { label: 'Take the game out', action: 'den eject', disabled: !thing.game },
                   ]
                 : []),
-              ...(thing.kind === 'console'
-                ? [{ label: 'Plug into another TV', action: 'den cable' }]
-                : []),
-              ...(isTv(thing) || thing.kind === 'handheld'
+              ...extraButtons(thing)
+                .slice(0, 6)
+                .map(({ label, action, extra, disabled }) => ({
+                  label,
+                  action: `den ${action}${extra === undefined ? '' : ` ${extra}`}`,
+                  disabled,
+                })),
+              ...(hasPlug(thing) ? [{ label: 'Plug into another TV', action: 'den cable' }] : []),
+              ...(isTv(thing) || thing.kind === 'handheld' || thing.kind in LOUD
                 ? [
                     { label: 'Quieter', action: 'den quieter', disabled: thing.volume <= 0 },
                     { label: 'Louder', action: 'den louder', disabled: thing.volume >= 1 },
@@ -250,6 +292,7 @@ export function boardFor(state: BoardState): ArcadeBoard {
         : { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
       { label: 'Light guns', action: 'guns' },
       { label: 'Friends', action: 'party' },
+      { label: 'Tools and guests', action: 'tools' },
       { label: settings.move === 'walk' ? 'Moving: walk' : 'Moving: teleport', action: 'moving' },
       { label: settings.turn === 'snap' ? 'Turning: steps' : 'Turning: smooth', action: 'turn' },
       { label: settings.seated ? 'Sitting' : 'Standing', action: 'seated' },
@@ -314,6 +357,20 @@ export function settingFor(
       return { gunDot: !settings.gunDot }
     case 'gun-kick':
       return { gunKick: settings.gunKick > 0 ? 0 : 0.6 }
+    case 'visitors':
+      return {
+        visitors: ({ none: 'some', some: 'many', many: 'none' } as const)[settings.visitors],
+      }
+    case 'wait-turn':
+      return { waitTurn: !settings.waitTurn }
+    case 'outside':
+      return {
+        outside: ({ clock: 'day', day: 'evening', evening: 'night', night: 'clock' } as const)[
+          settings.outside
+        ],
+      }
+    case 'festive':
+      return { festive: !settings.festive }
     case 'attract':
       return { attract: !settings.attract }
     case 'quality': {

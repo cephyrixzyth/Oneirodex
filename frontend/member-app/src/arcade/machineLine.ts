@@ -18,10 +18,17 @@ export const NOBODY: ArcadeView = {
   aiming: false,
   play: null,
   friend: null,
+  said: '',
+  guest: null,
+  light: false,
+  real: false,
 }
 
 /** What the machine at hand is doing, in a sentence. */
 export function machineLine(view: ArcadeView) {
+  if (view.said && !view.machine) return view.said
+  if (view.guest === 'soon') return 'You are next. The guest finishes their game first.'
+  if (view.guest) return 'A guest plays here. Insert a coin to take over.'
   if (view.moving) return 'Choose a new spot for the cabinet. Esc stops.'
   if (view.play) {
     const { name, note, help, running, score, time } = view.play
