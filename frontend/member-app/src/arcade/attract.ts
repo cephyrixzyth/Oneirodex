@@ -81,6 +81,8 @@ export function createAttract(ask: (uuid: string) => Promise<ArcadeAttract>) {
       faces: (Face | null)[],
       from: { x: number; z: number; offset: number },
       busy: Face | null,
+      /** Machines that show something else now. */
+      taken: (face: Face) => boolean,
       settings: ArcadeSettings,
       most: number,
     ) {
@@ -88,7 +90,7 @@ export function createAttract(ask: (uuid: string) => Promise<ArcadeAttract>) {
         Math.hypot(face.spot.x - from.x, face.spot.z + from.offset - from.z)
       const near = settings.attract
         ? faces
-            .filter((face): face is Face => Boolean(face?.game) && face !== busy)
+            .filter((face): face is Face => Boolean(face?.game) && face !== busy && !taken(face!))
             .filter((face) => away(face) < NEAR)
             .sort((a, b) => away(a) - away(b))
             .slice(0, most)

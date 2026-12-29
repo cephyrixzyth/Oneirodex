@@ -2,7 +2,7 @@
 from oneirodex.models.household import _now
 from oneirodex.models.orm import db
 
-__all__ = ['ArcadeBadge', 'ArcadeFile', 'ArcadeLayout', 'ArcadeRoom', 'ArcadeScore']
+__all__ = ['ArcadeBadge', 'ArcadeFile', 'ArcadeLayout', 'ArcadeParty', 'ArcadeRoom', 'ArcadeScore', 'ArcadeSeat', 'ArcadeSignal']
 
 
 def _owner():
@@ -89,3 +89,53 @@ class ArcadeBadge(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     badge = db.Column(db.String(20), primary_key=True)
     earned_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ArcadeParty(db.Model):
+    """Friends together in one member's arcade, right now. Gone when the host goes."""
+
+    __tablename__ = 'arcade_parties'
+
+    id = db.Column(db.Integer, primary_key=True)
+    host_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True)
+    #: Every friend of the host may come in; otherwise only who was invited.
+    open_to_friends = db.Column(db.Boolean, nullable=False, default=False)
+    #: Nobody new comes in.
+    locked = db.Column(db.Boolean, nullable=False, default=False)
+    #: Guests may move the things in a living room, and it stays that way.
+    guests_move = db.Column(db.Boolean, nullable=False, default=False)
+    #: User ids: asked to come, sent away, and silenced for everybody.
+    invited = db.Column(db.JSON, nullable=False, default=list)
+    barred = db.Column(db.JSON, nullable=False, default=list)
+    silenced = db.Column(db.JSON, nullable=False, default=list)
+    #: Which arcade everybody walks in: {source: mine | all | arcade | console, words}.
+    place = db.Column(db.JSON, nullable=False, default=dict)
+    #: Goes up when the host wants every connection made anew.
+    turn = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ArcadeSeat(db.Model):
+    """One device in a party. A member can be there twice, with a headset and a screen."""
+
+    __tablename__ = 'arcade_seats'
+
+    id = db.Column(db.Integer, primary_key=True)
+    party_id = db.Column(db.Integer, db.ForeignKey('arcade_parties.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = _owner()
+    #: {color, hat, headset}
+    look = db.Column(db.JSON, nullable=False, default=dict)
+    #: The library game this device runs, so the others only get a picture they may see.
+    playing = db.Column(db.String(36), nullable=True)
+    seen_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ArcadeSignal(db.Model):
+    """A note two browsers need to find each other. Read once, then gone."""
+
+    __tablename__ = 'arcade_signals'
+
+    id = db.Column(db.Integer, primary_key=True)
+    from_seat = db.Column(db.Integer, db.ForeignKey('arcade_seats.id', ondelete='CASCADE'), nullable=False, index=True)
+    to_seat = db.Column(db.Integer, db.ForeignKey('arcade_seats.id', ondelete='CASCADE'), nullable=False, index=True)
+    body = db.Column(db.JSON, nullable=False)
