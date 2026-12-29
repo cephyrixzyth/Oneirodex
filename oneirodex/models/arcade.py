@@ -2,7 +2,7 @@
 from oneirodex.models.household import _now
 from oneirodex.models.orm import db
 
-__all__ = ['ArcadeFile', 'ArcadeLayout', 'ArcadeRoom']
+__all__ = ['ArcadeBadge', 'ArcadeFile', 'ArcadeLayout', 'ArcadeRoom', 'ArcadeScore']
 
 
 def _owner():
@@ -67,3 +67,25 @@ class ArcadeLayout(db.Model):
     #: A small picture of it, as a data address.
     picture = db.Column(db.Text, nullable=False, default='')
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ArcadeScore(db.Model):
+    """A member's best round of a game that belongs to the arcade itself."""
+
+    __tablename__ = 'arcade_scores'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    game = db.Column(db.String(16), primary_key=True)
+    best = db.Column(db.Integer, nullable=False)
+    plays = db.Column(db.Integer, nullable=False)
+    best_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ArcadeBadge(db.Model):
+    """Something a member managed to do in the arcade, once."""
+
+    __tablename__ = 'arcade_badges'
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    badge = db.Column(db.String(20), primary_key=True)
+    earned_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)

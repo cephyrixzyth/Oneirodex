@@ -1,13 +1,6 @@
-import type { ArcadeGame } from '../api/arcade'
+import { PRACTICE } from './houseGames'
 import type { CabinetPlayer } from './cabinetPlayer'
 import { PAD } from './pads'
-
-export const PRACTICE: ArcadeGame = {
-  uuid: 'practice',
-  name: 'Practice machine',
-  platform: 'ARCADE',
-  cover_url: null,
-}
 
 const STEPS: { ask: string; done: (held: Set<number>) => boolean }[] = [
   { ask: 'Push the stick left', done: (held) => held.has(PAD.LEFT) },
@@ -175,6 +168,7 @@ export function openPractice(): CabinetPlayer {
       if (value) held.add(button)
       else held.delete(button)
     },
+    guns: 0,
     volume() {},
     pause(value) {
       paused = value

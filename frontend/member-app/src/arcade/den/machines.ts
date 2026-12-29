@@ -33,11 +33,11 @@ export function createMachines(settings: () => ArcadeSettings) {
     has: (id: string) => running.has(id),
     player: (id: string) => running.get(id)?.player || null,
     since: (id: string) => running.get(id)?.since || 0,
-    start(id: string, game: ArcadeGame, core?: string) {
+    start(id: string, game: ArcadeGame, core?: string, gun?: string) {
       drop(id)
       const { volume, keepPlace } = settings()
       running.set(id, {
-        player: openCabinet(game, { volume, keepPlace, core }),
+        player: openCabinet(game, { volume, keepPlace, core, gun }),
         due: createPacer(),
         texture: null,
         key: '',

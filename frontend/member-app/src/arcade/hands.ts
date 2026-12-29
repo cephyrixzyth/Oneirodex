@@ -26,6 +26,18 @@ interface HandsHost {
   deck: () => Deck | null
 }
 
+/** One hand, for guns and games that are played with the arms. */
+export interface HandState {
+  pointer: THREE.Object3D
+  right: boolean
+  /** No controller: the headset follows the fingers. */
+  bare: boolean
+  trigger: boolean
+  /** Holds something: the grip, or two bare fingers. */
+  grip: boolean
+  buzz: (strength: number, milliseconds: number) => void
+}
+
 const SNAP_AT = 0.7
 
 /** Headset controllers: pointing, walking, turning, teleporting, and coins in the hand. */
@@ -91,6 +103,7 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
       source: null as XRInputSource | null,
       /** Took something with two fingers: opening them lets go. */
       pinched: false,
+      selecting: false,
     }
     const bare = () => {
       hand.glove?.dispose()
@@ -105,6 +118,7 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
     }
     const disconnected = () => {
       hand.source = null
+      hand.selecting = false
       coin.visible = false
       bare()
       host.release(index)
@@ -128,6 +142,7 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
       coin.visible = false
     }
     const select = () => {
+      hand.selecting = true
       if (host.playing()) return
       aimRay()
       // Bare hands have no grip: two fingers take what is between them.
@@ -138,6 +153,7 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
       host.point(ray, index, pointer)
     }
     const unselect = () => {
+      hand.selecting = false
       if (hand.pinched) host.release(index)
       hand.pinched = false
     }
@@ -196,6 +212,21 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
   return {
     sources: (): HandLike[] =>
       hands.flatMap(({ source }) => (source ? [source as unknown as HandLike] : [])),
+    states: (): HandState[] =>
+      hands.flatMap(({ source, pointer, selecting }) => {
+        if (!source) return []
+        const bare = Boolean(source.hand)
+        return [
+          {
+            pointer,
+            right: source.handedness !== 'left',
+            bare,
+            trigger: !bare && (source.gamepad?.buttons[0]?.value || 0) > 0.5,
+            grip: bare ? selecting : (source.gamepad?.buttons[1]?.value || 0) > 0.5,
+            buzz: (strength, milliseconds) => buzz(source, strength, milliseconds),
+          },
+        ]
+      }),
     /** What bare fingers press on the cabinet that is played. */
     fingers() {
       const deck = host.deck()

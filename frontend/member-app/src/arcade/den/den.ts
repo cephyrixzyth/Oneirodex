@@ -88,6 +88,7 @@ export interface DenHost {
   /** The games of a system, for a shelf. */
   games: (platform: string, page: number) => Promise<{ games: ArcadeGame[]; pages: number }>
   engineFor: (uuid: string) => string
+  gunFor: (game: ArcadeGame) => string
   onChange: (things: ArcadeThing[]) => void
   /** Somebody starts or stops playing; the room moves the player there. */
   onFocus: (id: string | null) => void
@@ -278,7 +279,7 @@ export function createDen(
     }
     if (item.lid) closing.set(id, performance.now())
     item.thing.on = true
-    machines.start(id, game, host.engineFor(game.uuid) || undefined)
+    machines.start(id, game, host.engineFor(game.uuid) || undefined, host.gunFor(game))
   }
   const tvOf = (item: Item) => (item.thing.tv ? items.get(item.thing.tv) : undefined)
   function insert(id: string, mediaId: string) {
@@ -1053,9 +1054,27 @@ export function createDen(
     wake: machines.wake,
     pause: machines.pause,
     /** Starts the console at hand again with another engine. */
-    tryCore(core: string) {
+    tryCore(core?: string) {
       const game = focus ? items.get(focus)?.thing.game : null
-      if (focus && game) machines.start(focus, game, core)
+      if (focus && game)
+        machines.start(
+          focus,
+          game,
+          core || host.engineFor(game.uuid) || undefined,
+          host.gunFor(game),
+        )
+    },
+    /** The screen a light gun is aimed at. */
+    gunScreen() {
+      const item = focus ? items.get(focus) : undefined
+      const screen = item && (item.thing.kind === 'console' ? tvOf(item) : item)?.screen
+      return screen
+        ? {
+            mesh: screen.mesh,
+            fit: screen.material.uniforms.fit.value as THREE.Vector2,
+            curved: item?.thing.kind === 'console' && tvOf(item)?.thing.kind === 'tube_tv',
+          }
+        : null
     },
     /** Where to stand to play, and how to look; null for something in the hand. */
     placeFor(id: string): (Spot & { pitch: number; width: number; away: number }) | null {

@@ -40,7 +40,13 @@ export interface Item {
   led: THREE.Mesh | null
   /** The cartridge that sticks out of a console. */
   inside: THREE.Mesh | null
-  screen: { at: ScreenPlace; material: THREE.ShaderMaterial; idle: Drawing; text: string } | null
+  screen: {
+    at: ScreenPlace
+    mesh: THREE.Mesh
+    material: THREE.ShaderMaterial
+    idle: Drawing
+    text: string
+  } | null
   glow: THREE.MeshBasicMaterial | null
   shelf: { games: ArcadeGame[]; boxes: THREE.Mesh | null; spines: Drawing | null } | null
   label: Drawing | null
@@ -150,7 +156,7 @@ export function createItem(
     const mesh = add(new THREE.Mesh(screenShape(own), material))
     mesh.position.set(...own.at)
     mesh.rotation.x = own.tilt
-    item.screen = { at: own, material, idle, text: '-' }
+    item.screen = { at: own, mesh, material, idle, text: '-' }
   }
   if (thing.kind === 'console' || thing.kind === 'handheld') {
     const led = add(
