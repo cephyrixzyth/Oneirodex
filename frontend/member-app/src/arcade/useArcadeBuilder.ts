@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   addFile,
+  addPack,
   addRoom,
   buildLayout,
+  copyShared,
   dropLayout,
   fetchFiles,
   fetchLayouts,
   fetchRoom,
   fetchRooms,
+  keepCabinet,
   keepLayout,
   moveRoom,
   removeFile,
   removeRoom,
   saveRoom,
+  shareLayout,
   type ArcadeCabinet,
   type ArcadeFile,
+  type ArcadeLayout,
   type ArcadeRoom,
   type ArcadeRoomCard,
 } from '../api/arcade'
@@ -31,6 +36,11 @@ export function useArcadeBuilder(wanted: number) {
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(0)
   const [retry, setRetry] = useState(0)
+  const [layouts, setLayouts] = useState<ArcadeLayout[]>([])
+  /** What could not be taken over from a pack. */
+  const [notes, setNotes] = useState<string[]>([])
+  /** How much of a large file is on the server, from 0 to 1. */
+  const [sent, setSent] = useState<number | null>(null)
   /** The room as the server has it, for the next change. */
   const latest = useRef<ArcadeRoom | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -101,7 +111,12 @@ export function useArcadeBuilder(wanted: number) {
     [run, show, refresh],
   )
 
-  const loadLayouts = useCallback(() => fetchLayouts().then(({ layouts }) => layouts), [])
+  const refreshFiles = async () => setFiles((await fetchFiles()).files)
+  const refreshLayouts = useCallback(async () => setLayouts((await fetchLayouts()).layouts), [])
+  useEffect(() => {
+    // Rooms can be built without them.
+    refreshLayouts().catch(() => {})
+  }, [refreshLayouts, retry])
 
   return {
     rooms,
@@ -127,9 +142,35 @@ export function useArcadeBuilder(wanted: number) {
         await removeRoom(roomId)
         await refresh()
       }),
-    loadLayouts,
+    layouts,
+    sent,
+    notes,
+    forgetNotes: () => setNotes([]),
     keepLayout: (from: ArcadeRoom) =>
-      run(async () => (await keepLayout(from.id, from.name, '')).layout),
+      run(async () => {
+        await keepLayout(from.id, from.name, '')
+        await refreshLayouts()
+        return true
+      }),
+    keepCabinet: (spot: number, name: string) =>
+      run(async () => {
+        if (!latest.current) return null
+        await keepCabinet(latest.current.id, spot, name)
+        await refreshLayouts()
+        return true
+      }),
+    shareLayout: (layout: number, shared: boolean) =>
+      run(async () => {
+        await shareLayout(layout, shared)
+        await refreshLayouts()
+      }),
+    /** Another member's room or cabinet, with its pictures, as an own kept one. */
+    copyShared: (layout: number) =>
+      run(async () => {
+        await copyShared(layout)
+        await Promise.all([refreshLayouts(), refreshFiles()])
+        return true
+      }),
     /** Builds a kept room: here, or as a new room. Gives the room it became. */
     buildLayout: (layout: number, here: boolean) =>
       run(async () => {
@@ -141,15 +182,22 @@ export function useArcadeBuilder(wanted: number) {
     dropLayout: (layout: number) =>
       run(async () => {
         await dropLayout(layout)
-        return true
+        await refreshLayouts()
       }),
     move: (roomId: number, step: -1 | 1) =>
       run(async () => setRooms((await moveRoom(roomId, step)).rooms)),
     addFile: (file: File) =>
       run(async () => {
-        const answer = await addFile(file)
+        const answer = await addFile(file, setSent).finally(() => setSent(null))
         setFiles((now) => [answer.file, ...now.filter(({ id: known }) => known !== answer.file.id)])
         return answer.file
+      }),
+    addPack: (file: File) =>
+      run(async () => {
+        const { pack } = await addPack(file, setSent).finally(() => setSent(null))
+        await refreshFiles()
+        setNotes(pack.notes)
+        return pack
       }),
     removeFile: (fileId: number) =>
       run(async () => {

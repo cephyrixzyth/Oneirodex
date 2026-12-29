@@ -327,6 +327,20 @@ def listing(user, *, game_uuid: str | None = None, kind: str | None = None, only
     return {'captures': _payload(user, rows[:PAGE]), 'more': len(rows) > PAGE, 'set_up': is_set_up()}
 
 
+def clips_with_system(user, most: int) -> list[dict]:
+    """The newest clips this member may see, each with the system of its game."""
+    from oneirodex.models import Library
+
+    rows = db.session.execute(
+        _seen(user, select(GameCapture.id, Game.name, Library.platform)
+              .outerjoin(Game, Game.uuid == GameCapture.game_uuid)
+              .outerjoin(Library, Library.uuid == Game.library_uuid))
+        .where(GameCapture.kind == 'clip').order_by(GameCapture.taken_at.desc(), GameCapture.id.desc()).limit(most)
+    ).all()
+    return [{'url': f'/api/captures/{capture_id}/file', 'title': name or 'Clip',
+             'system': getattr(platform, 'value', None)} for capture_id, name, platform in rows]
+
+
 def games_with_captures(user) -> list[dict]:
     rows = db.session.execute(
         _seen(user, select(Game.uuid, Game.name, func.count(GameCapture.id).label('captures'))

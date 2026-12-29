@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, confirmAction } from '@oneirodex/ui'
-import type { ArcadeCabinet, ArcadeKind, ArcadeRoom, Look } from '../api/arcade'
+import type { ArcadeCabinet, ArcadeKind, ArcadeRoom, DenStyle, Look } from '../api/arcade'
 import { Choice, FileChoice, TextField } from '../arcade/ArcadeFields'
 import { moveCabinet } from '../arcade/arcadeBoard'
 import { CabinetEditor } from '../arcade/CabinetEditor'
 import { DenEditor } from '../arcade/DenEditor'
 import { FloorPlan } from '../arcade/FloorPlan'
-import { GamePicker } from '../arcade/GamePicker'
 import { KeptRooms } from '../arcade/KeptRooms'
+import { NewCabinet } from '../arcade/NewCabinet'
+import { RulesEditor } from '../arcade/RulesEditor'
+import { SharedRooms } from '../arcade/SharedRooms'
 import { ROOM_LOOKS } from '../arcade/looks'
 import { useArcadeBuilder, type ArcadeBuilder } from '../arcade/useArcadeBuilder'
 import { floorName } from '../arcade/useArcadeFloors'
@@ -27,7 +29,13 @@ const FILLS: Record<ArcadeKind, string> = {
   console: 'With new console games',
 }
 const PAPERS = { wall: 'Wallpaper', floor: 'Floor covering', ceiling: 'Ceiling' }
-const FILE_KINDS = { picture: 'Picture', clip: 'Clip', sound: 'Sound' }
+const FILE_KINDS = {
+  picture: 'Picture',
+  clip: 'Clip',
+  sound: 'Sound',
+  words: 'Subtitles',
+  model: '3D model',
+}
 
 function RoomSettings({
   room,
@@ -138,7 +146,7 @@ function MyFiles({ builder }: { builder: ArcadeBuilder }) {
   if (!builder.files.length) return null
   return (
     <details>
-      <summary>My art, clips and sounds ({builder.files.length})</summary>
+      <summary>My art, clips, sounds and models ({builder.files.length})</summary>
       <ul className="od-arcade-build__files">
         {builder.files.map((file) => (
           <li key={file.id}>
@@ -181,7 +189,13 @@ export function ArcadeBuildPage() {
     setMoving(false)
     setQuery(id ? { room: String(id) } : {}, { replace: true })
   }
-  const add = async (body: { fill?: ArcadeKind; kind?: 'den'; look?: Look }) => {
+  const add = async (body: {
+    fill?: ArcadeKind
+    kind?: 'den'
+    look?: Look
+    style?: DenStyle
+    name?: string
+  }) => {
     const id = await builder.add({ ...body, floor: room?.floor || 0 })
     if (id) open(id)
   }
@@ -198,7 +212,15 @@ export function ArcadeBuildPage() {
         <Link className="od-btn od-btn--primary" to={room ? `/arcade?room=${room.id}` : '/arcade'}>
           {room ? 'Walk into this room' : 'Go to the arcade'}
         </Link>
-        <span role="status">{builder.saving ? 'Saving…' : room ? 'Saved' : ''}</span>
+        <span role="status">
+          {builder.sent !== null
+            ? `Sending the file… ${Math.round(builder.sent * 100)}%`
+            : builder.saving
+              ? 'Saving…'
+              : room
+                ? 'Saved'
+                : ''}
+        </span>
       </header>
       <PageStatus
         loading={rooms === null && !builder.error}
@@ -208,6 +230,19 @@ export function ArcadeBuildPage() {
         onRetry={builder.retry}
       />
       {builder.problem ? <p role="alert">{builder.problem}</p> : null}
+      {builder.notes.length ? (
+        <section aria-label="About the pack">
+          <p>Some of the pack was left out:</p>
+          <ul>
+            {builder.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+          <Button size="sm" onClick={builder.forgetNotes}>
+            Got it
+          </Button>
+        </section>
+      ) : null}
       {rooms && !rooms.length ? (
         <EmptyNote>
           Your arcade starts with a room. An empty one is yours to fill, or let a room fill itself
@@ -243,6 +278,24 @@ export function ArcadeBuildPage() {
           >
             Add a living room with consoles
           </Button>
+          <Button
+            disabled={full || builder.saving}
+            onClick={() => add({ kind: 'den', style: 'cinema', name: 'Cinema' })}
+          >
+            Add a cinema
+          </Button>
+          <Button
+            disabled={full || builder.saving}
+            onClick={() => add({ kind: 'den', style: 'bar', name: 'Bar' })}
+          >
+            Add a bar
+          </Button>
+          <Button
+            disabled={full || builder.saving}
+            onClick={() => add({ kind: 'den', style: 'vip', name: 'VIP room' })}
+          >
+            Add a VIP room
+          </Button>
         </nav>
       ) : null}
       {room ? (
@@ -253,6 +306,7 @@ export function ArcadeBuildPage() {
             builder={builder}
             onGone={() => open(0)}
           />
+          <RulesEditor key={`rules ${room.id}`} room={room} builder={builder} />
           {room.kind === 'den' ? (
             <DenEditor key={room.id} room={room} builder={builder} />
           ) : (
@@ -294,11 +348,12 @@ export function ArcadeBuildPage() {
                 ) : (
                   <>
                     <h2>Spot {spot + 1} is free</h2>
-                    <GamePicker
-                      label="Put a cabinet here with"
+                    <NewCabinet
+                      key={`${room.id} ${spot}`}
+                      builder={builder}
                       known={room.cabinets.flatMap(({ games }) => games.map(({ uuid }) => uuid))}
-                      onPick={(game) =>
-                        builder.cabinets((cabinets) => [...cabinets, { spot, games: [game] }])
+                      onPut={(look) =>
+                        builder.cabinets((cabinets) => [...cabinets, { ...look, spot }])
                       }
                     />
                   </>
@@ -311,6 +366,7 @@ export function ArcadeBuildPage() {
       {rooms ? (
         <KeptRooms key={`kept ${room?.id}`} room={room} builder={builder} onOpen={open} />
       ) : null}
+      {rooms ? <SharedRooms builder={builder} /> : null}
       <MyFiles builder={builder} />
     </div>
   )

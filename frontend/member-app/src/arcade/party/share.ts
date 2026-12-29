@@ -74,6 +74,8 @@ export function createShare() {
       }
       context.drawImage(picture, 0, 0, width, height)
       openTrack()
+      // The next song or film brings a new one.
+      if (sound?.readyState === 'ended') sound = null
       sound ||= player.sound?.() || null
       if (!writer || waiting) return
       waiting = true

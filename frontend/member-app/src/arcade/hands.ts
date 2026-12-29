@@ -22,6 +22,8 @@ interface HandsHost {
   /** Something lies close enough to that hand to be taken. */
   near: (hand: number, pointer: THREE.Object3D) => boolean
   release: (hand: number) => void
+  /** Somebody walks on their own feet, in their own room: no sticks and no jumps. */
+  still: () => boolean
   /** The cabinet that is played, for fingers on its buttons. */
   deck: () => Deck | null
 }
@@ -255,7 +257,7 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
         const y = pad.axes[3] || 0
         const left = source.handedness === 'left'
         if (!left && pad.buttons[3]?.pressed) click = true
-        if (playing) return
+        if (playing || host.still()) return
         if (!left) turn = x
         if (settings.move === 'teleport') {
           if (y < -SNAP_AT) aiming = index
