@@ -358,59 +358,43 @@
   font-size: var(--od-font-lg);
 }
 
-/* Two-column body (UX-B4): Summary and About read down the left, the Details
- * facts sit as a rail on the right. Everything after this — the library tools
- * tabs, related media, more from — runs full width in the flow below. */
-.od-details-page__content-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+/* Below the top band the page is a board (see DetailsBoard). As it comes, the
+ * Summary and About read down the left and the Details facts sit as a rail on
+ * the right; the library tools, related media and "more from" run full width. */
+.od-details-board .od-dash__board {
   gap: var(--od-space-5) var(--od-space-6);
-  align-items: start;
-  margin-bottom: var(--od-space-5);
+}
+
+/* One line of controls, tight against the first panel. */
+.od-details-board .od-dash__actions {
+  margin-bottom: calc(-1 * var(--od-space-3));
 }
 
 .od-details-page__story {
-  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--od-space-4);
 }
 
-.od-details-page__story > .od-details-page__section {
-  margin-bottom: 0;
-}
-
-.od-details-page__section--facts {
-  grid-column: 2;
-  align-self: start;
-}
-
-/* No summary or storyline: the facts take the whole row instead of sitting in
-   a rail beside nothing. */
-.od-details-page__content-grid:not(:has(.od-details-page__story)) .od-details-page__section--facts {
-  grid-column: 1 / -1;
-}
-
-.od-details-page__flow {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--od-space-5);
-}
-
-/* Gap or margin, not both — the grid (and the flow column) already space
- * their children. The class keeps its margin for any section rendered
- * outside this grid. */
-.od-details-page__content-grid > .od-details-page__section,
-.od-details-page__flow > .od-details-page__section,
+/* The board spaces its panels, and a panel's own column spaces what is in it. */
+.od-details-page__story > .od-details-page__section,
+.od-details-board .od-dash__body > :is(.od-details-page__section, .od-relmedia, .od-pccheats),
 .od-details-tabs__panel > .od-details-page__section {
   margin-bottom: 0;
 }
 
-.od-details-page__flow > .od-relmedia,
-.od-details-page__flow > .od-pccheats {
-  margin-bottom: 0;
+/* No summary or storyline: the facts take the whole row instead of sitting in
+   a rail beside nothing. */
+.od-details-board
+  .od-dash__board:not(:has(> [data-widget='story']))
+  > .od-dash__item[data-widget='facts'] {
+  grid-column: 1 / -1 !important;
+}
+
+/* The panel controls sit in the corner; the open-path buttons stop short of them. */
+.od-details-board .od-details-page__section--facts > h2 {
+  padding-inline-end: 3.5rem;
 }
 
 .od-details-page__paths {
@@ -711,13 +695,8 @@
     max-width: 150px;
   }
 
-  .od-details-page__content-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .od-details-page__story,
-  .od-details-page__section--facts {
-    grid-column: auto;
+  .od-details-board .od-dash__item {
+    grid-column: 1 / -1 !important;
   }
 
   .od-details-page__summary {

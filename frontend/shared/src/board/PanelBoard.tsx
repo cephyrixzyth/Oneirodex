@@ -8,15 +8,14 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { PanelChrome } from './PanelChrome.js'
-import { PanelHandles } from './PanelHandles.js'
-import { fitsContent, useBoardFit, useStackedLayout } from './useBoardFit.js'
-import { useBoardPrefs } from './useBoardPrefs.js'
+import { BoardPanel } from './BoardPanel.js'
+import { useBoardFit, useStackedLayout } from './useBoardFit.js'
+import { useBoardPrefs, type HiddenPanels } from './useBoardPrefs.js'
 import { BoardLayoutsDialog } from './BoardLayoutsDialog.js'
 import { followLinkInOpener, openPanelWindow, panelWindowId } from './panelWindow.js'
 import {
+  BoardMenu,
   BoardRefresh,
-  BoardReorderButtons,
   BoardReorderToggle,
   BoardWidgetActions,
   InlineBoardActions,
@@ -44,10 +43,12 @@ import {
   type WidgetMinsFn,
 } from './panelLayout.js'
 import type { BoardSnapshot } from './boardLayouts.js'
-import { prettyId, resizeDims, type DragState } from './panelBoardHelpers.js'
+import { placeByStack, prettyId, resizeDims, type DragState } from './panelBoardHelpers.js'
 import './PanelBoard.css'
 
 export type BoardTemplateLayout = { id: string; label: string; layout: () => WidgetItem[] }
+
+const NO_PANELS: readonly string[] = []
 
 /**
  * A board of panels: drag, resize, fold, pin, hide, or open one in its own
@@ -76,6 +77,12 @@ export function PanelBoard({
   templates,
   contentSized = false,
   cards = false,
+  lockable = true,
+  menu = false,
+  hiddenPanels = null,
+  lead = NO_PANELS,
+  onOrder,
+  reveal = null,
 }: {
   /** Names this board in exported files and panel windows. */
   boardId: string
@@ -102,6 +109,18 @@ export function PanelBoard({
   /** Draw a card round each panel, for content that brings no frame. */
   cards?: boolean
   contentSized?: boolean
+  /** Offer to lock a panel in place. */
+  lockable?: boolean
+  /** Put the page-level controls behind one Arrange button. */
+  menu?: boolean
+  /** For a page that keeps its own list of hidden panels. */
+  hiddenPanels?: HiddenPanels | null
+  /** Panels that always come first, in this order. They reorder among themselves. */
+  lead?: readonly string[]
+  /** Told the new order after the member moves a panel. */
+  onOrder?: (ids: string[]) => void
+  /** Bring this panel back if it is hidden or folded, e.g. for a deep link. */
+  reveal?: string | null
 }) {
   const isCustom = Boolean(storageKey && typeof defaultLayout === 'function')
 
@@ -114,8 +133,9 @@ export function PanelBoard({
   const prefs = useBoardPrefs(
     isCustom && storageKey ? storageKey : DASHBOARD_STORAGE_KEY,
     defaultHidden,
+    hiddenPanels,
   )
-  const { pinned, hidden, orderStack } = prefs
+  const { pinned, hidden, show, unfold } = prefs
   const [addOpen, setAddOpen] = useState(false)
   const [reordering, setReordering] = useState(false)
   const [layoutsOpen, setLayoutsOpen] = useState(false)
@@ -164,13 +184,15 @@ export function PanelBoard({
   }, [layout, isCustom, storageKey, minsFn])
 
   // Hidden widgets take no space: drop them from the layout whenever either changes.
+  // A page that keeps its own list keeps their width too, for when they come back.
   useEffect(() => {
+    if (hiddenPanels) return
     setLayout((prev) =>
       prev.some((item) => hidden.includes(item.id))
         ? prev.filter((item) => !hidden.includes(item.id))
         : prev,
     )
-  }, [layout, hidden])
+  }, [layout, hidden, hiddenPanels])
 
   const pinnedRef = useRef<string[]>(pinned)
   pinnedRef.current = pinned
@@ -226,10 +248,7 @@ export function PanelBoard({
             .elementFromPoint(pointer.clientX, pointer.clientY)
             ?.closest<HTMLElement>('[data-widget]')?.dataset.widget
           if (target && target !== drag.id && !pinnedRef.current.includes(target)) {
-            const order = Array.from(
-              boardRef.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [],
-            ).map((item) => item.dataset.widget!)
-            orderStack(order.map((id) => (id === target ? drag.id : id === drag.id ? target : id)))
+            swapRef.current(drag.id, target)
           }
         } else setLayout((current) => nextLayout(drag, pointer, current))
       }
@@ -250,7 +269,7 @@ export function PanelBoard({
       window.removeEventListener('lostpointercapture', finish)
       window.removeEventListener('keydown', finish)
     }
-  }, [layout, minsFn, contentSized, orderStack])
+  }, [layout, minsFn, contentSized])
 
   const beginDrag = useCallback(
     (id: string, event: ReactPointerEvent<HTMLButtonElement>, axis?: 'x' | 'y' | 'both') => {
@@ -293,7 +312,9 @@ export function PanelBoard({
   )
 
   function addWidget(id: string) {
-    prefs.show(id)
+    show(id)
+    setAddOpen(false)
+    if (hiddenPanels) return
     setLayout((prev) =>
       appendWidget(
         prev.filter((item) => !hidden.includes(item.id)),
@@ -303,11 +324,16 @@ export function PanelBoard({
         pinned,
       ),
     )
-    setAddOpen(false)
   }
 
+  useEffect(() => {
+    if (!reveal) return
+    if (hidden.includes(reveal)) addWidget(reveal)
+    unfold(reveal)
+  }, [reveal]) // eslint-disable-line react-hooks/exhaustive-deps -- once per link, not on every hide
+
   function hideWidget(id: string) {
-    setLayout((prev) => prev.filter((item) => item.id !== id))
+    if (!hiddenPanels) setLayout((prev) => prev.filter((item) => item.id !== id))
     prefs.hide(id)
   }
 
@@ -350,7 +376,8 @@ export function PanelBoard({
     if (!template) return
     prefs.reset()
     const next = template.layout()
-    prefs.orderStack(next.map((item) => item.id))
+    // On a page as tall as its panels the layout only sets widths.
+    if (!contentSized) prefs.orderStack(next.map((item) => item.id))
     setLayout(next)
   }
 
@@ -362,26 +389,54 @@ export function PanelBoard({
   }
 
   const visibleItems = layout.filter(({ id }) => widgets[id] && !hidden.includes(id))
-  const stackRank = new Map(prefs.stack.map((id, index) => [id, index]))
+  const placed = placeByStack(
+    visibleItems.map((item) => item.id),
+    prefs.stack,
+  )
+  const order = [
+    ...lead.filter((id) => placed.includes(id)),
+    ...placed.filter((id) => !lead.includes(id)),
+  ]
   const orderedItems =
-    stackedLayout || contentSized
-      ? visibleItems.sort(
-          (a, b) => (stackRank.get(a.id) ?? Infinity) - (stackRank.get(b.id) ?? Infinity),
-        )
-      : visibleItems
-  const movable = orderedItems.filter((item) => !pinned.includes(item.id))
+    stackedLayout || contentSized ? order.map((id) => byId.get(id)!) : visibleItems
+
+  /** The panels this one can trade places with, itself included. */
+  const movableWith = (id: string) =>
+    order.filter((other) => !pinned.includes(other) && lead.includes(other) === lead.includes(id))
+
+  function swap(id: string, other: string) {
+    if (!movableWith(id).includes(other)) return
+    const next = order.map((item) => (item === id ? other : item === other ? id : item))
+    prefs.orderStack(next)
+    onOrder?.(next)
+  }
+  const swapRef = useRef(swap)
+  swapRef.current = swap
 
   function moveStackItem(id: string, offset: number) {
-    const neighbor = movable[movable.findIndex((item) => item.id === id) + offset]
-    if (!neighbor) return
-    prefs.orderStack(
-      orderedItems.map((item) => {
-        if (item.id === id) return neighbor.id
-        if (item.id === neighbor.id) return id
-        return item.id
-      }),
+    // A panel with nothing in it takes no space, so step over it.
+    const filled = movableWith(id).filter(
+      (other) =>
+        other === id ||
+        boardRef.current?.querySelector(`[data-widget="${CSS.escape(other)}"] > .od-dash__body`)
+          ?.firstChild,
+    )
+    const neighbor = filled[filled.indexOf(id) + offset]
+    if (neighbor) swap(id, neighbor)
+  }
+
+  function resizeTo(id: string, preset: SizePreset) {
+    if (pinned.includes(id)) return
+    const width = (Object.keys(SIZE_PRESET_LABELS).indexOf(preset) + 1) * 3
+    setLayout((prev) =>
+      contentSized
+        ? patchWidget(prev, id, { w: width }, minsFn)
+        : applySizePreset(prev, id, preset, minsFn, pinned),
     )
   }
+
+  // A row hidden on the account is not sent with the page, but can still be shown.
+  const addable = hiddenPanels ? hidden : hidden.filter((id) => widgets[id])
 
   const rowCount = Math.max(
     1,
@@ -406,29 +461,45 @@ export function PanelBoard({
   return (
     <div className="od-dash">
       <Actions label={layoutLabel} slot="page">
-        {isCustom && (
-          <button type="button" className="od-cbtn" onClick={() => setLayoutsOpen(true)}>
-            Layouts
-          </button>
-        )}
-        <BoardWidgetActions
-          noun={noun}
-          hidden={hidden.filter((id) => widgets[id])}
-          labelFor={labelFor}
-          onAdd={addWidget}
-          open={addOpen}
-          onToggle={() => setAddOpen((open) => !open)}
-          onDismiss={() => setAddOpen(false)}
-          onReset={resetLayout}
-        />
-        {(stackedLayout || contentSized) && (
-          <BoardReorderToggle
-            noun={noun}
-            active={reordering}
-            onToggle={() => setReordering(!reordering)}
+        {menu ? (
+          <BoardMenu
+            {...{ noun, labelFor, reordering }}
+            hidden={addable}
+            onAdd={addWidget}
+            onLayouts={() => setLayoutsOpen(true)}
+            onReset={resetLayout}
+            onReorder={() => setReordering(!reordering)}
           />
+        ) : (
+          <>
+            {isCustom && (
+              <button type="button" className="od-cbtn" onClick={() => setLayoutsOpen(true)}>
+                Layouts
+              </button>
+            )}
+            <BoardWidgetActions
+              noun={noun}
+              hidden={addable}
+              labelFor={labelFor}
+              onAdd={addWidget}
+              open={addOpen}
+              onToggle={() => setAddOpen((open) => !open)}
+              onDismiss={() => setAddOpen(false)}
+              onReset={resetLayout}
+            />
+            {(stackedLayout || contentSized) && (
+              <BoardReorderToggle
+                noun={noun}
+                active={reordering}
+                onToggle={() => setReordering(!reordering)}
+              />
+            )}
+          </>
         )}
       </Actions>
+      {menu && reordering ? (
+        <BoardReorderToggle noun={noun} active onToggle={() => setReordering(false)} />
+      ) : null}
       {isCustom && storageKey && layoutsOpen ? (
         <BoardLayoutsDialog
           open
@@ -478,73 +549,34 @@ export function PanelBoard({
           />
         ) : null}
         {orderedItems.map((item) => {
-          const body = widgets[item.id]
-          if (!body || hidden.includes(item.id)) return null
           const isPinned = pinned.includes(item.id)
-          const isCollapsed = prefs.collapsed.includes(item.id)
-          const busy = activeId === item.id
+          const group = movableWith(item.id)
           return (
-            <div
+            <BoardPanel
               key={item.id}
-              className={`od-dash__item${busy ? ' is-dragging' : ''}${isPinned ? ' is-pinned' : ''}${isCollapsed ? ' is-collapsed' : ''}`}
-              style={{
-                gridColumn: stackedLayout
-                  ? '1 / -1'
-                  : contentSized
-                    ? `span ${item.w}`
-                    : `${item.x + 1} / span ${item.w}`,
-                gridRow:
-                  stackedLayout || contentSized
-                    ? 'auto'
-                    : `${item.y + 1} / span ${isCollapsed ? 1 : item.h}`,
-              }}
-              data-widget={item.id}
-              data-card={cards || undefined}
-              data-fit={!contentSized && fitsContent(item.id) ? 'true' : undefined}
-              role="group"
-              aria-label={`${labelFor(item.id)}${isPinned ? ' (pinned)' : ''} ${noun}`}
+              item={item}
+              label={labelFor(item.id)}
+              pinned={isPinned}
+              collapsed={prefs.collapsed.includes(item.id)}
+              dragging={activeId === item.id}
+              stacked={stackedLayout}
+              reorder={
+                (stackedLayout || contentSized) && reordering && !isPinned
+                  ? { index: group.indexOf(item.id), count: group.length }
+                  : null
+              }
+              {...{ noun, cards, contentSized, lockable }}
+              onMove={(offset) => moveStackItem(item.id, offset)}
+              onGrab={(event, axis) => beginDrag(item.id, event, axis)}
               onKeyDown={(event) => onItemKeyDown(item.id, event)}
+              onOpenWindow={() => openPanelWindow(boardId, item.id)}
+              onToggleCollapse={() => prefs.toggleCollapse(item.id)}
+              onTogglePin={() => prefs.togglePin(item.id)}
+              onPreset={(preset) => resizeTo(item.id, preset)}
+              onHide={() => hideWidget(item.id)}
             >
-              {isCollapsed && <span className="od-dash__collapsed-label">{labelFor(item.id)}</span>}
-              <div className="od-dash__body" hidden={isCollapsed}>
-                {body}
-              </div>
-              {(stackedLayout || contentSized) && reordering && !isPinned ? (
-                <BoardReorderButtons
-                  label={labelFor(item.id)}
-                  index={movable.findIndex((widget) => widget.id === item.id)}
-                  count={movable.length}
-                  onMove={(offset) => moveStackItem(item.id, offset)}
-                />
-              ) : null}
-              <PanelChrome
-                noun={noun}
-                onOpenWindow={() => openPanelWindow(boardId, item.id)}
-                label={labelFor(item.id)}
-                pinned={isPinned}
-                collapsed={isCollapsed}
-                onToggleCollapse={() => prefs.toggleCollapse(item.id)}
-                onTogglePin={() => prefs.togglePin(item.id)}
-                onPreset={(preset: SizePreset) => {
-                  if (isPinned) return
-                  const width = (Object.keys(SIZE_PRESET_LABELS).indexOf(preset) + 1) * 3
-                  setLayout((prev) =>
-                    contentSized
-                      ? patchWidget(prev, item.id, { w: width }, minsFn)
-                      : applySizePreset(prev, item.id, preset, minsFn, pinned),
-                  )
-                }}
-                onHide={() => hideWidget(item.id)}
-              />
-              {isPinned || isCollapsed ? null : (
-                <PanelHandles
-                  label={labelFor(item.id)}
-                  {...{ noun, contentSized }}
-                  onGrab={(event, axis) => beginDrag(item.id, event, axis)}
-                  onKeyDown={(event) => onItemKeyDown(item.id, event)}
-                />
-              )}
-            </div>
+              {widgets[item.id]}
+            </BoardPanel>
           )
         })}
       </div>

@@ -654,3 +654,13 @@
     transform: none;
   }
 }
+
+/* Discover's rows are panels. The row's own spacing separates them, and its
+   heading stops short of the panel controls in the corner. */
+.od-discover-board .od-dash__board {
+  row-gap: 0;
+}
+
+.od-discover-board .od-shelf__head {
+  padding-inline-end: max(var(--od-shelf-edge), 4rem);
+}

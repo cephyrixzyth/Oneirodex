@@ -43,6 +43,11 @@
   flex-direction: column;
 }
 
+/* A panel that turned out to have nothing to say. */
+.od-dash__item:has(> .od-dash__body:empty) {
+  display: none;
+}
+
 .od-dash__item.is-dragging {
   opacity: 0.7;
 }

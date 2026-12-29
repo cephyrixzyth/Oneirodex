@@ -67,6 +67,7 @@ export { sharedIconAliases } from './generatedIconPaths.js'
 
 export * from './useTopBarReserve.js'
 export * from './board/PanelBoard.js'
+export type { HiddenPanels } from './board/useBoardPrefs.js'
 export type { BoardActionsHost } from './board/PanelBoardActions.js'
 export { panelWindowId } from './board/panelWindow.js'
 export {
