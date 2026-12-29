@@ -75,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Handheld sync can fill a card up to a size you set, with your favorites and the best games of every system.
 - **Play together from a link**: friends see and hear your browser game and play as player 2, 3 or 4, from their own browser and without an account. A phone can be the gamepad. Off until `ENABLE_PLAY_LINKS=true` is set.
 - **Show what you play** on a stream, on the sign of a cabinet or on a small display, with an address you can take back (Ways to play).
+- **Web page and Flash games** from the PC, Mac and Other libraries play in the browser, in a sandbox, and keep their saves in your account. Off until `ENABLE_WEB_GAMES=true` is set.
+- Soundtracks play **music in a console's own format** (NSF, SPC, VGM, GBS and more) and tracker modules.
 
 ### Changed
 

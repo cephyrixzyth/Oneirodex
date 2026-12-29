@@ -191,6 +191,7 @@ oneirodex/static/library/linux_compat/
 # scripts/fetch-webretro-cores.sh --defaults. The README stays tracked.
 # EmulatorJS release lives in a bind (EMULATORJS_HOST_PATH), never in git.
 oneirodex/static/vendor/emulatorjs/data/
+oneirodex/static/vendor/ruffle/dist/
 oneirodex/static/vendor/webretro/cores/*_libretro.js
 oneirodex/static/vendor/webretro/cores/*_libretro.wasm
 

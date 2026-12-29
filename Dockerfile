@@ -90,6 +90,8 @@ RUN sed -i \
     unzip \
     bash \
     libarchive-tools \
+    libgme0 \
+    libopenmpt0t64 \
     p7zip-full \
     postgresql \
     postgresql-client \
@@ -112,6 +114,9 @@ ARG EMULATORJS_VERSION="4.2.3"
 ARG EMULATORJS_SHA256="07d451bc06fa3ad04ab30d9b94eb63ac34ad0babee52d60357b002bde8f3850b"
 RUN EMULATORJS_DATA_DIR=/app/oneirodex/static/vendor/emulatorjs/data \
     bash /app/scripts/fetch-emulatorjs.sh --version "$EMULATORJS_VERSION" --sha256 "$EMULATORJS_SHA256"
+ARG RUFFLE_VERSION="0.8.0"
+ARG RUFFLE_SHA256="33e36db218a69723bf9263ccaddcabf2a8cf59d4634e28fa89a60d6969357363"
+RUN bash /app/scripts/fetch-ruffle.sh --version "$RUFFLE_VERSION" --sha256 "$RUFFLE_SHA256"
 RUN sed -i 's/\r$//' /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/startweb-docker.sh
 RUN sed -i 's/\r$//' /app/docker/embedded-db.sh /app/docker/tls.sh

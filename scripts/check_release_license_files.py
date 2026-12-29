@@ -16,6 +16,7 @@ REQUIRED_FILES = (
     "oneirodex/static/vendor/webretro/LICENSE",
     "oneirodex/static/vendor/nostalgist/LICENSE",
     "oneirodex/static/vendor/emulatorjs/LICENSE",
+    "oneirodex/static/vendor/ruffle/LICENSE_MIT",
 )
 REQUIRED_NOTICE_TEXT = (
     "6.5 | MIT",

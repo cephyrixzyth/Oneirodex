@@ -54,7 +54,7 @@ def create_play_redirect_router(
                 elif not user_can_access_game(auth.user, game):
                     message, category = 'You do not have access to this game.', 'error'
                 else:
-                    fields = browse_play_fields(game)
+                    fields = browse_play_fields(game, look_inside=True)
                     play_url = fields.get('play_url')
                     if fields.get('can_play_in_browser') and play_url:
                         target = play_url

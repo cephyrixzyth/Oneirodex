@@ -14,6 +14,7 @@ from sqlalchemy import delete, func, select
 
 from oneirodex.models import Game, GameTrack, MusicPlaylist, UserGameProgress, user_favorites
 from oneirodex.runtime_native.db_session import native_db as db
+from oneirodex.utils import chip_music
 
 MEDIA_TYPES = {
     '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg',
@@ -74,7 +75,8 @@ def _audio(folder: str) -> list[str]:
             folders.clear()
         for name in sorted(names, key=_natural):
             path = os.path.join(here, name)
-            if os.path.splitext(name)[1].lower() in MEDIA_TYPES and not os.path.islink(path):
+            ending = os.path.splitext(name)[1].lower()
+            if (ending in MEDIA_TYPES or chip_music.playable(ending)) and not os.path.islink(path):
                 files.append(path)
                 if len(files) >= MAX_TRACKS:
                     return files
@@ -86,6 +88,17 @@ def track_title(name: str) -> str:
     return (_NUMBER.sub('', stem).strip() or stem.strip() or name)[:255]
 
 
+def _titles(path: str) -> list[tuple[str, str]]:
+    """(what to add to the path, title) for each track in a file. A chip file can hold many."""
+    plain = track_title(os.path.basename(path))
+    if os.path.splitext(path)[1].lower() in MEDIA_TYPES:
+        return [('', plain)]
+    inside = chip_music.tracks(path)
+    if len(inside) == 1:
+        return [('', inside[0] or plain)]
+    return [(f'#{number}', title or f'{plain} {number}') for number, title in enumerate(inside, 1)]
+
+
 def find_tracks(root: str) -> list[tuple[str, str]]:
     """(path below the game's folder, title) for each track, in playing order.
 
@@ -95,13 +108,13 @@ def find_tracks(root: str) -> list[tuple[str, str]]:
     tracks, seen = [], set()
     for folder in _music_folders(root):
         for path in _audio(folder):
-            title = track_title(os.path.basename(path))
-            key = (folder, title.lower())
             relative = os.path.relpath(path, root).replace(os.sep, '/')
-            if key in seen or len(relative) > 1024:
-                continue
-            seen.add(key)
-            tracks.append((relative, title))
+            for number, title in _titles(path):
+                key = (folder, number, title.lower())
+                if key in seen or len(relative + number) > 1024:
+                    continue
+                seen.add(key)
+                tracks.append((relative + number, title))
     return tracks[:MAX_TRACKS]
 
 
@@ -142,11 +155,27 @@ def index_some(after: int, limit: int = 200) -> dict:
 def track_file(track: GameTrack, game: Game) -> tuple[Path, str]:
     """The file and its media type, if it is still a plain file inside the game's folder."""
     root = Path(os.path.realpath(game.full_disk_path or ''))
-    path = Path(os.path.realpath(root / track.path))
-    media = MEDIA_TYPES.get(path.suffix.lower())
+    path = Path(os.path.realpath(root / _inside(track.path)[0]))
+    ending = path.suffix.lower()
+    media = MEDIA_TYPES.get(ending) or ('audio/wav' if chip_music.playable(ending) else None)
     if not game.full_disk_path or root not in path.parents or not path.is_file() or not media:
         raise LookupError('Track not found')
     return path, media
+
+
+def _inside(name: str) -> tuple[str, int]:
+    """A chip file and the number of the track in it."""
+    chip = re.fullmatch(r'(.+\.\w+)#(\d+)', name)
+    if chip and chip_music.playable(os.path.splitext(chip[1])[1].lower()):
+        return chip[1], int(chip[2])
+    return name, 1
+
+
+def heard(track: GameTrack, path: Path) -> Path:
+    """What a browser can play: the file itself, or a recording made from a chip file."""
+    if path.suffix.lower() in MEDIA_TYPES:
+        return path
+    return Path(chip_music.recording(str(path), _inside(track.path)[1]))
 
 
 def _visible(user, query):

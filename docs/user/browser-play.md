@@ -72,6 +72,19 @@ Browser play opens `webretro.html` with a per-system **artistic room** — multi
 
 WebRetro is the default player. **EmulatorJS** is bundled as a second engine with its own menu, save-state screen and touch controls; an admin can enable or disable it in Admin → Emulators and make it the default. Play on supported systems opens in that shell, while other systems stay on WebRetro. ROMs remain on the server.
 
+## Web page and Flash games
+
+Games made for a web page, and Flash games, play in the browser too once an admin sets `ENABLE_WEB_GAMES=true`. They belong in a library for **PC Windows**, **Mac** or **Other**:
+
+- **A web page game** is a folder or a `.zip` with an `index.html` at the top, in a single folder below it, or in a `www` folder (where RPG Maker keeps the page version). Exports from Construct, GameMaker, Godot, Unity, Twine, Ren'Py, PICO-8 and RPG Maker look like this. A folder with an `.exe` beside its `index.html` is taken for a Windows game with a manual.
+- **A Flash game** is one `.swf`, alone or in a folder or `.zip`. [Ruffle](https://ruffle.rs) plays it; it comes with the Docker image. A second `.swf` in the folder makes it unclear which one to start, so give each game its own folder or its own library entry. Older games (ActionScript 1 and 2) work best.
+
+**Play in browser** then shows on the game's page. A single `.swf` or `.html` file has it on its tile too. Zip files are read in place and never unpacked.
+
+What a game keeps in the browser's storage is saved to your account in the save slot `web`, with earlier versions, and is there on your next device. Games that keep their saves in IndexedDB instead (many Unity and Godot exports) forget them when you leave.
+
+The game's own code runs in a sandbox. It cannot see who is signed in, reach the app or go to the internet, so online scoreboards and ads in it do not work. For a run outside Docker, fetch Ruffle with `scripts/fetch-ruffle.sh`.
+
 ## Audio/video tuning + WASM limits (SNES and friends)
 
 Browser Play runs RetroArch compiled to WebAssembly inside the tab — there's no native audio thread or GPU passthrough, so a few defaults are tuned to reduce common WASM artifacts:
