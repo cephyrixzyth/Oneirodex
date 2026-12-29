@@ -11,10 +11,12 @@ interface Found {
 
 /** Look a game up and put it on the night's list. */
 export function SuggestGame({
+  label = 'Suggest a game',
   listed,
   busy,
   onPick,
 }: {
+  label?: string
   listed: string[]
   busy: boolean
   onPick: (uuid: string) => void
@@ -39,8 +41,8 @@ export function SuggestGame({
       <form className="od-thing-actions" role="search" onSubmit={(event) => void search(event)}>
         <input
           type="search"
-          aria-label="Suggest a game"
-          placeholder="Suggest a game"
+          aria-label={label}
+          placeholder={label}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

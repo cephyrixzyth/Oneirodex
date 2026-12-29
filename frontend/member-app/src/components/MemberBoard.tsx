@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps, type ReactNode } from 'react'
-import { PanelBoard, useShellConfig, type WidgetItem } from '@oneirodex/ui'
+import { PanelBoard, useShellConfig, useViewer, type WidgetItem } from '@oneirodex/ui'
 
 const memberMins = () => ({ w: 3, h: 1 })
 
@@ -39,7 +39,9 @@ export function MemberBoard({
   'cards' | 'lockable' | 'menu' | 'hiddenPanels' | 'lead' | 'onOrder' | 'reveal' | 'Actions'
 >) {
   const { username = '' } = useShellConfig() as { username?: string }
-  const storageKey = `od-board-${id}-v1:${encodeURIComponent(username)}`
+  // A guest moves panels for themselves, not for the member who lent the browser.
+  const { isGuest } = useViewer()
+  const storageKey = `od-board-${id}-v1:${isGuest ? 'guest:' : ''}${encodeURIComponent(username)}`
   const templates = useMemo(() => builtInLayouts(layout), [layout])
   return (
     <PanelBoard

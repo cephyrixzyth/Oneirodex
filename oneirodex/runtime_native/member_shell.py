@@ -41,6 +41,10 @@ STATIC_MEMBER_TITLES = {
     '/tier-list': 'Tier list',
     '/year-review': 'Year in review',
     '/goals': 'Goals',
+    '/tournaments': 'Tournaments',
+    '/play-alongs': 'Play-alongs',
+    '/remember': 'Name that game',
+    '/up-next': 'Up next',
     '/servers': 'Game servers',
     '/pair': 'Pair a device',
     '/activity': 'Activity',
@@ -77,7 +81,7 @@ def member_shell_route(path: str) -> bool:
         or re.fullmatch(r'/collections/[^/]+', path) is not None
         or re.fullmatch(r'/tap/[^/]+', path) is not None
         or re.fullmatch(r'/shelf/series/[0-9]+', path) is not None
-        or re.fullmatch(r'/(?:game-nights|together)/[0-9]+', path) is not None
+        or re.fullmatch(r'/(?:game-nights|together|tournaments|play-alongs)/[0-9]+', path) is not None
         or re.fullmatch(r'/members/[0-9]+', path) is not None
         or path == '/user/invites'
     )
@@ -202,7 +206,9 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
     from oneirodex.utils.request_theme import theme_for_user
 
     prefs = getattr(user, 'preferences', None)
-    role = getattr(user, 'role', None) or 'user'
+    # A guest browses with this member's libraries, and none of their powers.
+    guest = bool(extra.get('guest'))
+    role = 'user' if guest else getattr(user, 'role', None) or 'user'
     user_id = getattr(user, 'id', None) or ''
     source_url = app_config.get('ONEIRODEX_SOURCE_URL', '')
 
@@ -222,6 +228,7 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
         'is-admin': str(role == 'admin').lower(),
         'is-librarian': str(role in ('admin', 'librarian')).lower(),
         'role': role,
+        'guest': str(guest).lower(),
         'user-id': user_id,
         'account-id': getattr(user, 'user_id', None) or '',
         'show-trailers': str(bool(settings.get('show_trailers', True))).lower(),
@@ -270,6 +277,9 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     theme = theme_for_user(user)
     saved_theme = canonical_theme_slug(getattr(prefs, 'theme', None))
     icon_pack = (getattr(prefs, 'icon_pack', None) if prefs else None) or 'outline'
+    from .guest_mode import KEY as GUEST_KEY
+
+    extra['guest'] = bool(session_data.get(GUEST_KEY))
     static_url_path = getattr(app_config, 'static_url_path', None) or '/static'
     package_root = str(Path(getattr(app_config, 'root_path', Path(__file__).resolve().parents[1])))
     asset_markup = _asset_markup(theme, icon_pack, static_url_path, package_root)

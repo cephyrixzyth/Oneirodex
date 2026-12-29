@@ -6,11 +6,20 @@ from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import Enum, JSON, and_, inspect, insert, select
-from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, LargeBinary, String
+from sqlalchemy.sql.sqltypes import Boolean, Date, DateTime, Float, Integer, LargeBinary, String
 
 
 EXPECTED_USER_FKS = {
     'keep_votes.user_id': 'CASCADE',
+    'tournaments.host_id': 'SET NULL',
+    'game_scores.user_id': 'CASCADE',
+    'challenge_runs.user_id': 'CASCADE',
+    'play_alongs.host_id': 'SET NULL',
+    'play_along_members.user_id': 'CASCADE',
+    'play_along_comments.user_id': 'CASCADE',
+    'private_games.user_id': 'CASCADE',
+    'up_next_games.user_id': 'CASCADE',
+    'guest_locks.user_id': 'CASCADE',
     'game_notebooks.user_id': 'CASCADE',
     'play_goals.user_id': 'CASCADE',
     'game_field_changes.user_id': 'SET NULL',
@@ -190,6 +199,8 @@ def _fixture_column_value(column, table_name, suffix):
         return False
     if isinstance(column_type, DateTime):
         return datetime.now(timezone.utc)
+    if isinstance(column_type, Date):
+        return datetime.now(timezone.utc).date()
     if isinstance(column_type, Integer):
         return 1
     if isinstance(column_type, LargeBinary):
@@ -216,6 +227,7 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
         GameGuide,
         GameNight,
         Library,
+        PlayAlong,
         ScanJob,
         TogetherRound,
         User,
@@ -315,11 +327,13 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
     )
     parent_night = GameNight(host_id=survivor.id, title='Shared fixture night', starts_at=datetime.now(timezone.utc))
     parent_round = TogetherRound(started_by=survivor.id, member_ids=[], games=[])
-    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round])
+    parent_along = PlayAlong(host_id=survivor.id, game_uuid=game.uuid, title='Shared fixture play-along', parts=['One'])
+    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round, parent_along])
     db_session.flush()
     parent_refs = {
         'game_nights.id': parent_night.id,
         'together_rounds.id': parent_round.id,
+        'play_alongs.id': parent_along.id,
         'game_guides.id': parent_guide.id,
         'support_tickets.id': parent_ticket.id,
         'games.uuid': game.uuid,

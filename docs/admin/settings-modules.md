@@ -306,6 +306,7 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `PLAYMATCH_API_URL` | Another Playmatch instance (default `https://playmatch.retrorealm.dev/api/v2`) |
 | `LANCACHE_LOG_DIR` | Folder in the container with a LanCache's access log, mounted read-only (default `/lancache-logs`) — [home-assistant-and-lan-cache.md](home-assistant-and-lan-cache.md) |
 | `CAPTURES_DIR` | Folder in the container with screenshots and clips, mounted read-only (default `/captures`) — [captures.md](captures.md) |
+| `ENABLE_SUBSCRIPTION_CHECK` | `true` marks wishes that Game Pass or EA Play includes (default off). Reads Microsoft's public lists once a day; `SUBSCRIPTION_MARKET` is the two-letter country, `US` when empty |
 | `ENABLE_GOG_COPIES` | `true` lets an admin keep copies of their own GOG installers (default off) — [gog-copies.md](gog-copies.md) |
 | `GOG_COPIES_DIR` | Folder in the container for those copies (default `/gog-copies`) |
 | `ENABLE_PLUGIN_INSTALL` | `true` lets an admin install event-hook plugins from the Plugins page (default off; needs `ENABLE_PLUGIN_HOOKS`) |

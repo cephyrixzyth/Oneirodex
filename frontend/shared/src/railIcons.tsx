@@ -204,6 +204,38 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M6 14.2l2 2 3.2-4" />
     </>
   ),
+  // A cup with two handles.
+  tournaments: (
+    <>
+      <path d="M7 3h10v6a5 5 0 0 1-10 0V3z" />
+      <path d="M7 5H4a3 3 0 0 0 3.2 4M17 5h3a3 3 0 0 1-3.2 4" />
+      <path d="M12 14v4M8 21h8M9.5 21l.5-3h4l.5 3" />
+    </>
+  ),
+  // Two people's places on one path.
+  'play-alongs': (
+    <>
+      <path d="M4 20c6 0 2-7 8-7s2-7 8-7" />
+      <circle cx="4" cy="20" r="1.5" />
+      <circle cx="20" cy="6" r="1.5" />
+      <path d="M12 4a3 3 0 1 1-3 4.5L7 9l.6-2" />
+    </>
+  ),
+  // A list with an arrow at its first line.
+  'up-next': (
+    <>
+      <path d="M3 4l5 3-5 3V4z" />
+      <path d="M12 7h9M5 14h16M5 19h16" />
+    </>
+  ),
+  // A thought with a question in it.
+  remember: (
+    <>
+      <path d="M12 3a8 7 0 0 1 0 14 9 9 0 0 1-2-.2L6 19l.8-3.4A7 7 0 0 1 12 3z" />
+      <path d="M10 8.2a2 2 0 1 1 2.6 2c-.4.2-.6.5-.6 1M12 13.6v.1" />
+      <path d="M4 21v.1" />
+    </>
+  ),
   // Books on a shelf with a check mark over them.
   'library-care': (
     <>

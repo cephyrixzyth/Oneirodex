@@ -1,0 +1,48 @@
+.od-along__people {
+  display: grid;
+  gap: var(--od-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-along__people li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(4rem, 1fr) 5rem;
+  align-items: center;
+  gap: var(--od-space-3);
+}
+
+.od-along__people progress {
+  width: 100%;
+  accent-color: var(--od-accent);
+}
+
+.od-along__part {
+  margin-bottom: var(--od-space-3);
+  padding-left: var(--od-space-3);
+  border-left: 2px solid var(--od-border);
+}
+
+.od-along__part h4 {
+  margin: 0 0 var(--od-space-1);
+}
+
+.od-along__part ul {
+  display: grid;
+  gap: var(--od-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-along__part li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.od-along__waiting {
+  margin: var(--od-space-1) 0 0;
+  color: var(--od-text-muted);
+}

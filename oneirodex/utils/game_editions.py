@@ -220,12 +220,15 @@ def preview_friends(game_uuids, viewer, *, limit: int = MAX_PREVIEW_FRIENDS) -> 
     if not sharing:
         return []
 
+    from oneirodex.utils.private_games import not_private
+
     played_ids = {
         row[0]
         for row in db.session.execute(
             select(UserGameProgress.user_id).where(
                 UserGameProgress.user_id.in_(sharing),
                 UserGameProgress.game_uuid.in_(uuids),
+                not_private(UserGameProgress.user_id, UserGameProgress.game_uuid),
             )
         ).all()
     }
@@ -235,6 +238,7 @@ def preview_friends(game_uuids, viewer, *, limit: int = MAX_PREVIEW_FRIENDS) -> 
             select(user_favorites.c.user_id).where(
                 user_favorites.c.user_id.in_(sharing),
                 user_favorites.c.game_uuid.in_(uuids),
+                not_private(user_favorites.c.user_id, user_favorites.c.game_uuid),
             )
         ).all()
     }

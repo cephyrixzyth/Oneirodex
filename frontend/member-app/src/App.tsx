@@ -145,6 +145,16 @@ const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default:
 const LibraryCarePage = lazy(() =>
   import('./pages/LibraryCarePage').then((m) => ({ default: m.LibraryCarePage })),
 )
+const TournamentsPage = lazy(() =>
+  import('./pages/TournamentsPage').then((m) => ({ default: m.TournamentsPage })),
+)
+const PlayAlongsPage = lazy(() =>
+  import('./pages/PlayAlongsPage').then((m) => ({ default: m.PlayAlongsPage })),
+)
+const UpNextPage = lazy(() => import('./pages/UpNextPage').then((m) => ({ default: m.UpNextPage })))
+const RememberPage = lazy(() =>
+  import('./pages/RememberPage').then((m) => ({ default: m.RememberPage })),
+)
 const FamilyPage = lazy(() => import('./pages/FamilyPage').then((m) => ({ default: m.FamilyPage })))
 const SetCompletionPage = lazy(() =>
   import('./pages/SetCompletionPage').then((m) => ({ default: m.SetCompletionPage })),
@@ -194,6 +204,12 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/together/:roundId', TogetherPage],
   ['/family', FamilyPage],
   ['/library-care', LibraryCarePage],
+  ['/tournaments', TournamentsPage],
+  ['/tournaments/:cupId', TournamentsPage],
+  ['/play-alongs', PlayAlongsPage],
+  ['/play-alongs/:alongId', PlayAlongsPage],
+  ['/up-next', UpNextPage],
+  ['/remember', RememberPage],
   ['/welcome', WelcomePage],
   ['/tokens', TokensPage],
   ['/user/invites', InvitesPage],
@@ -232,7 +248,7 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
   const detailsMatch = location.pathname.match(/^\/game_details\/([^/]+)/)
   const dockGameUuid = detailsMatch?.[1] || ''
   // Soft-fail when Backend watch/scan notification kind is not ready yet.
-  useLibraryScanToasts({ enabled: true })
+  useLibraryScanToasts({ enabled: !viewer.isGuest })
   // Admins create rooms; librarians also allowed by API — UI still shows form and surfaces 403.
   const canCreateRooms = true
   const chatViewer = {
@@ -305,8 +321,8 @@ function Layout({ tileSize, onTileSizeChange }: LooseProps) {
       </main>
       <MusicPlayerBar />
       <OneiIdleScreen />
-      <MemberWalkthrough />
-      {!hideDock ? (
+      {viewer.isGuest ? null : <MemberWalkthrough />}
+      {!hideDock && !viewer.isGuest ? (
         <>
           {/* Both mount without their own launchers (W27-A2): the rail carries
               Chat and Friends now, so a floating button in the bottom-right is

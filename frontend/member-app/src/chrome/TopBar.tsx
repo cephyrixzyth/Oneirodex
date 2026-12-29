@@ -9,6 +9,7 @@ import {
   railIsShown,
   requestRail,
   useShellConfig,
+  useViewer,
   showToast,
   signOut,
   ActionMenuIcon,
@@ -16,6 +17,7 @@ import {
 } from '@oneirodex/ui'
 
 import { TOPBAR_LEAD_ID, TOPBAR_SLOT_ID, TOPBAR_TITLE_ID, TOPBAR_TRAIL_ID } from './ContextBar'
+import { GuestModeDialog, LeaveGuestButton } from './GuestMode'
 import { IconMenu, IconUser } from './icons'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { TileSizeControl } from './TileSizeControl'
@@ -96,6 +98,8 @@ export function TopBar({
   const [newAvatar, setNewAvatar] = useState('')
   const avatar = newAvatar || savedAvatar
   const [accountOpen, setAccountOpen] = useState(false)
+  const { isGuest, isChild } = useViewer()
+  const [guestOpen, setGuestOpen] = useState(false)
   const [accountModal, setAccountModal] = useState<any>(null)
   const accountId = useId()
   const rootRef = useRef<any>(null)
@@ -280,8 +284,11 @@ export function TopBar({
               changes it — both answer "how much am I looking at". */}
           <div id={TOPBAR_TRAIL_ID} className="od-topbar__trail" />
 
-          <div className="od-topnav__dropdown">
-            {/* Who you are, then your face.
+          {isGuest ? (
+            <LeaveGuestButton />
+          ) : (
+            <div className="od-topnav__dropdown">
+              {/* Who you are, then your face.
                 It was a generic person glyph followed by a name — the one
                 identity control in the product, rendered identically for every
                 member, next to an avatar they had chosen and never saw. The
@@ -292,111 +299,128 @@ export function TopBar({
                 Still `.od-cbtn`, so it is the same button as everything else in
                 the bar; the avatar is sized to the control rather than the
                 other way round. */}
-            <button
-              ref={accountButtonRef}
-              type="button"
-              className="od-cbtn od-topbar__account"
-              aria-expanded={accountOpen}
-              aria-controls={accountOpen ? accountId : undefined}
-              aria-label="Account menu"
-              onClick={() => setAccountOpen((open) => !open)}
-            >
-              <span className="od-topbar__account-name">{username || 'Account'}</span>
-              {avatar ? (
-                <img
-                  className="od-topbar__account-avatar"
-                  src={avatar.startsWith('/') ? avatar : `/static/${avatar}`}
-                  alt=""
-                  width={22}
-                  height={22}
-                />
-              ) : (
-                <IconUser />
-              )}
-            </button>
-            {accountOpen ? (
-              <div
-                className="od-topnav__dropdown-panel od-menu-surface"
-                id={accountId}
-                role="group"
-                aria-label="Account actions"
+              <button
+                ref={accountButtonRef}
+                type="button"
+                className="od-cbtn od-topbar__account"
+                aria-expanded={accountOpen}
+                aria-controls={accountOpen ? accountId : undefined}
+                aria-label="Account menu"
+                onClick={() => setAccountOpen((open) => !open)}
               >
-                {username ? <div className="od-topnav__username">{username}</div> : null}
-                <button
-                  type="button"
-                  className="od-topnav__palette-hint od-walkthrough-launch"
-                  onClick={() => {
-                    setAccountOpen(false)
-                    // The menu closes with the tour, so focus returns to its button.
-                    accountButtonRef.current?.focus()
-                    openWalkthrough()
-                  }}
+                <span className="od-topbar__account-name">{username || 'Account'}</span>
+                {avatar ? (
+                  <img
+                    className="od-topbar__account-avatar"
+                    src={avatar.startsWith('/') ? avatar : `/static/${avatar}`}
+                    alt=""
+                    width={22}
+                    height={22}
+                  />
+                ) : (
+                  <IconUser />
+                )}
+              </button>
+              {accountOpen ? (
+                <div
+                  className="od-topnav__dropdown-panel od-menu-surface"
+                  id={accountId}
+                  role="group"
+                  aria-label="Account actions"
                 >
-                  <ActionMenuIcon name="info" />
-                  Take the tour
-                </button>
-                {isMobile ? null : (
+                  {username ? <div className="od-topnav__username">{username}</div> : null}
                   <button
                     type="button"
-                    className="od-topnav__palette-hint"
+                    className="od-topnav__palette-hint od-walkthrough-launch"
                     onClick={() => {
                       setAccountOpen(false)
+                      // The menu closes with the tour, so focus returns to its button.
                       accountButtonRef.current?.focus()
-                      requestRail('hidden')
+                      openWalkthrough()
                     }}
                   >
-                    <ActionMenuIcon name="menu" />
-                    {railState === 'hidden' ? 'Show menu' : 'Hide menu'} <kbd>Ctrl+Shift+\</kbd>
+                    <ActionMenuIcon name="info" />
+                    Take the tour
                   </button>
-                )}
-                {ACCOUNT_LINKS.map((link) => {
-                  if (link.id === 'logout') {
+                  {isMobile ? null : (
+                    <button
+                      type="button"
+                      className="od-topnav__palette-hint"
+                      onClick={() => {
+                        setAccountOpen(false)
+                        accountButtonRef.current?.focus()
+                        requestRail('hidden')
+                      }}
+                    >
+                      <ActionMenuIcon name="menu" />
+                      {railState === 'hidden' ? 'Show menu' : 'Hide menu'} <kbd>Ctrl+Shift+\</kbd>
+                    </button>
+                  )}
+                  {isChild ? null : (
+                    <button
+                      type="button"
+                      className="od-topnav__palette-hint"
+                      onClick={() => {
+                        setAccountOpen(false)
+                        accountButtonRef.current?.focus()
+                        setGuestOpen(true)
+                      }}
+                    >
+                      <ActionMenuIcon name="lock" />
+                      Guest mode
+                    </button>
+                  )}
+                  {ACCOUNT_LINKS.map((link) => {
+                    if (link.id === 'logout') {
+                      return (
+                        <button
+                          key={link.id}
+                          type="button"
+                          className="od-topnav__logout"
+                          data-action="logout"
+                          onClick={() => {
+                            setAccountOpen(false)
+                            void signOut()
+                              .then(() => window.location.assign('/login'))
+                              .catch(() =>
+                                showToast('Could not log out. Please try again.', 'error'),
+                              )
+                          }}
+                        >
+                          <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
+                          {link.label}
+                        </button>
+                      )
+                    }
+                    if (link.modal) {
+                      // Still an <a href>: middle-click and "open in new tab"
+                      // land on the server-rendered page, which is the fallback.
+                      return (
+                        <a key={link.id} href={link.href} onClick={openAccountModal(link.modal)}>
+                          <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
+                          {link.label}
+                        </a>
+                      )
+                    }
+                    if (link.preferences) {
+                      return (
+                        <a key={link.id} href={link.href} onClick={handlePreferencesClick}>
+                          <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
+                          {link.label}
+                        </a>
+                      )
+                    }
                     return (
-                      <button
-                        key={link.id}
-                        type="button"
-                        className="od-topnav__logout"
-                        data-action="logout"
-                        onClick={() => {
-                          setAccountOpen(false)
-                          void signOut()
-                            .then(() => window.location.assign('/login'))
-                            .catch(() => showToast('Could not log out. Please try again.', 'error'))
-                        }}
-                      >
-                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                        {link.label}
-                      </button>
-                    )
-                  }
-                  if (link.modal) {
-                    // Still an <a href>: middle-click and "open in new tab"
-                    // land on the server-rendered page, which is the fallback.
-                    return (
-                      <a key={link.id} href={link.href} onClick={openAccountModal(link.modal)}>
+                      <a key={link.id} href={link.href} onClick={() => setAccountOpen(false)}>
                         <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
                         {link.label}
                       </a>
                     )
-                  }
-                  if (link.preferences) {
-                    return (
-                      <a key={link.id} href={link.href} onClick={handlePreferencesClick}>
-                        <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                        {link.label}
-                      </a>
-                    )
-                  }
-                  return (
-                    <a key={link.id} href={link.href} onClick={() => setAccountOpen(false)}>
-                      <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                      {link.label}
-                    </a>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
+                  })}
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       </header>
 
@@ -406,6 +430,7 @@ export function TopBar({
         returnFocusRef={accountButtonRef}
         onAvatarChange={setNewAvatar}
       />
+      {guestOpen ? <GuestModeDialog isGuest={false} onClose={() => setGuestOpen(false)} /> : null}
       <PreferencesModalHost />
     </>
   )

@@ -76,7 +76,7 @@ export function SideRail({
   onNavigate,
   onCloseDrawer,
 }: LooseProps) {
-  const { isAdmin, isChild } = useViewer()
+  const { isAdmin, isChild, isGuest } = useViewer()
   const {
     showTrailers = false,
     railLogoUrl,
@@ -94,13 +94,14 @@ export function SideRail({
     </>
   )
 
-  const primary = getPrimaryLinks()
+  const primary = getPrimaryLinks({ isGuest })
   const groups = getMoreGroups({
     showTrailers,
     showHelp,
     enableVr,
     enableActivity,
     showFamily: isAdmin || isChild,
+    isGuest,
   })
   const collapsed = railState === 'collapsed'
   const { pathname } = useLocation()
@@ -252,11 +253,13 @@ export function SideRail({
               ))}
         </ul>
 
-        <PinnedViews
-          folded={!collapsed && collapsedGroups.has('views')}
-          onToggle={() => toggleGroup('views')}
-          onNavigate={onCloseDrawer}
-        />
+        {isGuest ? null : (
+          <PinnedViews
+            folded={!collapsed && collapsedGroups.has('views')}
+            onToggle={() => toggleGroup('views')}
+            onNavigate={onCloseDrawer}
+          />
+        )}
 
         {groups.map((group) => {
           // Never fold a group while the rail is collapsed: the headings are

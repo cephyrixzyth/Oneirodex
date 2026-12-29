@@ -117,6 +117,7 @@ def apply_to_presence(rows: list[dict], *, viewer=None, fetch=_fetch, now: float
     """Mark rows that are not already in-game with the member's Steam game."""
     from oneirodex.models import Game
     from oneirodex.utils.library_acl import user_can_access_game
+    from oneirodex.utils.private_games import is_private
 
     waiting = [row for row in rows if row.get('status') != 'in-game']
     if not waiting:
@@ -138,6 +139,10 @@ def apply_to_presence(rows: list[dict], *, viewer=None, fetch=_fetch, now: float
                     UserOwnedTitle.matched_game_uuid.isnot(None),
                 )
             ).scalar()
+            if game_uuid and (viewer is None or viewer.id != row['user_id']) and is_private(row['user_id'], game_uuid):
+                row.update(status='online', game_name=None)
+                row.pop('via')
+                continue
             if game_uuid:
                 game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
                 if game is not None and (viewer is None or user_can_access_game(viewer, game)):

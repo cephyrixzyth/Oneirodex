@@ -11,6 +11,7 @@ from werkzeug.datastructures import MultiDict
 
 from .acquire_status import _login_redirect
 from .bounded_request_body import BODY_TOO_LARGE
+from .guest_mode import for_guest, is_guest, personal_row
 from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .request_auth import request_auth_context, require_bearer_scope
 
@@ -187,7 +188,7 @@ def create_discover_reads_router(
                 ), request)
 
             feed_token = args.get('feed_token') or None
-            payload = data.row(
+            payload = None if is_guest(auth) and personal_row(identifier) else data.row(
                 auth.user,
                 identifier,
                 offset=offset,
@@ -214,6 +215,8 @@ def create_discover_reads_router(
                 return secure(response, request, auth)
 
             payload = data.zone(auth.user, slug)
+            if payload is not None and is_guest(auth):
+                payload = for_guest(payload)
             if payload is None:
                 response = _api_error_response(
                     flask_app, 'That Discover zone is not available.', 'not_found', detail=slug,
@@ -292,7 +295,8 @@ def create_discover_reads_router(
     )
 
     def discover_sections(ctx):
-        return _native_json_response(flask_app, data.sections(ctx.user))
+        payload = data.sections(ctx.user)
+        return _native_json_response(flask_app, for_guest(payload) if is_guest(ctx.auth) else payload)
 
     def pins_missing_scope(routes, request, auth, scope=None):
         if request.method == 'PUT':

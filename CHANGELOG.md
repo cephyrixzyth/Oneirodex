@@ -49,6 +49,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 - Preferences, Look & density: your own accent colour, text size, spacing, motion, side menu size and panel titles, on top of any theme. They follow your account and apply in the admin pages too.
 - Discover's rows and the sections of a game's page are panels: move, narrow, fold or hide them, or open one in its own window. Default, One column and Two columns are ready to use, next to layouts you save yourself.
+- **Tournaments**: knockouts, double knockouts and leagues between the people here, also with players who have no account.
+- **Scores and runs** on a game's page: household boards for points, times and fewest, a timer with splits, and challenge runs with rules of your own.
+- **Play-alongs**: play one game at the same time. What people write about a part stays hidden until you have finished it too.
+- **Up next**: your own ordered list of games to play, also on Discover and in Big Picture.
+- **Name that game**: describe a game you half remember and see which ones in the library fit, and why.
+- **Private games**: keep a game out of what other people see of you.
+- **Guest mode**: lend your browser with a PIN. A guest can look around and play, and nothing else.
+- The wishlist can say what Game Pass or EA Play already includes, and what is about to leave. Off until `ENABLE_SUBSCRIPTION_CHECK=true` is set; `SUBSCRIPTION_MARKET` chooses the country.
 
 ### Changed
 

@@ -13,6 +13,7 @@ import { MemberBoard } from './components/MemberBoard'
 import { PlayNext } from './components/PlayNext'
 import { ALL_ZONES, rememberDiscoverZones, useDiscoverZoneViews } from './components/discoverZones'
 import { PageStatus } from './components/PageStatus'
+import { UpNextStrip } from './components/UpNextStrip'
 
 /**
  * Apply pin order and hidden rows on the client so Pin / Hide take effect
@@ -66,7 +67,7 @@ export function DiscoverApp() {
   const shelfRootRef = useRef(null)
   useShelfGridNavigation(shelfRootRef)
 
-  const { isAdmin } = useViewer()
+  const { isAdmin, isGuest } = useViewer()
   const shellConfig = useShellConfig()
   const [sections, setSections] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -124,12 +125,17 @@ export function DiscoverApp() {
   }, [])
 
   useEffect(() => {
+    // A guest cannot rearrange the member's page.
+    if (isGuest) {
+      setArranged(true)
+      return undefined
+    }
     const controller = new AbortController()
     loadArrangement(controller.signal).finally(() => {
       if (!controller.signal.aborted) setArranged(true)
     })
     return () => controller.abort()
-  }, [loadArrangement])
+  }, [isGuest, loadArrangement])
 
   /**
    * Push an arrangement change and roll back if the server refuses it.
@@ -320,7 +326,7 @@ export function DiscoverApp() {
       }
       actions={
         <>
-          <PlayNext />
+          {isGuest ? null : <PlayNext />}
           <DiscoverSurprise />
           <span ref={setBarSlot} />
         </>
@@ -342,7 +348,12 @@ export function DiscoverApp() {
       {panelWindowId() ? null : (
         <>
           {bar}
-          <ContinueStrip />
+          {isGuest ? null : (
+            <>
+              <ContinueStrip />
+              <UpNextStrip />
+            </>
+          )}
         </>
       )}
       <MemberBoard
@@ -354,7 +365,7 @@ export function DiscoverApp() {
         cards={false}
         lockable={false}
         menu
-        Actions={BoardActions}
+        Actions={isGuest ? undefined : BoardActions}
         hiddenPanels={hiddenPanels}
         lead={pins}
         onOrder={keepPinOrder}
@@ -372,7 +383,7 @@ export function DiscoverApp() {
                 pinned={pins.includes(identifier)}
                 canPin={pins.length < maxPins}
                 onTogglePin={maxPins ? togglePin : undefined}
-                onHide={toggleHidden}
+                onHide={isGuest ? undefined : toggleHidden}
               />,
             ]
           }),

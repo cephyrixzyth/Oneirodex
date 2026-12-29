@@ -286,6 +286,8 @@ def _friends_playing(user, limit):
     if not friend_ids:
         return []
 
+    from oneirodex.utils.private_games import not_private
+
     recent = (
         select(
             UserGameProgress.game_uuid.label('game_uuid'),
@@ -294,6 +296,7 @@ def _friends_playing(user, limit):
         .where(
             UserGameProgress.user_id.in_(friend_ids),
             UserGameProgress.last_played_at.isnot(None),
+            not_private(UserGameProgress.user_id, UserGameProgress.game_uuid),
         )
         .group_by(UserGameProgress.game_uuid)
         .subquery()

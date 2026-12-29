@@ -8,15 +8,32 @@
  */
 export const PRIMARY_GROUP = { id: 'oneirodex', label: 'Oneirodex' }
 
+/** What guest mode leaves in the menu: the places to look around and play. */
+const GUEST_LINKS = new Set([
+  'discover',
+  'library',
+  'systems',
+  'collections',
+  'remember',
+  'calendar',
+  'news',
+  'big-picture',
+  'music',
+  'vr',
+  'arcade',
+  'trailers',
+])
+
 /** Section-aware crumbs for the member top nav. */
-export function getPrimaryLinks(): LooseProps[] {
-  return [
+export function getPrimaryLinks({ isGuest = false }: { isGuest?: boolean } = {}): LooseProps[] {
+  const links = [
     { id: 'discover', to: '/discover', label: 'Discover' },
     { id: 'library', to: '/library', label: 'Game Catalog' },
     { id: 'systems', to: '/systems', label: 'Systems' },
     { id: 'downloads', to: '/downloads', label: 'Downloads' },
     { id: 'favorites', to: '/favorites', label: 'Favorites' },
   ]
+  return isGuest ? links.filter((link) => GUEST_LINKS.has(link.id)) : links
 }
 
 /** More menu targets match Flask routes from oneirodex/templates/base.html url_for. */
@@ -26,6 +43,7 @@ export function getMoreLinks({
   enableVr,
   enableActivity = true,
   showFamily = false,
+  isGuest = false,
 }: LooseProps = {}): LooseProps[] {
   const links = [
     { id: 'collections', to: '/collections', label: 'Collections' },
@@ -35,6 +53,7 @@ export function getMoreLinks({
     { id: 'acquire', to: '/acquire', label: 'Acquire' },
     { id: 'playtime', to: '/playtime', label: 'Playtime' },
     { id: 'backlog', to: '/backlog', label: 'Backlog' },
+    { id: 'up-next', to: '/up-next', label: 'Up next' },
     { id: 'music', to: '/music', label: 'Music' },
     { id: 'captures', to: '/captures', label: 'Captures' },
     { id: 'tier-list', to: '/tier-list', label: 'Tier list' },
@@ -45,11 +64,14 @@ export function getMoreLinks({
     { id: 'notifications', to: '/notifications', label: 'Notifications' },
     { id: 'game-nights', to: '/game-nights', label: 'Game nights' },
     { id: 'together', to: '/together', label: 'Pick a game' },
+    { id: 'tournaments', to: '/tournaments', label: 'Tournaments' },
+    { id: 'play-alongs', to: '/play-alongs', label: 'Play-alongs' },
     { id: 'report', to: '/report', label: 'Report' },
     { id: 'calendar', to: '/calendar', label: 'Release calendar' },
     { id: 'ownership', to: '/ownership', label: 'Ownership' },
     { id: 'library-care', to: '/library-care', label: 'Library care' },
     { id: 'shelf', to: '/shelf', label: 'Shelf' },
+    { id: 'remember', to: '/remember', label: 'Name that game' },
     { id: 'big-picture', to: '/big-picture', label: 'Big Picture' },
     { id: 'ways-to-play', to: '/ways-to-play', label: 'Ways to Play' },
     { id: 'servers', to: '/servers', label: 'Game servers' },
@@ -65,7 +87,7 @@ export function getMoreLinks({
   if (enableVr) links.push({ id: 'vr', to: '/vr', label: 'VR' })
   if (showTrailers) links.push({ id: 'trailers', to: '/trailers', label: 'Trailers' })
   if (showHelp) links.push({ id: 'help', to: '/help', label: 'Help' })
-  return links
+  return isGuest ? links.filter((link) => GUEST_LINKS.has(link.id)) : links
 }
 
 /**
@@ -104,6 +126,7 @@ export function getMoreGroups(options: LooseProps = {}) {
         'ownership',
         'shelf',
         'library-care',
+        'remember',
         'calendar',
       ],
     },
@@ -116,6 +139,8 @@ export function getMoreGroups(options: LooseProps = {}) {
         'notifications',
         'game-nights',
         'together',
+        'tournaments',
+        'play-alongs',
         'family',
         'activity',
         'news',
@@ -128,6 +153,7 @@ export function getMoreGroups(options: LooseProps = {}) {
         'ways-to-play',
         'big-picture',
         'playtime',
+        'up-next',
         'backlog',
         'tier-list',
         'year-review',
@@ -214,6 +240,10 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/shelf': { to: '/shelf', label: 'Shelf' },
   '/game-nights': { to: '/game-nights', label: 'Game nights' },
   '/together': { to: '/together', label: 'Pick a game' },
+  '/tournaments': { to: '/tournaments', label: 'Tournaments' },
+  '/play-alongs': { to: '/play-alongs', label: 'Play-alongs' },
+  '/up-next': { to: '/up-next', label: 'Up next' },
+  '/remember': { to: '/remember', label: 'Name that game' },
   '/library-care': { to: '/library-care', label: 'Library care' },
   '/family': { to: '/family', label: 'Family' },
   '/tokens': { to: '/tokens', label: 'API tokens' },

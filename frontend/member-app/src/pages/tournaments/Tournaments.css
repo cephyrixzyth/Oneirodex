@@ -1,0 +1,110 @@
+.od-cup__scroll {
+  overflow-x: auto;
+}
+
+.od-cup__stages {
+  display: flex;
+  align-items: stretch;
+  gap: var(--od-space-4);
+  min-width: max-content;
+  padding: var(--od-space-2) 0;
+}
+
+.od-cup__stages > section {
+  display: flex;
+  flex-direction: column;
+  width: 14rem;
+}
+
+.od-cup__stages h3 {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-sm);
+}
+
+/* Each round's matches sit between the two that lead to them. */
+.od-cup__stages ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: var(--od-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-cup__stages--league {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  min-width: 0;
+}
+
+.od-cup__stages--league > section {
+  width: auto;
+}
+
+.od-cup__stages--league ul {
+  justify-content: flex-start;
+}
+
+.od-cup__match {
+  padding: var(--od-space-2);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2);
+}
+
+.od-cup__side {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--od-space-3);
+  overflow-wrap: anywhere;
+}
+
+.od-cup__side[data-won] {
+  font-weight: 700;
+}
+
+.od-cup__side[data-open] {
+  color: var(--od-text-muted);
+}
+
+.od-cup__report {
+  display: grid;
+  gap: var(--od-space-2);
+  margin-top: var(--od-space-2);
+}
+
+.od-cup__report label:has(> input[type='number']) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--od-space-2);
+}
+
+.od-cup__report input[type='number'] {
+  width: 6rem;
+}
+
+.od-cup__champion {
+  font-size: var(--od-font-lg);
+  font-weight: 700;
+}
+
+.od-cup__table {
+  width: 100%;
+  margin: var(--od-space-3) 0;
+  border-collapse: collapse;
+}
+
+.od-cup__table th,
+.od-cup__table td {
+  padding: var(--od-space-1) var(--od-space-2);
+  border-bottom: 1px solid var(--od-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.od-cup__scroll + .od-thing-actions {
+  margin-top: var(--od-space-3);
+}

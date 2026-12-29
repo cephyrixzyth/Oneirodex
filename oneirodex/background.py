@@ -117,6 +117,11 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[FREE GAMES] Could not start: {exc}")
             try:
+                from oneirodex.utils.subscriptions import start_subscription_reader
+                _record_handle(start_subscription_reader(app))
+            except Exception as exc:
+                logger.warning(f"[SUBSCRIPTIONS] Could not start: {exc}")
+            try:
                 # Linked store accounts synced once at link time and then went
                 # stale (GT-B27) — the live call existed, nothing re-ran it.
                 from oneirodex.utils.ownership_poller import start_ownership_scheduler

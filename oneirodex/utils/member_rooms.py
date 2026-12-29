@@ -10,6 +10,7 @@ from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.utils.cover_url import game_cover_urls
 from oneirodex.utils.library_acl import apply_game_access_filters
 from oneirodex.utils.presence import accepted_friend_ids
+from oneirodex.utils.private_games import pairs
 
 MAX_PIECES = 40
 #: The floor that can be stood on, inside the walls and clear of the catalog.
@@ -117,4 +118,7 @@ def visit(user, owner_id: int) -> dict:
     if owner is None:
         raise LookupError('That room is not open to you')
     room = _payload(db.session.get(MemberRoom, owner_id), user)
-    return {'owner': owner, 'theme': room['theme'], 'pieces': room['pieces']}
+    private = {uuid for _, uuid in pairs({owner_id})}
+    return {'owner': owner, 'theme': room['theme'], 'pieces': [
+        {**piece, 'game': None} if piece['game'] and piece['game']['uuid'] in private else piece
+        for piece in room['pieces']]}
