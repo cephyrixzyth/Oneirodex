@@ -7,6 +7,7 @@ import { AppErrorBoundary, AuthSessionBoundary, installStaleBuildRecovery } from
 import { ImportLeafLibraries } from './components/ImportLeafLibraries'
 import { ProposeLeafLibraries } from './components/ProposeLeafLibraries'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
+import '@oneirodex/ui/look.css'
 import './styles.css'
 
 installThemeFavicon()

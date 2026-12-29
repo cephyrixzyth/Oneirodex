@@ -10,6 +10,7 @@ export interface CabinetPage {
   canvas(): HTMLCanvasElement | null
   aspect(): number
   press(player: number, button: number, value: number): void
+  aim(x: number, y: number, down: number): void
   volume(value: number): void
   pause(paused: boolean): void
   wake(): void
@@ -28,6 +29,13 @@ export interface CabinetPlayer {
   pump(time: number): void
   canvas(): HTMLCanvasElement | null
   press(player: number, button: number, value: number): void
+  /** How many light guns this machine follows; 0 without one. */
+  guns: number
+  /**
+   * Where a gun points, from 0 to 1 over the picture (outside is beside the
+   * screen), and what it presses: 0 nothing, 1 trigger, 2 second button, 3 start.
+   */
+  aim?(player: number, x: number, y: number, down: number): void
   volume(value: number): void
   pause(paused: boolean): void
   /** Browsers start sound only after a click or a key; call it from one. */
@@ -44,12 +52,13 @@ const HEIGHT = 480
  */
 export function openCabinet(
   game: ArcadeGame,
-  options: { volume: number; keepPlace: boolean; core?: string },
+  options: { volume: number; keepPlace: boolean; core?: string; gun?: string },
 ): CabinetPlayer {
   const frame = document.createElement('iframe')
   const query = new URLSearchParams({ guid: game.uuid, volume: String(options.volume) })
   if (!options.keepPlace) query.set('keep', '0')
   if (options.core) query.set('core', options.core)
+  if (options.gun) query.set('gun', options.gun)
   frame.src = `/static/vendor/emulatorjs/cabinet.html?${query}`
   frame.title = `${game.name} (shown on the cabinet)`
   frame.allow = 'autoplay'
@@ -95,6 +104,9 @@ export function openCabinet(
     },
     canvas: () => page()?.canvas() || null,
     press: (player: number, button: number, value: number) => page()?.press(player, button, value),
+    // The engines know one gun, whoever holds it.
+    guns: options.gun ? 1 : 0,
+    aim: (_player: number, x: number, y: number, down: number) => page()?.aim(x, y, down),
     volume: (value: number) => page()?.volume(value),
     pause: (paused: boolean) => page()?.pause(paused),
     wake: () => page()?.wake(),

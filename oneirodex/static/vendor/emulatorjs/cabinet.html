@@ -61,6 +61,10 @@
             emulator.gameManager.simulateInput(player, button, value);
           }
         },
+        /** Points the light gun; see od_light_gun.js. */
+        aim: function (x, y, down) {
+          if (cabinet.state === 'running') window.odLightGun.aim(window.EJS_emulator, x, y, down);
+        },
         volume: function (value) {
           var emulator = window.EJS_emulator;
           if (emulator && emulator.setVolume) emulator.setVolume(value);
@@ -85,6 +89,7 @@
   </script>
   <script src="/static/js/od_play_session.js"></script>
   <script src="/static/js/od_keep_place.js"></script>
+  <script src="/static/js/od_light_gun.js"></script>
   <script>
     (function () {
       var cabinet = window.odCabinet;
@@ -123,7 +128,13 @@
       }
 
       function open(game) {
+        var gun = window.odLightGun.plugIn(params.get('gun') || '');
+        if (gun && gun.needs && !Object.keys(game.files).some(function (name) { return gun.needs.test(name); })) {
+          fail('This light gun needs a system file (scph5501.bin) in the firmware folder of the server.');
+          return;
+        }
         var core = game.cores.indexOf(wanted) < 0 ? game.core : wanted;
+        if (gun && gun.core) core = gun.core;
         cabinet.core = core;
         cabinet.cores = game.cores;
         window.EJS_player = '#game';
@@ -144,6 +155,7 @@
           'mame2003-plus_skip_disclaimer': 'enabled',
           'mame2003-plus_skip_warnings': 'enabled',
         };
+        if (gun) Object.assign(window.EJS_defaultOptions, gun.options);
         window.EJS_onGameStart = function () { started(core); };
         var loader = document.createElement('script');
         loader.src = window.EJS_pathtodata + 'loader.js';
@@ -166,7 +178,7 @@
         }, 250);
       }
 
-      fetch('/api/arcade/games/' + encodeURIComponent(guid) + '/launch', {
+      fetch('/api/arcade/games/' + encodeURIComponent(guid) + '/launch' + (params.get('gun') ? '?gun=1' : ''), {
         credentials: 'same-origin', cache: 'no-store',
       }).then(function (response) {
         return response.json().then(function (body) {

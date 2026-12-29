@@ -1,3 +1,4 @@
+import type { Noise } from './games/types'
 import type { ArcadeSettings } from './settings'
 
 /**
@@ -72,8 +73,51 @@ export function createRoomSound(first: ArcadeSettings) {
     wave.stop(start + length)
   }
 
+  /** A burst of the room's noise, for shots and rolling balls. */
+  function hiss(frequency: number, length: number, volume: number, kind: BiquadFilterType) {
+    if (!context || !master || !noise) return
+    const source = context.createBufferSource()
+    source.buffer = noise
+    const filter = context.createBiquadFilter()
+    filter.type = kind
+    filter.frequency.value = frequency
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(volume, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + length)
+    source.connect(filter).connect(gain).connect(master)
+    source.start(0, Math.random() * (3.9 - length), length)
+  }
+
   return {
     wake,
+    /** Guns and the games of the game room. */
+    noise(kind: Noise | 'shot' | 'click', loud = 1) {
+      if (kind === 'shot') {
+        hiss(900, 0.16, 5 * loud, 'highpass')
+        tone(140, 0.12, 0.4 * loud, 0, 'triangle')
+      } else if (kind === 'click') tone(1800, 0.03, 0.12 * loud, 0, 'triangle')
+      else if (kind === 'roll') hiss(240, 1.6, 2.2 * loud, 'bandpass')
+      else if (kind === 'swish') hiss(2600, 0.22, 9 * loud, 'bandpass')
+      else if (kind === 'knock') {
+        tone(210 + Math.random() * 60, 0.08, 0.35 * loud, 0, 'triangle')
+        hiss(700, 0.05, 2 * loud, 'bandpass')
+      } else if (kind === 'pin')
+        for (let i = 0; i < 6; i++)
+          tone(
+            480 + Math.random() * 500,
+            0.09,
+            0.3 * loud,
+            i * 0.035 * Math.random() * 3,
+            'triangle',
+          )
+      else if (kind === 'bad') {
+        tone(220, 0.16, 0.12 * loud, 0, 'triangle')
+        tone(165, 0.24, 0.12 * loud, 0.12, 'triangle')
+      } else
+        (kind === 'good' ? [660, 880] : [523, 659, 784, 1047]).forEach((pitch, i) =>
+          tone(pitch, 0.22, 0.2 * loud, i * 0.09, 'triangle'),
+        )
+    },
     apply(next: ArcadeSettings) {
       settings = next
       level()
@@ -112,6 +156,11 @@ export function createRoomSound(first: ArcadeSettings) {
       side.pan.value = foot * 0.2
       step.connect(filter).connect(gain).connect(side).connect(master)
       step.start(0, Math.random() * 3, 0.14)
+    },
+    /** Something lands, or a cartridge goes in. */
+    thud(loud: number) {
+      tone(95 + Math.random() * 40, 0.12, 0.35 * loud, 0, 'triangle')
+      tone(48, 0.16, 0.3 * loud)
     },
     /** Machines somewhere in the hall make themselves heard now and then. */
     tick(time: number, playing: boolean) {

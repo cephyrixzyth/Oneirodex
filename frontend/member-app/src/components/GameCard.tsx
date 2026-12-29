@@ -9,7 +9,8 @@ import { CoverFallback } from './CoverFallback'
 import { safeHttpUrl } from '../utils/safeUrl'
 import { opensIn, resumeHref } from '../api/saves'
 import { editionChipLabels } from '../utils/platformAbbrev'
-import { trailerEmbedUrls, prefersReducedMotion } from '../utils/detailsMedia'
+import { prefersLessMotion } from '@oneirodex/ui'
+import { trailerEmbedUrls } from '../utils/detailsMedia'
 import { BadgeStack } from './BadgeStack'
 import { gameCardRowItems, GameCardRowMeta, playBlockCopy } from './GameCardRowActions'
 import { GamePreviewPopup } from './GamePreviewPopup'
@@ -21,9 +22,8 @@ import { devicePlayHref } from '../utils/deviceCores'
 const DEFAULT_COVER = DEFAULT_COVER_URL
 
 // `color` is a `var(--od-status-*)` reference — canonical values live in
-// oneirodex/setup/default_theme/css/od-tokens.css. It is written into
-// `style={{ background: currentStatus.color }}` on the status dot, so the token
-// resolves at the use site.
+// oneirodex/setup/default_theme/css/od-tokens.css. The status dot sets it as an
+// inline background, so the token resolves there.
 const LONG_PRESS_MS = 480
 
 /**
@@ -249,7 +249,7 @@ export function GameCard({
   }
 
   const armTrailer = () => {
-    if (!trailerSrc || prefersReducedMotion()) {
+    if (!trailerSrc || prefersLessMotion()) {
       return
     }
     window.clearTimeout(trailerTimer.current)
