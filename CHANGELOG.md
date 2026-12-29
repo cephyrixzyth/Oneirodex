@@ -36,11 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Swap list** (Shelf): show others which copies you would swap, and ask for theirs.
 - Print the shelf as cards, with a code on each that opens the game.
 - Tap or scan to play: a code or NFC tag for a box or card opens or starts the game.
+- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 
 ### Changed
 
 - Your copies of a game stay on the shelf when the game leaves the library.
-- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 
 ### Fixed
 
