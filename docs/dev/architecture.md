@@ -12,9 +12,7 @@ WSGI dispatch, and Flask/Jinja packages from the runtime image. Normal startup
 creates `NativeRuntimeContext`; the current route census maps 730 legacy
 method/path pairs to 716 FastAPI patterns and 14 ASGI handlers with no
 unmatched paths. This is route inventory coverage, not proof of every
-side-effect or browser state. P18's bounded UI, accessibility, and capture
-evidence and exclusions are recorded in the
-[private acceptance report](../_private/evidence/p18-ui-acceptance-2026-10-14.md).
+side-effect or browser state.
 
 The package root exposes legacy Flask objects lazily from
 `oneirodex/legacy_app.py`; those exports are for the development compatibility

@@ -484,7 +484,8 @@ def test_native_play_payload_uses_the_enabled_engine_for_this_platform(
             set_emulator_profiles({'ARCADE': 'mame'})
             game.library.platform.name = 'ARCADE'
             arcade = browse_play_fields(game)
-            assert arcade['play_mode'] == 'companion'
-            assert arcade['companion_cores'][0] == 'mame' and not arcade['play_url']
+            # The bundled player brings arcade engines; the chosen companion core stays on offer.
+            assert arcade['play_mode'] == 'browser' and 'core=arcade' in arcade['play_url']
+            assert arcade['companion_cores'][0] == 'mame'
     finally:
         engine.dispose()
