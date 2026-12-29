@@ -258,6 +258,7 @@ describe('floors and cabinets', () => {
       den: null,
       aiming: false,
       play: null,
+      friend: null,
     }
     const board = (change: Partial<Parameters<typeof boardFor>[0]> = {}) =>
       boardFor({

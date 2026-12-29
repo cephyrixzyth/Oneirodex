@@ -46,6 +46,19 @@ export function createMachines(settings: () => ArcadeSettings) {
         resting: false,
       })
     },
+    /** Shows a machine that runs at a friend's. */
+    lend(id: string, player: CabinetPlayer) {
+      drop(id)
+      running.set(id, {
+        player,
+        due: createPacer(),
+        texture: null,
+        key: '',
+        since: ++count,
+        loud: -1,
+        resting: false,
+      })
+    },
     drop,
     /** The picture of a machine, once it has one. */
     picture(id: string) {
