@@ -32,34 +32,72 @@ function Slider({
   )
 }
 
+type Picks = {
+  [K in keyof ArcadeSettings]: ArcadeSettings[K] extends string ? K : never
+}[keyof ArcadeSettings]
+function Pick<K extends Picks>({
+  label,
+  name,
+  options,
+  settings,
+  onChange,
+}: Props & { label: string; name: K; options: Record<ArcadeSettings[K], string> }) {
+  return (
+    <label>
+      {label}
+      <select value={settings[name]} onChange={(event) => onChange({ [name]: event.target.value })}>
+        {Object.entries<string>(options).map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+type Checks = {
+  [K in keyof ArcadeSettings]: ArcadeSettings[K] extends boolean ? K : never
+}[keyof ArcadeSettings]
+function Check({
+  label,
+  name,
+  disabled,
+  settings,
+  onChange,
+}: Props & { label: string; name: Checks; disabled?: boolean }) {
+  return (
+    <label className="od-arcade__check">
+      <input
+        type="checkbox"
+        checked={settings[name]}
+        disabled={disabled}
+        onChange={(event) => onChange({ [name]: event.target.checked })}
+      />
+      {label}
+    </label>
+  )
+}
+
 /** Comfort, sound and graphics. They apply at once, in the headset too. */
 export function ArcadeSettingsPanel({ settings, onChange }: Props) {
   const both = { settings, onChange }
   return (
     <details className="od-arcade__settings">
-      <summary>Comfort, sound, light guns and graphics</summary>
+      <summary>Comfort, sound, guests, light guns and graphics</summary>
       <div className="od-arcade__settings-grid">
-        <label>
-          Moving in the headset
-          <select
-            value={settings.move}
-            onChange={(event) => onChange({ move: event.target.value as ArcadeSettings['move'] })}
-          >
-            <option value="walk">Walk with the stick</option>
-            <option value="teleport">Teleport</option>
-          </select>
-        </label>
+        <Pick
+          {...both}
+          name="move"
+          label="Moving in the headset"
+          options={{ walk: 'Walk with the stick', teleport: 'Teleport' }}
+        />
         <Slider {...both} name="walkSpeed" label="Walking speed" show={(value) => `${value} m/s`} />
-        <label>
-          Turning in the headset
-          <select
-            value={settings.turn}
-            onChange={(event) => onChange({ turn: event.target.value as ArcadeSettings['turn'] })}
-          >
-            <option value="snap">In steps</option>
-            <option value="smooth">Smoothly</option>
-          </select>
-        </label>
+        <Pick
+          {...both}
+          name="turn"
+          label="Turning in the headset"
+          options={{ snap: 'In steps', smooth: 'Smoothly' }}
+        />
         {settings.turn === 'snap' ? (
           <Slider {...both} name="snapAngle" label="Turn step" show={(value) => `${value}°`} />
         ) : (
@@ -76,19 +114,12 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
         <Slider {...both} name="ambience" label="Room sound" show={percent} />
         <Slider {...both} name="music" label="Room music" show={percent} />
         <Slider {...both} name="voices" label="Voices of friends" show={percent} />
-        <label>
-          Light gun in
-          <select
-            value={settings.gunHands}
-            onChange={(event) =>
-              onChange({ gunHands: event.target.value as ArcadeSettings['gunHands'] })
-            }
-          >
-            <option value="right">The right hand</option>
-            <option value="left">The left hand</option>
-            <option value="both">Both hands</option>
-          </select>
-        </label>
+        <Pick
+          {...both}
+          name="gunHands"
+          label="Light gun in"
+          options={{ right: 'The right hand', left: 'The left hand', both: 'Both hands' }}
+        />
         <Slider
           {...both}
           name="gunAim"
@@ -97,69 +128,72 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
         />
         <Slider {...both} name="gunKick" label="Gun recoil" show={percent} />
         <Slider {...both} name="vibration" label="Controllers shake" show={percent} />
-        <label>
-          Graphics
-          <select
-            value={settings.quality}
-            onChange={(event) =>
-              onChange({ quality: event.target.value as ArcadeSettings['quality'] })
-            }
-          >
-            <option value="auto">Automatic</option>
-            <option value="low">Low, for a steady picture</option>
-            <option value="standard">Standard</option>
-            <option value="high">High</option>
-          </select>
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.seated}
-            onChange={(event) => onChange({ seated: event.target.checked })}
-          />
-          I play sitting down
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.freeSeat}
-            onChange={(event) => onChange({ freeSeat: event.target.checked })}
-          />
-          Friends may be player two in my game without asking
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.gunDot}
-            onChange={(event) => onChange({ gunDot: event.target.checked })}
-          />
-          Show a dot where the light gun points
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.keepPlace}
-            onChange={(event) => onChange({ keepPlace: event.target.checked })}
-          />
-          Carry on where I left a game, with its high scores
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.attract}
-            onChange={(event) => onChange({ attract: event.target.checked })}
-          />
-          Machines nobody plays show clips and pictures
-        </label>
-        <label className="od-arcade__check">
-          <input
-            type="checkbox"
-            checked={settings.attractSound}
-            disabled={!settings.attract}
-            onChange={(event) => onChange({ attractSound: event.target.checked })}
-          />
-          Let me hear the nearest one
-        </label>
+        <Pick
+          {...both}
+          name="quality"
+          label="Graphics"
+          options={{
+            auto: 'Automatic',
+            low: 'Low, for a steady picture',
+            standard: 'Standard',
+            high: 'High',
+          }}
+        />
+        <Check {...both} name="seated" label="I play sitting down" />
+        <Check
+          {...both}
+          name="freeSeat"
+          label="Friends may be player two in my game without asking"
+        />
+        <Check {...both} name="gunDot" label="Show a dot where the light gun points" />
+        <Check
+          {...both}
+          name="keepPlace"
+          label="Carry on where I left a game, with its high scores"
+        />
+        <Check {...both} name="attract" label="Machines nobody plays show clips and pictures" />
+        <Check
+          {...both}
+          name="attractSound"
+          label="Let me hear the nearest one"
+          disabled={!settings.attract}
+        />
+        <Pick
+          {...both}
+          name="visitors"
+          label="Other guests"
+          options={{ none: 'Nobody', some: 'A few', many: 'It is busy' }}
+        />
+        <Pick
+          {...both}
+          name="outside"
+          label="Outside the windows"
+          options={{
+            clock: 'The time it is',
+            day: 'Always day',
+            evening: 'Always evening',
+            night: 'Always night',
+          }}
+        />
+        <Pick
+          {...both}
+          name="season"
+          label="Seasons"
+          options={{
+            north: 'North of the equator',
+            south: 'South of the equator',
+            off: 'No seasons',
+          }}
+        />
+        <Check
+          {...both}
+          name="waitTurn"
+          label="Guests finish their game before I play"
+          disabled={settings.visitors === 'none'}
+        />
+        <Check {...both} name="festive" label="Decorate for holidays" />
+        <Check {...both} name="surprises" label="Hide small surprises to find" />
+        <Check {...both} name="doors" label="Glass doors between the rooms" />
       </div>
     </details>
   )

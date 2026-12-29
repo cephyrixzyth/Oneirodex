@@ -179,6 +179,7 @@ export function createFigure(options: { name: string; color: Tint; hat: Hat; hea
   const sign = own(nameSign(options.name, tint))
   const label = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: sign, depthWrite: false })))
   label.scale.set(0.72, 0.135, 1)
+  label.visible = Boolean(options.name)
   group.add(head, body, label)
 
   const wanted = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), yaw: 0 }

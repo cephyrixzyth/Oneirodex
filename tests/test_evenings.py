@@ -281,7 +281,8 @@ def test_a_private_game_is_told_to_nobody(world, library, game, db_session):
 
 @pytest.mark.parametrize('method,path,ok', [
     ('GET', '/library', True), ('GET', '/api/games/abc', True), ('GET', '/api/downloadrom/abc', True),
-    ('GET', '/arcade', True), ('GET', '/api/arcade/games', True), ('GET', '/api/arcade/parties', False),
+    ('GET', '/arcade', True), ('GET', '/api/arcade/games', True), ('GET', '/api/arcade/parties', False), ('GET', '/api/arcade/files', False),
+    ('GET', '/api/arcade/files/3/content', True), ('GET', '/api/arcade/layouts', False), ('GET', '/api/arcade/channels', False),
     ('GET', '/big-picture', True), ('DELETE', '/api/me/guest', True), ('GET', '/sw.js', True),
     ('GET', '/api/games/abc/notebook', False), ('GET', '/api/games_search', False), ('GET', '/admin/users', False),
     ('GET', '/api/chat/messages', False), ('GET', '/api/me/export.json', False), ('GET', '/api/tokens', False),

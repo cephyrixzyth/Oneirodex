@@ -41,7 +41,7 @@ _READ = (
 #: The member's own things about a game, under the paths above.
 _OWN = re.compile(r'/api/games/[^/]+/(notebook|history|copies|captures|achievements|play-log|guides|runs|private)(/|$)')
 #: Who the member's friends are, and what they keep.
-_ARCADE_OWN = re.compile(r'/api/arcade/parties(/|$)')
+_ARCADE_OWN = re.compile(r'/api/arcade/((parties|layouts|shared|channels)(/|$)|files$)')
 _PAGES_REFUSED = (
     '/admin', '/setup', '/logout', '/user', '/settings_panel', '/settings_password', '/settings_profile_edit',
     '/settings_profile_view', '/chat', '/notifications', '/social-companion', '/download_zip', '/tokens', '/pair',

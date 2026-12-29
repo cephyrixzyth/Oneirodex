@@ -137,6 +137,35 @@
   margin-top: 0.35rem;
 }
 
+.od-arcade__beat {
+  flex-basis: 100%;
+}
+
+.od-arcade__beat > div {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(16, minmax(0, 1.75rem));
+  gap: 2px;
+  align-items: center;
+  margin-block-end: 2px;
+}
+
+.od-arcade__step {
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--od-border);
+  background: var(--od-surface);
+  cursor: pointer;
+}
+
+.od-arcade__step:nth-child(4n + 2) {
+  border-inline-start-width: 3px;
+}
+
+.od-arcade__step[aria-pressed='true'] {
+  background: var(--od-accent);
+}
+
 .od-arcade__scores {
   overflow-x: auto;
 }

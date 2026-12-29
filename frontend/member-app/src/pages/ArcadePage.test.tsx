@@ -38,6 +38,10 @@ const view = (change: Partial<ArcadeView> = {}): ArcadeView => ({
   aiming: false,
   play: null,
   friend: null,
+  said: '',
+  guest: null,
+  light: false,
+  real: false,
   ...change,
 })
 const card = { id: 4, name: 'Den', floor: 0, position: 0, look: 'neon', flicker: false, fill: '' }
@@ -51,7 +55,7 @@ beforeEach(() => {
   own = null
   games = { games: [game], total: 30, page: 1, pages: 2, player_ready: true }
   scene.arcade = Object.fromEntries(
-    'setPlan setCabinets goRoom visit otherGame startMove endMove setBoard setSettings coin leave start tryCore touch play setScores dispose'
+    'setPlan setCabinets goRoom visit otherGame startMove endMove setBoard setSettings coin leave start tryCore touch play setScores torch photo tell hang dispose'
       .split(' ')
       .map((name) => [name, vi.fn()]),
   )
@@ -59,9 +63,9 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const body = init?.body ? JSON.parse(String(init.body)) : null
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
       if (body) sent.push({ url, body })
-      const room = { ...card, music_id: null, revision: 3 }
+      const room = { ...card, music_id: null, revision: 3, things: [], rules: [] }
       if (url.includes('/rooms/4')) {
         if (body) own = body.cabinets.map((item: any) => ({ ...item, games: [game] }))
         return jsonResponse({ room: { ...room, cabinets: own } })
@@ -170,6 +174,21 @@ it('says what the machine is doing', () => {
   )
   expect(machineLine(view({ machine: 'time-up' }))).toMatch(/play time is up/)
   expect(machineLine(view({ moving: true }))).toMatch(/new spot/)
+})
+
+it('switches the flashlight, and keeps a photo', async () => {
+  own = [{ spot: 0, games: [game] }]
+  open('/arcade?room=4')
+  await waitFor(() => expect(scene.arcade.setPlan).toHaveBeenCalled())
+  act(() => host().onView(view()))
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Flashlight' }))
+  expect(scene.arcade.torch).toHaveBeenCalled()
+  await expect(host().loadRules('room|4')).resolves.toEqual([])
+  await act(async () => host().onPhoto(new Blob(['x'])))
+  await waitFor(() =>
+    expect(scene.arcade.tell).toHaveBeenCalledWith(expect.stringContaining('Your photo')),
+  )
 })
 
 it('shows a guest the games, and nothing of the member', async () => {

@@ -4,6 +4,7 @@ import { canvasTexture, dice, drawCovering, fitFont, wrap, type Drawing } from '
 import { gameHue, hslHex } from '../cabinetLook'
 import { merge } from '../cabinetShapes'
 import { kit } from '../kit'
+import { DECK_SLOTS, EXTRA_SCREENS, extraBody } from './extraModels'
 import { loaderOf, SHELF, SHELF_GAMES, THINGS, type Loader } from './things'
 
 type Vector = [number, number, number]
@@ -30,8 +31,9 @@ export interface ScreenPlace {
 export const SCREENS: Partial<Record<ThingKind, ScreenPlace>> = {
   tube_tv: { width: 0.5, height: 0.375, at: [-0.07, 0.34, 0.252], tilt: 0, curved: true },
   flat_tv: { width: 1.18, height: 0.664, at: [0, 0.41, 0.02], tilt: 0 },
-  cinema: { width: 4, height: 2.25, at: [0, 1.125, 0.035], tilt: 0 },
+  cinema: { width: 4, height: 2.25, at: [0, 1.125, 0.135], tilt: 0 },
   handheld: { width: 0.075, height: 0.0563, at: [0, 0.0265, -0.004], tilt: -Math.PI / 2 },
+  ...EXTRA_SCREENS,
 }
 /** Where a cartridge or disc goes in, in the space of the console. */
 export const SLOTS: Record<Loader | 'handheld', { at: Vector; tilt: Vector; shown: boolean }> = {
@@ -40,8 +42,10 @@ export const SLOTS: Record<Loader | 'handheld', { at: Vector; tilt: Vector; show
   disc: { at: [0, 0.075, -0.01], tilt: [0, 0, 0], shown: false },
   handheld: { at: [0, 0.006, -0.055], tilt: [0, 0, 0], shown: false },
 }
-export const slotOf = (thing: ArcadeThing) =>
-  SLOTS[thing.kind === 'handheld' ? 'handheld' : loaderOf(thing.platform)]
+export const slotOf = (thing: ArcadeThing): { at: Vector; tilt: Vector; shown: boolean } =>
+  DECK_SLOTS[thing.kind]
+    ? { ...DECK_SLOTS[thing.kind]!, shown: false }
+    : SLOTS[thing.kind === 'handheld' ? 'handheld' : loaderOf(thing.platform)]
 
 function consoleBody(thing: ArcadeThing) {
   const { shell, trim } = consoleColors(thing.platform || '', thing.color)
@@ -139,7 +143,8 @@ function furniture(kind: ThingKind, own?: string) {
       box([0.5, 0.014, 0.24], '#1d1e25', [0, 0.007, 0])
       break
     case 'cinema':
-      box([4.16, 2.41, 0.05], own || '#101116', [0, 1.125, 0])
+      // Far enough from the wall to hide the light strips behind it.
+      box([4.16, 2.41, 0.16], own || '#101116', [0, 1.125, 0.05])
       break
     case 'shelf':
       for (const side of [-1, 1]) box([0.03, 1.5, 0.28], main, [side * 0.555, 0.75, 0])
@@ -249,7 +254,7 @@ export function thingGeometry(thing: ArcadeThing): THREE.BufferGeometry {
     const { box, done } = kit()
     box([0.72, 1.02, 0.014], thing.color || '#17181f', [0, 0.5, 0])
     geometry = done()
-  } else geometry = furniture(kind, thing.color)
+  } else geometry = extraBody(thing) || furniture(kind, thing.color)
   const scale = thing.size || 1
   if (scale !== 1) geometry.scale(scale, scale, scale)
   return geometry
@@ -266,6 +271,10 @@ export function labelPlace(
   }
   if (thing.kind === 'book')
     return { width: 0.158, height: 0.218, at: [0, 0.0126, 0], tilt: -Math.PI / 2 }
+  if (thing.kind === 'tape')
+    return { width: 0.13, height: 0.05, at: [0, 0.0255, -0.02], tilt: -Math.PI / 2 }
+  if (thing.kind === 'cassette')
+    return { width: 0.086, height: 0.03, at: [0, 0.0148, -0.008], tilt: -Math.PI / 2 }
   if (thing.kind === 'poster') return { width: 0.68, height: 0.98, at: [0, 0.5, 0.008], tilt: 0 }
   return null
 }
@@ -275,10 +284,11 @@ export function drawLabel(
   { context, texture }: Drawing,
   game: Pick<ArcadeGame, 'name' | 'platform'> | undefined,
   picture?: HTMLImageElement,
+  title?: string,
 ) {
   if (!context) return
   const { width, height } = context.canvas
-  const hue = gameHue(game?.name || 'poster')
+  const hue = gameHue(game?.name || title || 'poster')
   if (picture) drawCovering(context, picture)
   else {
     const glow = context.createLinearGradient(0, 0, width, height)
@@ -289,7 +299,7 @@ export function drawLabel(
     context.textAlign = 'center'
     context.textBaseline = 'middle'
     const size = Math.round(width / 8)
-    const lines = wrap(context, game?.name || 'Your own poster', width - 16, size, 4)
+    const lines = wrap(context, game?.name || title || 'Your own poster', width - 16, size, 4)
     context.fillStyle = '#fff'
     lines.forEach((line, i) =>
       context.fillText(
