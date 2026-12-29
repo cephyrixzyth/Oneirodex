@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Light guns in the arcade.** Plug a Zapper, Super Scope, Menacer, Justifier, Light Phaser or GunCon into the games made for them and aim with the mouse, a finger or a headset controller, with recoil, vibration, reloading beside the screen and an aim adjustment.
+- **A game room in the arcade.** Bowling, skeeball, basketball, darts, air hockey, whack a mole, a punching machine and two shooters of our own for one or two guns, on a screen or with your hands in a headset. Best scores and sixteen achievements are kept and hang on the wall.
 - **Living rooms in the arcade.** Consoles, TVs, shelves with your games, handhelds and furniture that you pick up, stack, throw and plug together, with several consoles on at once. Read a game's manual in the room, hang posters, use your own wallpaper, and keep copies of rooms to go back to. In a headset you see your hands, and bare hands work where the headset follows them.
 - **Your own arcade.** Build rooms on several floors, choose which cabinet stands where, and give each its games (up to twelve), shape, paint, sign, picture, controls and your own art, clip and sound. Rooms can fill themselves with new games. The arcade has a lobby with a practice machine, doors between rooms, demo pictures on machines nobody plays, room sound, automatic graphics and a check that says why a cabinet does not work. Guide: `docs/user/arcade.md`.
 - Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.

@@ -23,51 +23,28 @@ import type { Arcade, ArcadeView } from '../arcade/arcadeScene'
 import { ArcadeSettingsPanel } from '../arcade/ArcadeSettingsPanel'
 import { CORE_NAMES, engineFor, rememberEngine } from '../arcade/engines'
 import { loadSettings, saveSettings, type ArcadeSettings } from '../arcade/settings'
+import { GameRoomPanel } from '../arcade/GameRoomPanel'
+import { gunFor, rememberGun } from '../arcade/guns/kinds'
+import { GunPicker } from '../arcade/GunPicker'
 import { CheckList } from '../arcade/CheckList'
 import type { DenAction } from '../arcade/den/den'
 import { DenPanel } from '../arcade/den/DenPanel'
-import { denLine } from '../arcade/den/names'
 import { SHELF_GAMES } from '../arcade/den/things'
+import { machineLine, NOBODY } from '../arcade/machineLine'
 import { TouchPad } from '../arcade/TouchPad'
-import { useArcadeFloors, type ArcadeSource } from '../arcade/useArcadeFloors'
+import { GAME_ROOM, useArcadeFloors, type ArcadeSource } from '../arcade/useArcadeFloors'
+import { useArcadeScores } from '../arcade/useArcadeScores'
 import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import './ArcadePage.css'
 
-const NOBODY: ArcadeView = {
-  room: -1,
-  at: -1,
-  game: null,
-  games: 0,
-  choice: 0,
-  machine: null,
-  message: '',
-  core: '',
-  cores: [],
-  inVr: false,
-  moving: false,
-  den: null,
-}
 const SOURCES: { id: ArcadeSource; label: string }[] = [
   { id: 'mine', label: 'My arcade' },
   { id: 'all', label: 'Every game' },
   { id: 'arcade', label: 'Arcade games' },
   { id: 'console', label: 'Console games' },
 ]
-
-/** What the machine at hand is doing, in a sentence. */
-export function machineLine(view: ArcadeView) {
-  if (view.moving) return 'Choose a new spot for the cabinet. Esc stops.'
-  if (view.den && !view.machine) return denLine(view.den, view.inVr).join(' ')
-  if (!view.game) return 'Walk up to a cabinet, or choose a room and a game below.'
-  const { name } = view.game
-  if (!view.machine) return `${name}. Insert a coin to play.`
-  if (view.machine === 'loading') return `${name} is starting. ${view.message}`.trim()
-  if (view.machine === 'failed') return `${name} did not start. ${view.message}`.trim()
-  if (view.machine === 'time-up') return 'Your play time is up. The game is paused.'
-  return `Playing ${name}.`
-}
 
 /** The arcade: rooms of cabinets that run games from the library, on a screen or in a headset. */
 export function ArcadePage() {
@@ -115,6 +92,7 @@ export function ArcadePage() {
   }, [typed])
 
   const usable = Boolean(floors.halls?.player_ready)
+  const { scores, news, keep: onScore } = useArcadeScores(usable)
   useEffect(() => {
     if (!usable) return undefined
     let gone = false
@@ -135,6 +113,8 @@ export function ArcadePage() {
             fetchArcadeGames({ kind: 'all', q: '', page, perPage: SHELF_GAMES, platform }),
           attract: fetchAttract,
           engineFor,
+          gunFor,
+          onScore,
           onGraphicsLost: () =>
             setProblem('The graphics stopped. Reload the page to open the arcade again.'),
         })
@@ -153,7 +133,7 @@ export function ArcadePage() {
       arcade.current?.dispose()
       arcade.current = null
     }
-  }, [usable, load, loadThings, keepThings])
+  }, [usable, load, loadThings, keepThings, onScore])
 
   const change = useCallback((next: Partial<ArcadeSettings>) => {
     setSettings((now) => ({ ...now, ...next }))
@@ -162,6 +142,10 @@ export function ArcadePage() {
     saveSettings(settings)
     arcade.current?.setSettings(settings)
   }, [settings])
+
+  useEffect(() => {
+    if (ready && scores) arcade.current?.setScores(scores)
+  }, [ready, scores])
 
   // A link to one room: from the builder, or kept by somebody.
   const linked = query.get('room')
@@ -250,7 +234,8 @@ export function ArcadePage() {
     )
   }
 
-  const mine = source === 'mine' && view.room >= 0
+  const mine = key.startsWith('room|')
+  const sports = key === GAME_ROOM
   const cabinet =
     (here?.key === key && here.cabinets.find(({ spot }) => spot === view.at)) || undefined
   // The board in the arcade does what the page does, for people in a headset.
@@ -264,12 +249,22 @@ export function ArcadePage() {
         go(Number(first), Number(second))
         setBoard({ page: 'main', from: 0 })
       } else if (what === 'den') arcade.current?.den(first as DenAction)
-      else if (what === 'main' || what === 'rooms' || what === 'cabinet' || what === 'thing')
+      else if (
+        what === 'main' ||
+        what === 'rooms' ||
+        what === 'cabinet' ||
+        what === 'thing' ||
+        what === 'guns'
+      )
         setBoard({ page: what, from: 0 })
       else if (what === 'rooms-on') setBoard((now) => ({ ...now, from: now.from + 10 }))
       else if (what === 'rooms-back')
         setBoard((now) => ({ ...now, from: Math.max(0, now.from - 10) }))
-      else if (what === 'next-game') arcade.current?.otherGame(1)
+      else if (what === 'gun' && view.game) {
+        rememberGun(view.game.uuid, first === 'none' ? '' : first)
+        if (view.machine) arcade.current?.tryCore()
+        setBoard({ page: 'guns', from: 0 })
+      } else if (what === 'next-game') arcade.current?.otherGame(1)
       else if (what === 'check') {
         check()
         setBoard({ page: 'check', from: 0 })
@@ -318,7 +313,9 @@ export function ArcadePage() {
   ])
 
   const on = view.machine !== null
-  const empty = floors.ready && !plan
+  const empty =
+    floors.ready &&
+    !floors.floors.some(({ rooms }) => rooms.some(({ key: id }) => id !== GAME_ROOM))
   return (
     <>
       {shell.enableNewChrome ? (
@@ -372,7 +369,7 @@ export function ArcadePage() {
                 >
                   Start
                 </Button>
-                <Button disabled={!on} onClick={() => arcade.current?.leave()}>
+                <Button disabled={!on && !view.play} onClick={() => arcade.current?.leave()}>
                   Leave the game
                 </Button>
                 {view.games > 1 ? (
@@ -398,6 +395,13 @@ export function ArcadePage() {
                     </select>
                   </label>
                 ) : null}
+                {view.game && (!view.den || view.den.focus) ? (
+                  <GunPicker
+                    key={view.game.uuid}
+                    game={view.game}
+                    onChange={() => on && arcade.current?.tryCore()}
+                  />
+                ) : null}
                 {view.machine === 'time-up' ? (
                   <Button
                     onClick={() =>
@@ -410,7 +414,7 @@ export function ArcadePage() {
                     Ask for 30 more minutes
                   </Button>
                 ) : null}
-                {view.game && view.room >= 0 && !view.den ? (
+                {view.game && view.room >= 0 && !view.den && !sports ? (
                   <Button onClick={check}>Check this cabinet</Button>
                 ) : null}
                 {mine && cabinet && !on ? (
@@ -440,6 +444,21 @@ export function ArcadePage() {
             {shownChecks ? <CheckList checks={shownChecks} /> : null}
             {on && view.machine !== 'failed' ? (
               <TouchPad onPress={(button, pressed) => arcade.current?.touch(button, pressed)} />
+            ) : null}
+            {ready && sports ? (
+              <GameRoomPanel
+                scores={scores}
+                news={news}
+                onPlay={(id) => {
+                  arcade.current?.play(id)
+                  canvas.current?.scrollIntoView?.({ block: 'nearest' })
+                }}
+                onShooter={(spot) => {
+                  arcade.current?.visit(view.room, spot)
+                  canvas.current?.focus()
+                  canvas.current?.scrollIntoView?.({ block: 'nearest' })
+                }}
+              />
             ) : null}
             {ready && view.den ? <DenPanel den={view.den} act={arcade.current!.den} /> : null}
             <ArcadeSettingsPanel settings={settings} onChange={change} />
@@ -505,7 +524,7 @@ export function ArcadePage() {
                   )}
                 </EmptyNote>
               ) : null}
-              {here && !here.cabinets.length && !view.den ? (
+              {here && !here.cabinets.length && !view.den && !sports ? (
                 <EmptyNote>No cabinets in this room yet.</EmptyNote>
               ) : null}
               <ul className="od-arcade__games">

@@ -56,6 +56,14 @@ export function ownFloors(rooms: ArcadeRoomCard[]): ArcadePlan[] {
   return [...floors.values()]
 }
 
+/** The room with bowling and the rest. It is always there, behind the other rooms of the first floor. */
+export const GAME_ROOM = 'games'
+export function withGameRoom(floors: ArcadePlan[]): ArcadePlan[] {
+  const [first = { name: floorName(0), rooms: [] }, ...others] = floors
+  const room = { key: GAME_ROOM, name: 'Game room', look: 'sunset', kind: 'games' } as const
+  return [{ ...first, rooms: [...first.rooms, room] }, ...others]
+}
+
 function firstSource(): ArcadeSource | null {
   try {
     const kept = localStorage.getItem(SOURCE)
@@ -122,7 +130,7 @@ export function useArcadeFloors(
 
   const pages = halls?.total ? halls.pages : 0
   const floors = useMemo(
-    () => (source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)),
+    () => withGameRoom(source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)),
     [source, rooms, pages, kind, words],
   )
 
@@ -131,17 +139,19 @@ export function useArcadeFloors(
     if (!wanted) {
       const [what, id, page, ...rest] = key.split('|')
       wanted =
-        what === 'room'
-          ? fetchRoom(Number(id)).then(({ room }) => {
-              own.current.set(key, room)
-              return room.cabinets
-            })
-          : fetchArcadeGames({
-              kind: id as ArcadeKind,
-              q: rest.join('|'),
-              page: Number(page),
-              perPage: CABINETS_PER_HALL,
-            }).then(standing)
+        what === GAME_ROOM
+          ? Promise.resolve([])
+          : what === 'room'
+            ? fetchRoom(Number(id)).then(({ room }) => {
+                own.current.set(key, room)
+                return room.cabinets
+              })
+            : fetchArcadeGames({
+                kind: id as ArcadeKind,
+                q: rest.join('|'),
+                page: Number(page),
+                perPage: CABINETS_PER_HALL,
+              }).then(standing)
       wanted.catch(() => known.current.delete(key))
       known.current.set(key, wanted)
     }

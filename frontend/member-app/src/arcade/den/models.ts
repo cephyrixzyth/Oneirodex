@@ -2,36 +2,11 @@ import * as THREE from 'three'
 import type { ArcadeGame, ArcadeThing, ThingKind } from '../../api/arcade'
 import { canvasTexture, dice, drawCovering, fitFont, wrap, type Drawing } from '../cabinetArt'
 import { gameHue, hslHex } from '../cabinetLook'
-import { merge, painted } from '../cabinetShapes'
+import { merge } from '../cabinetShapes'
+import { kit } from '../kit'
 import { loaderOf, SHELF, SHELF_GAMES, THINGS, type Loader } from './things'
 
 type Vector = [number, number, number]
-
-/** Collects boxes and other simple bodies into one coloured shape. */
-function kit() {
-  const parts: THREE.BufferGeometry[] = []
-  const put = (
-    geometry: THREE.BufferGeometry,
-    color: string,
-    at: Vector,
-    tilt: Vector = [0, 0, 0],
-  ) => {
-    geometry.rotateX(tilt[0])
-    geometry.rotateY(tilt[1])
-    geometry.rotateZ(tilt[2])
-    geometry.translate(...at)
-    parts.push(painted(geometry, color))
-  }
-  return {
-    box: (size: Vector, color: string, at: Vector, tilt?: Vector) =>
-      put(new THREE.BoxGeometry(...size), color, at, tilt),
-    rod: (top: number, bottom: number, height: number, color: string, at: Vector, tilt?: Vector) =>
-      put(new THREE.CylinderGeometry(top, bottom, height, 18), color, at, tilt),
-    ball: (radius: number, color: string, at: Vector) =>
-      put(new THREE.IcosahedronGeometry(radius, 2), color, at),
-    done: () => merge(parts),
-  }
-}
 
 const shade = (color: string, by: number) =>
   `#${new THREE.Color(color).offsetHSL(0, 0, by).getHexString()}`
