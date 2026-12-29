@@ -107,10 +107,22 @@ def arcade_launch(ctx: JsonContext):
     core = cabinet_core(platform)
     if core is None:
         raise ApiFailure('This system does not run on a cabinet', 'bad_request')
+    if ctx.query.get('gun') == '1':
+        # The only engine that knows the PlayStation's light guns asks for the console's own system file.
+        base = f'/api/arcade/games/{game.uuid}/firmware/'
+        answer['files'] = {'/' + name: base + name for name in _gun_firmware(platform)}
     return {
         **answer, 'core': core, 'cores': [core],
         'game_url': f'/api/downloadrom/{game.uuid}?player=emulatorjs',
     }
+
+
+def _gun_firmware(platform: str) -> list[str]:
+    from oneirodex.utils.emulator_bios import BIOS_REQUIREMENTS, bios_root
+
+    if platform != 'PSX':
+        return []
+    return [name for name in BIOS_REQUIREMENTS['mednafen_psx_hw'] if os.path.isfile(os.path.join(bios_root(), name))]
 
 
 def _chunks(handle):
@@ -150,6 +162,35 @@ def arcade_set_file(ctx: JsonContext):
         handle.close()
         return Response(media_type='application/octet-stream', headers=headers)
     return StreamingResponse(_chunks(handle), media_type='application/octet-stream', headers=headers)
+
+
+def arcade_firmware_file(ctx: JsonContext):
+    from starlette.responses import StreamingResponse
+
+    from oneirodex.utils.emulator_bios import bios_root
+    from oneirodex.utils.play_url import library_platform_key
+    from oneirodex.utils.security import open_plain_file_within
+
+    game = require_game(ctx)
+    _refuse_when_out_of_time(ctx.user)
+    name = ctx.path_params['name']
+    if name not in _gun_firmware(library_platform_key(game)):
+        raise ApiFailure('File not found', 'not_found')
+    try:
+        handle = open_plain_file_within(bios_root(), os.path.join(bios_root(), name))
+    except OSError:
+        raise ApiFailure('File not found', 'not_found') from None
+    return StreamingResponse(_chunks(handle), media_type='application/octet-stream', headers={
+        'Content-Length': str(os.fstat(handle.fileno()).st_size), 'X-Content-Type-Options': 'nosniff',
+    })
+
+
+def arcade_scores(ctx: JsonContext):
+    from oneirodex.utils import arcade_scores as store
+
+    if ctx.method == 'POST':
+        return _call(store.add, ctx.user, body_dict(ctx))
+    return store.board(ctx.user)
 
 
 def arcade_attract(ctx: JsonContext):
@@ -295,6 +336,8 @@ def register_arcade_routes(routes: JsonRoutes):
     routes.add('/api/arcade/games', ['GET'], arcade_games)
     routes.add('/api/arcade/games/{game_uuid}/launch', ['GET'], arcade_launch)
     routes.add('/api/arcade/games/{game_uuid}/sets/{name}', ['GET'], arcade_set_file)
+    routes.add('/api/arcade/games/{game_uuid}/firmware/{name}', ['GET'], arcade_firmware_file)
+    routes.add('/api/arcade/scores', ['GET', 'POST'], arcade_scores, max_body=1024)
     routes.add('/api/arcade/games/{game_uuid}/attract', ['GET'], arcade_attract)
     routes.add('/api/arcade/games/{game_uuid}/check', ['GET'], arcade_check)
     routes.add('/api/arcade/rooms', ['GET', 'POST'], arcade_rooms, max_body=4096)

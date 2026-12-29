@@ -433,6 +433,20 @@
       "synthetic_fixture": "covered"
     },
     {
+      "foreign_key": "arcade_scores.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "arcade_badges.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
       "foreign_key": "user_game_copies.user_id",
       "on_delete": "CASCADE",
       "disposition": "delete_account_linked_row",

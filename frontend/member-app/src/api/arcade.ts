@@ -189,6 +189,19 @@ export function fetchArcadeGames(
   return getJson(`/api/arcade/games?${params}`, { signal })
 }
 
+export interface ArcadeScores {
+  games: { id: string; best: number; plays: number; top: { name: string; score: number }[] }[]
+  badges: { id: string; earned_at: string }[]
+}
+export const fetchScores = ({ signal }: Abort = {}): Promise<ArcadeScores> =>
+  getJson('/api/arcade/scores', { signal })
+export const addScore = (
+  game: string,
+  score: number,
+  badges: string[],
+): Promise<ArcadeScores & { fresh: string[]; record: boolean }> =>
+  postJson('/api/arcade/scores', { game, score, badges })
+
 export const arcadeFileUrl = (id: number) => `/api/arcade/files/${id}/content`
 
 export const fetchAttract = (uuid: string): Promise<ArcadeAttract> =>
