@@ -175,10 +175,14 @@ export interface ArcadeCheck {
 
 type Abort = { signal?: AbortSignal }
 
-export function fetchArcadeGames(
-  query: { kind: ArcadeKind; q: string; page: number; perPage: number; platform?: string },
-  { signal }: Abort = {},
-): Promise<ArcadeGames> {
+export interface GamesQuery {
+  kind: ArcadeKind
+  q: string
+  page: number
+  perPage: number
+  platform?: string
+}
+export function gamesQuery(query: GamesQuery) {
   const params = new URLSearchParams({
     kind: query.kind,
     page: String(query.page),
@@ -186,8 +190,10 @@ export function fetchArcadeGames(
   })
   if (query.q) params.set('q', query.q)
   if (query.platform) params.set('platform', query.platform)
-  return getJson(`/api/arcade/games?${params}`, { signal })
+  return params
 }
+export const fetchArcadeGames = (query: GamesQuery, { signal }: Abort = {}): Promise<ArcadeGames> =>
+  getJson(`/api/arcade/games?${gamesQuery(query)}`, { signal })
 
 export interface ArcadeScores {
   games: { id: string; best: number; plays: number; top: { name: string; score: number }[] }[]

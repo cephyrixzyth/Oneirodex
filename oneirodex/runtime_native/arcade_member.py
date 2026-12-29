@@ -19,6 +19,11 @@ def _number(value, name: str, default: int, most: int) -> int:
 
 def arcade_games(ctx: JsonContext):
     """Games the bundled player can run on a cabinet, for this member."""
+    return list_games(ctx, ctx.user)
+
+
+def list_games(ctx: JsonContext, owner):
+    """The games of ``owner``'s halls. One the asker may not see leaves its place empty."""
     from sqlalchemy import func, select
 
     from oneirodex.models import Game
@@ -32,7 +37,7 @@ def arcade_games(ctx: JsonContext):
     page = _number(ctx.query.get('page'), 'page', 1, 100_000)
     per_page = _number(ctx.query.get('per_page'), 'per_page', 24, PER_PAGE)
     words = str(ctx.query.get('q') or '').strip()[:100]
-    query = cabinet_games(ctx.user, kind)
+    query = cabinet_games(owner, kind)
     if platform := str(ctx.query.get('platform') or ''):
         from oneirodex.models import Library
         from oneirodex.platform import LibraryPlatform
@@ -51,7 +56,7 @@ def arcade_games(ctx: JsonContext):
     ).scalars().all()
     cards = game_cards(ctx.user, order)
     return {
-        'games': [cards[uuid] for uuid in order if uuid in cards],
+        'games': [cards.get(uuid) for uuid in order if uuid in cards or owner is not ctx.user],
         'total': total,
         'page': page,
         'pages': max(1, -(-total // per_page)),
@@ -322,7 +327,7 @@ def arcade_file_content(ctx: JsonContext):
 
     from oneirodex.utils import arcade_files as store
 
-    row = _call(store.find, ctx.user, ctx.path_params['file_id'])
+    row = _call(store.to_show, ctx.user, ctx.path_params['file_id'])
     path = store.path_of(row)
     if not path.is_file():
         raise ApiFailure('The file is missing on the server', 'not_found')

@@ -36,6 +36,10 @@ export interface ArcadeSettings {
   /** Degrees added to where a gun points: up is above zero. */
   gunAim: number
   gunHands: 'right' | 'left' | 'both'
+  /** How loud friends are. */
+  voices: number
+  /** Friends may be player two without asking. */
+  freeSeat: boolean
 }
 
 export const DEFAULTS: ArcadeSettings = {
@@ -59,6 +63,8 @@ export const DEFAULTS: ArcadeSettings = {
   vibration: 0.7,
   gunAim: 0,
   gunHands: 'right',
+  voices: 1,
+  freeSeat: true,
 }
 
 export const RANGES = {
@@ -72,6 +78,7 @@ export const RANGES = {
   music: { min: 0, max: 1, step: 0.05 },
   gunKick: { min: 0, max: 1, step: 0.1 },
   vibration: { min: 0, max: 1, step: 0.1 },
+  voices: { min: 0, max: 1.5, step: 0.1 },
   gunAim: { min: -45, max: 45, step: 1 },
 } as const
 
@@ -89,6 +96,7 @@ export function cleanSettings(raw: unknown): ArcadeSettings {
   if (given.seated === true) result.seated = true
   if (given.keepPlace === false) result.keepPlace = false
   if (given.gunDot === false) result.gunDot = false
+  if (given.freeSeat === false) result.freeSeat = false
   if (given.gunHands === 'left' || given.gunHands === 'both') result.gunHands = given.gunHands
   for (const [key, range] of Object.entries(RANGES) as [
     keyof typeof RANGES,

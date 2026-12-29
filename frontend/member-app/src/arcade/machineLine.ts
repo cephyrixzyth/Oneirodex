@@ -17,6 +17,7 @@ export const NOBODY: ArcadeView = {
   den: null,
   aiming: false,
   play: null,
+  friend: null,
 }
 
 /** What the machine at hand is doing, in a sentence. */
@@ -26,6 +27,15 @@ export function machineLine(view: ArcadeView) {
     const { name, note, help, running, score, time } = view.play
     if (!running) return `${name}. ${note || help} ${note ? 'Click it to play again.' : ''}`.trim()
     return `${name}: ${score}${time === null ? '' : `, ${time} seconds left`}. ${note} ${help}`
+  }
+  if (view.friend) {
+    const { name, as } = view.friend
+    if (!view.game) return `${name} plays here.`
+    if (as !== null)
+      return `Playing ${view.game.name} with ${name}, ${as ? 'as player two' : 'in their place'}.`
+    return view.machine
+      ? `Watching ${name} play ${view.game.name}. ${view.message}`.trim()
+      : `${name} plays ${view.game.name} here. Watch, or ask to join in.`
   }
   if (view.den && !view.machine) return denLine(view.den, view.inVr).join(' ')
   if (!view.game) return 'Walk up to a cabinet, or choose a room and a game below.'
