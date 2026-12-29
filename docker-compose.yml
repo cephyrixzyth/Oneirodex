@@ -42,7 +42,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      # Filled by scripts/ops/unraid_ship_update_now.py at deploy time; empty
+      # Set by the operator's deploy step (commit and build time); empty
       # for a hand-run `docker compose build`, which the Ops tile reports as
       # "n/a" rather than guessing.
       args:
