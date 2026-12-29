@@ -38,6 +38,8 @@ const FIELD_LABELS: Record<string, string> = {
   path_status: 'File status',
   item_kind: 'Kind',
   name: 'Title contains',
+  content_topic: 'Contains any of',
+  access_feature: 'Has all these options',
 }
 
 export function fieldLabel(field: string) {
@@ -45,7 +47,7 @@ export function fieldLabel(field: string) {
 }
 
 /** A leaf's starting value, so adding a row never yields one the server refuses. */
-function emptyValue(field: FilterField) {
+export function emptyValue(field: FilterField) {
   if (field.kind === 'flag') return true
   if (field.kind === 'text') return ''
   if (field.kind === 'enum') return field.values?.[0] ?? ''
@@ -266,7 +268,7 @@ function LeafValue({
               )
             }
           />
-          {option}
+          {field.labels?.[option] ?? option}
         </label>
       ))}
     </span>

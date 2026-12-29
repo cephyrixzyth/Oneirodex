@@ -221,3 +221,9 @@
   gap: var(--od-space-3);
   margin-top: var(--od-space-3);
 }
+
+/* A filter inside a rule's form: its ticks sit beside their words, as in the catalog. */
+.od-thing-form .od-fb-multi-option {
+  flex-direction: row;
+  align-items: center;
+}

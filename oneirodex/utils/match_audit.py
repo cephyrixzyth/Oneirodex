@@ -34,6 +34,7 @@ from sqlalchemy import delete, select
 
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Game, UnmatchedFolder
+from oneirodex.utils import detail_history
 
 logger = logging.getLogger(__name__)
 
@@ -424,7 +425,9 @@ def recheck_game_match(game, library, *, match_policy=None, allowed_bases=None, 
     old_uuid = game.uuid
     try:
         if result['kind'] == 'igdb':
-            if not apply_igdb_identity(game, result['payload']):
+            with detail_history.by('IGDB'):
+                applied = apply_igdb_identity(game, result['payload'])
+            if not applied:
                 game.match_checked_at = _naive(stamp)
                 db.session.commit()
                 return None
@@ -709,7 +712,9 @@ def upgrade_game_to_igdb(game, library, *, match_policy=None, allowed_bases=None
     steam_app_id = getattr(game, 'steam_app_id', None)
     steam_url = getattr(game, 'steam_url', None)
     try:
-        if not apply_igdb_identity(game, result['payload']):
+        with detail_history.by('IGDB'):
+            applied = apply_igdb_identity(game, result['payload'])
+        if not applied:
             game.match_checked_at = _naive(stamp)
             db.session.commit()
             return None

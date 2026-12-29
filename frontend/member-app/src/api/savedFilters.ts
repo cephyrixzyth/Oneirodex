@@ -29,6 +29,8 @@ export interface FilterField {
   field: string
   kind: 'flag' | 'enum' | 'enum_list' | 'text'
   values?: string[]
+  /** What to call each value, where the id alone does not say it. */
+  labels?: Record<string, string>
 }
 
 export interface SavedFilter {
@@ -36,6 +38,8 @@ export interface SavedFilter {
   name: string
   tree: FilterNode
   is_collection: boolean
+  /** Listed in the member's own menu. */
+  pinned: boolean
   created: string | null
   updated: string | null
 }
@@ -82,17 +86,30 @@ export async function fetchSavedFilters(signal?: AbortSignal): Promise<SavedFilt
   return Array.isArray(data.filters) ? data.filters : []
 }
 
+/** Heard by the menu, which lists the pinned ones. */
+export const SAVED_FILTERS_CHANGED = 'od:saved-filters'
+
+function savedFiltersChanged() {
+  window.dispatchEvent(new Event(SAVED_FILTERS_CHANGED))
+}
+
+export const filterHref = (tree: FilterNode) =>
+  `/library?filter_tree=${encodeURIComponent(JSON.stringify(tree))}`
+
 export async function createSavedFilter(
   name: string,
   tree: FilterNode,
   isCollection = false,
+  pinned = false,
 ): Promise<SavedFilter> {
   try {
     const data = await postJson('/api/filters/saved', {
       name,
       tree,
       is_collection: isCollection,
+      pinned,
     })
+    savedFiltersChanged()
     return data.filter
   } catch (error) {
     rethrowTreeError(error)
@@ -101,10 +118,11 @@ export async function createSavedFilter(
 
 export async function updateSavedFilter(
   id: number,
-  patch: { name?: string; tree?: FilterNode; is_collection?: boolean },
+  patch: { name?: string; tree?: FilterNode; is_collection?: boolean; pinned?: boolean },
 ): Promise<SavedFilter> {
   try {
     const data = await putJson(`/api/filters/saved/${id}`, patch)
+    savedFiltersChanged()
     return data.filter
   } catch (error) {
     rethrowTreeError(error)
@@ -113,6 +131,7 @@ export async function updateSavedFilter(
 
 export async function deleteSavedFilter(id: number): Promise<void> {
   await deleteJson(`/api/filters/saved/${id}`)
+  savedFiltersChanged()
 }
 
 /** How many titles this tree matches, counted through the member's own access. */

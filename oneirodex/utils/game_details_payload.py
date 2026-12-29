@@ -16,6 +16,8 @@ from oneirodex.models import (
     user_favorites,
     user_game_status,
 )
+from oneirodex.utils.access_features import FEATURES
+from oneirodex.utils.content_topics import TOPICS
 from oneirodex.utils.client_lifecycle import load_lifecycle_map
 from oneirodex.utils.cover_url import resolve_game_cover_url
 from oneirodex.utils.functions import format_size, get_url_icon, sanitize_string_input
@@ -518,6 +520,7 @@ def build_game_details_payload(game, user) -> dict:
     can_cleanup_versions = role_at_least(role, 'librarian')
     # Librarians/admins who can Edit Images also see full server disk paths.
     show_disk_paths = bool(user is not None and role_at_least(role, 'librarian'))
+    warn_topics = set(getattr(getattr(user, 'preferences', None), 'warn_topics', None) or ())
     payload = {
         'id': game.id,
         'uuid': game.uuid,
@@ -528,6 +531,13 @@ def build_game_details_payload(game, user) -> dict:
         'cover_url': resolve_game_cover_url(game, cover_image),
         'age_rating_years': getattr(game, 'age_rating_years', None),
         'age_ratings': list(getattr(game, 'age_ratings', None) or []),
+        'content_topics': [
+            {'id': topic, 'label': TOPICS[topic], 'warn': topic in warn_topics}
+            for topic in TOPICS if topic in (getattr(game, 'content_topics', None) or ())
+        ],
+        'access_features': [
+            FEATURES[feature] for feature in getattr(game, 'access_features', None) or () if feature in FEATURES
+        ],
         'local_version': getattr(game, 'local_version', None),
         'remote_version_summary': getattr(game, 'remote_version_summary', None),
         'aggregated_rating': game.aggregated_rating,

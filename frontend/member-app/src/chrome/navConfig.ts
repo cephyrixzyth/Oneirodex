@@ -47,6 +47,7 @@ export function getMoreLinks({
     { id: 'report', to: '/report', label: 'Report' },
     { id: 'calendar', to: '/calendar', label: 'Release calendar' },
     { id: 'ownership', to: '/ownership', label: 'Ownership' },
+    { id: 'library-care', to: '/library-care', label: 'Library care' },
     { id: 'shelf', to: '/shelf', label: 'Shelf' },
     { id: 'big-picture', to: '/big-picture', label: 'Big Picture' },
     { id: 'ways-to-play', to: '/ways-to-play', label: 'Ways to Play' },
@@ -93,7 +94,16 @@ export function getMoreGroups(options: LooseProps = {}) {
     {
       id: 'library',
       label: 'Library',
-      ids: ['collections', 'wishlist', 'updates', 'acquire', 'ownership', 'shelf', 'calendar'],
+      ids: [
+        'collections',
+        'wishlist',
+        'updates',
+        'acquire',
+        'ownership',
+        'shelf',
+        'library-care',
+        'calendar',
+      ],
     },
     {
       id: 'social',
@@ -199,6 +209,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/shelf': { to: '/shelf', label: 'Shelf' },
   '/game-nights': { to: '/game-nights', label: 'Game nights' },
   '/together': { to: '/together', label: 'Pick a game' },
+  '/library-care': { to: '/library-care', label: 'Library care' },
   '/family': { to: '/family', label: 'Family' },
   '/tokens': { to: '/tokens', label: 'API tokens' },
   '/big-picture': { to: '/big-picture', label: 'Big Picture' },

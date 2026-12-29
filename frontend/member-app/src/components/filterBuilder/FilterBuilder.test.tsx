@@ -140,3 +140,20 @@ test('the builder says how many titles match as it is built', async () => {
 
   await waitFor(() => expect(screen.getByText(/12 titles match/)).toBeTruthy(), { timeout: 3000 })
 })
+
+test('a new filter starts on a row the server takes, whatever the first field is', async () => {
+  const api = await import('../../api/savedFilters')
+  vi.mocked(api.fetchFilterFields).mockResolvedValueOnce([
+    { field: 'access_feature', kind: 'enum_list', values: ['subtitles'] },
+  ])
+  render(<SavedFilterPanel onApply={() => {}} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Build a filter' }))
+  await waitFor(
+    () =>
+      expect(api.previewFilter).toHaveBeenLastCalledWith({
+        op: 'and',
+        nodes: [{ field: 'access_feature', value: ['subtitles'] }],
+      }),
+    { timeout: 3000 },
+  )
+})

@@ -332,6 +332,7 @@ def hydrate_game_from_cascade(
     metadata = {k: v for k, v in metadata.items() if k not in IDENTITY_FIELDS}
 
     try:
+        from oneirodex.utils import detail_history
         from oneirodex.utils.steam_metadata import (
             apply_steam_metadata_to_game,
             parse_steam_release_date,
@@ -343,7 +344,8 @@ def hydrate_game_from_cascade(
             if parsed is not None:
                 metadata['first_release_date'] = parsed
 
-        report = apply_steam_metadata_to_game(game, metadata)
+        with detail_history.by('Other game catalogs'):
+            report = apply_steam_metadata_to_game(game, metadata)
     except Exception as exc:  # noqa: BLE001
         print(f"[cascade] apply failed for {title!r}: {exc}")
         return {'applied': {}, 'trace': trace.as_dict()}

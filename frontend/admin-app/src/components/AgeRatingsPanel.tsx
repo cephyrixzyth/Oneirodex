@@ -84,9 +84,9 @@ export function AgeRatingsPanel() {
         Age ratings
       </h3>
       <p className="od-admin-lede">
-        New matches get their PEGI, ESRB and other age ratings from IGDB automatically. Games
-        matched earlier can fetch theirs here, 50 at a time. Set a child&apos;s age limit under
-        Users.
+        New matches get their PEGI, ESRB and other age ratings, and what they are for, from IGDB
+        automatically. Games matched earlier can fetch theirs here, 50 at a time. Set a child&apos;s
+        age limit under Users.
       </p>
       <PageStatus error={error} errorMessage="Could not load age ratings." />
       {status ? (

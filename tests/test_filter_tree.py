@@ -41,9 +41,8 @@ def test_a_leaf_can_only_name_a_field_the_chips_already_offer():
 
     # And the ones that do exist parse.
     for field in FIELDS:
-        value = {'vr_compat': 'flat', 'path_status': ['ok'], 'item_kind': ['game'], 'name': 'x'}.get(
-            field, True
-        )
+        value = {'vr_compat': 'flat', 'path_status': ['ok'], 'item_kind': ['game'], 'name': 'x',
+                 'content_topic': ['fear'], 'access_feature': ['subtitles']}.get(field, True)
         parse_filter_tree({'field': field, 'value': value})
 
 

@@ -438,13 +438,15 @@ def ensure_manual_identify_taxonomy(game, igdb_id):
         return None
     attached = attach_igdb_taxonomy_to_game(game, response[0])
     try:
-        from oneirodex.utils.age_ratings import apply_age_ratings, fetch_igdb_age_ratings
+        from oneirodex.utils import content_topics
+        from oneirodex.utils.age_ratings import apply_age_ratings, fetch_igdb_age_rating_rows, labels_from_igdb
 
-        labels = fetch_igdb_age_ratings(numeric_id)
-        if labels is not None:
+        rows = fetch_igdb_age_rating_rows(numeric_id)
+        if rows is not None:
             # A re-identify replaces IGDB's ratings rather than merging old ones.
             game.age_ratings = [label for label in (game.age_ratings or []) if label.startswith('Steam ')]
-            apply_age_ratings(game, labels)
+            apply_age_ratings(game, labels_from_igdb(rows))
+            game.content_topics = content_topics.from_igdb(rows)
     except Exception as rating_err:  # noqa: BLE001
         logger.warning(f"manual identify age ratings skipped: {rating_err}")
     return attached

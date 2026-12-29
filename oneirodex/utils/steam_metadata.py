@@ -29,6 +29,7 @@ from sqlalchemy import select
 
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.models import Developer, GameMode, Genre, PlayerPerspective, Publisher
+from oneirodex.utils import access_features, content_topics, detail_history
 from oneirodex.utils.secondary_scrapers import (
     categories_indicate_vr,
     steam_game_mode_names,
@@ -74,6 +75,8 @@ def steam_details_to_metadata(details: dict | None) -> dict:
         'metacritic': details.get('metacritic'),
         'store_specs': store_specs_from_steam_details(details),
         'required_age': _required_age(details.get('required_age')),
+        'access_features': access_features.from_steam(categories),
+        'content_topics': content_topics.from_steam(details.get('content_descriptors')),
     }
 
 
@@ -182,6 +185,14 @@ def apply_steam_metadata_to_game(game, metadata: dict) -> dict:
 
         report['age_rating'] = apply_age_ratings(game, [f'Steam {required_age}+'])
 
+    # Absent for sources that say nothing on it; Steam always sends a list.
+    if metadata.get('access_features') is not None and metadata['access_features'] != game.access_features:
+        game.access_features = metadata['access_features']
+        report['access_features'] = True
+    # IGDB says more, so a game it knows waits for that check first.
+    if metadata.get('content_topics') and (game.content_topics is not None or not game.igdb_id):
+        content_topics.add_topics(game, metadata['content_topics'])
+
     incoming_specs = metadata.get('store_specs')
     if incoming_specs:
         merged = merge_store_specs(getattr(game, 'store_specs', None), incoming_specs)
@@ -209,4 +220,5 @@ def hydrate_game_from_steam(game, *, app_id: int | None = None, fast: bool = Fal
     details = fetch_steam_app_details(resolved, fast=True) if fast else fetch_steam_app_details(resolved)
     if not details:
         return {}
-    return apply_steam_metadata_to_game(game, steam_details_to_metadata(details))
+    with detail_history.by('Steam'):
+        return apply_steam_metadata_to_game(game, steam_details_to_metadata(details))
