@@ -200,13 +200,18 @@ def read_recipe(theme_dir: str) -> dict | None:
         return None
 
 
-def custom_theme_room(folder: str) -> str | None:
-    """The built-in room a made theme sits in."""
+def custom_theme_recipe(folder: str) -> dict | None:
+    """The recipe of an installed theme made here."""
     from oneirodex.utils.library_paths import library_dir
 
     if not folder or folder != os.path.basename(folder):
         return None
-    recipe = read_recipe(os.path.join(library_dir(), 'themes', folder))
+    return read_recipe(os.path.join(library_dir(), 'themes', folder))
+
+
+def custom_theme_room(folder: str) -> str | None:
+    """The built-in room a made theme sits in."""
+    recipe = custom_theme_recipe(folder)
     return recipe['base'] if recipe else None
 
 

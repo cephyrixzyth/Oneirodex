@@ -109,3 +109,14 @@
     grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   }
 }
+
+/* A page's controls wrap onto a second row instead of sitting on each other. */
+@media (max-width: 900px) {
+  .od-topbar .od-topbar__page {
+    flex-wrap: wrap;
+  }
+
+  .od-topbar .od-contextbar__views {
+    max-width: 100%;
+  }
+}
