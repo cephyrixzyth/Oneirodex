@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { arrangeDiscoverSections, DiscoverApp } from './DiscoverApp'
 import { ShellHarness } from './testShell'
 
+beforeEach(() => window.localStorage.clear())
+
 /** Shelves link out, so the tree needs a router even when nothing links yet. */
 function renderDiscover(props = {}) {
   return render(
@@ -426,4 +428,91 @@ test('zones are buttons in the top bar and Surprise me is a bar action', async (
   expect(screen.queryByRole('heading', { name: 'Surprise me' })).not.toBeInTheDocument()
   const surprise = screen.getByRole('button', { name: 'Surprise me' })
   expect(surprise).not.toHaveAttribute('aria-haspopup')
+})
+
+const row = (identifier: string, title: string) => ({
+  identifier,
+  title,
+  total_count: 1,
+  games: [{ uuid: identifier, name: `${title} game`, cover_url: '/c.jpg', genres: [] }],
+})
+const rowOrder = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-widget]')].map((node) => node.dataset.widget)
+
+/** A server that remembers pins and hidden rows, and leaves hidden rows out of the feed. */
+function mockAccountFeed({ pins = [], hidden = [] }: { pins?: string[]; hidden?: string[] } = {}) {
+  const rows = [row('a', 'Alpha'), row('b', 'Beta'), row('c', 'Gamma'), row('d', 'Delta')]
+  const account = { pins, hidden }
+  global.fetch = vi.fn((url, init?: RequestInit) => {
+    if (!String(url).includes('/pins'))
+      return Promise.resolve(
+        jsonResponse({
+          sections: rows.filter((item) => !account.hidden.includes(item.identifier)),
+        }),
+      )
+    if (init?.body) Object.assign(account, JSON.parse(String(init.body)))
+    return Promise.resolve(
+      jsonResponse({
+        ok: true,
+        ...account,
+        max_pins: 3,
+        available: rows.map((item) => item.identifier),
+      }),
+    )
+  }) as unknown as typeof global.fetch
+  return account
+}
+
+test('rows are panels: they move with the keyboard and stay where they were put', async () => {
+  mockAccountFeed({ pins: ['c'] })
+  const first = renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  expect(rowOrder()).toEqual(['c', 'a', 'b', 'd'])
+
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Move Beta/ }), { key: 'ArrowUp' })
+  expect(rowOrder()).toEqual(['c', 'b', 'a', 'd'])
+  // Nothing passes a pinned row.
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Move Beta/ }), { key: 'ArrowUp' })
+  expect(rowOrder()).toEqual(['c', 'b', 'a', 'd'])
+
+  first.unmount()
+  renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  expect(rowOrder()).toEqual(['c', 'b', 'a', 'd'])
+})
+
+test('moving a pinned row saves the pin order on the account', async () => {
+  const account = mockAccountFeed({ pins: ['c', 'a'] })
+  renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Move Alpha/ }), { key: 'ArrowUp' })
+  expect(rowOrder()).toEqual(['a', 'c', 'b', 'd'])
+  await waitFor(() => expect(account.pins).toEqual(['a', 'c']))
+})
+
+test('hiding a row panel is kept on the account, and Arrange brings it back', async () => {
+  const user = userEvent.setup()
+  const account = mockAccountFeed({ hidden: ['d'] })
+  renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  await user.click(screen.getByRole('button', { name: 'Hide Beta' }))
+  expect(rowOrder()).toEqual(['a', 'c'])
+  await waitFor(() => expect(account.hidden).toEqual(['d', 'b']))
+
+  await user.click(screen.getByRole('button', { name: 'Arrange rows' }))
+  // The feed no longer names a hidden row, so the menu falls back to its id.
+  await user.click(screen.getByRole('menuitem', { name: 'Show B' }))
+  await waitFor(() => expect(rowOrder()).toEqual(['a', 'b', 'c']))
+  expect(account.hidden).toEqual(['d'])
+})
+
+test('Reset layout brings every hidden row back', async () => {
+  const user = userEvent.setup()
+  const account = mockAccountFeed({ hidden: ['b', 'd'] })
+  renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  await user.click(screen.getByRole('button', { name: 'Arrange rows' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Reset layout' }))
+  await waitFor(() => expect(account.hidden).toEqual([]))
+  await waitFor(() => expect(rowOrder()).toEqual(['a', 'b', 'c', 'd']))
 })

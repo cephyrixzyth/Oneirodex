@@ -36,7 +36,7 @@ export const GLASSES = ['clear', 'scratched', 'none'] as const
 export const MARQUEES = ['tube', 'bulbs', 'neon', 'tired', 'off'] as const
 export const PICTURES = ['clean', 'tube', 'mask', 'lcd', 'worn', 'projector'] as const
 export const PANELS = ['six', 'four', 'two', 'one', 'twin'] as const
-export const LOOKS = ['neon', 'midnight', 'ocean', 'sunset', 'classic', 'space'] as const
+export const LOOKS = ['neon', 'midnight', 'ocean', 'sunset', 'classic', 'space', 'home'] as const
 
 export type Shape = (typeof SHAPES)[number]
 export type Style = (typeof STYLES)[number]
@@ -72,9 +72,74 @@ export interface ArcadeCabinet {
   sound?: number
 }
 
+export const THING_KINDS = [
+  'tube_tv',
+  'flat_tv',
+  'cinema',
+  'console',
+  'handheld',
+  'media',
+  'shelf',
+  'table',
+  'stand',
+  'couch',
+  'bed',
+  'lamp',
+  'plant',
+  'poster',
+  'book',
+  'bin',
+  'ball',
+  'crate',
+] as const
+export type ThingKind = (typeof THING_KINDS)[number]
+
+/** Something in a den. `at` is the middle of its underside, in metres from the middle of the room. */
+export interface ArcadeThing {
+  id: string
+  kind: ThingKind
+  at: [number, number, number]
+  turn: [number, number, number, number]
+  /** Stays where it is, whatever hits it. */
+  frozen?: boolean
+  /** A console that is switched on, or a lamp. */
+  on?: boolean
+  /** The lid. */
+  open?: boolean
+  /** The system of a console, or the one a shelf holds games of. */
+  platform?: string
+  /** The TV a console is plugged into. */
+  tv?: string
+  game?: ArcadeGame
+  /** One of the member's pictures: the label of a cartridge, or a poster. */
+  file?: number
+  guide?: number
+  page?: number
+  color?: string
+  volume?: number
+  size?: number
+}
+export type Paper = Partial<Record<'wall' | 'floor' | 'ceiling', number>>
+
+export interface ArcadeSystem {
+  platform: string
+  name: string
+  games: number
+  handheld: boolean
+}
+export interface ArcadeLayout {
+  id: number
+  name: string
+  kind: 'hall' | 'den'
+  picture: string
+  created_at: string
+}
+
 export interface ArcadeRoomCard {
   id: number
   name: string
+  kind: 'hall' | 'den'
+  paper: Paper
   floor: number
   position: number
   look: Look
@@ -83,8 +148,12 @@ export interface ArcadeRoomCard {
   music_id: number | null
   revision: number
   cabinets: number
+  things: number
 }
-export type ArcadeRoom = Omit<ArcadeRoomCard, 'cabinets'> & { cabinets: ArcadeCabinet[] }
+export type ArcadeRoom = Omit<ArcadeRoomCard, 'cabinets' | 'things'> & {
+  cabinets: ArcadeCabinet[]
+  things: ArcadeThing[]
+}
 
 export interface ArcadeFile {
   id: number
@@ -107,7 +176,7 @@ export interface ArcadeCheck {
 type Abort = { signal?: AbortSignal }
 
 export function fetchArcadeGames(
-  query: { kind: ArcadeKind; q: string; page: number; perPage: number },
+  query: { kind: ArcadeKind; q: string; page: number; perPage: number; platform?: string },
   { signal }: Abort = {},
 ): Promise<ArcadeGames> {
   const params = new URLSearchParams({
@@ -116,8 +185,22 @@ export function fetchArcadeGames(
     per_page: String(query.perPage),
   })
   if (query.q) params.set('q', query.q)
+  if (query.platform) params.set('platform', query.platform)
   return getJson(`/api/arcade/games?${params}`, { signal })
 }
+
+export interface ArcadeScores {
+  games: { id: string; best: number; plays: number; top: { name: string; score: number }[] }[]
+  badges: { id: string; earned_at: string }[]
+}
+export const fetchScores = ({ signal }: Abort = {}): Promise<ArcadeScores> =>
+  getJson('/api/arcade/scores', { signal })
+export const addScore = (
+  game: string,
+  score: number,
+  badges: string[],
+): Promise<ArcadeScores & { fresh: string[]; record: boolean }> =>
+  postJson('/api/arcade/scores', { game, score, badges })
 
 export const arcadeFileUrl = (id: number) => `/api/arcade/files/${id}/content`
 
@@ -133,7 +216,7 @@ export const fetchRooms = ({ signal }: Abort = {}): Promise<{
 export const fetchRoom = (id: number, { signal }: Abort = {}): Promise<{ room: ArcadeRoom }> =>
   getJson(`/api/arcade/rooms/${id}`, { signal })
 export const addRoom = (
-  body: Partial<Pick<ArcadeRoom, 'name' | 'floor' | 'look' | 'fill'>>,
+  body: Partial<Pick<ArcadeRoom, 'name' | 'floor' | 'look' | 'fill' | 'kind'>>,
 ): Promise<{ room: ArcadeRoom }> => postJson('/api/arcade/rooms', body)
 
 /** What is kept of a cabinet: its games by id only. */
@@ -143,6 +226,9 @@ export function cabinetBody(cabinet: ArcadeCabinet) {
     games: cabinet.games.map(({ uuid, core }) => (core ? { uuid, core } : { uuid })),
   }
 }
+export const thingBody = (thing: ArcadeThing) =>
+  thing.game ? { ...thing, game: { uuid: thing.game.uuid } } : thing
+
 export function saveRoom(
   room: ArcadeRoom,
   change: Partial<Omit<ArcadeRoom, 'id' | 'revision' | 'position'>>,
@@ -152,12 +238,28 @@ export function saveRoom(
   return putJson(`/api/arcade/rooms/${room.id}`, {
     ...change,
     ...(cabinets ? { cabinets } : {}),
+    ...(change.things ? { things: change.things.map(thingBody) } : {}),
     revision: room.revision,
   })
 }
 export const removeRoom = (id: number) => deleteJson(`/api/arcade/rooms/${id}`)
 export const moveRoom = (id: number, step: -1 | 1): Promise<{ rooms: ArcadeRoomCard[] }> =>
   postJson(`/api/arcade/rooms/${id}/move`, { step })
+
+export const fetchSystems = (): Promise<{ systems: ArcadeSystem[] }> =>
+  getJson('/api/arcade/systems')
+export const fetchLayouts = (): Promise<{ layouts: ArcadeLayout[] }> =>
+  getJson('/api/arcade/layouts')
+export const keepLayout = (
+  roomId: number,
+  name: string,
+  picture: string,
+): Promise<{ layout: ArcadeLayout }> =>
+  postJson('/api/arcade/layouts', { room_id: roomId, name, picture })
+/** Builds a kept room again: as a new room, or in place of what `room` holds now. */
+export const buildLayout = (id: number, room?: ArcadeRoom): Promise<{ room: ArcadeRoom }> =>
+  postJson(`/api/arcade/layouts/${id}`, room ? { room_id: room.id, revision: room.revision } : {})
+export const dropLayout = (id: number) => deleteJson(`/api/arcade/layouts/${id}`)
 
 export const fetchFiles = ({ signal }: Abort = {}): Promise<{ files: ArcadeFile[] }> =>
   getJson('/api/arcade/files', { signal })

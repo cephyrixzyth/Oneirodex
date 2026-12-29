@@ -30,6 +30,9 @@ SYSTEM_SETS = (
     'cpzn2', 'taitofx1', 'acpsx', 'atpsx', 'tps', 'hng64', 'coh1000c', 'coh1002m',
 )
 
+#: Disc systems the bundle also plays without a system file. Only the arcade offers them so far.
+DISC_CORES = {'PSX': 'psx'}
+
 _SET_NAME = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$')
 
 
@@ -45,6 +48,13 @@ def arcade_browser_ready() -> bool:
         return 'emulatorjs' in available_engines()
     except Exception:  # noqa: BLE001 -- a settings hiccup keeps the honest default
         return False
+
+
+def cabinet_core(key: str | None) -> str | None:
+    """The engine for a console game in the arcade, or None when there is none."""
+    from oneirodex.utils.emulatorjs import emulatorjs_core_for_platform
+
+    return emulatorjs_core_for_platform(key) or DISC_CORES.get(str(key or '').upper())
 
 
 def _is_set(path: str) -> bool:

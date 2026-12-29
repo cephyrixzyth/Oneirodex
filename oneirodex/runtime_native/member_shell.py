@@ -270,6 +270,7 @@ def _app_version(package_root: str) -> str:
 
 def render_member_shell(user, app_config, settings, session_data, csrf_token, *, path, extra=None):
     """Render the member app document from explicit request data and config."""
+    from oneirodex.utils.member_look import look_attributes
     from oneirodex.utils.preset_themes import canonical_theme_slug, era_for_theme
     from oneirodex.utils.request_theme import theme_for_user
 
@@ -303,8 +304,10 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     # script marks the document itself.
     chrome_attr = ' data-chrome="v2"' if app_config.config.get('ENABLE_NEW_CHROME', True) else ''
 
+    look = ''.join(f' {name}="{_e(value)}"' for name, value in look_attributes(prefs).items())
+
     html = f'''<!DOCTYPE html>
-<html lang="en" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}" data-theme-saved="{_e(saved_theme)}" data-theme-owner="{_e(getattr(user, 'id', None) or '')}"{chrome_attr}>
+<html lang="en" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}" data-theme-saved="{_e(saved_theme)}" data-theme-owner="{_e(getattr(user, 'id', None) or '')}"{chrome_attr}{look}>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="utf-8">

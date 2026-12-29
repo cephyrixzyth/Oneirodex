@@ -654,3 +654,27 @@
     transform: none;
   }
 }
+
+/* Discover's rows are panels. The row's own spacing separates them, and its
+   heading stops short of the panel controls in the corner. */
+.od-discover-board .od-dash__board {
+  row-gap: 0;
+}
+
+.od-discover-board .od-shelf__head {
+  padding-inline-end: max(var(--od-shelf-edge), 4rem);
+}
+
+/* A long heading wraps on a phone or at a large text size instead of making
+   the page scroll sideways. */
+.od-shelf__title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* In one column the panel's own buttons hide and move a row. The shelf's pair
+   would only take the heading's room, so just a set pin stays, to undo it. */
+.od-discover-board .od-dash__board--stacked .od-shelf__pin[aria-pressed='false'],
+.od-discover-board .od-dash__board--stacked .od-shelf__hide {
+  display: none;
+}

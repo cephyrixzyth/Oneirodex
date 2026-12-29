@@ -310,6 +310,9 @@ class UserPreference(db.Model):
     # weak identifier across a ROM library, where many titles in a series share
     # one piece of art. Members who want the plain art wall can switch it off.
     show_tile_titles = db.Column(db.Boolean, default=True, server_default='true', nullable=False)
+    # Accent, text size, spacing, motion, menu size and panel titles: only what
+    # differs from the theme's own look. Read through utils.member_look.
+    look = db.Column(db.JSON, nullable=True)
     # Browser play engine this member asked for (`webretro` / `emulatorjs`).
     # NULL means "whatever the admin set as the default". Only honoured when
     # the admin allows member choice and the engine is installed on this box —

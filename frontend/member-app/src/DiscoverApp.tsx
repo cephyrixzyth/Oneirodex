@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useShellConfig, useViewer } from '@oneirodex/ui'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { panelWindowId, useShellConfig, useViewer, type WidgetItem } from '@oneirodex/ui'
 import { fetchDiscoverSections } from './api/discover'
 import { fetchDiscoverPins, saveDiscoverPins } from './api/discoverPins'
 import { useShelfGridNavigation } from './hooks/useShelfGridNavigation'
@@ -8,6 +9,7 @@ import { DiscoverShelf, formatEventEnds, rowItems } from './components/DiscoverS
 import { DiscoverRowSettings } from './components/DiscoverRowSettings'
 import { DiscoverSurprise } from './components/DiscoverSurprise'
 import { ContinueStrip } from './components/ContinueStrip'
+import { MemberBoard } from './components/MemberBoard'
 import { PlayNext } from './components/PlayNext'
 import { ALL_ZONES, rememberDiscoverZones, useDiscoverZoneViews } from './components/discoverZones'
 import { PageStatus } from './components/PageStatus'
@@ -42,6 +44,25 @@ export function arrangeDiscoverSections(
   return pinned.concat(rest)
 }
 
+const rowId = (section: { identifier?: string | null; title?: string | null }) =>
+  String(section.identifier || section.title || 'section')
+
+/** The feed's rows, with each row it leaves out put back after the one it follows. */
+function everyRow(feed: string[], known: string[]) {
+  const all = [...new Set(feed)]
+  known.forEach((id, index) => {
+    if (!all.includes(id)) all.splice(index ? all.indexOf(known[index - 1]) + 1 : 0, 0, id)
+  })
+  return all
+}
+
+const sameRows = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index])
+
+/** Every row across the whole page, in the order the feed sends them. */
+const rowLayout = (rowKey: string): WidgetItem[] =>
+  rowKey.split('\n').map((id, y) => ({ id, x: 0, y, w: 12, h: 1 }))
+
 export function DiscoverApp() {
   const shelfRootRef = useRef(null)
   useShelfGridNavigation(shelfRootRef)
@@ -60,6 +81,9 @@ export function DiscoverApp() {
   // able to list. Kept from the arrangement response, which is derived from
   // `resolve_feed` and therefore always the complete set.
   const [known, setKnown] = useState<any[]>([])
+  // The page waits for the member's own arrangement, so rows do not jump about.
+  const [arranged, setArranged] = useState(false)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const [zones, setZones] = useState<any[]>([])
 
   useEffect(() => {
@@ -102,9 +126,14 @@ export function DiscoverApp() {
 
   useEffect(() => {
     // A guest cannot rearrange the member's page.
-    if (isGuest) return undefined
+    if (isGuest) {
+      setArranged(true)
+      return undefined
+    }
     const controller = new AbortController()
-    loadArrangement(controller.signal)
+    loadArrangement(controller.signal).finally(() => {
+      if (!controller.signal.aborted) setArranged(true)
+    })
     return () => controller.abort()
   }, [isGuest, loadArrangement])
 
@@ -153,12 +182,10 @@ export function DiscoverApp() {
     [commit, maxPins],
   )
 
-  const toggleHidden = useCallback(
-    (identifier: any) => {
+  const changeHidden = useCallback(
+    (next: string[]) => {
       setHidden((current) => {
-        const next = current.includes(identifier)
-          ? current.filter((row) => row !== identifier)
-          : current.concat(identifier)
+        if (sameRows(current, next)) return current
         commit({ hidden: next }, { hidden: current })
         return next
       })
@@ -167,8 +194,33 @@ export function DiscoverApp() {
       // the two lists from disagreeing rather than leaving the server to
       // arbitrate.
       setPins((current) => {
-        if (!current.includes(identifier)) return current
-        const next = current.filter((pin) => pin !== identifier)
+        const kept = current.filter((pin) => !next.includes(pin))
+        if (kept.length === current.length) return current
+        commit({ pins: kept }, { pins: current })
+        return kept
+      })
+    },
+    [commit],
+  )
+
+  const toggleHidden = useCallback(
+    (identifier: any) =>
+      changeHidden(
+        hidden.includes(identifier)
+          ? hidden.filter((row) => row !== identifier)
+          : hidden.concat(identifier),
+      ),
+    [changeHidden, hidden],
+  )
+
+  /** Rows were dragged: pinned ones keep their new order on the account. */
+  const keepPinOrder = useCallback(
+    (order: string[]) => {
+      setPins((current) => {
+        const moved = order.filter((id) => current.includes(id))
+        // A pinned row this feed is not showing keeps its place at the end.
+        const next = moved.concat(current.filter((pin) => !moved.includes(pin)))
+        if (sameRows(current, next)) return current
         commit({ pins: next }, { pins: current })
         return next
       })
@@ -223,11 +275,23 @@ export function DiscoverApp() {
 
   const zoneBar = useDiscoverZoneViews(ALL_ZONES, zones)
 
-  if (loading || error) {
+  // Every row there could be, so one that is away for now keeps its place and width.
+  const rowKey = everyRow(
+    sections.map((section) => rowId(section)),
+    known.map(String),
+  ).join('\n')
+  const layout = useCallback(() => rowLayout(rowKey), [rowKey])
+  const hiddenPanels = useMemo(() => ({ ids: hidden, set: changeHidden }), [hidden, changeHidden])
+  const BoardActions = useCallback(
+    ({ children }: { children?: ReactNode }) => (barSlot ? createPortal(children, barSlot) : null),
+    [barSlot],
+  )
+
+  if (loading || error || !arranged) {
     return (
       <div ref={shelfRootRef}>
         <PageStatus
-          loading={loading}
+          loading={loading || !arranged}
           error={error}
           errorMessage="Unable to load Discover shelves."
           loadingMessage="Loading Discover…"
@@ -264,6 +328,7 @@ export function DiscoverApp() {
         <>
           {isGuest ? null : <PlayNext />}
           <DiscoverSurprise />
+          <span ref={setBarSlot} />
         </>
       }
     />
@@ -279,30 +344,51 @@ export function DiscoverApp() {
   }
 
   return (
-    <div ref={shelfRootRef}>
-      {bar}
-      {isGuest ? null : (
+    <div ref={shelfRootRef} className="od-discover-board">
+      {panelWindowId() ? null : (
         <>
-          <ContinueStrip />
-          <UpNextStrip />
+          {bar}
+          {isGuest ? null : (
+            <>
+              <ContinueStrip />
+              <UpNextStrip />
+            </>
+          )}
         </>
       )}
-      {visible.map((section: any) => {
-        const identifier = String(section.identifier || section.title || 'section')
-        return (
-          <DiscoverShelf
-            key={identifier}
-            section={section}
-            isAdmin={isAdmin}
-            showPlayStatus={Boolean(shellConfig.showPlayStatus)}
-            enableDeleteOnDisk={Boolean(shellConfig.enableDeleteOnDisk)}
-            pinned={pins.includes(identifier)}
-            canPin={pins.length < maxPins}
-            onTogglePin={maxPins ? togglePin : undefined}
-            onHide={isGuest ? undefined : toggleHidden}
-          />
-        )
-      })}
+      <MemberBoard
+        id="discover"
+        label="Discover"
+        noun="row"
+        labels={Object.fromEntries(settingsRows.map((row) => [row.identifier, row.title]))}
+        layout={layout}
+        cards={false}
+        lockable={false}
+        menu
+        Actions={isGuest ? undefined : BoardActions}
+        hiddenPanels={hiddenPanels}
+        lead={pins}
+        onOrder={keepPinOrder}
+        panels={Object.fromEntries(
+          visible.map((section: any) => {
+            const identifier = rowId(section)
+            return [
+              identifier,
+              <DiscoverShelf
+                key={identifier}
+                section={section}
+                isAdmin={isAdmin}
+                showPlayStatus={Boolean(shellConfig.showPlayStatus)}
+                enableDeleteOnDisk={Boolean(shellConfig.enableDeleteOnDisk)}
+                pinned={pins.includes(identifier)}
+                canPin={pins.length < maxPins}
+                onTogglePin={maxPins ? togglePin : undefined}
+                onHide={isGuest ? undefined : toggleHidden}
+              />,
+            ]
+          }),
+        )}
+      />
     </div>
   )
 }

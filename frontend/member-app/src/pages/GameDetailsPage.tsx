@@ -54,6 +54,7 @@ import { osSupportText } from '../utils/osSupport'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
+import { DetailsBoard } from './gameDetails/DetailsBoard'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
 import { myTabs, tabsFor } from './gameDetails/myTabs'
 import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
@@ -388,165 +389,165 @@ export function GameDetailsPage() {
         ) : null}
       </div>
 
-      <div className="od-details-page__fold">
-        <div className="od-details-page__content-grid">
-          {game.summary || game.storyline ? (
-            <div className="od-details-page__story">
-              {game.summary ? <DetailsSummarySection summary={game.summary} /> : null}
-              {game.storyline ? (
-                <DetailsSummarySection summary={game.storyline} heading="About" variant="about" />
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Open path rides the section heading, not the path row.
+      <DetailsBoard
+        panels={{
+          story:
+            game.summary || game.storyline ? (
+              <div className="od-details-page__story">
+                {game.summary ? <DetailsSummarySection summary={game.summary} /> : null}
+                {game.storyline ? (
+                  <DetailsSummarySection summary={game.storyline} heading="About" variant="about" />
+                ) : null}
+              </div>
+            ) : null,
+          /* Open path rides the section heading, not the path row.
               A full-height `.od-btn` in the row's third grid column squeezed
               the path into roughly half the panel, so a normal library path
               wrapped over six lines inside a box taller than the rest of the
               facts list — and the button's own column sat mostly empty. The
               heading line already has unused width, and the action belongs to
-              the section rather than to one line of it. */}
-          <DetailsFactsSection game={game} pathRows={pathRows} setPathModal={setPathModal} />
-        </div>
-      </div>
-
-      <div className="od-details-page__flow">
-        {/* Library tools share one tabbed panel — see DetailsTabs. Each panel
-            still self-gates; a tab only shows once its panel renders. */}
-        <DetailsTabs
-          tabs={tabsFor(
-            [
-              {
-                id: 'versions',
-                label: 'Versions',
-                content:
-                  baseAndUpdates.length > 0 ? (
-                    <DetailsVersionsSection
-                      game={game}
-                      baseAndUpdates={baseAndUpdates}
-                      hasMissingVersions={hasMissingVersions}
-                      busyVersionKey={busyVersionKey}
-                      setBusyVersionKey={setBusyVersionKey}
-                      versionActionStatus={versionActionStatus}
-                      setVersionActionStatus={setVersionActionStatus}
-                      cleanupBusy={cleanupBusy}
-                      handleCleanupOrphans={handleCleanupOrphans}
-                      handleVersionDownload={handleVersionDownload}
-                      canDownload={canDownload}
-                    />
-                  ) : null,
-              },
-              {
-                id: 'translations',
-                label: 'Translations',
-                content: game.show_translations_block ? (
-                  <DetailsTranslationsSection
-                    game={game}
-                    busyVersionKey={busyVersionKey}
-                    setBusyVersionKey={setBusyVersionKey}
-                    setVersionActionStatus={setVersionActionStatus}
-                    setRetryCount={setRetryCount}
-                    canDownload={canDownload}
-                    playHref={playHref}
-                  />
-                ) : null,
-              },
-              {
-                id: 'extras',
-                label: 'Extras & DLC',
-                content: (
-                  <DetailsExtrasSection
-                    game={game}
-                    extrasModel={extrasModel}
-                    busyVersionKey={busyVersionKey}
-                    setBusyVersionKey={setBusyVersionKey}
-                    setVersionActionStatus={setVersionActionStatus}
-                    handleVersionDownload={handleVersionDownload}
-                    canDownload={canDownload}
-                  />
-                ),
-              },
-              {
-                // Phase 4 save-state layer: this member's states, each a Resume
-                // into the room (which asks before loading). Self-gates on playHref.
-                id: 'saves',
-                label: 'Saved states',
-                content: (
-                  <DetailsSavesSection
-                    gameUuid={game.uuid}
-                    playHref={playHref}
-                    platform={game.library_platform ?? undefined}
-                  />
-                ),
-              },
-              {
-                // R1/R2: only renders for a matched set that carries achievements.
-                id: 'achievements',
-                label: 'Achievements',
-                content: <AchievementsPanel gameUuid={game.uuid} />,
-              },
-              {
-                // RetroArch cheats, or FEAT-D2's PC counterpart. The PC panel
-                // self-gates on cheat_surface, so the two never both render.
-                id: 'cheats',
-                label: 'Cheats',
-                content: <DetailsCheatsSection game={game} playHref={playHref} />,
-              },
-              {
-                // MOD-3 list + INSP-36 loader + INSP-22 browse. Self-gates.
-                id: 'mods',
-                label: 'Mods',
-                content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
-              },
-              ...myTabs(game, playHref),
-              {
-                // INSP-25: gamepad-to-keyboard layout for PC games.
-                id: 'controller',
-                label: 'Controller',
-                content: isPcLibraryPlatform(game.library_platform) ? (
-                  <ControllerProfilePanel gameUuid={game.uuid} />
-                ) : null,
-              },
-              {
-                id: 'soundtrack',
-                label: 'Soundtrack',
-                content: <SoundtrackPanel gameUuid={game.uuid} />,
-              },
-              {
-                id: 'specs',
-                label: 'Specs',
-                content: (
-                  <>
-                    <CanRunPanel gameUuid={game.uuid} />
-                    <DetailsStoreSpecs storeSpecs={game.store_specs} />
-                  </>
-                ),
-              },
-            ],
-            isGuest,
-          )}
-        />
-
-        {/* Related media and "more from" are already horizontal strips; they
+              the section rather than to one line of it. */
+          facts: (
+            <DetailsFactsSection game={game} pathRows={pathRows} setPathModal={setPathModal} />
+          ),
+          /* Library tools share one tabbed panel — see DetailsTabs. Each panel
+            still self-gates; a tab only shows once its panel renders. */
+          tools: (
+            <DetailsTabs
+              tabs={tabsFor(
+                [
+                  {
+                    id: 'versions',
+                    label: 'Versions',
+                    content:
+                      baseAndUpdates.length > 0 ? (
+                        <DetailsVersionsSection
+                          game={game}
+                          baseAndUpdates={baseAndUpdates}
+                          hasMissingVersions={hasMissingVersions}
+                          busyVersionKey={busyVersionKey}
+                          setBusyVersionKey={setBusyVersionKey}
+                          versionActionStatus={versionActionStatus}
+                          setVersionActionStatus={setVersionActionStatus}
+                          cleanupBusy={cleanupBusy}
+                          handleCleanupOrphans={handleCleanupOrphans}
+                          handleVersionDownload={handleVersionDownload}
+                          canDownload={canDownload}
+                        />
+                      ) : null,
+                  },
+                  {
+                    id: 'translations',
+                    label: 'Translations',
+                    content: game.show_translations_block ? (
+                      <DetailsTranslationsSection
+                        game={game}
+                        busyVersionKey={busyVersionKey}
+                        setBusyVersionKey={setBusyVersionKey}
+                        setVersionActionStatus={setVersionActionStatus}
+                        setRetryCount={setRetryCount}
+                        canDownload={canDownload}
+                        playHref={playHref}
+                      />
+                    ) : null,
+                  },
+                  {
+                    id: 'extras',
+                    label: 'Extras & DLC',
+                    content: (
+                      <DetailsExtrasSection
+                        game={game}
+                        extrasModel={extrasModel}
+                        busyVersionKey={busyVersionKey}
+                        setBusyVersionKey={setBusyVersionKey}
+                        setVersionActionStatus={setVersionActionStatus}
+                        handleVersionDownload={handleVersionDownload}
+                        canDownload={canDownload}
+                      />
+                    ),
+                  },
+                  {
+                    // Phase 4 save-state layer: this member's states, each a Resume
+                    // into the room (which asks before loading). Self-gates on playHref.
+                    id: 'saves',
+                    label: 'Saved states',
+                    content: (
+                      <DetailsSavesSection
+                        gameUuid={game.uuid}
+                        playHref={playHref}
+                        platform={game.library_platform ?? undefined}
+                      />
+                    ),
+                  },
+                  {
+                    // R1/R2: only renders for a matched set that carries achievements.
+                    id: 'achievements',
+                    label: 'Achievements',
+                    content: <AchievementsPanel gameUuid={game.uuid} />,
+                  },
+                  {
+                    // RetroArch cheats, or FEAT-D2's PC counterpart. The PC panel
+                    // self-gates on cheat_surface, so the two never both render.
+                    id: 'cheats',
+                    label: 'Cheats',
+                    content: <DetailsCheatsSection game={game} playHref={playHref} />,
+                  },
+                  {
+                    // MOD-3 list + INSP-36 loader + INSP-22 browse. Self-gates.
+                    id: 'mods',
+                    label: 'Mods',
+                    content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+                  },
+                  ...myTabs(game, playHref),
+                  {
+                    // INSP-25: gamepad-to-keyboard layout for PC games.
+                    id: 'controller',
+                    label: 'Controller',
+                    content: isPcLibraryPlatform(game.library_platform) ? (
+                      <ControllerProfilePanel gameUuid={game.uuid} />
+                    ) : null,
+                  },
+                  {
+                    id: 'soundtrack',
+                    label: 'Soundtrack',
+                    content: <SoundtrackPanel gameUuid={game.uuid} />,
+                  },
+                  {
+                    id: 'specs',
+                    label: 'Specs',
+                    content: (
+                      <>
+                        <CanRunPanel gameUuid={game.uuid} />
+                        <DetailsStoreSpecs storeSpecs={game.store_specs} />
+                      </>
+                    ),
+                  },
+                ],
+                isGuest,
+              )}
+            />
+          ),
+          /* Related media and "more from" are already horizontal strips; they
             stay outside the tabs because they are about finding the next thing
-            rather than managing this one. Both render nothing when empty. */}
-        <RelatedMediaStrip gameUuid={game.uuid} />
-        <DetailsMoreFrom gameUuid={game.uuid} />
-
-        {/* The stage carries every embedded trailer, so this is only the
-          no-embed case: point at the external video instead. */}
-        {videoEmbeds.length === 0 && demoLink ? (
-          <section className="od-details-page__section">
-            <h2>Trailers &amp; videos</h2>
-            <p className="od-details-page__muted">
-              No embedded trailer yet.{' '}
-              <a className="od-btn" href={demoLink.href} target="_blank" rel="noreferrer">
-                {demoLink.label}
-              </a>
-            </p>
-          </section>
-        ) : null}
-      </div>
+            rather than managing this one. Both render nothing when empty. */
+          related: <RelatedMediaStrip gameUuid={game.uuid} />,
+          more: <DetailsMoreFrom gameUuid={game.uuid} />,
+          /* The stage carries every embedded trailer, so this is only the
+          no-embed case: point at the external video instead. */
+          trailers:
+            videoEmbeds.length === 0 && demoLink ? (
+              <section className="od-details-page__section">
+                <h2>Trailers &amp; videos</h2>
+                <p className="od-details-page__muted">
+                  No embedded trailer yet.{' '}
+                  <a className="od-btn" href={demoLink.href} target="_blank" rel="noreferrer">
+                    {demoLink.label}
+                  </a>
+                </p>
+              </section>
+            ) : null,
+        }}
+      />
 
       <ScreenshotLightbox
         urls={shownShots}

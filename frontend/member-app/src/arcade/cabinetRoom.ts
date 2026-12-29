@@ -21,7 +21,7 @@ import {
   type ShapeInfo,
 } from './cabinetShapes'
 import { buildLift, buildShell, disposeTree, type ShellPlan } from './hall'
-import { blocks, BOARD, LOBBY_BOARD, roomDepth, roomOffset, type Block, type Spot } from './layout'
+import { blocks, type Block, type Spot } from './layout'
 
 export interface Face {
   index: number
@@ -79,15 +79,21 @@ const FINISH = {
 /** One room of a floor with everything in it; -1 is the lobby. */
 export function createCabinetRoom(
   scene: THREE.Object3D,
-  options: { index: number; spots: Spot[]; shell: Omit<ShellPlan, 'depth'> | null; glass: boolean },
+  options: {
+    index: number
+    /** Where its middle is on the floor. */
+    offset: number
+    spots: Spot[]
+    board: Spot
+    shell: ShellPlan | null
+    glass: boolean
+  },
 ) {
-  const { index: roomIndex, spots } = options
-  const offset = roomOffset(roomIndex)
+  const { index: roomIndex, spots, offset, board } = options
   const group = new THREE.Group()
   group.position.z = offset
   scene.add(group)
-  const shell =
-    options.shell && buildShell(group, { ...options.shell, depth: roomDepth(roomIndex) })
+  const shell = options.shell && buildShell(group, options.shell)
   const lift = options.shell?.lobby ? buildLift(group, options.shell.look) : null
   let stands: THREE.Group | null = null
   let faces: (Face | null)[] = spots.map(() => null)
@@ -95,7 +101,6 @@ export function createCabinetRoom(
   let disposed = false
   let solid: Block[] = []
   let revision = 0
-  const board = roomIndex < 0 ? LOBBY_BOARD : BOARD
   measure()
 
   function measure() {
@@ -417,6 +422,7 @@ export function createCabinetRoom(
   return {
     index: roomIndex,
     offset,
+    group,
     spots,
     board,
     floor: shell?.floor || null,

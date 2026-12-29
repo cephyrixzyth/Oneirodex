@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
@@ -124,9 +125,7 @@ export function useRowScroll({
       if (wasHovering) return
       const node = ref.current
       if (!node) return
-      const reduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      const reduced = prefersLessMotion()
       const max = Math.max(0, node.scrollWidth - node.clientWidth)
       const atStart = node.scrollLeft <= 1
       const atEnd = node.scrollLeft >= max - 1
@@ -199,7 +198,7 @@ export function useRowScroll({
         measure()
         return
       }
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      const reduced = prefersLessMotion()
       node.scrollBy({ left: target - node.scrollLeft, behavior: reduced ? 'auto' : 'smooth' })
       measure()
     }

@@ -345,6 +345,17 @@ def era_for_theme(slug: str | None) -> str:
     return str((room or {}).get('era') or DEFAULT_ERA)
 
 
+def _picker_colors(tokens: dict) -> dict:
+    """A theme's accent, and the solid colours text sits on, to check another accent against."""
+    return {
+        'accent': str(tokens['od-accent']).lower(),
+        'grounds': [str(tokens[name]).lower() for name in ('od-bg', 'od-surface', 'od-surface-2')],
+    }
+
+
+_DEFAULT_COLORS = {'accent': '#2fd67b', 'grounds': ['#0b0d10', '#141820', '#1c2230']}
+
+
 def theme_picker_groups(choices) -> list[dict]:
     """Group Preferences theme choices into decade rooms, system families, colour cabinets, uploads.
 
@@ -388,6 +399,7 @@ def theme_picker_groups(choices) -> list[dict]:
                 'description': 'A dream room at night: aurora sky, crescent moon and green glass.',
                 'era': DEFAULT_ERA,
                 'icon_pack': 'outline',
+                **_DEFAULT_COLORS,
             })
             continue
         if preset:
@@ -400,18 +412,20 @@ def theme_picker_groups(choices) -> list[dict]:
                 'description': str(preset.get('description') or ''),
                 'era': str(preset.get('era') or DEFAULT_ERA),
                 'icon_pack': preset_icon_pack(preset),
+                **_picker_colors(preset_tokens(preset)),
                 **({'season': preset['season']} if preset.get('season') else {}),
             })
             continue
-        from oneirodex.utils.custom_themes import custom_theme_room
+        from oneirodex.utils.custom_themes import custom_theme_recipe, recipe_preset
 
-        made = custom_theme_room(slug) is not None
+        recipe = custom_theme_recipe(slug)
         groups['installed']['items'].append({
             'slug': slug,
             'name': name,
-            'description': 'Made in the theme editor.' if made else 'Uploaded theme.',
+            'description': 'Made in the theme editor.' if recipe else 'Uploaded theme.',
             'era': era_for_theme(slug),
             'icon_pack': '',
+            **(_picker_colors(preset_tokens(recipe_preset(recipe))) if recipe else {}),
         })
     return [group for group in (groups['decade'], groups['console'], groups['cabinet'], groups['installed']) if group['items']]
 
