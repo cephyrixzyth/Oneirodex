@@ -234,7 +234,7 @@ def _post(seat: ArcadeSeat, notes, others: set[int]) -> None:
 
 def beat(user, party_id: int, body: dict) -> dict:
     """What a device says every few seconds, and what it needs to know."""
-    from oneirodex.utils.library_acl import user_can_access_game
+    from oneirodex.utils.library_acl import age_limit, user_can_access_game
 
     party, seat = _mine(user, party_id, body.get('seat'))
     # A guest who is no longer a friend goes out with the next beat.
@@ -261,9 +261,13 @@ def beat(user, party_id: int, body: dict) -> dict:
     ).all()
     mine = db.session.execute(select(Game).filter_by(uuid=seat.playing)).scalars().first() if seat.playing else None
     allowed: dict[int, bool] = {}
+    own_file = (seat.playing or '').startswith('own:')
     for _row, other in people:
         if mine is not None and other.id not in allowed:
             allowed[other.id] = bool(user_can_access_game(other, mine))
+        elif own_file and other.id != user.id and other.id not in allowed:
+            # Nobody has said from what age a tape or a window of somebody's PC is.
+            allowed[other.id] = age_limit(other)[0] is None
     answer = {
         'party': {'id': party.id, 'turn': party.turn, 'place': party.place, 'host': party.host_id == user.id,
                   'locked': party.locked, 'guests_move': party.guests_move, 'open_to_friends': party.open_to_friends},

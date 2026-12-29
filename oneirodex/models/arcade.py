@@ -10,13 +10,13 @@ def _owner():
 
 
 class ArcadeFile(db.Model):
-    """A picture, a clip or a sound for a cabinet or a room."""
+    """A picture, a clip, a sound, subtitles or a 3D model for a cabinet or a room."""
 
     __tablename__ = 'arcade_files'
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = _owner()
-    kind = db.Column(db.String(8), nullable=False)  # picture | clip | sound
+    kind = db.Column(db.String(8), nullable=False)  # picture | clip | sound | words | model
     title = db.Column(db.String(120), nullable=False)
     file_name = db.Column(db.String(64), nullable=False, unique=True)
     media_type = db.Column(db.String(40), nullable=False)
@@ -47,6 +47,8 @@ class ArcadeRoom(db.Model):
     things = db.Column(db.JSON, nullable=False, default=list)
     #: Own pictures instead of the look's: {wall, floor, ceiling: file id}.
     paper = db.Column(db.JSON, nullable=False, default=dict)
+    #: [{when, do, ...}]: what the room does by itself, see utils/arcade_rules.py.
+    rules = db.Column(db.JSON, nullable=False, default=list)
     #: Games taken out of a room that fills itself, so they stay out.
     left_out = db.Column(db.JSON, nullable=False, default=list)
     #: Goes up with every change, so two devices do not undo each other's work.
@@ -55,17 +57,19 @@ class ArcadeRoom(db.Model):
 
 
 class ArcadeLayout(db.Model):
-    """A copy of a whole room, kept to come back to."""
+    """A copy of a whole room or of one cabinet, kept to come back to or for others to copy."""
 
     __tablename__ = 'arcade_layouts'
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = _owner()
     name = db.Column(db.String(40), nullable=False)
-    #: What a room is made of: kind, look, cabinets, things, paper...
+    #: What a room is made of: kind, look, cabinets, things, paper... Of a cabinet: {kind: cabinet, cabinet}.
     body = db.Column(db.JSON, nullable=False)
     #: A small picture of it, as a data address.
     picture = db.Column(db.Text, nullable=False, default='')
+    #: Every member of this server may take a copy.
+    shared = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
 
 

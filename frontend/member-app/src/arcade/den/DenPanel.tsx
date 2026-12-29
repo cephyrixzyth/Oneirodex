@@ -4,10 +4,12 @@ import { fetchSystems, type ArcadeGame } from '../../api/arcade'
 import { GamePicker } from '../GamePicker'
 import type { Arcade } from '../arcadeScene'
 import type { DenThingView, DenView } from './den'
+import { Deck, ExtraControls } from './DenExtras'
 import { thingName } from './names'
-import { isTv, plays, THINGS } from './things'
+import { isTv, LOADS, plays, THINGS } from './things'
 
 type Do = Arcade['den']
+const isDeck = ({ kind }: DenThingView) => kind in LOADS || kind === 'jukebox'
 
 function Player({
   thing,
@@ -93,7 +95,15 @@ function Player({
 }
 
 /** Everything a living room can do, as buttons: for keyboards, and for people who cannot aim. */
-export function DenPanel({ den, act }: { den: DenView; act: Do }) {
+export function DenPanel({
+  den,
+  act,
+  onProblem,
+}: {
+  den: DenView
+  act: Do
+  onProblem: (text: string) => void
+}) {
   const [systems, setSystems] = useState<Record<string, string>>({})
   const [chosen, setChosen] = useState('')
   useEffect(() => {
@@ -116,6 +126,7 @@ export function DenPanel({ den, act }: { den: DenView; act: Do }) {
   }, [den.chosen])
   const thing = den.things.find(({ id }) => id === chosen) || den.things[0]
   const machines = den.things.filter(plays)
+  const decks = den.things.filter(isDeck)
   const loose = thing && THINGS[thing.kind].mass > 0
   return (
     <section className="od-arcade__den" aria-label="Things in this room">
@@ -138,10 +149,13 @@ export function DenPanel({ den, act }: { den: DenView; act: Do }) {
           <Button onClick={() => act('throw')}>Throw it</Button>
         </div>
       ) : null}
-      {machines.length ? (
+      {machines.length || decks.length ? (
         <ul className="od-arcade__machines">
           {machines.map((item) => (
             <Player key={item.id} thing={item} den={den} systems={systems} act={act} />
+          ))}
+          {decks.map((item) => (
+            <Deck key={item.id} thing={item} den={den} act={act} onProblem={onProblem} />
           ))}
         </ul>
       ) : null}
@@ -157,6 +171,9 @@ export function DenPanel({ den, act }: { den: DenView; act: Do }) {
               ))}
             </select>
           </label>
+          {isDeck(thing) ? null : (
+            <ExtraControls thing={thing} den={den} act={act} onProblem={onProblem} />
+          )}
           {loose ? (
             <>
               <Button disabled={thing.frozen} onClick={() => act('hold', thing.id)}>

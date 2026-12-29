@@ -15,6 +15,7 @@ import {
   SHAPE_LABELS,
   STYLE_LABELS,
 } from './labels'
+import { ModelParts } from './ModelParts'
 import type { ArcadeBuilder } from './useArcadeBuilder'
 
 const FROM_GAME = 'Follows the game'
@@ -77,6 +78,7 @@ export function CabinetEditor({
 }) {
   const look = cabinetLook(cabinet)
   const { games } = cabinet
+  const [kept, setKept] = useState(false)
   const buttons = cabinet.buttons || USUAL_BUTTONS
   const swap = (index: number, other: number) => {
     const next = [...games]
@@ -92,8 +94,21 @@ export function CabinetEditor({
         <Button variant="danger" onClick={onRemove}>
           Take it out
         </Button>
+        <Button
+          disabled={builder.saving}
+          onClick={async () => {
+            if (await builder.keepCabinet(cabinet.spot, games[0]?.name || 'Cabinet')) setKept(true)
+          }}
+        >
+          Keep a copy
+        </Button>
         {games[0] ? <CheckGame key={games[0].uuid} uuid={games[0].uuid} /> : null}
       </div>
+      {kept ? (
+        <p role="status">
+          Kept. Put it on any free spot, or share it under Kept rooms and cabinets.
+        </p>
+      ) : null}
       {moving ? <p role="status">Choose a spot on the floor plan. A taken spot swaps.</p> : null}
 
       <fieldset>
@@ -300,7 +315,16 @@ export function CabinetEditor({
               onChange={(id) => onChange({ [key]: id })}
             />
           ))}
+          <FileChoice
+            label="Own 3D model"
+            kind="model"
+            none="The drawn cabinet"
+            value={cabinet.model}
+            builder={builder}
+            onChange={(model) => onChange({ model, parts: undefined })}
+          />
         </div>
+        <ModelParts cabinet={cabinet} builder={builder} onChange={onChange} />
       </fieldset>
     </div>
   )

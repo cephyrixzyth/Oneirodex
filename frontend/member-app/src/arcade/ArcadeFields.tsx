@@ -77,6 +77,8 @@ const ACCEPT: Record<ArcadeFile['kind'], string> = {
   picture: 'image/png,image/jpeg,image/webp,image/gif',
   clip: 'video/mp4,video/webm',
   sound: 'audio/*',
+  words: '.srt,.vtt',
+  model: '.glb',
 }
 
 /** One of the member's own files, or a new one from this device. */

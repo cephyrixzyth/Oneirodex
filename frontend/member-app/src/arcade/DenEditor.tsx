@@ -10,10 +10,12 @@ import {
   type ThingKind,
 } from '../api/arcade'
 import { fetchGuides, type Guide } from '../api/guides'
-import { Choice, Field, FileChoice } from './ArcadeFields'
+import { fetchMusic, type Album } from '../api/music'
+import { Choice, Field, FileChoice, TextField } from './ArcadeFields'
 import { thingName } from './den/names'
 import {
   footprint,
+  hasPlug,
   isTv,
   newId,
   plays,
@@ -43,6 +45,14 @@ const TURNS: Record<string, string> = {
 const SIZES: Record<string, string> = { '0.7': 'Small', '1.4': 'Large', '2': 'Very large' }
 /** What only makes sense for one system. */
 const needsSystem = (kind: ThingKind) => ['console', 'handheld', 'shelf'].includes(kind)
+/** What only makes sense with a file of the member. */
+const NEEDS_FILE: Partial<Record<ThingKind, { kind: 'clip' | 'sound' | 'model'; label: string }>> =
+  {
+    tape: { kind: 'clip', label: 'What is on the tape' },
+    cassette: { kind: 'sound', label: 'What is on the cassette' },
+    model: { kind: 'model', label: 'The model' },
+  }
+const RESIZABLE: ThingKind[] = ['poster', 'neon', 'window', 'model']
 const needsGame = (kind: ThingKind) => ['media', 'book'].includes(kind)
 
 /** A new thing, somewhere it does not lie in the way. */
@@ -231,6 +241,19 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
   const [chosen, setChosen] = useState('')
   const [kind, setKind] = useState<ThingKind>('console')
   const [platform, setPlatform] = useState('')
+  const [file, setFile] = useState<number | undefined>()
+  const [album, setAlbum] = useState('')
+  const [albums, setAlbums] = useState<Album[]>([])
+  const cassette = kind === 'cassette'
+  useEffect(() => {
+    if (!cassette) return undefined
+    const controller = new AbortController()
+    fetchMusic({ signal: controller.signal }).then(
+      (music) => setAlbums(music.albums),
+      () => {},
+    )
+    return () => controller.abort()
+  }, [cassette])
   useEffect(() => {
     let gone = false
     fetchSystems().then(
@@ -242,6 +265,7 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
     }
   }, [])
   const { things } = room
+  const needed = NEEDS_FILE[kind]
   const thing = things.find(({ id }) => id === chosen)
   const names = Object.fromEntries(systems.map((item) => [item.platform, item.name]))
   const fitting = systems.filter(
@@ -256,9 +280,13 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
     const tv = things.find(isTv)
     const made = newThing(things, kind, {
       ...(needsSystem(kind) ? { platform: system?.platform } : {}),
-      ...(kind === 'console' && tv ? { tv: tv.id } : {}),
+      ...(hasPlug({ kind }) && tv ? { tv: tv.id } : {}),
+      ...(needed ? (cassette && album ? { album } : { file }) : {}),
+      ...(kind === 'neon' ? { text: 'Open' } : {}),
       ...more,
     })
+    setFile(undefined)
+    setAlbum('')
     void save((all) => [...all, made])
     setChosen(made.id)
   }
@@ -285,7 +313,12 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
                   string
                 >
               }
-              onChange={(next) => next && setKind(next)}
+              onChange={(next) => {
+                if (!next) return
+                setKind(next)
+                setFile(undefined)
+                setAlbum('')
+              }}
             />
             {needsSystem(kind) ? (
               <Choice
@@ -300,8 +333,33 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
                 onChange={(next) => setPlatform(next || '')}
               />
             ) : null}
+            {needed ? (
+              <FileChoice
+                label={needed.label}
+                kind={needed.kind}
+                none={cassette && album ? 'The soundtrack' : 'Choose a file'}
+                value={file}
+                builder={builder}
+                onChange={(id) => {
+                  setFile(id)
+                  setAlbum('')
+                }}
+              />
+            ) : null}
+            {cassette && albums.length ? (
+              <Choice
+                label="Or the soundtrack of"
+                value={album}
+                auto="No game"
+                options={Object.fromEntries(albums.map(({ uuid, name }) => [uuid, name]))}
+                onChange={(uuid) => setAlbum(uuid || '')}
+              />
+            ) : null}
             {needsGame(kind) ? null : (
-              <Button disabled={needsSystem(kind) && !system} onClick={() => add()}>
+              <Button
+                disabled={(needsSystem(kind) && !system) || (needed && !file && !album)}
+                onClick={() => add()}
+              >
                 Put it in the room
               </Button>
             )}
@@ -352,7 +410,7 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
                     onChange={(step) => change({ turn: yawTurn((Number(step) * Math.PI) / 4) })}
                   />
                 )}
-                {thing.kind === 'console' ? (
+                {hasPlug(thing) ? (
                   <Choice
                     label="Plugged into"
                     value={thing.tv}
@@ -365,7 +423,7 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
                     onChange={(tv) => change({ tv })}
                   />
                 ) : null}
-                {isTv(thing) || thing.kind === 'poster' ? (
+                {isTv(thing) || RESIZABLE.includes(thing.kind) ? (
                   <Choice
                     label="Size"
                     value={thing.size ? String(thing.size) : undefined}
@@ -382,6 +440,24 @@ export function DenEditor({ room, builder }: { room: ArcadeRoom; builder: Arcade
                     value={thing.file}
                     builder={builder}
                     onChange={(file) => change({ file })}
+                  />
+                ) : null}
+                {(thing.kind === 'tape' || thing.kind === 'vcr') && thing.file ? (
+                  <FileChoice
+                    label="Subtitles"
+                    kind="words"
+                    none="None"
+                    value={thing.words}
+                    builder={builder}
+                    onChange={(words) => change({ words })}
+                  />
+                ) : null}
+                {thing.kind === 'neon' ? (
+                  <TextField
+                    label="The sign says"
+                    max={24}
+                    value={thing.text || ''}
+                    onKeep={(text) => text && change({ text })}
                   />
                 ) : null}
                 {thing.kind === 'book' ? <Guides thing={thing} onChange={change} /> : null}

@@ -40,6 +40,20 @@ export interface ArcadeSettings {
   voices: number
   /** Friends may be player two without asking. */
   freeSeat: boolean
+  /** What the windows show: the real time of day, or always the same. */
+  outside: 'clock' | 'day' | 'evening' | 'night'
+  /** Snow, petals and leaves by the season of that half of the world. */
+  season: 'north' | 'south' | 'off'
+  /** Decorations around holidays. */
+  festive: boolean
+  /** Small things to find. */
+  surprises: boolean
+  /** Other guests of the arcade. */
+  visitors: 'none' | 'some' | 'many'
+  /** A guest at a machine finishes their game first. */
+  waitTurn: boolean
+  /** Glass doors between rooms. */
+  doors: boolean
 }
 
 export const DEFAULTS: ArcadeSettings = {
@@ -65,6 +79,13 @@ export const DEFAULTS: ArcadeSettings = {
   gunHands: 'right',
   voices: 1,
   freeSeat: true,
+  outside: 'clock',
+  season: 'north',
+  festive: true,
+  surprises: true,
+  visitors: 'some',
+  waitTurn: false,
+  doors: true,
 }
 
 export const RANGES = {
@@ -97,6 +118,14 @@ export function cleanSettings(raw: unknown): ArcadeSettings {
   if (given.keepPlace === false) result.keepPlace = false
   if (given.gunDot === false) result.gunDot = false
   if (given.freeSeat === false) result.freeSeat = false
+  if (given.festive === false) result.festive = false
+  if (given.surprises === false) result.surprises = false
+  if (given.doors === false) result.doors = false
+  if (given.waitTurn === true) result.waitTurn = true
+  if (['day', 'evening', 'night'].includes(given.outside as string))
+    result.outside = given.outside as ArcadeSettings['outside']
+  if (given.season === 'south' || given.season === 'off') result.season = given.season
+  if (given.visitors === 'none' || given.visitors === 'many') result.visitors = given.visitors
   if (given.gunHands === 'left' || given.gunHands === 'both') result.gunHands = given.gunHands
   for (const [key, range] of Object.entries(RANGES) as [
     keyof typeof RANGES,

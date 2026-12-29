@@ -4,6 +4,8 @@ import { canvasTexture, type Drawing } from '../cabinetArt'
 import { screenMaterial, setPicture } from '../cabinetMaterials'
 import { loadPicture } from '../cabinetRoom'
 import { disposeTree } from '../hall'
+import { copyModel, disposeCopy, loadModel } from '../modelFiles'
+import { neonText } from './extraModels'
 import {
   boxesGeometry,
   drawLabel,
@@ -15,7 +17,7 @@ import {
   thingGeometry,
   type ScreenPlace,
 } from './models'
-import { sizeOf, SHELF_GAMES } from './things'
+import { MODEL_SIZES, plays, sizeOf, SHELF_GAMES } from './things'
 
 /** A curved piece of glass, for tubes. */
 function screenShape({ width, height, curved }: ScreenPlace) {
@@ -52,15 +54,26 @@ export interface Item {
   label: Drawing | null
   dispose(): void
 }
+export interface Shared {
+  body: THREE.Material
+  unseen: THREE.Material
+  /** What is outside the windows. */
+  view: THREE.Material
+  /** A model has arrived and says how large it is. */
+  measured: (id: string) => void
+}
 
+const LED_AT: Partial<Record<ArcadeThing['kind'], [number, number, number]>> = {
+  console: [-0.1, 0.045, 0.136],
+  handheld: [-0.052, 0.026, -0.036],
+  vcr: [0.17, 0.045, 0.141],
+  boombox: [0.21, 0.235, 0.071],
+  drums: [0.19, 0.09, -0.13],
+}
 export const LED = { off: new THREE.Color('#3a0d10'), on: new THREE.Color('#5dff7a') }
 
 /** What a thing looks like in the room. Nothing of it decides anything. */
-export function createItem(
-  root: THREE.Object3D,
-  thing: ArcadeThing,
-  shared: { body: THREE.Material; unseen: THREE.Material },
-): Item {
+export function createItem(root: THREE.Object3D, thing: ArcadeThing, shared: Shared): Item {
   const place = new THREE.Group()
   place.position.set(...thing.at)
   place.quaternion.set(...thing.turn)
@@ -76,7 +89,9 @@ export function createItem(
   // A little larger than it is, so that small things are not hard to point at.
   // Furniture is pointed at where it really is: one looks over a couch.
   const more = Math.max(0, 0.05 - Math.min(w, h, d)) + 0.01
-  const exact = ['couch', 'bed', 'table', 'lamp', 'plant'].includes(thing.kind)
+  const exact = ['couch', 'bed', 'table', 'lamp', 'plant', 'stool', 'rope', 'guitar'].includes(
+    thing.kind,
+  )
   const target = add(
     new THREE.Mesh(
       exact ? body.geometry : new THREE.BoxGeometry(w + more, h + more, d + more),
@@ -104,10 +119,14 @@ export function createItem(
       item.label?.texture.dispose()
       item.screen?.idle.texture.dispose()
       item.shelf?.spines?.texture.dispose()
+      if (own) disposeCopy(own)
       // The shared materials belong to the den, so they must outlive this thing.
       const mine: THREE.Mesh[] = []
       place.traverse((part) => {
-        if (part instanceof THREE.Mesh && (part.material === shared.body || part === target))
+        if (
+          part instanceof THREE.Mesh &&
+          (part.material === shared.body || part.material === shared.view || part === target)
+        )
           mine.push(part)
       })
       mine.forEach((part) => {
@@ -116,6 +135,48 @@ export function createItem(
       })
       disposeTree(place)
     },
+  }
+
+  let own: THREE.Object3D | null = null
+  if (thing.kind === 'model' && thing.file) {
+    const { file } = thing
+    void loadModel(file).then(
+      (loaded) => {
+        if (gone) return
+        const across = loaded.box.getSize(new THREE.Vector3())
+        const most = Math.max(across.x, across.y, across.z) || 1
+        // Models are in metres; one that is a building or a speck gets a sensible size.
+        const fit = (most > 3.5 || most < 0.08 ? 1 / most : 1) * scale
+        const known = MODEL_SIZES.has(file)
+        MODEL_SIZES.set(file, across.multiplyScalar(fit / scale).toArray())
+        own = copyModel(loaded)
+        const middle = loaded.box.getCenter(new THREE.Vector3())
+        own.scale.multiplyScalar(fit)
+        own.position.set(-middle.x * fit, -loaded.box.min.y * fit, -middle.z * fit)
+        place.add(own)
+        body.visible = false
+        if (!known) shared.measured(thing.id)
+      },
+      () => {},
+    )
+  }
+  if (thing.kind === 'neon') {
+    const ink = thing.color || '#ff3fa4'
+    const sign = add(
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(1.38 * scale, 0.4 * scale),
+        new THREE.MeshBasicMaterial({
+          map: neonText(thing.text || 'Open', ink),
+          transparent: true,
+          depthWrite: false,
+        }),
+      ),
+    )
+    sign.position.set(0, 0.21 * scale, 0.012)
+  }
+  if (thing.kind === 'window') {
+    const pane = add(new THREE.Mesh(new THREE.PlaneGeometry(1.6 * scale, 1.2 * scale), shared.view))
+    pane.position.set(0, 0.65 * scale, -0.012)
   }
 
   const label = labelPlace(thing)
@@ -130,8 +191,14 @@ export function createItem(
     mesh.position.set(label.at[0] * scale, label.at[1] * scale, label.at[2] * scale)
     mesh.rotation.x = label.tilt
     item.label = drawing
-    drawLabel(drawing, thing.game)
-    const url = thing.file ? arcadeFileUrl(thing.file) : thing.game?.cover_url
+    drawLabel(drawing, thing.game, undefined, thing.title)
+    // The file of a tape is its film.
+    const url =
+      thing.kind === 'tape' || thing.kind === 'cassette'
+        ? null
+        : thing.file
+          ? arcadeFileUrl(thing.file)
+          : thing.game?.cover_url
     if (url)
       void loadPicture(url).then((picture) => {
         if (picture && !gone) drawLabel(drawing, thing.game, picture)
@@ -149,29 +216,24 @@ export function createItem(
     const material = screenMaterial(idle.texture)
     setPicture(
       material,
-      { tube_tv: 'tube', flat_tv: 'clean', cinema: 'projector', handheld: 'lcd' }[
+      ({ tube_tv: 'tube', cinema: 'projector', handheld: 'lcd' } as const)[
         thing.kind as 'cinema'
-      ] as 'projector',
+      ] || 'clean',
     )
     const mesh = add(new THREE.Mesh(screenShape(own), material))
     mesh.position.set(...own.at)
     mesh.rotation.x = own.tilt
     item.screen = { at: own, mesh, material, idle, text: '-' }
   }
-  if (thing.kind === 'console' || thing.kind === 'handheld') {
+  const light = LED_AT[thing.kind]
+  if (light) {
     const led = add(
       new THREE.Mesh(
-        new THREE.SphereGeometry(thing.kind === 'console' ? 0.005 : 0.0025, 8, 6),
+        new THREE.SphereGeometry(thing.kind === 'handheld' ? 0.0025 : 0.005, 8, 6),
         new THREE.MeshBasicMaterial({ color: LED.off }),
       ),
     )
-    led.position.set(
-      ...((thing.kind === 'console' ? [-0.1, 0.045, 0.136] : [-0.052, 0.026, -0.036]) as [
-        number,
-        number,
-        number,
-      ]),
-    )
+    led.position.set(...light)
     item.led = led
     const cover = lidGeometry(thing)
     if (cover) {
@@ -200,7 +262,7 @@ export function showInside(item: Item, body: THREE.Material) {
   item.inside?.geometry.dispose()
   item.inside?.removeFromParent()
   item.inside = null
-  if (!game || !slot.shown) return
+  if (!game || !slot.shown || !plays(item.thing)) return
   const mesh = new THREE.Mesh(
     thingGeometry({ ...item.thing, kind: 'media', color: undefined, file, size: undefined }),
     body,
