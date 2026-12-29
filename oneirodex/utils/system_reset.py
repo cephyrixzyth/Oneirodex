@@ -181,7 +181,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'device_pairings',
         'pc_save_snapshots', 'retroarch_file_versions', 'retroarch_files', 'save_playthroughs',
         'user_second_factors', 'user_passkeys', 'controller_profiles',
-        'user_guide_places', 'music_playlists', 'user_pc_specs',
+        'user_guide_places', 'member_rooms', 'music_playlists', 'user_pc_specs',
         # Consoles with their receipts, and the household's spare game keys.
         'user_hardware', 'hardware_receipts', 'spare_keys',
         # Play-time limits, game nights, picking a game together, and browsers that get alerts.

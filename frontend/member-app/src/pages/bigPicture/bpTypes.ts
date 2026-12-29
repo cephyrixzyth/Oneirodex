@@ -49,6 +49,7 @@ export type BpAction =
   | 'download'
   | 'friends'
   | 'guide'
+  | 'filter'
   | 'controls'
   | 'prevTab'
   | 'nextTab'

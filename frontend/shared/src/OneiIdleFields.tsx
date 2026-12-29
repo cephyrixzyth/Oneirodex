@@ -1,23 +1,28 @@
 import { useState, type ReactNode } from 'react'
-import { oneiIdleEnabled, oneiIdlePreview, setOneiIdleEnabled } from './oneiIdle.js'
+import { idleShow, oneiIdlePreview, setIdleShow, type IdleShow } from './oneiIdle.js'
 
-/** The idle screen's switch, kept per device, and a way to watch it now. */
+/** What this device shows when it sits idle, and a way to watch it now. */
 export function OneiIdleFields(): ReactNode {
-  const [enabled, setEnabled] = useState(oneiIdleEnabled)
+  const [show, setShow] = useState(idleShow)
   return (
     <>
-      <label className="od-preferences__check">
-        <input
-          type="checkbox"
-          checked={enabled}
+      <label className="od-preferences__field">
+        <span>When this device sits idle</span>
+        <select
+          className="od-preferences__select"
+          value={show}
           onChange={(event) => {
-            setEnabled(event.target.checked)
-            setOneiIdleEnabled(event.target.checked)
+            const next = event.target.value as IdleShow
+            setShow(next)
+            setIdleShow(next)
           }}
-        />
-        Show Onei&rsquo;s night city when this device sits idle
+        >
+          <option value="on">Show Onei&rsquo;s night city</option>
+          <option value="art">Show pictures of my games, also in Big Picture</option>
+          <option value="off">Leave the page as it is</option>
+        </select>
       </label>
-      {oneiIdlePreview() && (
+      {show !== 'off' && oneiIdlePreview() && (
         <button
           type="button"
           className="od-preferences__secondary"

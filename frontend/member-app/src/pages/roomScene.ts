@@ -15,6 +15,8 @@ import { createRoomPost, roomPixelRatio } from './roomPost'
 import type { RoomQuality } from './roomPost'
 import { instrumentLabelLayout } from './roomLettering'
 import { drawObservatoryStations } from './roomStations'
+import { buildRoomPieces } from './roomPieces'
+import type { RoomPiece } from './roomPieces'
 
 export interface RoomGame {
   is_favorite?: boolean
@@ -174,6 +176,7 @@ export function createRoom(
   let xrPauseHeld = false
   let gameMenu: THREE.Group | null = null
   let gameMenuKey = ''
+  let ownPieces: THREE.Group | null = null
   let gameMenuTargets: THREE.Mesh[] = []
   const gamePointers = new Map<
     number,
@@ -560,6 +563,7 @@ export function createRoom(
     const hit = ray.intersectObjects(
       [
         ...targets,
+        ...(ownPieces?.userData.targets ?? []),
         ...gameTargets,
         ...(station === 'pinball' ? gameMenuTargets : []),
         ...instrumentTargets,
@@ -973,6 +977,15 @@ export function createRoom(
       )
     render()
   }
+  /** The member's own furniture and figures, rebuilt whenever the arrangement changes. */
+  function setPieces(pieces: RoomPiece[]) {
+    if (disposed) return
+    if (ownPieces) disposeRoomGroup(ownPieces)
+    ownPieces = buildRoomPieces(pieces, loader, render)
+    scene.add(ownPieces)
+    renderer.shadowMap.needsUpdate = true
+    render()
+  }
   const game = gameRuntime
     ? {
         start() {
@@ -1023,6 +1036,7 @@ export function createRoom(
       render()
     },
     setGameMenu,
+    setPieces,
     recenter: () => move(station),
     update,
     move,
@@ -1039,6 +1053,7 @@ export function createRoom(
       observatory?.dispose()
       themed?.dispose()
       if (gameMenu) disposeRoomGroup(gameMenu, sharedMaterials?.owned)
+      if (ownPieces) disposeRoomGroup(ownPieces)
       sharedMaterials?.dispose()
       worldMaterials?.dispose()
       post.dispose()

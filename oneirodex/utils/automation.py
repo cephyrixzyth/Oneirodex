@@ -15,7 +15,7 @@ from oneirodex.models import (
 )
 from oneirodex.runtime_native.db_session import native_db as db
 from oneirodex.utils.cleanup import rule_name
-from oneirodex.utils.filter_tree import compile_filter_tree, parse_filter_tree
+from oneirodex.utils.filter_tree import compile_filter_tree, parse_household_tree
 
 TRIGGERS = {
     'added': 'A game is added',
@@ -161,7 +161,7 @@ def save_rule(body: dict, rule_id=None) -> dict:
         # What happened under the old terms, or while it was off, is over.
         rule.since = datetime.now(timezone.utc)
     rule.name, rule.trigger, rule.action, rule.options = rule_name(body), trigger, action, options
-    rule.tree = parse_filter_tree(body['tree']) if body.get('tree') else None
+    rule.tree = parse_household_tree(body['tree']) if body.get('tree') else None
     rule.enabled, rule.problem = enabled, None
     db.session.add(rule)
     db.session.commit()

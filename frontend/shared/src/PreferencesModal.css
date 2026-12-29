@@ -76,6 +76,15 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 0.9rem;
 }
+.od-preferences__device {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+.od-preferences__device .od-preferences__field {
+  width: min(26rem, 100%);
+}
 .od-preferences__field {
   display: grid;
   gap: 0.4rem;

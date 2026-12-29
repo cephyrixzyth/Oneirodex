@@ -4,6 +4,7 @@ import { fetchGameDetails } from '../../api/gameDetails'
 import { fetchRecentSessions } from '../../api/playtime'
 import { fetchLibraryPlatforms } from '../../api/systems'
 import type { BpGame, BpRow, BpSystem } from './bpTypes'
+import { viewParams, type BpView } from './bpView'
 
 const CONTINUE_LIMIT = 8
 const DISCOVER_ON_HOME = 3
@@ -72,8 +73,13 @@ export async function loadHomeExtras(signal: AbortSignal): Promise<BpRow[]> {
   return [continueRow, ...extra.slice(0, DISCOVER_ON_HOME)].filter(Boolean) as BpRow[]
 }
 
-export async function loadRecentPage(page: number, perPage: number, signal: AbortSignal) {
-  const params: LooseProps = { per_page: perPage, sort_by: 'date_identified', sort_order: 'desc' }
+export async function loadRecentPage(
+  page: number,
+  perPage: number,
+  view: BpView,
+  signal: AbortSignal,
+) {
+  const params: LooseProps = { per_page: perPage, ...viewParams(view, 'date_identified') }
   if (page > 1) params.page = page
   const data = await fetchBrowseGames(params, { signal })
   const games: BpGame[] = Array.isArray(data?.games) ? [...data.games] : []
@@ -100,12 +106,16 @@ export async function loadSystems(signal: AbortSignal): Promise<BpSystem[]> {
     .filter((system: BpSystem) => system.key && system.count > 0)
 }
 
-/** One system's games, A to Z, every page (a console shelf is browsed end to end). */
-export async function loadSystemGames(key: string, signal: AbortSignal): Promise<BpGame[]> {
+/** One system's games, A to Z unless asked otherwise, every page (a console shelf is browsed end to end). */
+export async function loadSystemGames(
+  key: string,
+  view: BpView,
+  signal: AbortSignal,
+): Promise<BpGame[]> {
   const games: BpGame[] = []
   for (let page = 1; page <= 20; page += 1) {
     const data = await fetchBrowseGames(
-      { library_platform: key, per_page: 100, page, sort_by: 'name', sort_order: 'asc' },
+      { library_platform: key, per_page: 100, page, ...viewParams(view, 'name') },
       { signal },
     )
     games.push(...(Array.isArray(data?.games) ? data.games : []))

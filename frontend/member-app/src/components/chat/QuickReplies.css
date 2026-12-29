@@ -1,0 +1,17 @@
+.od-quick-replies {
+  padding: 0.3rem 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--od-border) 60%, transparent);
+}
+
+.od-quick-replies summary {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs);
+  cursor: pointer;
+}
+
+.od-quick-replies__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.4rem 0 0.2rem;
+}
