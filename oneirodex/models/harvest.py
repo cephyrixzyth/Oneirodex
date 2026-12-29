@@ -23,20 +23,36 @@ def _now():
 class UserGameCopy(db.Model):
     """A copy of a game a member keeps (INSP-18): physical detail, private to them.
 
-    Condition, completeness, price, shelf location and who borrowed it never
-    appear in another member's view or in a library export.
+    Price, value, shelf location and who borrowed it never appear in another
+    member's view or in a library export. A copy put on the swap list shows what
+    it is and its condition, and nothing else.
     """
 
     __tablename__ = 'user_game_copies'
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
+    #: Empty for a game that is not in the library, or no longer: ``title`` and ``system`` say what it is.
+    game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='SET NULL'), nullable=True, index=True)
+    title = db.Column(db.String(255), nullable=True)
+    system = db.Column(db.String(80), nullable=True)
+    barcode = db.Column(db.String(14), nullable=True)
     kind = db.Column(db.String(16), nullable=False, default='physical')  # physical | digital
     edition = db.Column(db.String(120), nullable=True)
     region = db.Column(db.String(32), nullable=True)
     condition = db.Column(db.String(16), nullable=True)  # sealed | mint | good | fair | poor
     completeness = db.Column(db.String(16), nullable=True)  # cib | boxed | loose | manual
+    grade_game = db.Column(db.String(16), nullable=True)  # the same words as condition
+    grade_box = db.Column(db.String(16), nullable=True)
+    grade_manual = db.Column(db.String(16), nullable=True)
+    graded_by = db.Column(db.String(40), nullable=True)
+    grade = db.Column(db.String(20), nullable=True)
+    cert_number = db.Column(db.String(40), nullable=True)
+    #: The member's own fields, ``[{'name': ..., 'value': ...}]``.
+    own_fields = db.Column(db.JSON, nullable=True)
+    #: On the household's swap list: everyone but children may see what it is, never what it cost.
+    swap = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('false'))
+    swap_note = db.Column(db.String(200), nullable=True)
     price_paid = db.Column(Numeric(10, 2), nullable=True)
     value_now = db.Column(Numeric(10, 2), nullable=True)
     currency = db.Column(db.String(3), nullable=True)
@@ -52,6 +68,18 @@ class UserGameCopy(db.Model):
         return {
             'id': self.id,
             'game_uuid': self.game_uuid,
+            'title': self.title,
+            'system': self.system,
+            'barcode': self.barcode,
+            'grade_game': self.grade_game,
+            'grade_box': self.grade_box,
+            'grade_manual': self.grade_manual,
+            'graded_by': self.graded_by,
+            'grade': self.grade,
+            'cert_number': self.cert_number,
+            'own_fields': self.own_fields or [],
+            'swap': bool(self.swap),
+            'swap_note': self.swap_note,
             'kind': self.kind,
             'edition': self.edition,
             'region': self.region,

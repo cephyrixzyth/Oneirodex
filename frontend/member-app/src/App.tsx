@@ -128,6 +128,7 @@ const LicensedCatalogPage = lazy(() =>
 const CapturesPage = lazy(() =>
   import('./pages/CapturesPage').then((m) => ({ default: m.CapturesPage })),
 )
+const TapPage = lazy(() => import('./pages/TapPage').then((m) => ({ default: m.TapPage })))
 const ShelfPage = lazy(() => import('./pages/ShelfPage').then((m) => ({ default: m.ShelfPage })))
 const GameNightsPage = lazy(() =>
   import('./pages/GameNightsPage').then((m) => ({ default: m.GameNightsPage })),
@@ -179,6 +180,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/captures', CapturesPage],
   ['/calendar', CalendarPage],
   ['/ownership', OwnershipPage],
+  ['/tap/:uuid', TapPage],
   ['/shelf', ShelfPage],
   ['/shelf/series/:seriesId', ShelfPage],
   ['/game-nights', GameNightsPage],

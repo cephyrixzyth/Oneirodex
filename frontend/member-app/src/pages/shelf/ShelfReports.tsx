@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom'
 import { Button } from '@oneirodex/ui'
 import { shelfCsvHref, type InsuranceRow, type Shelf, type ShelfCopy } from '../../api/shelf'
 import { EmptyNote } from '../../components/EmptyNote'
+import { CopyList } from '../../components/copies/CopyList'
+import { ValueLine } from '../../components/copies/ValueLine'
 import { COMPLETENESS, CONDITIONS, money } from '../../components/thingLabels'
+import { ShelfCards } from './ShelfCards'
 
 type Report = 'everything' | 'duplicates' | 'missing' | 'insurance'
 
@@ -11,7 +14,7 @@ const REPORTS: Record<Report, { label: string; title: string; empty: string }> =
   everything: {
     label: 'Everything',
     title: 'Everything on the shelf',
-    empty: 'No copies yet. Open a game and add one under My copies.',
+    empty: 'No copies yet. Scan a box, add one below, or open a game and add one under My copies.',
   },
   duplicates: {
     label: 'Doubles',
@@ -35,9 +38,12 @@ interface Column<T> {
   value: (row: T) => ReactNode
 }
 
-const name = (copy: ShelfCopy) => (
-  <Link to={`/game_details/${encodeURIComponent(copy.game_uuid)}#copies`}>{copy.game_name}</Link>
-)
+const name = (copy: ShelfCopy) =>
+  copy.game_uuid ? (
+    <Link to={`/game_details/${encodeURIComponent(copy.game_uuid)}#copies`}>{copy.game_name}</Link>
+  ) : (
+    copy.game_name
+  )
 
 const COPY_COLUMNS: Column<ShelfCopy>[] = [
   { label: 'Game', value: name },
@@ -115,7 +121,9 @@ function Table<T>({ label, columns, rows }: { label: string; columns: Column<T>[
 }
 
 /** The copies as four lists, each to save as a spreadsheet or print. */
-export function ShelfReports({ shelf }: { shelf: Shelf }) {
+export function ShelfReports({ shelf, reload }: { shelf: Shelf; reload: () => unknown }) {
+  const [cards, setCards] = useState(false)
+  const [codes, setCodes] = useState(true)
   const [report, setReport] = useState<Report>('everything')
   const { title, empty } = REPORTS[report]
   const { rows, totals, unvalued } = shelf.insurance
@@ -147,6 +155,16 @@ export function ShelfReports({ shelf }: { shelf: Shelf }) {
             <a className="od-cbtn" href={shelfCsvHref(report)} download>
               Download spreadsheet
             </a>
+            {report === 'insurance' ? null : (
+              <Button type="button" aria-pressed={cards} onClick={() => setCards(!cards)}>
+                {cards ? 'Show as a list' : 'Show as cards'}
+              </Button>
+            )}
+            {cards && report !== 'insurance' ? (
+              <Button type="button" aria-pressed={codes} onClick={() => setCodes(!codes)}>
+                {codes ? 'Leave out the codes' : 'Add codes to scan'}
+              </Button>
+            ) : null}
             <Button type="button" onClick={() => window.print()}>
               Print or save as PDF
             </Button>
@@ -172,7 +190,10 @@ export function ShelfReports({ shelf }: { shelf: Shelf }) {
           </p>
         </>
       ) : null}
-      {counts[report] > 0 && report !== 'insurance' ? (
+      {counts[report] > 0 && report !== 'insurance' && cards ? (
+        <ShelfCards copies={report === 'everything' ? shelf.copies : shelf[report]} codes={codes} />
+      ) : null}
+      {counts[report] > 0 && report !== 'insurance' && !cards ? (
         <Table
           label={title}
           columns={report === 'missing' ? MISSING_COLUMNS : COPY_COLUMNS}
@@ -182,6 +203,25 @@ export function ShelfReports({ shelf }: { shelf: Shelf }) {
             ]
           }
         />
+      ) : null}
+      {report === 'everything' ? (
+        <div className="od-myshelf__screen">
+          {shelf.worth_over_time.some((line) => line.points.length > 1) ? (
+            <>
+              <h2 className="od-myshelf__heading">Worth over time</h2>
+              {shelf.worth_over_time.map((line) => (
+                <ValueLine key={line.currency} points={line.points} currency={line.currency} />
+              ))}
+            </>
+          ) : null}
+          <h2 className="od-myshelf__heading">Games that are not in the library</h2>
+          <CopyList
+            copies={shelf.copies.filter((copy) => !copy.game_uuid)}
+            onChange={() => void reload()}
+            nameOf={(copy) => copy.game_name || copy.title || ''}
+            empty="Own a game the library does not have? Add it here."
+          />
+        </div>
       ) : null}
     </section>
   )

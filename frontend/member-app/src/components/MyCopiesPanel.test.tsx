@@ -39,7 +39,7 @@ test('lists copies with lending and adds a new one', async () => {
       ],
     })
   })
-  render(<MyCopiesPanel gameUuid="g" />)
+  render(<MyCopiesPanel game={{ uuid: 'g', name: 'Game G' }} />)
   expect(await screen.findByText('Physical · Loose · 10.00 USD')).toBeInTheDocument()
   expect(screen.getByText('Lent to Sam since 2026-12-01')).toBeInTheDocument()
 

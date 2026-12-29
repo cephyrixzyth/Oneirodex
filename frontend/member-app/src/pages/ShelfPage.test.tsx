@@ -3,12 +3,23 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as api from '../api/shelf'
+import { searchGames } from '../api/collections'
+import * as copies from '../api/copies'
 import * as wishlist from '../api/wishlist'
 import { ShellHarness } from '../testShell'
 import { ShelfPage } from './ShelfPage'
 
 vi.mock('../api/shelf')
 vi.mock('../api/wishlist')
+vi.mock('../api/copies', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  findBarcode: vi.fn(),
+  addCopy: vi.fn(),
+  removeCopy: vi.fn(),
+  fetchSwaps: vi.fn(),
+  askForSwap: vi.fn(),
+}))
+vi.mock('../api/collections')
 const confirm = vi.hoisted(() => vi.fn(async () => true))
 vi.mock('@oneirodex/ui', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -74,6 +85,7 @@ beforeEach(() => {
     hardware: [console_],
     duplicates: [],
     missing: [{ ...copy, missing: 'Box and manual' }],
+    worth_over_time: [],
     insurance: {
       rows: [
         {
@@ -237,4 +249,82 @@ test('puts a missing part of a series on the wishlist', async () => {
   expect(wishlist.createRequest).toHaveBeenCalledWith({ title: 'Halo 2' })
   await waitFor(() => expect(add).toBeDisabled())
   expect(add).toHaveTextContent('On your wishlist')
+})
+
+const answer = {
+  code: '0045496590420',
+  title: null,
+  system: null,
+  game: null,
+  source: null,
+  mine: 0,
+  online: false,
+}
+
+test('scans boxes one after another, with what the pile has in common', async () => {
+  const user = userEvent.setup()
+  vi.mocked(copies.findBarcode)
+    .mockResolvedValueOnce({ ...answer, title: 'Odyssey', game: { uuid: 'g9', name: 'Odyssey' } })
+    .mockResolvedValueOnce({ ...answer, code: '96385074', mine: 1 })
+  vi.mocked(copies.addCopy).mockImplementation(
+    async (fields) =>
+      ({ id: 7, title: fields.title ?? 'Odyssey', game_uuid: null, ...fields }) as never,
+  )
+  vi.mocked(searchGames).mockResolvedValue([{ uuid: 'g2', name: 'Rare Game' }])
+  show('/shelf?view=scan')
+  await user.type(await screen.findByLabelText('Where it lives'), 'Hall')
+  await user.type(screen.getByLabelText('Barcode'), '045496590420{Enter}')
+  await user.click(await screen.findByRole('button', { name: 'Add this game' }))
+  expect(copies.addCopy).toHaveBeenCalledWith({
+    kind: 'physical',
+    completeness: 'cib',
+    location: 'Hall',
+    game_uuid: 'g9',
+    barcode: '0045496590420',
+  })
+  // The field is empty and ready for the next box.
+  await waitFor(() => expect(screen.getByLabelText('Barcode')).toHaveValue(''))
+  await user.type(screen.getByLabelText('Barcode'), '96385074{Enter}')
+  expect(await screen.findByText(/You have a copy with this barcode/)).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Game'), 'Rare{Enter}')
+  await user.click(await screen.findByRole('button', { name: 'Rare Game' }))
+  expect(copies.addCopy).toHaveBeenLastCalledWith(
+    expect.objectContaining({ game_uuid: 'g2', barcode: '96385074' }),
+  )
+})
+
+test('asks for a copy on the swap list, and not for your own', async () => {
+  const user = userEvent.setup()
+  const swap = {
+    id: 1,
+    game_uuid: null,
+    game_name: 'Boxed Oddity',
+    system: 'Vectrex',
+    kind: 'physical',
+    edition: null,
+    region: null,
+    condition: 'good',
+    completeness: null,
+    grade_game: null,
+    grade_box: 'poor',
+    grade_manual: null,
+    graded_by: null,
+    grade: null,
+    swap_note: 'A racing game',
+    mine: false,
+    owner: 'mira',
+    photos: [],
+  }
+  vi.mocked(copies.fetchSwaps).mockResolvedValue([
+    swap,
+    { ...swap, id: 2, game_name: 'Mine', mine: true, owner: null },
+  ])
+  vi.mocked(copies.askForSwap).mockResolvedValue(undefined)
+  show('/shelf?view=swaps')
+  expect(await screen.findByText('Physical · Good · box poor · from mira')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'I would like this' }))
+  await user.type(screen.getByLabelText('What do you offer?'), 'F-Zero')
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+  expect(copies.askForSwap).toHaveBeenCalledWith(1, 'F-Zero')
+  expect(await screen.findByRole('button', { name: 'Asked' })).toBeDisabled()
 })

@@ -8,9 +8,11 @@ from pathlib import PurePosixPath
 
 from sqlalchemy import func, select
 
-from oneirodex.models import Game, HardwareReceipt, Library, UserGameCopy, UserHardware
+from oneirodex.models import Game, HardwareReceipt, UserHardware
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.utils.game_copies import CONDITIONS, CopyError, _choice, _money_and_dates, _text
+from oneirodex.utils.game_copies import (
+    CONDITIONS, CopyError, _choice, _money_and_dates, _text, shelf_copies,
+)
 
 HARDWARE_KINDS = ('console', 'handheld', 'controller', 'accessory', 'pc', 'display', 'other')
 REPORTS = ('everything', 'duplicates', 'missing', 'insurance')
@@ -140,17 +142,6 @@ def find_receipt(row: UserHardware, receipt_id: int) -> HardwareReceipt:
 
 # -- reports -----------------------------------------------------------------
 
-def _copies(user_id: int) -> list[dict]:
-    rows = db.session.execute(
-        select(UserGameCopy, Game.name, Game.browse_title_key, Library.platform)
-        .join(Game, Game.uuid == UserGameCopy.game_uuid)
-        .join(Library, Library.uuid == Game.library_uuid)
-        .where(UserGameCopy.user_id == user_id).order_by(Game.name, UserGameCopy.id)
-    ).all()
-    return [{**copy.to_dict(), 'game_name': name, 'title_key': key or name.lower(),
-             'system': platform.value if platform else None} for copy, name, key, platform in rows]
-
-
 def _duplicates(copies: list[dict]) -> list[dict]:
     """Physical copies of the same game for the same system, also across two libraries."""
     groups: dict[tuple, list[dict]] = {}
@@ -181,16 +172,44 @@ def _insurance(copies: list[dict], hardware: list[dict]) -> dict:
             'totals': [{'currency': key or None, 'amount': str(totals[key])} for key in sorted(totals)]}
 
 
+def _covers(uuids: set[str]) -> dict[str, str | None]:
+    from oneirodex.utils.cover_url import game_cover_urls
+
+    if not uuids:
+        return {}
+    return game_cover_urls(db.session.execute(select(Game).where(Game.uuid.in_(uuids))).scalars().all())
+
+
+def _worth_over_time(copies: list[dict]) -> list[dict]:
+    """What the copies still on the shelf were worth together, on each day one of them got a new value."""
+    days: dict[str, dict[int, tuple[str, Decimal]]] = {}
+    for copy in copies:
+        for point in copy['values']:
+            days.setdefault(point['on'], {})[copy['id']] = (point['currency'] or '', Decimal(point['value']))
+    latest: dict[int, tuple[str, Decimal]] = {}
+    lines: dict[str, list[dict]] = {}
+    for day in sorted(days):
+        latest.update(days[day])
+        for currency in {currency for currency, _value in days[day].values()}:
+            total = sum((value for kept, value in latest.values() if kept == currency), Decimal(0))
+            lines.setdefault(currency, []).append({'on': day, 'value': str(total)})
+    return [{'currency': currency or None, 'points': points} for currency, points in sorted(lines.items())]
+
+
 def build(user_id: int) -> dict:
-    copies, hardware = _copies(user_id), list_hardware(user_id)
+    copies, hardware = shelf_copies(user_id), list_hardware(user_id)
+    covers = _covers({copy['game_uuid'] for copy in copies if copy['game_uuid']})
+    copies = [{**copy, 'cover_url': covers.get(copy['game_uuid'])} for copy in copies]
     missing = [{**copy, 'missing': _MISSING[copy['completeness']]} for copy in copies
                if copy['kind'] == 'physical' and copy['completeness'] in _MISSING]
     return {'copies': copies, 'hardware': hardware, 'duplicates': _duplicates(copies), 'missing': missing,
-            'insurance': _insurance(copies, hardware)}
+            'insurance': _insurance(copies, hardware), 'worth_over_time': _worth_over_time(copies)}
 
 
-_COPY_COLUMNS = ('game_name', 'system', 'kind', 'edition', 'region', 'condition', 'completeness', 'price_paid',
-                 'value_now', 'currency', 'acquired_on', 'location', 'lent_to', 'lent_on', 'notes')
+_COPY_COLUMNS = ('game_name', 'system', 'kind', 'edition', 'region', 'condition', 'completeness', 'grade_game',
+                 'grade_box', 'grade_manual', 'graded_by', 'grade', 'cert_number', 'barcode', 'price_paid', 'value_now',
+                 'currency', 'acquired_on', 'location', 'lent_to', 'lent_on', 'swap', 'swap_note', 'own_fields',
+                 'notes')
 _COLUMNS = {
     'everything': _COPY_COLUMNS,
     'duplicates': _COPY_COLUMNS,
@@ -209,5 +228,7 @@ def render_csv(user_id: int, report: str) -> str:
     writer = csv.DictWriter(out, fieldnames=_COLUMNS[report], extrasaction='ignore')
     writer.writeheader()
     for row in shelf[report] if rows is None else rows:
+        if 'own_fields' in row:
+            row = {**row, 'own_fields': '; '.join(f"{own['name']}: {own['value']}" for own in row['own_fields'])}
         writer.writerow(neutralize_spreadsheet_formulas(row))
     return out.getvalue()

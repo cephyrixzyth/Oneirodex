@@ -500,7 +500,7 @@ export function GameDetailsPage() {
               // INSP-18: this member's own copies. Private to them.
               id: 'copies',
               label: 'My copies',
-              content: <MyCopiesPanel gameUuid={game.uuid} />,
+              content: <MyCopiesPanel game={game} canStart={Boolean(playHref)} />,
             },
             {
               // INSP-25: gamepad-to-keyboard layout for PC games.

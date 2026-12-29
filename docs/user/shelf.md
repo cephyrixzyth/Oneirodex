@@ -10,11 +10,33 @@ Record a copy on a game's page, under **My copies**: condition, what came in the
 - **Missing parts:** copies without their box or manual.
 - **Insurance:** physical copies and hardware with a total per currency. It uses what an item is worth today, or the price paid when that is not filled in, and says how many have neither.
 
-Each list can be downloaded as a spreadsheet (CSV), or printed. To get a PDF, choose **Print or save as PDF** and pick PDF as the printer.
+A copy can also hold separate grades for the game, the box and the manual, who graded it and the certificate number, up to 8 photos, and fields of your own, such as the shop. Photos are made smaller, and the place and time a phone writes into them are left out.
+
+A game the library does not have can be on the shelf too: add it under **Games that are not in the library**. When a game leaves the library, your copies of it stay on the shelf.
+
+Each list can be downloaded as a spreadsheet (CSV), or printed. **Show as cards** prints it as cards to cut out, with a code on each that opens the game. To get a PDF, choose **Print or save as PDF** and pick PDF as the printer.
+
+## Scan boxes
+
+**Scan boxes** adds one box after another. Use a barcode scanner, the camera, a photo, or type the digits. The camera only works on the server's `https://` address; a photo works anywhere. Pictures are read in your browser and are not sent.
+
+The first time a barcode is scanned, you say which game it is. After that everyone here gets the answer at once. An admin can also let the server ask a public barcode list, with `ENABLE_BARCODE_LOOKUP=true`. It is off by default, sends the barcode and nothing else to UPCitemdb, needs no account and answers 100 codes a day.
+
+## What it is worth
+
+Open **Photos and value** on a copy for links to a price guide and to finished eBay sales. Nothing is sent until you open one. Type what you find under **Worth today**: Oneirodex keeps each answer and draws a line of how it went, for the copy and for the whole shelf.
+
+## Swap list
+
+Edit a copy and tick **On the swap list**, and say what you would like for it. Others see the game, its condition and its photos, never the price, the place or your notes. **I would like this** sends the owner a notice. Child accounts do not see the list, and nobody sees a game their account cannot open.
+
+## Tap or scan to play
+
+On a game's page, under **My copies**, **Tap or scan to play** has a code to print and an address for an NFC tag. Stick it on a box or a card, and a phone or tablet that scans or taps it opens the game, or starts it at once. Chrome on Android can write the tag for you over `https://`; elsewhere, paste the address into a tag app. The tag holds an address and no password, so whoever uses it has to be signed in.
 
 ## Hardware
 
-Consoles, handhelds, controllers and other gear, with serial number, value and up to five receipts each (PDF, JPEG, PNG or WebP, 8 MB). Copies, hardware and receipts are visible to you alone.
+Consoles, handhelds, controllers and other gear, with serial number, value and up to five receipts each (PDF, JPEG, PNG or WebP, 8 MB). Copies, hardware and receipts are visible to you alone, except for what you put on the swap list.
 
 ## Series
 
