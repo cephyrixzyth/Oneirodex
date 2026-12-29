@@ -2538,10 +2538,15 @@ class LazyASGIApp:
             if not path.startswith('/static/'):
                 from oneirodex.runtime_native import guest_mode
 
-                if not guest_mode.allowed(scope.get('method', ''), path):
-                    if self._flask_app is None:
-                        await self._ensure_native_database()
+                # The lock lives in a cookie: without one there is nothing to check.
+                # Reading it needs the secret key only, so this never starts the database.
+                has_cookie = any(key.lower() == b'cookie' for key, _ in scope.get('headers') or ())
+                if has_cookie and not guest_mode.allowed(scope.get('method', ''), path):
                     config = self._runtime_config if self._flask_app is None else self._flask_app.config
+                    if config is None:
+                        from oneirodex.runtime_native.app_config import build_runtime_config
+
+                        config = build_runtime_config()
                     if guest_mode.lock_of(scope.get('headers') or (), config):
                         await guest_mode.refuse(send, path)
                         return
