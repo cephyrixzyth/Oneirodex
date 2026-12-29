@@ -38,6 +38,7 @@ def _native_legacy_chrome_fields(user) -> dict:
 
     from oneirodex.utils.asset_urls import asset_version, theme_asset_url
     from oneirodex.utils.library_paths import library_dir
+    from oneirodex.utils.member_look import member_look
     from oneirodex.utils.preset_themes import canonical_theme_slug, era_for_theme
     from oneirodex.utils.request_theme import theme_for_user
 
@@ -108,6 +109,7 @@ def _native_legacy_chrome_fields(user) -> dict:
     return {
         'avatar_url': avatar_url,
         'preferences_url': '/settings_panel',
+        'look': member_look(prefs),
         'theme': {
             'name': theme,
             'saved': canonical_theme_slug(getattr(prefs, 'theme', None)),

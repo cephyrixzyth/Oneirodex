@@ -41,6 +41,21 @@ function readMode(): { mode: RailMode; visible: VisibleMode } {
   return { mode: visible, visible }
 }
 
+/** How the side menu is shown on this device. */
+export function readRailMode(): RailMode {
+  return readMode().mode
+}
+
+/** Choose it from outside the shell. The shell reads it when the page next loads. */
+export function saveRailMode(mode: RailMode) {
+  try {
+    if (mode !== 'hidden') window.localStorage.setItem(VISIBLE_KEY, mode)
+    window.localStorage.setItem(STORAGE_KEY, mode)
+  } catch {
+    /* not fatal: the menu just will not remember */
+  }
+}
+
 export interface RailState {
   drawerOpen: boolean
   isMobile: boolean

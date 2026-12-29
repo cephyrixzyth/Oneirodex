@@ -74,16 +74,6 @@ export function mutedHoverTrailerSrc(url: any) {
 }
 
 /**
- * @returns {boolean}
- */
-export function prefersReducedMotion() {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-/**
  * Prefer structured `game.trailers[].embed_url` (and has_trailers) before video_urls CSV/list.
  * @param {object} game
  * @returns {string[]} Embeddable iframe src URLs

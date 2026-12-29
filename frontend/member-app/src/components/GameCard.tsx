@@ -9,7 +9,8 @@ import { CoverFallback } from './CoverFallback'
 import { safeHttpUrl } from '../utils/safeUrl'
 import { opensIn, resumeHref } from '../api/saves'
 import { editionChipLabels } from '../utils/platformAbbrev'
-import { trailerEmbedUrls, prefersReducedMotion } from '../utils/detailsMedia'
+import { prefersLessMotion } from '@oneirodex/ui'
+import { trailerEmbedUrls } from '../utils/detailsMedia'
 import { BadgeStack } from './BadgeStack'
 import { gameCardRowItems, GameCardRowMeta, playBlockCopy } from './GameCardRowActions'
 import { GamePreviewPopup } from './GamePreviewPopup'
@@ -249,7 +250,7 @@ export function GameCard({
   }
 
   const armTrailer = () => {
-    if (!trailerSrc || prefersReducedMotion()) {
+    if (!trailerSrc || prefersLessMotion()) {
       return
     }
     window.clearTimeout(trailerTimer.current)

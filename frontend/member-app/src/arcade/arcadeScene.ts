@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import * as THREE from 'three'
 import type { ArcadeGame } from '../api/arcade'
 import { createObservatoryLighting } from '../pages/roomLighting'
@@ -78,7 +79,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   const { cabinets, materials, paint } = buildCabinets(root, spots)
   const viewer = createViewer(scene, solid)
   const post = createRoomPost(renderer, scene, viewer.camera)
-  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const calm = prefersLessMotion()
 
   // -- what is on each cabinet ----------------------------------------------
   const faces = cabinets.map((cabinet) => {

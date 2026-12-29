@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import { useEffect, useRef } from 'react'
 import type { OneiPlace } from '../story'
 import { slotAndLight } from '../oneiClock'
@@ -52,7 +53,7 @@ export function OneiShow({
     }
     const today = new Date()
     const stage = new Stage(today.getTime())
-    stage.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    stage.calm = prefersLessMotion()
     const painter = new Painter(ctx, paletteFrom(tokens), isFestive(today))
     const director = new Director(stage, nightRef.current, slotAndLight(today).slot, today)
     stage.spawn(director.run())

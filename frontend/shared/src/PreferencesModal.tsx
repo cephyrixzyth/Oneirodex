@@ -6,6 +6,10 @@ import { csrfHeaders } from './csrf.js'
 import { errorFromResponse } from './envelopeError.js'
 import { RailIcon } from './railIcons.js'
 import { OneiIdleFields } from './OneiIdleFields.js'
+import { LookFields } from './LookFields.js'
+import { LOOK_FIELDS, applyLook, captureLook, setAccent } from './look.js'
+import { PrefsSection, SelectField } from './preferencesParts.js'
+import { readRailMode, saveRailMode, type RailMode } from './useRailState.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
 import { ThemeAutoFields } from './ThemeAutoFields.js'
 import { applyThemeAuto, readThemeAuto, saveThemeAuto, type ThemeAutoConfig } from './themeAuto.js'
@@ -14,74 +18,6 @@ import './PreferencesModal.css'
 interface Props {
   open: boolean
   onClose: () => void
-}
-const LABELS: Record<string, string> = {
-  items_per_page: 'Max items per page',
-  default_sort: 'Default sort',
-  default_sort_order: 'Default sort order',
-  font: 'Font',
-  preferred_game_locale: 'Preferred game language',
-  browser_player_engine: 'Play in browser with',
-}
-
-function SelectField({
-  name,
-  value,
-  choices,
-  onChange,
-}: {
-  name: string
-  value: string
-  choices: Array<{ value: string; label: string }>
-  onChange: (value: string) => void
-}) {
-  return (
-    <label className="od-preferences__field">
-      <span>{LABELS[name]}</span>
-      <select
-        className="od-preferences__select"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-function PrefsSection({
-  id,
-  title,
-  description,
-  collapsed,
-  onToggle,
-  children,
-}: {
-  id: string
-  title: string
-  description: string
-  collapsed: boolean
-  onToggle: (id: string, open: boolean) => void
-  children: ReactNode
-}) {
-  return (
-    <details
-      className="od-preferences__section"
-      data-prefs-section={id}
-      open={!collapsed}
-      onToggle={(event) => onToggle(id, event.currentTarget.open)}
-    >
-      <summary>
-        <h3>{title}</h3>
-      </summary>
-      <p>{description}</p>
-      {children}
-    </details>
-  )
 }
 
 export function PreferencesModal({ open, onClose }: Props): ReactNode {
@@ -104,27 +40,11 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
       return []
     }
   })
-  const previewOriginal = useRef<{
-    accent: string
-    legacyAccent: string
-    theme: string | null
-    era: string | null
-    iconPack: string | null
-    iconHref: string | null
-  } | null>(null)
+  const [menu, setMenu] = useState<RailMode>(readRailMode)
+  const undoPreview = useRef<(() => void) | null>(null)
 
   function rememberPreview() {
-    if (previewOriginal.current) return
-    const root = document.documentElement
-    const link = document.getElementById('od-icon-pack-css') as HTMLLinkElement | null
-    previewOriginal.current = {
-      accent: root.style.getPropertyValue('--od-accent'),
-      legacyAccent: root.style.getPropertyValue('--btn-primary'),
-      theme: root.getAttribute('data-theme'),
-      era: root.getAttribute('data-era'),
-      iconPack: root.getAttribute('data-icon-pack'),
-      iconHref: link?.getAttribute('href') || null,
-    }
+    undoPreview.current ??= captureLook()
   }
 
   function previewIconPack(pack: string) {
@@ -145,13 +65,8 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
   ) {
     rememberPreview()
     const root = document.documentElement
-    const chip = card.querySelector('.theme-swatch-chip')
-    const swatch = chip ? getComputedStyle(chip) : null
-    const accent = swatch?.getPropertyValue('--od-swatch-fill').trim() || swatch?.backgroundColor
-    if (accent && accent !== 'transparent' && accent !== 'rgba(0, 0, 0, 0)') {
-      root.style.setProperty('--od-accent', accent)
-      root.style.setProperty('--btn-primary', accent)
-    }
+    const accent = values.accent || cardAccent(card)
+    if (accent) setAccent(accent)
     root.setAttribute('data-theme', theme.slug)
     if (theme.era) root.setAttribute('data-era', theme.era)
     if (theme.icon_pack && data?.choices.icon_packs.some((pack) => pack.id === theme.icon_pack))
@@ -159,28 +74,16 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
   }
 
   function clearPreview() {
-    const original = previewOriginal.current
-    if (!original) return
-    const root = document.documentElement
-    for (const [key, value] of [
-      ['--od-accent', original.accent],
-      ['--btn-primary', original.legacyAccent],
-    ] as const) {
-      if (value) root.style.setProperty(key, value)
-      else root.style.removeProperty(key)
-    }
-    if (original.theme) root.setAttribute('data-theme', original.theme)
-    else root.removeAttribute('data-theme')
-    if (original.era) root.setAttribute('data-era', original.era)
-    else root.removeAttribute('data-era')
-    if (original.iconPack) root.setAttribute('data-icon-pack', original.iconPack)
-    else root.removeAttribute('data-icon-pack')
-    const link = document.getElementById('od-icon-pack-css')
-    if (link) {
-      if (original.iconHref) link.setAttribute('href', original.iconHref)
-      else link.removeAttribute('href')
-    }
-    previewOriginal.current = null
+    undoPreview.current?.()
+    undoPreview.current = null
+  }
+
+  /** The accent a theme would bring, read from its card. */
+  function cardAccent(card: HTMLElement): string {
+    const chip = card.querySelector('.theme-swatch-chip')
+    const swatch = chip ? getComputedStyle(chip) : null
+    const accent = swatch?.getPropertyValue('--od-swatch-fill').trim() || swatch?.backgroundColor
+    return accent && accent !== 'transparent' && accent !== 'rgba(0, 0, 0, 0)' ? accent : ''
   }
 
   useEffect(() => {
@@ -220,6 +123,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     const controller = new AbortController()
     setError('')
     setThemeAuto(readThemeAuto())
+    setMenu(readRailMode())
     getPreferences(controller.signal)
       .then((result) => {
         setData(result)
@@ -232,10 +136,17 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     return () => controller.abort()
   }, [open])
 
+  const themes = data?.choices.themes.flatMap((group) => group.items) ?? []
+  const themeAccent = themes.find((theme) => theme.slug === values.theme)?.accent ?? ''
   const update = (key: string, value: string) => {
     setValues((before) => ({ ...before, [key]: value }))
     setSaved(false)
     if (key === 'icon_pack') previewIconPack(value)
+    if (LOOK_FIELDS.includes(key)) {
+      rememberPreview()
+      applyLook({ ...values, [key]: value })
+      if (key === 'accent' && !value) setAccent(themeAccent)
+    }
   }
   const toggleSection = (id: string, open: boolean) => {
     setCollapsedSections((before) => {
@@ -256,6 +167,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
       const result = await putPreferences(values)
       setValues(result.preferences)
       saveThemeAuto(themeAuto)
+      saveRailMode(menu)
       applyThemeAuto({ cookieOnly: true })
       setSaved(true)
       window.setTimeout(() => window.location.reload(), 650)
@@ -340,19 +252,19 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
             >
               <div className="od-preferences__grid">
                 <SelectField
-                  name="items_per_page"
+                  label="Max items per page"
                   value={values.items_per_page}
                   choices={data.choices.items_per_page}
                   onChange={(v) => update('items_per_page', v)}
                 />
                 <SelectField
-                  name="default_sort"
+                  label="Default sort"
                   value={values.default_sort}
                   choices={data.choices.default_sort}
                   onChange={(v) => update('default_sort', v)}
                 />
                 <SelectField
-                  name="default_sort_order"
+                  label="Default sort order"
                   value={values.default_sort_order}
                   choices={data.choices.default_sort_order}
                   onChange={(v) => update('default_sort_order', v)}
@@ -416,7 +328,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
               ))}
               <ThemeAutoFields
                 value={themeAuto}
-                themes={data.choices.themes.flatMap((group) => group.items)}
+                themes={themes}
                 onChange={(next) => {
                   setThemeAuto(next)
                   setSaved(false)
@@ -446,7 +358,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
               </div>
               <div className="od-preferences__grid">
                 <SelectField
-                  name="font"
+                  label="Font"
                   value={values.font}
                   choices={data.choices.fonts}
                   onChange={(v) => update('font', v)}
@@ -464,6 +376,21 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                   />
                 </label>
               </div>
+              {data.choices.look && (
+                <LookFields
+                  values={values}
+                  choices={data.choices.look}
+                  themes={themes}
+                  themeAuto={themeAuto}
+                  themeAccent={themeAccent}
+                  menu={menu}
+                  onChange={update}
+                  onMenuChange={(next) => {
+                    setMenu(next)
+                    setSaved(false)
+                  }}
+                />
+              )}
               <label className="od-preferences__check">
                 <input
                   type="checkbox"
@@ -500,7 +427,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                 onToggle={toggleSection}
               >
                 <SelectField
-                  name="browser_player_engine"
+                  label="Play in browser with"
                   value={values.browser_player_engine}
                   choices={data.choices.browser_player_engines}
                   onChange={(v) => update('browser_player_engine', v)}
@@ -515,7 +442,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
               onToggle={toggleSection}
             >
               <SelectField
-                name="preferred_game_locale"
+                label="Preferred game language"
                 value={values.preferred_game_locale}
                 choices={data.choices.game_locales}
                 onChange={(v) => update('preferred_game_locale', v)}

@@ -1,0 +1,148 @@
+/* What a member chose under Preferences > Look & density, over any theme.
+ *
+ * The attributes sit on <html>: the server writes them into the page, so the
+ * first paint already has them, and the preferences dialog changes them live.
+ * This ships in the SPA bundles rather than the theme tree, so it reaches
+ * installs without a Reset Themes and works on uploaded themes too.
+ */
+
+/* Text size. Type, controls and icons are all measured in rem, so they grow
+   together. There is no smaller step: the smallest text is already 12px. */
+:root[data-text-size='large'] {
+  font-size: 112.5%;
+}
+:root[data-text-size='larger'] {
+  font-size: 125%;
+}
+:root[data-text-size='largest'] {
+  font-size: 150%;
+}
+
+/* Spacing. A region that sets its own density keeps it and scales with the
+   steps it is built from. Names are repeated on [data-density='comfortable']
+   because od-density.css sets them there again for the admin body. */
+:root[data-spacing='compact'] {
+  --od-space-1: 0.2rem;
+  --od-space-2: 0.3rem;
+  --od-space-3: 0.375rem;
+  --od-space-4: 0.55rem;
+  --od-space-5: 0.75rem;
+  --od-space-6: 1.1rem;
+}
+:root[data-spacing='compact'],
+:root[data-spacing='compact'] [data-density='comfortable'] {
+  --od-gutter: 0.9rem;
+  --od-stack: 0.75rem;
+  --od-section-gap: 1.2rem;
+}
+:root[data-spacing='roomy'] {
+  --od-space-1: 0.35rem;
+  --od-space-2: 0.55rem;
+  --od-space-3: 0.7rem;
+  --od-space-4: 1rem;
+  --od-space-5: 1.35rem;
+  --od-space-6: 2rem;
+}
+:root[data-spacing='roomy'],
+:root[data-spacing='roomy'] [data-density='comfortable'] {
+  --od-gutter: 2rem;
+  --od-stack: 1.7rem;
+  --od-section-gap: 2.75rem;
+}
+
+/* Controls shrink only where a mouse is likely; a finger needs the full size. */
+@media (min-width: 901px) {
+  :root[data-spacing='compact'],
+  :root[data-spacing='compact'] [data-density='comfortable'] {
+    --od-control-h: 2rem;
+    --od-btn-h-base: 1.7rem;
+    --od-rail-item-h: 1.7rem;
+  }
+  :root[data-spacing='roomy'],
+  :root[data-spacing='roomy'] [data-density='comfortable'] {
+    --od-control-h: 2.6rem;
+    --od-btn-h-base: 2.2rem;
+    --od-rail-item-h: 2.2rem;
+  }
+}
+@media (max-width: 900px) {
+  :root[data-spacing='roomy'],
+  :root[data-spacing='roomy'] [data-density='comfortable'] {
+    --od-gutter: 1.5rem;
+  }
+}
+
+/* Menu size, after spacing so that it decides the menu's own rows. */
+:root[data-menu-size='small'],
+:root[data-menu-size='small'] [data-density='comfortable'] {
+  --od-rail-w: 12rem;
+  --od-rail-w-collapsed: 2.9rem;
+  --od-rail-icon-w: 1rem;
+  --od-rail-inset: 0.75rem;
+  --od-rail-gutter: 0.35rem;
+  --od-rail-mark-expanded: 4.25rem;
+}
+:root[data-menu-size='large'],
+:root[data-menu-size='large'] [data-density='comfortable'] {
+  --od-rail-w: 17rem;
+  --od-rail-w-collapsed: 4rem;
+  --od-rail-icon-w: 1.5rem;
+  --od-rail-item-h: 2.75rem;
+}
+:root[data-menu-size='large'] .od-rail :is(.od-rail__link, .od-rail__section) {
+  font-size: var(--od-font-base);
+}
+@media (min-width: 901px) {
+  :root[data-menu-size='small'],
+  :root[data-menu-size='small'] [data-density='comfortable'] {
+    --od-rail-item-h: 1.6rem;
+  }
+}
+
+/* Less motion, whatever the device says: the same guard od-tokens.css applies
+   for prefers-reduced-motion. :where() keeps it as weak as the bare `*` there,
+   so the loader exception below still wins. */
+:root[data-motion='reduced'] {
+  --od-motion-fast: 0ms;
+  --od-motion-base: 0ms;
+  --od-motion-slow: 0ms;
+  --od-platform-motion: none;
+}
+:where(:root[data-motion='reduced']),
+:where(:root[data-motion='reduced']) *,
+:where(:root[data-motion='reduced']) *::before,
+:where(:root[data-motion='reduced']) *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion='reduced'] .od-loading-motif svg * {
+  animation-duration: var(--od-motif-dur, 0s) !important;
+  animation-iteration-count: infinite !important;
+}
+
+/* Panel titles. A title that holds a button or a link hides only its words, so
+   nothing you can press disappears. Either way the words stay in the page for a
+   screen reader. */
+@media (hover: hover) {
+  :root[data-panel-titles='hover']
+    .od-dash__item:not(:hover, :focus-within)
+    .od-dash__body
+    :is(h2:not(:has(button, a)), h2:has(button, a) > span, .od-ops-metric__label) {
+    opacity: 0;
+  }
+}
+:root[data-panel-titles='hidden']
+  .od-dash__item
+  .od-dash__body
+  :is(h2:not(:has(button, a)), h2:has(button, a) > span, .od-ops-metric__label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

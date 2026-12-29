@@ -46,6 +46,7 @@ export * from './AuthSessionBoundary.js'
 export * from './ShellConfigContext.js'
 export * from './RailBrandMark.js'
 export * from './themeAuto.js'
+export * from './look.js'
 export * from './themeFavicon.js'
 // PR-4 (d): AccountModal + its data helpers move here so the admin shell drops
 // its `@member` cross-app alias. member-app keeps thin re-export shims at the
