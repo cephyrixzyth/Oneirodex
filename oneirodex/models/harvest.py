@@ -344,27 +344,30 @@ class UserPasskey(db.Model):
 
 
 class GameGuide(db.Model):
-    """A walkthrough kept with a game: a PDF, plain text or Markdown file."""
+    """A walkthrough kept with a game: a PDF, a book, plain text or Markdown."""
 
     __tablename__ = 'game_guides'
 
     id = db.Column(db.Integer, primary_key=True)
     game_uuid = db.Column(db.String(36), db.ForeignKey('games.uuid', ondelete='CASCADE'), nullable=False, index=True)
     title = db.Column(db.String(160), nullable=False)
-    kind = db.Column(db.String(12), nullable=False)  # pdf | text | markdown
+    kind = db.Column(db.String(12), nullable=False)  # pdf | epub | comic | text | markdown
     file_name = db.Column(db.String(64), nullable=False, unique=True)
     size_bytes = db.Column(db.BigInteger, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
 
 
 class UserGuidePlace(db.Model):
-    """Where a member stopped reading: a page of a PDF, or how far down a text (0 to 1)."""
+    """Where a member stopped reading: a page, how far down a text (0 to 1), or a book's
+    chapter counted from 0 with how far down it after the point."""
 
     __tablename__ = 'user_guide_places'
 
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     guide_id = db.Column(db.Integer, db.ForeignKey('game_guides.id', ondelete='CASCADE'), primary_key=True)
     place = db.Column(db.Float, nullable=False, default=0)
+    #: The member's own marks: [{place, label}].
+    bookmarks = db.Column(db.JSON, nullable=True)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
 
 

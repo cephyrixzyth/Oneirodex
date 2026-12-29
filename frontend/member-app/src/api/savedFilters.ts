@@ -31,6 +31,8 @@ export interface FilterField {
   values?: string[]
   /** What to call each value, where the id alone does not say it. */
   labels?: Record<string, string>
+  /** Differs per member, so a rule for the whole household cannot use it. */
+  personal?: boolean
 }
 
 export interface SavedFilter {

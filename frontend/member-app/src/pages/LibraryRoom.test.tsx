@@ -4,16 +4,23 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { LibraryRoom } from './LibraryRoom'
 import { wrapReadingText } from './roomReading'
 import type { RoomAction, RoomView } from './roomScene'
+import * as rooms from '../api/memberRoom'
 
 const room = vi.hoisted(() => ({
   move: vi.fn(),
   update: vi.fn<(view: RoomView) => void>(),
+  setPieces: vi.fn(),
   dispose: vi.fn(),
   enter: vi.fn(),
   exit: vi.fn(),
   theme: '',
 }))
 let choose: RoomAction
+vi.mock('../api/memberRoom', () => ({
+  fetchOwnRoom: vi.fn(() => Promise.reject(new Error('off'))),
+  saveOwnRoom: vi.fn((room) => Promise.resolve(room)),
+  visitRoom: vi.fn(),
+}))
 vi.mock('./roomScene', () => ({
   createRoom: (
     _: HTMLCanvasElement,
@@ -138,4 +145,43 @@ test('replaces the disposed WebGL canvas when visiting another world', async () 
       ),
     ).not.toBe(before),
   )
+})
+
+test('pieces are placed on the plan, saved, and swapped for a friend’s while visiting', async () => {
+  const user = userEvent.setup()
+  const finished = [{ uuid: 'f1', name: 'Harbor Racers', cover_url: null }]
+  vi.mocked(rooms.fetchOwnRoom).mockResolvedValueOnce({
+    room: { theme: '', open_to_friends: false, pieces: [] },
+    finished,
+    friends: [{ id: 7, name: 'Robin' }],
+  })
+  const lamp = { kind: 'lamp' as const, x: 0, z: 0, turn: 0 }
+  vi.mocked(rooms.visitRoom).mockResolvedValueOnce({
+    owner: { id: 7, name: 'Robin' },
+    theme: 'greenhouse',
+    pieces: [lamp],
+  })
+  render(<LibraryRoom {...props} />)
+  await user.click(screen.getByRole('button', { name: 'Open room' }))
+  await user.click(await screen.findByRole('button', { name: 'Arrange my room' }))
+  await user.selectOptions(screen.getByLabelText('Piece to add'), 'figure')
+  await user.click(screen.getByRole('button', { name: 'Add to the room' }))
+  const piece = screen.getByRole('button', { name: 'Figure: Harbor Racers' })
+  piece.focus()
+  await user.keyboard('{ArrowRight}r')
+  const placed = { kind: 'figure', x: -1.4, z: 2.6, turn: 45, game: finished[0] }
+  expect(room.setPieces).toHaveBeenLastCalledWith([placed])
+  await waitFor(() =>
+    expect(rooms.saveOwnRoom).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pieces: [placed] }),
+    ),
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Visit Robin' }))
+  await screen.findByText('You are in Robin’s room.')
+  expect(screen.queryByLabelText('Floor plan')).toBeNull()
+  await waitFor(() => expect(room.theme).toBe('greenhouse'))
+  await waitFor(() => expect(room.setPieces).toHaveBeenLastCalledWith([lamp]))
+  await user.click(screen.getByRole('button', { name: 'Back to my room' }))
+  await waitFor(() => expect(room.setPieces).toHaveBeenLastCalledWith([placed]))
 })

@@ -48,8 +48,8 @@ def guide_text(ctx: JsonContext):
     from oneirodex.utils import game_guides
 
     guide = _guide(ctx)
-    if guide.kind == 'pdf':
-        raise ApiFailure('This walkthrough is a PDF', 'bad_request')
+    if guide.kind not in ('text', 'markdown'):
+        raise ApiFailure('This walkthrough is not a text', 'bad_request')
     try:
         return {'text': game_guides.read_text(guide)}
     except OSError:
@@ -68,6 +68,47 @@ def guide_pdf(ctx: JsonContext):
     return FileResponse(path, media_type='application/pdf', filename=f'{guide.title}.pdf',
                         content_disposition_type='inline',
                         headers={'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'})
+
+
+def guide_book(ctx: JsonContext):
+    """What a book or a comic holds: its chapters, or its pages."""
+    from oneirodex.utils import game_guides, guide_books
+
+    guide = _guide(ctx)
+    path = game_guides.file_path(guide)
+    if guide.kind == 'epub':
+        return {'chapters': _call(guide_books.chapters, path)}
+    if guide.kind == 'comic':
+        return {'pages': _call(guide_books.pages, path)}
+    raise ApiFailure('This walkthrough is not a book', 'bad_request')
+
+
+def guide_chapter(ctx: JsonContext):
+    from oneirodex.utils import game_guides, guide_books
+
+    guide = _guide(ctx)
+    if guide.kind != 'epub':
+        raise ApiFailure('This walkthrough has no chapters', 'bad_request')
+    return {'content': _call(guide_books.chapter, game_guides.file_path(guide), ctx.path_params['number'])}
+
+
+def guide_picture(ctx: JsonContext):
+    from starlette.responses import Response
+
+    from oneirodex.utils import game_guides, guide_books
+
+    guide = _guide(ctx)
+    if guide.kind not in ('epub', 'comic'):
+        raise ApiFailure('Picture not found', 'not_found')
+    data, media = _call(guide_books.picture, game_guides.file_path(guide), str(ctx.query.get('name') or ''))
+    return Response(data, media_type=media, headers={
+        'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff'})
+
+
+def guide_bookmarks(ctx: JsonContext):
+    from oneirodex.utils import game_guides
+
+    return {'bookmarks': _call(game_guides.set_bookmarks, ctx.user, _guide(ctx), body_dict(ctx).get('bookmarks'))}
 
 
 def guide_place(ctx: JsonContext):
@@ -187,6 +228,10 @@ def register_media_routes(routes: JsonRoutes) -> None:
     routes.add(f'{game}/guides/{{guide_id}}/text', ['GET'], guide_text)
     routes.add(f'{game}/guides/{{guide_id}}/pdf', ['GET'], guide_pdf)
     routes.add(f'{game}/guides/{{guide_id}}/place', ['PUT'], guide_place, max_body=256)
+    routes.add(f'{game}/guides/{{guide_id}}/bookmarks', ['PUT'], guide_bookmarks, max_body=32_768)
+    routes.add(f'{game}/guides/{{guide_id}}/book', ['GET'], guide_book)
+    routes.add(f'{game}/guides/{{guide_id}}/book/{{number:int}}', ['GET'], guide_chapter)
+    routes.add(f'{game}/guides/{{guide_id}}/picture', ['GET'], guide_picture)
     routes.add(f'{game}/soundtrack', ['GET'], soundtrack)
     routes.add(f'{game}/can-run', ['GET'], can_run)
     routes.add('/api/me/pc', ['GET', 'PUT'], my_pc, max_body=2048)

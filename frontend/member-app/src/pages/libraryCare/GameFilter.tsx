@@ -14,7 +14,9 @@ export function GameFilter({
   tree: FilterNode | null
   onChange: (tree: FilterNode | null) => void
 }) {
-  const { fields, failed } = useFilterFields(fetchFilterFields)
+  const { fields: all, failed } = useFilterFields(fetchFilterFields)
+  // These rules run for everyone, so "my favorites" would have no meaning.
+  const fields = all.filter((field) => !field.personal)
   if (failed) return <p className="od-household__quiet">Filters are unavailable right now.</p>
   if (!tree) {
     return (

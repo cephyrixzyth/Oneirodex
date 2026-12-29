@@ -2,6 +2,11 @@
   position: fixed;
   inset: 0;
   z-index: 2147483000;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   background: var(--od-bg);
   cursor: none;
@@ -91,9 +96,32 @@
   }
 }
 
+/* Pictures of the member's own games, drifting slowly. */
+.od-onei-idle__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation:
+    od-onei-idle-in 2.4s ease-out both,
+    od-onei-idle-drift 16s ease-out both;
+}
+
+@keyframes od-onei-idle-drift {
+  from {
+    transform: scale(1);
+  }
+
+  to {
+    transform: scale(1.07);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .od-onei-idle,
-  .od-onei-idle__caption {
+  .od-onei-idle__caption,
+  .od-onei-idle__art {
     animation: none;
   }
 }

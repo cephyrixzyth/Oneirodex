@@ -42,7 +42,8 @@ def test_a_leaf_can_only_name_a_field_the_chips_already_offer():
     # And the ones that do exist parse.
     for field in FIELDS:
         value = {'vr_compat': 'flat', 'path_status': ['ok'], 'item_kind': ['game'], 'name': 'x',
-                 'content_topic': ['fear'], 'access_feature': ['subtitles']}.get(field, True)
+                 'content_topic': ['fear'], 'access_feature': ['subtitles'],
+                 'play_status': ['beaten'], 'players': ['coop']}.get(field, True)
         parse_filter_tree({'field': field, 'value': value})
 
 
@@ -345,3 +346,36 @@ def test_browse_applies_the_tree_beside_the_chips_not_instead_of_them(client, db
     names = [g['name'] for g in res.get_json().get('games', [])]
     assert 'Zeta behind' in names
     assert 'Zeta current' not in names
+
+
+def test_a_member_can_ask_for_favorites_status_and_ways_to_play(db_session):
+    from oneirodex.models import GameMode, user_favorites, user_game_status
+    from oneirodex.utils.filter_tree import parse_household_tree
+
+    user, other = _user(db_session), _user(db_session)
+    library = _library(db_session)
+    beaten, untouched = _game(db_session, library, 'Beaten one'), _game(db_session, library, 'Untouched one')
+    coop = db.session.execute(db.select(GameMode).filter_by(name='Co-operative')).scalar() or GameMode(
+        name='Co-operative')
+    beaten.game_modes.append(coop)
+    db_session.flush()
+    db_session.execute(user_favorites.insert().values(user_id=user.id, game_uuid=untouched.uuid))
+    db_session.execute(user_game_status.insert().values(user_id=user.id, game_uuid=beaten.uuid, status='beaten'))
+    db_session.flush()
+
+    def found(field, value, who=user):
+        names = _names(compile_filter_tree({'field': field, 'value': value}, user=who))
+        return {name for name in names if name.endswith(' one')}
+
+    assert found('favorite', True) == {'Untouched one'}
+    assert found('favorite', True, other) == set()
+    assert found('play_status', ['beaten']) == {'Beaten one'}
+    assert found('play_status', ['unplayed']) == {'Untouched one'}
+    assert found('play_status', ['unplayed'], other) == {'Beaten one', 'Untouched one'}
+    assert found('players', ['coop', 'split']) == {'Beaten one'}
+    assert found('plays_here', True) == {'Beaten one', 'Untouched one'}
+
+    # A rule that runs for the whole household cannot depend on one member.
+    with pytest.raises(FilterTreeError):
+        parse_household_tree({'op': 'and', 'nodes': [{'field': 'favorite', 'value': True}]})
+    assert parse_household_tree({'field': 'players', 'value': ['coop']})

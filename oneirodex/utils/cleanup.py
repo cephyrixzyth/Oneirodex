@@ -15,7 +15,7 @@ from oneirodex.models import (
     user_game_status,
 )
 from oneirodex.runtime_native.db_session import native_db as db
-from oneirodex.utils.filter_tree import compile_filter_tree, parse_filter_tree
+from oneirodex.utils.filter_tree import compile_filter_tree, parse_household_tree
 
 GB = 1024 ** 3
 CHECK_EVERY = timedelta(hours=20)
@@ -166,7 +166,7 @@ def rules() -> list[dict]:
 
 def _fill(rule: CleanupRule, body: dict) -> CleanupRule:
     rule.name = rule_name(body)
-    rule.tree = parse_filter_tree(body['tree']) if body.get('tree') else None
+    rule.tree = parse_household_tree(body['tree']) if body.get('tree') else None
     rule.unplayed_months = _whole(body.get('unplayed_months'), 'Months without play', 1, 120)
     size = body.get('min_size_gb')
     rule.min_size_gb = None if size is None else _whole(size, 'The smallest size', 1, 10000)

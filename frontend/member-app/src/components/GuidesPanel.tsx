@@ -1,15 +1,23 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Button, confirmAction, useResource } from '@oneirodex/ui'
-import { addGuide, fetchGuides, removeGuide, renameGuide, type Guide } from '../api/guides'
+import {
+  addGuide,
+  fetchGuides,
+  removeGuide,
+  renameGuide,
+  type Bookmark,
+  type Guide,
+} from '../api/guides'
 import { showToast } from '../utils/toast'
 import { GuideReader } from './GuideReader'
 import './Guides.css'
 
-const KIND = { pdf: 'PDF', text: 'Text', markdown: 'Markdown' }
+const KIND = { pdf: 'PDF', epub: 'Book', comic: 'Comic', text: 'Text', markdown: 'Markdown' }
 
 export function placeText(guide: Guide): string {
   if (guide.place == null) return 'Not started'
-  if (guide.kind === 'pdf') return `On page ${guide.place}`
+  if (guide.kind === 'pdf' || guide.kind === 'comic') return `On page ${guide.place}`
+  if (guide.kind === 'epub') return `In chapter ${Math.floor(guide.place) + 1}`
   if (guide.place >= 0.995) return 'Read to the end'
   return `${Math.round(guide.place * 100)}% read`
 }
@@ -20,7 +28,9 @@ export function GuidesPanel({ gameUuid, canEdit }: { gameUuid: string; canEdit: 
     fetchGuides(gameUuid, { signal }),
   )
   // The place reached here, ahead of the list from the server.
-  const [places, setPlaces] = useState<Record<number, number | null>>({})
+  const [places, setPlaces] = useState<
+    Record<number, { place: number | null; bookmarks: Bookmark[] }>
+  >({})
   const [reading, setReading] = useState<Guide | null>(null)
   const [naming, setNaming] = useState<{ id: number; title: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,7 +75,7 @@ export function GuidesPanel({ gameUuid, canEdit }: { gameUuid: string; canEdit: 
   }
 
   if (!data || (!data.length && !canEdit)) return null
-  const guides = data.map((guide) => ({ ...guide, place: places[guide.id] ?? guide.place }))
+  const guides = data.map((guide) => ({ ...guide, ...places[guide.id] }))
   return (
     <section className="od-details-page__section od-guides" id="walkthroughs">
       <h2>Walkthroughs</h2>
@@ -111,7 +121,7 @@ export function GuidesPanel({ gameUuid, canEdit }: { gameUuid: string; canEdit: 
         </ul>
       ) : (
         <p className="od-details-page__muted">
-          Keep a guide, map or FAQ with the game: PDF, text or Markdown, up to 64 MB.
+          Keep a guide, map or FAQ with the game: PDF, EPUB, CBZ, text or Markdown, up to 64 MB.
         </p>
       )}
       {canEdit ? (
@@ -121,7 +131,7 @@ export function GuidesPanel({ gameUuid, canEdit }: { gameUuid: string; canEdit: 
             type="file"
             hidden
             multiple
-            accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown"
+            accept=".pdf,.epub,.cbz,.txt,.md,.markdown,application/pdf,application/epub+zip,text/plain,text/markdown"
             aria-label="Walkthrough files"
             onChange={(event) => {
               const files = [...(event.target.files ?? [])]
@@ -139,8 +149,8 @@ export function GuidesPanel({ gameUuid, canEdit }: { gameUuid: string; canEdit: 
         <GuideReader
           gameUuid={gameUuid}
           guide={reading}
-          onClose={(place) => {
-            setPlaces({ ...places, [reading.id]: place })
+          onClose={(place, bookmarks) => {
+            setPlaces({ ...places, [reading.id]: { place, bookmarks } })
             setReading(null)
           }}
         />
