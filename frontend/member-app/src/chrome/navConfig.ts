@@ -20,6 +20,7 @@ const GUEST_LINKS = new Set([
   'big-picture',
   'music',
   'vr',
+  'arcade',
   'trailers',
 ])
 

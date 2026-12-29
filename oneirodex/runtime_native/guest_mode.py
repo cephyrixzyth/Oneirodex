@@ -28,7 +28,7 @@ WAIT = timedelta(minutes=5)
 _SAFE = {'GET', 'HEAD', 'OPTIONS'}
 #: What a guest may read. Whole path parts: "/api/games" does not open "/api/games_search".
 _READ = (
-    '/api/account/preferences', '/api/announcements', '/api/attract-mode/settings', '/api/browser-player-settings',
+    '/api/account/preferences', '/api/announcements', '/api/arcade', '/api/attract-mode/settings', '/api/browser-player-settings',
     '/api/calendar', '/api/client/identity', '/api/collections', '/api/current_user_role', '/api/discover', '/api/downloadrom',
     '/api/emulator', '/api/emulators', '/api/emulator-bios', '/api/emulator-profiles', '/api/filters/bundle',
     '/api/filters/fields', '/api/filters/preview', '/api/game_images', '/api/game_modes', '/api/game_screenshots',
