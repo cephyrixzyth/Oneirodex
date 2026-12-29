@@ -55,6 +55,15 @@
             ? Number(emulator.gameManager.getVideoDimensions('aspect')) : 0;
           return isFinite(value) && value > 0 ? value : 0;
         },
+        /** The sound of the game as a track, for friends in the same room. */
+        sound: function () {
+          var emulator = window.EJS_emulator;
+          var sound = emulator && emulator.Module && emulator.Module.AL && emulator.Module.AL.currentCtx;
+          if (!sound || !sound.audioCtx || !sound.gain) return null;
+          var out = sound.audioCtx.createMediaStreamDestination();
+          sound.gain.connect(out);
+          return out.stream.getAudioTracks()[0] || null;
+        },
         press: function (player, button, value) {
           var emulator = window.EJS_emulator;
           if (cabinet.state === 'running' && emulator) {

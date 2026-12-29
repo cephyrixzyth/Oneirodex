@@ -868,6 +868,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .arcade_member import register_arcade_routes
     from .evenings import register_evening_routes
     from .guest_mode import register_guest_mode_routes
+    from .arcade_party_member import register_arcade_party_routes
     from .household_member import register_household_routes
     from .library_care import register_library_care_routes
     from .playing import register_playing_routes
@@ -875,6 +876,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .rooms_member import register_room_routes
 
     register_arcade_routes(routes)
+    register_arcade_party_routes(routes)
     register_household_routes(routes)
     register_library_care_routes(routes)
     register_playing_routes(routes)

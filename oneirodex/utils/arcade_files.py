@@ -107,6 +107,16 @@ def find(user, file_id: int) -> ArcadeFile:
     return row
 
 
+def to_show(user, file_id: int) -> ArcadeFile:
+    """A file of the member's own, or of the arcade they are visiting right now."""
+    from oneirodex.utils import arcade_party
+
+    row = db.session.get(ArcadeFile, file_id)
+    if row is None or (row.user_id != user.id and not arcade_party.is_guest_of(user, row.user_id)):
+        raise LookupError('File not found')
+    return row
+
+
 def _sweep() -> None:
     """Files of members who are gone. New ones are left alone: their row may still be on its way."""
     known = set(db.session.execute(select(ArcadeFile.file_name)).scalars())
