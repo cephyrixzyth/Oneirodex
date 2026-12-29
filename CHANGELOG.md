@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The download page for the desktop apps sends Mac users to the release page. Mac files are no longer built on GitHub, so they can come later than the others.
+
 ## [1.10.0] - 2026-12-29
 
 The biggest update so far: an arcade you can walk through, alone or with friends, and many new ways to play, plan, collect and look after a library.

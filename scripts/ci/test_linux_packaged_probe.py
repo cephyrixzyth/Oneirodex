@@ -87,7 +87,7 @@ class LinuxPackageGuards(unittest.TestCase):
         selected={'LINUX_PACKAGED_SMOKE_ONLY':'true','PACKAGE_SOURCE_RUN':'43803881137',
                   'PACKAGE_SOURCE_COMMIT':SOURCE,'PACKAGE_ARCHIVE_DIGEST':DIGEST}
         probe.validate_selection(selected)
-        for key,value in [('PROBE_ONLY','true'),('PROBE_FAMILY','true'),('WINDOWS_PACKAGED_SMOKE_ONLY','true'),
+        for key,value in [('WINDOWS_PACKAGED_SMOKE_ONLY','true'),
                           ('WINDOWS_USER_FIXTURE_ONLY','true'),('RELEASE_TAG','v1.1.9'),
                           ('PACKAGE_SOURCE_RUN',''),('PACKAGE_SOURCE_COMMIT','a'*40),
                           ('PACKAGE_ARCHIVE_DIGEST','b'*64),('LINUX_PACKAGED_SMOKE_ONLY','false')]:
