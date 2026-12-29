@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from oneirodex.models.orm import db
 from oneirodex.models._base import JSONEncodedDict
+from oneirodex.platform import LibraryPlatform
 
 
 def _utc_isoformat(value):
@@ -326,6 +327,8 @@ class GameRequest(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     title = db.Column(db.String(255), nullable=False)
     notes = db.Column(db.Text, nullable=True)
+    #: A ``LibraryPlatform`` name, when the member said which system it is for.
+    system = db.Column(db.String(40), nullable=True)
     status = db.Column(db.String(32), default='pending', nullable=False)  # pending|approved|rejected|fulfilled
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     resolved_at = db.Column(db.DateTime, nullable=True)
@@ -338,6 +341,8 @@ class GameRequest(db.Model):
             'user_id': self.user_id,
             'title': self.title,
             'notes': self.notes,
+            'system': self.system,
+            'system_name': LibraryPlatform[self.system].value if self.system in LibraryPlatform.__members__ else None,
             'status': self.status,
             'created_at': _utc_isoformat(self.created_at),
             'resolved_at': _utc_isoformat(self.resolved_at),

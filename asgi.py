@@ -4075,6 +4075,13 @@ class LazyASGIApp:
                 await self._send_error(send, 403, "Access denied")
                 return
 
+            from oneirodex.utils import play_limits
+
+            out_of_time = play_limits.refusal(play_limits.status(user))
+            if out_of_time:
+                await self._send_error(send, 403, out_of_time)
+                return
+
             if not game.full_disk_path or not os.path.exists(game.full_disk_path):
                 log_system_event(
                     f"ROM download attempt for missing file: {game.name} at {game.full_disk_path}",

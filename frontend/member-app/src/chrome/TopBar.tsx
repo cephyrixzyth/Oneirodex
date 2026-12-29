@@ -82,7 +82,13 @@ export function TopBar({
     enableActivity,
   } = shellConfig
   const { pathname, search } = useLocation()
-  const pageTitle = getPageTitle(pathname, { showTrailers, showHelp, enableVr, enableActivity })
+  const pageTitle = getPageTitle(pathname, {
+    showTrailers,
+    showHelp,
+    enableVr,
+    enableActivity,
+    showFamily: true,
+  })
   // The game page names the tab after the game once it has loaded.
   useDocumentTitle(pageTitle, !pathname.startsWith('/game_details'))
   const showTileSize = hasTileSizeControl(pathname)

@@ -25,6 +25,7 @@ export function getMoreLinks({
   showHelp,
   enableVr,
   enableActivity = true,
+  showFamily = false,
 }: LooseProps = {}): LooseProps[] {
   const links = [
     { id: 'collections', to: '/collections', label: 'Collections' },
@@ -41,6 +42,8 @@ export function getMoreLinks({
     { id: 'friends', action: 'open-friends', label: 'Friends' },
     { id: 'chat', action: 'open-chat', label: 'Chat' },
     { id: 'notifications', to: '/notifications', label: 'Notifications' },
+    { id: 'game-nights', to: '/game-nights', label: 'Game nights' },
+    { id: 'together', to: '/together', label: 'Pick a game' },
     { id: 'report', to: '/report', label: 'Report' },
     { id: 'calendar', to: '/calendar', label: 'Release calendar' },
     { id: 'ownership', to: '/ownership', label: 'Ownership' },
@@ -54,6 +57,8 @@ export function getMoreLinks({
     const at = links.findIndex((l) => l.id === 'playtime')
     links.splice(at + 1, 0, { id: 'activity', to: '/activity', label: 'Activity' })
   }
+  // Play-time limits: for admins, who set them, and the children they are for.
+  if (showFamily) links.push({ id: 'family', to: '/family', label: 'Family' })
   if (enableVr) links.push({ id: 'vr', to: '/vr', label: 'VR' })
   if (showTrailers) links.push({ id: 'trailers', to: '/trailers', label: 'Trailers' })
   if (showHelp) links.push({ id: 'help', to: '/help', label: 'Help' })
@@ -93,7 +98,16 @@ export function getMoreGroups(options: LooseProps = {}) {
     {
       id: 'social',
       label: 'Social',
-      ids: ['friends', 'chat', 'notifications', 'activity', 'news'],
+      ids: [
+        'friends',
+        'chat',
+        'notifications',
+        'game-nights',
+        'together',
+        'family',
+        'activity',
+        'news',
+      ],
     },
     {
       id: 'play',
@@ -183,6 +197,9 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/calendar': { to: '/calendar', label: 'Calendar' },
   '/ownership': { to: '/ownership', label: 'Ownership' },
   '/shelf': { to: '/shelf', label: 'Shelf' },
+  '/game-nights': { to: '/game-nights', label: 'Game nights' },
+  '/together': { to: '/together', label: 'Pick a game' },
+  '/family': { to: '/family', label: 'Family' },
   '/tokens': { to: '/tokens', label: 'API tokens' },
   '/big-picture': { to: '/big-picture', label: 'Big Picture' },
   '/vr': { to: '/vr', label: 'VR' },

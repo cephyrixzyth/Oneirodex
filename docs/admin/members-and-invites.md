@@ -121,3 +121,16 @@ Each genre or theme filter accepts up to 100 names, with each name limited to
 - [privacy-data-handling.md](privacy-data-handling.md) — what the host stores and what `child` cannot do
 - [../user/getting-started.md](../user/getting-started.md) — the member's view of the account modal
 - [../runbooks/oidc-sso.md](../runbooks/oidc-sso.md) — SSO instead of local accounts
+
+## Request rules
+
+Requests on the wishlist wait for a librarian. **Admin → Users & access → Request rules** can take work off them:
+
+- **Approve everything from** a member, or **for** a system. Either is enough. The request is approved as it arrives and shows as approved on the wishlist.
+- **Requests per member in 7 days** sets a limit. Members see how many they have left. Requests for games that turned out to be in the library do not count, and librarians and admins have no limit.
+
+Without any rule, every request waits, and there is no limit.
+
+## Play time for child accounts
+
+Minutes per day and bedtimes are set on the **Family** page of the member site. See [family-and-game-nights.md](../user/family-and-game-nights.md).

@@ -1,0 +1,223 @@
+/* Family, Game nights and Pick a game. */
+
+.od-household__card {
+  margin: 0 0 var(--od-space-4);
+  padding: var(--od-space-4);
+  border: 1px solid color-mix(in srgb, var(--od-border) 80%, transparent);
+  border-radius: var(--od-radius-md);
+  background: color-mix(in srgb, var(--od-surface) 88%, transparent);
+}
+
+.od-household__heading {
+  margin: var(--od-space-3) 0 var(--od-space-2);
+  font-size: var(--od-font-lg);
+}
+
+.od-household__card > .od-household__heading:first-child {
+  margin-top: 0;
+}
+
+.od-household__quiet {
+  display: block;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.od-household__notes {
+  white-space: pre-line;
+}
+
+.od-household__badge {
+  display: inline-block;
+  padding: 0 var(--od-space-2);
+  border: 1px solid color-mix(in srgb, var(--od-accent) 60%, transparent);
+  border-radius: var(--od-radius-md);
+  font-size: var(--od-font-sm);
+}
+
+.od-household__people {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.od-household__people legend {
+  padding: 0;
+  font-size: var(--od-font-sm);
+}
+
+.od-household__ticks,
+.od-household__results,
+.od-household__progress,
+.od-household__covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2) var(--od-space-4);
+  margin: var(--od-space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-household__ticks label,
+.od-household .od-household__check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--od-space-2);
+}
+
+.od-household__check > input {
+  flex: none;
+}
+
+.od-household__suggest {
+  margin-top: var(--od-space-3);
+}
+
+.od-household__guests {
+  display: grid;
+  gap: var(--od-space-2);
+  margin: 0;
+}
+
+.od-household__guests dt {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-household__guests dd {
+  margin: 0;
+}
+
+.od-household__game {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-3);
+  min-width: 0;
+}
+
+.od-household__game img {
+  width: 3rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--od-radius-md);
+}
+
+.od-household__covers a {
+  display: block;
+  width: 8rem;
+}
+
+.od-household__covers img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--od-radius-md);
+}
+
+.od-household__progress {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-household__weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--od-space-4);
+  margin: var(--od-space-3) 0;
+}
+
+.od-household__week {
+  margin: 0;
+}
+
+.od-household__week ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--od-space-1);
+  height: 5rem;
+  margin: var(--od-space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-household__week li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  text-align: center;
+}
+
+.od-household__week li > span {
+  min-height: 1px;
+  background: var(--od-accent);
+}
+
+.od-household__week small {
+  color: var(--od-text-muted);
+}
+
+.od-household__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.od-together {
+  max-width: 24rem;
+  margin: var(--od-space-4) auto;
+}
+
+.od-together__card {
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  overflow: hidden;
+  background: var(--od-surface);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.od-together__card[data-leaning='yes'] {
+  border-color: var(--od-success);
+}
+
+.od-together__card[data-leaning='no'] {
+  border-color: var(--od-danger);
+}
+
+.od-together__card img {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+}
+
+.od-together__about {
+  padding: var(--od-space-3);
+}
+
+.od-together__about h2 {
+  margin: 0;
+  font-size: var(--od-font-lg);
+}
+
+.od-together__about p {
+  margin: var(--od-space-2) 0 0;
+}
+
+.od-together__answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--od-space-3);
+  margin-top: var(--od-space-3);
+}

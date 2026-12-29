@@ -36,6 +36,12 @@ def start_session(
     user = db.session.get(User, user_id)
     if not user or not user_can_access_game(user, game):
         raise PermissionError('Forbidden')
+    from oneirodex.utils import play_limits
+
+    if (client or 'web') in play_limits.BROWSER_CLIENTS:
+        state = play_limits.status(user)
+        if play_limits.refusal(state):
+            raise play_limits.OutOfTime(state)
 
     # End any stale active sessions for this user+game
     active = db.session.execute(

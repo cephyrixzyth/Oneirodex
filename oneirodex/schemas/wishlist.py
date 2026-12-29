@@ -14,12 +14,14 @@ class CreateWishlistRequestBody(BaseModel):
 
     Replaces ``title = (data.get('title') or '').strip(); if not title``.
     Truncation to ``GameRequest.title`` (255) and notes cap stay in the view.
+    ``system`` is a ``LibraryPlatform`` name; the view checks it.
     """
 
     model_config = ConfigDict(extra='forbid')
 
     title: _RequiredText
     notes: str | None = None
+    system: str | None = None
 
 
 class ResolveWishlistRequestBody(BaseModel):

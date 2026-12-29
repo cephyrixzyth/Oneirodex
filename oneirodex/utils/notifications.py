@@ -184,6 +184,12 @@ def notify_user(
             except Exception:
                 # Email must never break in-app notification delivery.
                 pass
+        try:
+            from oneirodex.utils.web_push import send_to_member
+
+            send_to_member(user_id, title=row_title, body=row_body, link=row_link)
+        except Exception:  # noqa: BLE001 -- a phone alert never breaks the rest
+            pass
         # INSP-6: the BYO bus (Apprise API / ntfy). Social kinds go only when the
         # operator opted in (NOTIFY_SOCIAL_TO_BUS) -- the member's in-app
         # preference was already honoured above.

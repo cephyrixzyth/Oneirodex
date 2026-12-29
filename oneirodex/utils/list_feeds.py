@@ -30,7 +30,9 @@ from oneirodex.models import (
     user_favorites,
 )
 
-KINDS = ('collection', 'favorites', 'wishlist', 'releases')
+KINDS = ('collection', 'favorites', 'wishlist', 'releases', 'nights')
+#: Kinds with dates in them, which a calendar app can follow.
+CALENDAR_KINDS = ('releases', 'nights')
 #: How far the release feed looks, the same reach as a long look at the Calendar page.
 RELEASE_DAYS_AHEAD = 180
 RELEASE_DAYS_BEHIND = 14
@@ -122,6 +124,10 @@ def feed_items(feed: ListFeed, owner) -> tuple[str, list[dict]]:
             _game_item(game, added) for game, added in rows if game.uuid in visible]
     if feed.kind == 'releases':
         return 'Game releases', _release_items()
+    if feed.kind == 'nights':
+        from oneirodex.utils.game_nights import calendar_items
+
+        return 'Game nights', calendar_items(owner)
     requests = db.session.execute(
         select(GameRequest).where(GameRequest.user_id == owner.id, GameRequest.status == 'pending')
         .order_by(GameRequest.created_at.desc()).limit(MAX_ITEMS)
@@ -196,6 +202,8 @@ def resolve_token(token: str):
 
 
 def _describe(item: dict) -> str:
+    if item.get('starts_at'):
+        return f"{item['title']}, {item['starts_at'].astimezone(timezone.utc):%Y-%m-%d %H:%M} UTC"
     return f"{item['title']}, out {item['date']}" if item.get('date') else item['title']
 
 
@@ -218,15 +226,32 @@ def _ics_fold(line: str) -> str:
     return '\r\n '.join(out)
 
 
+def _timed_event(item: dict, stamp: str) -> list[str]:
+    lines = [
+        'BEGIN:VEVENT', f"UID:{item['id']}@oneirodex", f'DTSTAMP:{stamp}', f"SEQUENCE:{item['revision']}",
+        f"DTSTART:{item['starts_at'].astimezone(timezone.utc):%Y%m%dT%H%M%SZ}",
+        f"DTEND:{item['ends_at'].astimezone(timezone.utc):%Y%m%dT%H%M%SZ}",
+        f"SUMMARY:{_ics_text(item['title'])}", f"STATUS:{'CANCELLED' if item['cancelled'] else 'CONFIRMED'}",
+    ]
+    if item['location']:
+        lines.append(f"LOCATION:{_ics_text(item['location'])}")
+    if item['about']:
+        lines.append('DESCRIPTION:' + '\\n'.join(_ics_text(line) for line in item['about'].splitlines()))
+    return [*lines, 'END:VEVENT']
+
+
 def render_ics(title: str, items: list[dict], *, now: datetime | None = None) -> str:
-    """An iCalendar subscription: one all-day event per dated item."""
+    """An iCalendar subscription: an event with a time, or one all-day event per dated item."""
     stamp = (now or datetime.now(timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
     lines = [
-        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oneirodex//Release calendar//EN',
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oneirodex//Calendar//EN',
         'CALSCALE:GREGORIAN', f'X-WR-CALNAME:{_ics_text(title)}',
         'REFRESH-INTERVAL;VALUE=DURATION:PT12H', 'X-PUBLISHED-TTL:PT12H',
     ]
     for item in items:
+        if item.get('starts_at'):
+            lines += _timed_event(item, stamp)
+            continue
         if not item.get('date'):
             continue
         day = date.fromisoformat(item['date'])

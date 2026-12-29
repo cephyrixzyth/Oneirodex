@@ -4,6 +4,7 @@ import { deleteJson, getJson, putJson } from '../api/adminApi'
 import { useAdminDocumentTitle } from '../components/Page'
 import { CreateUserForm } from '../components/CreateUserForm'
 import { DataTable } from '../components/DataTable'
+import { RequestRulesPanel } from '../components/RequestRulesPanel'
 import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
 import { MetricStrip } from '../components/opsWidgets'
 import { PM_IGNORE } from '../components/formIgnore'
@@ -261,6 +262,9 @@ function UserEditor({
               <p className="od-admin-lede">Nothing is ticked, so this child sees no games.</p>
             ) : null}
           </fieldset>
+          <p className="od-admin-lede">
+            Play time and bedtime are on the <a href="/family">Family page</a>.
+          </p>
         </>
       ) : null}
       <label className="od-admin-field">
@@ -446,6 +450,8 @@ export function UsersPage() {
           emptyMessage="No accounts yet."
         />
       ) : null}
+
+      <RequestRulesPanel />
     </Page>
   )
 }

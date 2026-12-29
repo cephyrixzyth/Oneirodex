@@ -189,6 +189,31 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M4 17l5-4 3 2.5 4-4.5 5 5" />
     </>
   ),
+  // A calendar page with a direction pad on it.
+  'game-nights': (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3 10h18M12 12.5v6M9 15.5h6" />
+    </>
+  ),
+  // Two hands of cards, one in front of the other.
+  together: (
+    <>
+      <rect x="3" y="7" width="11" height="14" rx="1.5" />
+      <path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h9A1.5 1.5 0 0 1 21 4.5v11a1.5 1.5 0 0 1-1.5 1.5H14" />
+      <path d="M6 14.2l2 2 3.2-4" />
+    </>
+  ),
+  // A grown-up and a child under one roof.
+  family: (
+    <>
+      <path d="M2.5 11L12 3l9.5 8" />
+      <circle cx="9.5" cy="12" r="2" />
+      <path d="M6 21v-2a3.5 3.5 0 0 1 7 0v2" />
+      <circle cx="16" cy="15" r="1.5" />
+      <path d="M13.8 21a2.2 2.2 0 0 1 4.4 0" />
+    </>
+  ),
   // Two notes on a beam.
   music: (
     <>

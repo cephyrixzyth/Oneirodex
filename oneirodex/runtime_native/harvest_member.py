@@ -179,7 +179,7 @@ def _feed_base(ctx: JsonContext) -> str:
 
 
 def my_feeds(ctx: JsonContext):
-    from oneirodex.utils.list_feeds import FeedError, create_feed, list_feeds
+    from oneirodex.utils.list_feeds import CALENDAR_KINDS, FeedError, create_feed, list_feeds
 
     if ctx.method == 'POST':
         body = body_dict(ctx)
@@ -190,7 +190,7 @@ def my_feeds(ctx: JsonContext):
         base = _feed_base(ctx)
         links = {'rss_url': f'{base}/api/feeds/{token}.rss',
                  'json_url': f'{base}/api/feeds/{token}.json'}
-        if feed['kind'] == 'releases':
+        if feed['kind'] in CALENDAR_KINDS:
             links['ics_url'] = f'{base}/api/feeds/{token}.ics'
         return {'feed': feed, **links}, 201
     return {'feeds': list_feeds(ctx.user)}
@@ -210,11 +210,11 @@ def _public_feed(ctx: JsonContext, fmt: str):
     from starlette.responses import Response
 
     from oneirodex.utils.list_feeds import (
-        FeedUnavailable, feed_items, render_ics, render_json, render_rss, resolve_token,
+        CALENDAR_KINDS, FeedUnavailable, feed_items, render_ics, render_json, render_rss, resolve_token,
     )
 
     feed, owner = resolve_token(ctx.path_params.get('token') or '')
-    if feed is None or (fmt == 'ics' and feed.kind != 'releases'):
+    if feed is None or (fmt == 'ics' and feed.kind not in CALENDAR_KINDS):
         raise ApiFailure('Feed not found', 'not_found')
     try:
         title, items = feed_items(feed, owner)
@@ -856,6 +856,9 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_collecting_routes(routes)
     register_capture_routes(routes)
     register_gog_copy_routes(routes)
+    from .household_member import register_household_routes
+
+    register_household_routes(routes)
     return routes
 
 

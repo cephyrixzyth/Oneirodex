@@ -75,7 +75,7 @@ export function SideRail({
   onNavigate,
   onCloseDrawer,
 }: LooseProps) {
-  const { isAdmin } = useViewer()
+  const { isAdmin, isChild } = useViewer()
   const {
     showTrailers = false,
     railLogoUrl,
@@ -94,7 +94,13 @@ export function SideRail({
   )
 
   const primary = getPrimaryLinks()
-  const groups = getMoreGroups({ showTrailers, showHelp, enableVr, enableActivity })
+  const groups = getMoreGroups({
+    showTrailers,
+    showHelp,
+    enableVr,
+    enableActivity,
+    showFamily: isAdmin || isChild,
+  })
   const collapsed = railState === 'collapsed'
   const { pathname } = useLocation()
   const [filtersHidden, setFiltersHidden] = useState(false)
