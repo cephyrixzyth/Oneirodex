@@ -348,7 +348,7 @@ export function ArtworkPicker({
         </div>
       ) : null}
 
-      <div className="od-artwork-picker__controls">
+      <div className="od-artwork-picker__controls od-field-row">
         <label>
           Provider
           <select

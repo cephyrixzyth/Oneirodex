@@ -72,9 +72,9 @@ const CASES = [
   ['/admin/scan-controls', 'Libraries'],
   ['/add_game_manual', 'Identify game'],
   ['/game_edit/123e4567-e89b-12d3-a456-426614174000', 'Edit game entry'],
-  ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Library · Artwork Edit Images'],
+  ['/edit_game_images/123e4567-e89b-12d3-a456-426614174000', 'Edit images'],
   ['/admin/unmatched', 'Unmatched folders'],
-  ['/admin/themes/readme', 'Creating Your Own Theme'],
+  ['/admin/themes/readme', 'Creating your own theme'],
   ['/admin/art_studio', 'Cover Art Studio'],
   ['/admin/images', 'Art & images'],
   ['/admin/extensions', 'Rules'],
@@ -112,7 +112,7 @@ describe('AdminRoutes path -> page', () => {
     const toggle = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
     // The old URL opens its own panel; the others stay folded to one line.
     expect(toggle('File extensions')).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('heading', { name: 'File Extensions', level: 2 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'File extensions', level: 2 })).toBeInTheDocument()
     for (const name of ['Scan filters', 'Scan / match policy', 'ROM reference sets']) {
       expect(toggle(name)).toHaveAttribute('aria-expanded', 'false')
     }

@@ -116,7 +116,7 @@ function MyNotes({
           ))}
         </ul>
       ) : null}
-      <form className="od-thing-actions" onSubmit={(event) => void addLine(event)}>
+      <form className="od-thing-actions od-field-row" onSubmit={(event) => void addLine(event)}>
         <input
           type="text"
           maxLength={300}

@@ -12,6 +12,7 @@
 
 .od-create-library .od-create-library__form label {
   display: grid;
+  align-content: start;
   min-width: 0;
   gap: 0.35rem;
   color: var(--od-text);
@@ -36,8 +37,13 @@
   grid-column: 1 / -1;
 }
 
+.od-create-library .od-create-library__form .od-admin-hint {
+  font-weight: 400;
+}
+
 .od-create-library__path-row {
   display: flex;
+  align-items: flex-end;
   min-width: 0;
   gap: 0.5rem;
 }

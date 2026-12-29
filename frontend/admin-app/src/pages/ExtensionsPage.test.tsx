@@ -64,7 +64,7 @@ test('ExtensionsPage lists extensions and supports add/remove happy path', async
 
   try {
     render(<ExtensionsPage />)
-    expect(await screen.findByRole('heading', { name: 'File Extensions' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'File extensions' })).toBeInTheDocument()
     // The heading is written in the loading branch as well as the loaded one, so
     // awaiting it says nothing about the fetch having resolved — it can be
     // satisfied by the skeleton. The chips only exist once `loading` flips, so
@@ -120,7 +120,7 @@ test('App route /admin/extensions mounts Extensions UI', async () => {
         <App />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'File Extensions' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'File extensions' })).toBeInTheDocument()
     // Same reason as the chip await above, and this test mounts the full App
     // router on top of it, so the page arrives over more commits still. The lede
     // is loaded-branch-only; `findByText` waits for it instead of asserting that

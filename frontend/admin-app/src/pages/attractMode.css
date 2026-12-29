@@ -25,6 +25,10 @@
   gap: 0.55rem;
 }
 
+.od-attract__pair select[multiple] {
+  height: 6.25rem;
+}
+
 .od-attract__form fieldset {
   display: grid;
   gap: 0.45rem;

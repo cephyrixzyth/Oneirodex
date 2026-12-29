@@ -107,7 +107,7 @@ test('QualityProfilesPage lists profiles and sets active', async () => {
 
   try {
     render(<QualityProfilesPage />)
-    expect(await screen.findByRole('heading', { name: 'Quality Profiles' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Quality profiles' })).toBeInTheDocument()
     const select = screen.getByRole('combobox', { name: 'Quality profiles' })
     expect(select).toHaveDisplayValue(/Default \(active\)/)
     expect(screen.getByDisplayValue('GOG')).toBeInTheDocument()
@@ -185,7 +185,7 @@ test('QualityProfilesPage creates a profile', async () => {
   }
 })
 
-test('App route /admin/quality_profiles mounts Quality Profiles UI', async () => {
+test('App route /admin/quality_profiles mounts Quality profiles UI', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = mockFetch([['/api/quality-profiles', async () => jsonOk(SAMPLE_STORE)]])
   try {
@@ -194,7 +194,7 @@ test('App route /admin/quality_profiles mounts Quality Profiles UI', async () =>
         <App />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Quality Profiles' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Quality profiles' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Quality profiles' })).toBeInTheDocument()
   } finally {
     globalThis.fetch = originalFetch

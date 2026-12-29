@@ -65,7 +65,7 @@ export function CanRunPanel({ gameUuid }: { gameUuid: string }) {
           </p>
           {(specs.cpu && !known.cpu) || (specs.gpu && !known.gpu) ? (
             <p className="od-details-page__muted">
-              Oneirodex doesn’t recognise your{' '}
+              Oneirodex doesn’t recognize your{' '}
               {[specs.cpu && !known.cpu && 'processor', specs.gpu && !known.gpu && 'graphics card']
                 .filter(Boolean)
                 .join(' or ')}

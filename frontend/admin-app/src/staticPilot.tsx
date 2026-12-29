@@ -15,6 +15,7 @@ import {
 import { App } from './App'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import '@oneirodex/ui/look.css'
+import '@oneirodex/ui/fieldRow.css'
 import { showToast } from './utils/toast'
 import './styles.css'
 

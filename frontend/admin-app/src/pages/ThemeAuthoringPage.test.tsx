@@ -11,12 +11,12 @@ describe('ThemeAuthoringPage', () => {
       </MemoryRouter>,
     )
     expect(
-      screen.getByRole('heading', { name: 'Creating Your Own Theme', level: 1 }),
+      screen.getByRole('heading', { name: 'Creating your own theme', level: 1 }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Correct ZIP structure' })).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Package a ZIP with theme.json and CSS at the archive root, then upload it from Manage Themes.',
+        'Package a ZIP with theme.json and CSS at the archive root, then upload it from the Themes page.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText(/extra folder layer; upload will fail/)).toBeInTheDocument()

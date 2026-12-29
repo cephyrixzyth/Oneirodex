@@ -394,7 +394,7 @@ export function NativePortsPage() {
               </fieldset>
               {formError ? <PageStatus error={formError} /> : null}
               <div className="od-admin-actions-row">
-                <Button type="submit" disabled={busy}>
+                <Button variant="primary" type="submit" disabled={busy}>
                   {busy ? 'Saving…' : editing ? 'Save port' : 'Add port'}
                 </Button>
                 <Button

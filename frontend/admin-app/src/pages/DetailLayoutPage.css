@@ -19,6 +19,7 @@
 }
 
 .od-detail-layout__name {
+  flex: 0 1 14rem;
   overflow-wrap: anywhere;
   min-width: 0;
 }

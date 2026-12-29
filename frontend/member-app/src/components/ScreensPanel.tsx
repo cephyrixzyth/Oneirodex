@@ -101,7 +101,7 @@ export function ScreensPanel() {
         An address for a stream, a cabinet or a small display. It shows the game you play now and
         needs no sign-in, so anyone who has it can see that. Private games stay hidden.
       </p>
-      <div className="od-thing-actions">
+      <div className="od-thing-actions od-field-row">
         <label>
           For{' '}
           <select value={kind} onChange={(event) => setKind(event.target.value as ScreenKind)}>

@@ -89,7 +89,7 @@ export function StatisticsPage() {
     ['Libraries', totals?.libraries],
     ['Members', totals?.users],
     ['Downloads', totals?.downloads],
-    ['Favourites', totals?.favorites],
+    ['Favorites', totals?.favorites],
     ['Library size', totals?.library_bytes == null ? 'n/a' : formatBytes(totals.library_bytes)],
   ] as const
   return (

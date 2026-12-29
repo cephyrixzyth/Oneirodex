@@ -23,6 +23,10 @@
   gap: var(--od-space-2);
 }
 
+.od-myshelf .od-myshelf__chips button.od-filter-chip.od-filter-chip {
+  font-size: var(--od-font-sm);
+}
+
 .od-myshelf__bar {
   justify-content: space-between;
   margin-bottom: var(--od-space-4);

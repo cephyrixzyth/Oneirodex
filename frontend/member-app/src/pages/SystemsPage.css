@@ -364,6 +364,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.72fr);
   align-items: stretch;
   gap: var(--od-space-4, 1rem) var(--od-space-6, 1.5rem);
+  margin-block-end: var(--od-space-5);
 }
 
 .od-systems-page__intro > .od-more-page__lede {

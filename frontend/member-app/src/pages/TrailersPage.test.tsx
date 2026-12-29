@@ -57,7 +57,7 @@ test('shows loading then renders the random trailer', async () => {
 test('shows the no-results state when nothing matches', async () => {
   vi.mocked(trailersApi.fetchRandomTrailer).mockResolvedValue({
     has_videos: false,
-    message: 'No games with trailers found matching your filters',
+    message: 'No games with trailers match your filters.',
   })
 
   render(
@@ -66,9 +66,7 @@ test('shows the no-results state when nothing matches', async () => {
     </ShellHarness>,
   )
 
-  expect(
-    await screen.findByText('No games with trailers found matching your filters'),
-  ).toBeInTheDocument()
+  expect(await screen.findByText('No games with trailers match your filters.')).toBeInTheDocument()
   expect(screen.queryByTitle('Game trailer')).not.toBeInTheDocument()
   // Empty copy only — no admin “Add games” / Library CTA (Wishlist/Collections rhythm).
   expect(screen.queryByRole('link', { name: /library/i })).not.toBeInTheDocument()

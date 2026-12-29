@@ -15,7 +15,9 @@
   gap: 0.5rem;
 }
 
-.od-table-filter {
+/* Two classes: the admin's `.od-admin-panel label` would make it a block and
+   push the word Filter against its field. */
+.od-table-filter.od-table-filter {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;

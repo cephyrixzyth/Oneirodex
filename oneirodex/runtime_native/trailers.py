@@ -184,7 +184,7 @@ def create_trailers_router(
                 ids = data.random_game_ids(context.user, request.query_params)
                 if not ids:
                     return decorate_response(_api_ok(_empty_payload(
-                        'no_trailers', 'No games with trailers found matching your filters'
+                        'no_trailers', 'No games with trailers match your filters.'
                     )), request)
 
                 game = data.game(choose(ids))

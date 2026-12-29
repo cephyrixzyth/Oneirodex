@@ -242,6 +242,8 @@
   z-index: 1;
   background: var(--bg-dark-primary, var(--od-surface-2));
   color: var(--od-text);
+  font-size: var(--od-font-sm);
+  vertical-align: middle;
 }
 
 .od-scan-unmatched__table tr[data-status='Unmatched'] > td {
@@ -315,7 +317,9 @@
   font-weight: 700;
 }
 
-.od-scan-unmatched__name-edit {
+.od-scan-unmatched__name-edit.od-field-row {
+  --od-field-row-h: 1.95rem;
+  --od-field-row-font: var(--od-font-sm);
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
@@ -333,18 +337,6 @@
   background: var(--od-surface);
   color: var(--od-text);
   font: inherit;
-}
-
-.od-scan-unmatched__name-edit .od-scan-unmatched__save {
-  --od-btn-h-min: 1.95rem;
-  --od-btn-pad-y: 0.25rem;
-  --od-btn-pad-x: 0.5rem;
-  box-sizing: border-box;
-  min-height: var(--od-btn-h-min);
-  padding: var(--od-btn-pad-y) var(--od-btn-pad-x);
-  align-self: flex-start;
-  font-size: calc(var(--od-font-sm) + 0.06rem);
-  line-height: 1.5;
 }
 
 .od-scan-unmatched__path small {

@@ -430,7 +430,7 @@ export function ScansPage() {
   return (
     <Page
       title="Scan jobs"
-      documentTitle="Scan Jobs"
+      documentTitle="Scan jobs"
       lede="Review live scan progress, retry completed scans, and inspect unmatched folders."
     >
       {content}

@@ -173,7 +173,7 @@ export function GogCopiesPanel() {
             </p>
           ) : (
             <>
-              <div className="od-admin-actions-row od-admin-actions-row--end">
+              <div className="od-admin-actions-row od-admin-actions-row--end od-field-row">
                 <label className="od-admin-field od-admin-field--grow od-admin-field--flush">
                   Find a title{' '}
                   <input
@@ -206,7 +206,7 @@ export function GogCopiesPanel() {
               {offer && offer.installers.length > 0 ? (
                 <div
                   role="group"
-                  className="od-admin-actions-row od-admin-actions-row--end"
+                  className="od-admin-actions-row od-admin-actions-row--end od-field-row"
                   aria-label={`Copy ${offer.title}`}
                 >
                   <label className="od-admin-field od-admin-field--grow od-admin-field--flush">
