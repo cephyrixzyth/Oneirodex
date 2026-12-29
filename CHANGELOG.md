@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Your own arcade.** Build rooms on several floors, choose which cabinet stands where, and give each its games (up to twelve), shape, paint, sign, picture, controls and your own art, clip and sound. Rooms can fill themselves with new games. The arcade has a lobby with a practice machine, doors between rooms, demo pictures on machines nobody plays, room sound, automatic graphics and a check that says why a cabinet does not work. Guide: `docs/user/arcade.md`.
 - Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
 - Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.
 - Use a save in another emulator: a battery save can be downloaded in the form another emulator or a flash cartridge reads, and a file from one can become your cloud save. It covers Nintendo 64, DS, Game Boy Advance, Game Boy and PlayStation. The original is always kept.

@@ -101,3 +101,19 @@
     display: flex;
   }
 }
+
+.od-arcade__checks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-arcade__checks p {
+  margin: 0.25rem 0 0;
+}
+
+.od-arcade__checks [data-state='bad'] strong {
+  color: var(--od-danger);
+}
