@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Living rooms in the arcade.** Consoles, TVs, shelves with your games, handhelds and furniture that you pick up, stack, throw and plug together, with several consoles on at once. Read a game's manual in the room, hang posters, use your own wallpaper, and keep copies of rooms to go back to. In a headset you see your hands, and bare hands work where the headset follows them.
 - **Your own arcade.** Build rooms on several floors, choose which cabinet stands where, and give each its games (up to twelve), shape, paint, sign, picture, controls and your own art, clip and sound. Rooms can fill themselves with new games. The arcade has a lobby with a practice machine, doors between rooms, demo pictures on machines nobody plays, room sound, automatic graphics and a check that says why a cabinet does not work. Guide: `docs/user/arcade.md`.
 - Big Picture has three more looks besides its shelves: Spotlight, Wheel and Cover wall. Change it under Guide › Look; each screen remembers its own.
 - Captures: point Oneirodex at a folder of screenshots and clips, and each one is matched to its game and play session. Members see their own and the shared ones on the Captures page and on the game's page, and can share or correct them. The folder is only read.

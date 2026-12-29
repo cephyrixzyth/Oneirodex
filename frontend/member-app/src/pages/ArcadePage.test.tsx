@@ -33,6 +33,7 @@ const view = (change: Partial<ArcadeView> = {}): ArcadeView => ({
   cores: [],
   inVr: false,
   moving: false,
+  den: null,
   ...change,
 })
 const card = { id: 4, name: 'Den', floor: 0, position: 0, look: 'neon', flicker: false, fill: '' }

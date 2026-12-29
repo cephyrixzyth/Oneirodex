@@ -6,9 +6,12 @@ import { fetchArcadeGames, type ArcadeGame } from '../api/arcade'
 export function GamePicker({
   label,
   known,
+  platform,
   onPick,
 }: {
   label: string
+  /** Only games of this system. */
+  platform?: string
   known: string[]
   onPick: (game: ArcadeGame) => void
 }) {
@@ -19,7 +22,7 @@ export function GamePicker({
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       fetchArcadeGames(
-        { kind: 'all', q: words.trim(), page: 1, perPage: 24 },
+        { kind: 'all', q: words.trim(), page: 1, perPage: 24, platform },
         { signal: controller.signal },
       ).then(
         (answer) => {
@@ -33,7 +36,7 @@ export function GamePicker({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [words])
+  }, [words, platform])
   const shown = (found || []).filter(({ uuid }) => !known.includes(uuid))
   return (
     <div className="od-arcade-build__picker">
