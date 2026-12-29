@@ -18,6 +18,24 @@ export interface CabinetPage {
 
 export type PlayerState = CabinetPage['state']
 
+/** A machine that is on, whatever runs inside it. */
+export interface CabinetPlayer {
+  game: ArcadeGame
+  state(): PlayerState
+  message(): string
+  core(): string
+  cores(): string[]
+  pump(time: number): void
+  canvas(): HTMLCanvasElement | null
+  press(player: number, button: number, value: number): void
+  volume(value: number): void
+  pause(paused: boolean): void
+  /** Browsers start sound only after a click or a key; call it from one. */
+  wake(): void
+  /** Keeps the player's place, then shuts the machine down. */
+  close(): Promise<void>
+}
+
 const HEIGHT = 480
 
 /**
@@ -27,7 +45,7 @@ const HEIGHT = 480
 export function openCabinet(
   game: ArcadeGame,
   options: { volume: number; keepPlace: boolean; core?: string },
-) {
+): CabinetPlayer {
   const frame = document.createElement('iframe')
   const query = new URLSearchParams({ guid: game.uuid, volume: String(options.volume) })
   if (!options.keepPlace) query.set('keep', '0')
@@ -79,9 +97,7 @@ export function openCabinet(
     press: (player: number, button: number, value: number) => page()?.press(player, button, value),
     volume: (value: number) => page()?.volume(value),
     pause: (paused: boolean) => page()?.pause(paused),
-    /** Browsers start sound only after a click or a key; call it from one. */
     wake: () => page()?.wake(),
-    /** Keeps the player's place, then shuts the machine down. */
     async close() {
       const leaving = page()?.leave()
       await Promise.resolve(leaving).catch(() => {})
@@ -90,5 +106,3 @@ export function openCabinet(
     },
   }
 }
-
-export type CabinetPlayer = ReturnType<typeof openCabinet>

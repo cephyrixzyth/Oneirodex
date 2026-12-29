@@ -256,6 +256,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/big-picture': { to: '/big-picture', label: 'Big Picture' },
   '/vr': { to: '/vr', label: 'VR' },
   '/arcade': { to: '/arcade', label: 'Arcade' },
+  '/arcade/build': { to: '/arcade/build', label: 'Build my arcade' },
   '/trailers': { to: '/trailers', label: 'Trailers' },
   '/help': { to: '/help', label: 'Help' },
 }

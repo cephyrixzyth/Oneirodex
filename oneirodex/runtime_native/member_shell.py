@@ -67,6 +67,7 @@ STATIC_MEMBER_TITLES = {
     '/calendar': 'Release calendar',
     '/vr': 'VR Library',
     '/arcade': 'Arcade',
+    '/arcade/build': 'Build my arcade',
     '/help': 'Help',
     '/favorites': '',
     '/trailers': 'Trailers',
