@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Play together · Oneirodex</title>
+  <link rel="stylesheet" href="/static/js/od_together.css?v=1" />
+</head>
+<body>
+  <form id="door">
+    <h1 id="what">Play together</h1>
+    <p id="note" role="status">Looking for the game…</p>
+    <div id="ask" hidden>
+      <label>Your name <input id="name" maxlength="40" autocomplete="nickname" required /></label>
+      <fieldset>
+        <legend>I want to</legend>
+        <label><input type="radio" name="how" value="play" checked /> See the game and play</label>
+        <label><input type="radio" name="how" value="watch" /> Only watch</label>
+        <label><input type="radio" name="how" value="pad" /> Use this phone as a gamepad, beside the screen with the game</label>
+      </fieldset>
+      <button type="submit" id="go">Come in</button>
+    </div>
+  </form>
+  <main id="room" hidden>
+    <video id="screen" autoplay playsinline></video>
+    <div id="bar">
+      <span id="who" role="status"></span>
+      <button type="button" id="sound">Sound off</button>
+      <button type="button" id="touch" aria-pressed="false">Buttons on screen</button>
+      <button type="button" id="full">Full screen</button>
+      <button type="button" id="leave">Leave</button>
+    </div>
+    <p id="keys">Keyboard: arrows, X and Z, S and A, Q and W, Enter, Shift. A gamepad works too.</p>
+    <div id="pad" hidden>
+      <div id="cross" aria-label="Directions" role="group"></div>
+      <div id="middle"><button type="button" data-bit="8">Select</button><button type="button" data-bit="9">Start</button></div>
+      <div id="face">
+        <button type="button" data-bit="4" class="edge">L</button><button type="button" data-bit="5" class="edge">R</button>
+        <button type="button" data-bit="3" data-at="top">X</button><button type="button" data-bit="2" data-at="left">Y</button>
+        <button type="button" data-bit="1" data-at="right">A</button><button type="button" data-bit="0" data-at="bottom">B</button>
+      </div>
+    </div>
+  </main>
+  <script src="/static/js/od_together.js?v=1"></script>
+</body>
+</html>

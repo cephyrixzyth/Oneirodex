@@ -195,6 +195,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # Tournaments, scores, challenge runs, play-alongs and each member's own short lists.
         'tournaments', 'game_scores', 'challenge_runs', 'play_alongs', 'play_along_members',
         'play_along_comments', 'private_games', 'up_next_games', 'guest_locks', 'subscription_games',
+        'play_rooms', 'play_room_guests',
         # What belongs to a copy, and the barcodes the household worked out.
         'copy_photos', 'copy_values', 'known_barcodes',
         # A member's own arcade and what they put in it.

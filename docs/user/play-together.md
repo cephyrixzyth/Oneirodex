@@ -1,5 +1,25 @@
 # Playing together: tournaments, records and play-alongs
 
+## Play from a link
+
+Play a browser game with friends who are not in the room and have no account. Start the game, press **Invite** in the bar above it, and send the link or let them scan the code. In their browser they see and hear your game, and play as player 2, 3 or 4 with a keyboard, a gamepad or buttons on the screen. They can also only watch.
+
+It works for couch games too: a friend beside you scans the code and chooses **Use this phone as a gamepad**.
+
+The game runs in your browser only, so nobody needs the file, and any game with a second player works. Your friends feel a short delay; you do not. The list under **Invite** shows who is in and lets you send somebody away. The link ends when you end it or close the tab, and after 12 hours at the latest.
+
+An admin has to turn this on with `ENABLE_PLAY_LINKS=true`, because whoever has a link gets in without an account while the game is open. Picture, sound and buttons go straight from browser to browser. On the same network that is all it takes. Friends elsewhere have to be able to open this server's address, and the two browsers need a helper to find each other: name a STUN or TURN server in `WEBRTC_ICE_SERVERS`. A STUN server learns the internet addresses of both sides, a TURN server also carries the (encrypted) picture. None is set, and none is used, until the admin names one. Child accounts cannot make a link.
+
+## Show what you play
+
+Under **Ways to play**, **Show what you play** makes an address for a screen that cannot sign in:
+
+- **Stream overlay**: a card with the game, the system and your time. Add it to OBS as a browser source. The rest of the page is see-through.
+- **Cabinet sign**: the game's name in large letters for the wide display above a cabinet.
+- **Small display**: for an old phone or tablet. A display without a browser reads the picture address, a JPEG or PNG in the size you ask for, 64 to 1920 pixels. `&ink=1` gives black and white dots for electronic paper.
+
+A challenge run you share shows its name and deaths too. Whoever has the address can see what you play right now and nothing else, and a private game is never shown. Take an address back on the same page.
+
 ## Tournaments
 
 **Tournaments** in the menu puts people or teams against each other. Choose a kind:

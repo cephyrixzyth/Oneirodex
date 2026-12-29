@@ -31,6 +31,8 @@ from oneirodex.models import (
 )
 
 KINDS = ('collection', 'favorites', 'wishlist', 'releases', 'nights')
+#: Pages of what the member plays now, for a stream, a cabinet or a small display (utils/screens.py).
+SCREEN_KINDS = ('overlay', 'marquee', 'panel')
 #: Kinds with dates in them, which a calendar app can follow.
 CALENDAR_KINDS = ('releases', 'nights')
 #: How far the release feed looks, the same reach as a long look at the Calendar page.
@@ -58,12 +60,12 @@ def _collection_for(user, collection_uuid):
     return row
 
 
-def create_feed(user, kind: str, collection_uuid: str | None = None) -> tuple[dict, str]:
-    if kind not in KINDS:
-        raise FeedError(f'Kind must be one of: {", ".join(KINDS)}')
+def create_feed(user, kind: str, collection_uuid: str | None = None, *, kinds=KINDS) -> tuple[dict, str]:
+    if kind not in kinds:
+        raise FeedError(f'Kind must be one of: {", ".join(kinds)}')
     count = db.session.execute(select(func.count(ListFeed.id)).where(ListFeed.user_id == user.id)).scalar()
     if count >= MAX_FEEDS_PER_MEMBER:
-        raise FeedError('Revoke a feed before making another')
+        raise FeedError('Take back an address you no longer use before making another')
     if kind == 'collection':
         if not collection_uuid or _collection_for(user, collection_uuid) is None:
             raise FeedError('Choose one of your collections')
@@ -77,9 +79,9 @@ def create_feed(user, kind: str, collection_uuid: str | None = None) -> tuple[di
     return row.to_dict(), token
 
 
-def list_feeds(user) -> list[dict]:
+def list_feeds(user, kinds=KINDS) -> list[dict]:
     rows = db.session.execute(
-        select(ListFeed).where(ListFeed.user_id == user.id).order_by(ListFeed.id)
+        select(ListFeed).where(ListFeed.user_id == user.id, ListFeed.kind.in_(kinds)).order_by(ListFeed.id)
     ).scalars().all()
     return [row.to_dict() for row in rows]
 
@@ -186,18 +188,21 @@ def _game_item(game, added_at):
     return {'id': game.uuid, 'title': game.name, 'year': year, 'added_at': _iso(added_at)}
 
 
-def resolve_token(token: str):
-    """(feed, owner) for a live token, else (None, None)."""
+def resolve_token(token: str, kinds=KINDS):
+    """(feed, owner) for a live token of one of these kinds, else (None, None)."""
     if not token or len(token) > 128:
         return None, None
     feed = db.session.execute(select(ListFeed).filter_by(token_hash=_hash(token))).scalars().first()
-    if feed is None:
+    if feed is None or feed.kind not in kinds:
         return None, None
     owner = db.session.get(User, feed.user_id)
     if owner is None or not getattr(owner, 'state', True):
         return None, None
-    feed.last_read_at = datetime.now(timezone.utc)
-    db.session.commit()
+    now = datetime.now(timezone.utc)
+    # A screen asks every few seconds.
+    if feed.last_read_at is None or now - feed.last_read_at > timedelta(minutes=1):
+        feed.last_read_at = now
+        db.session.commit()
     return feed, owner
 
 

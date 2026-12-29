@@ -23,6 +23,7 @@ EXPECTED_USER_FKS = {
     'game_notebooks.user_id': 'CASCADE',
     'play_goals.user_id': 'CASCADE',
     'imported_play_times.user_id': 'CASCADE',
+    'play_rooms.user_id': 'CASCADE',
     'game_field_changes.user_id': 'SET NULL',
     'play_limits.user_id': 'CASCADE',
     'play_time_requests.user_id': 'CASCADE',

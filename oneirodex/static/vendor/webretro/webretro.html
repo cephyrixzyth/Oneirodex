@@ -43,6 +43,7 @@
         </div>
         <button type="button" id="od-sync-save" class="od-play-ctrl" aria-expanded="false" aria-controls="od-saves-panel" title="Save states: resume, name, sync">Saves</button>
         <button type="button" id="od-clip" class="od-play-ctrl" aria-pressed="false" title="Record a clip of the game" hidden>Clip</button>
+        <button type="button" id="od-invite" class="od-play-ctrl" title="Let a friend play along from a link" hidden>Invite</button>
         <button type="button" id="od-translate" class="od-play-ctrl" title="Read the text on the screen in your language" hidden>Translate</button>
         <button type="button" id="od-options-toggle" class="od-play-ctrl" aria-expanded="false" aria-controls="od-options-panel" title="Speed, button delay and clips">Options</button>
         <button type="button" id="od-ach-toggle" class="od-play-ctrl" aria-expanded="false" aria-controls="od-ach-panel" title="Achievements and your progress" hidden>Achievements</button>
@@ -138,9 +139,10 @@
     <script src="./save-outbox.js"></script>
     <script src="./od-achievements.js"></script>
     <script src="/static/js/od_play_session.js"></script>
-    <script src="/static/js/od_clip.js?v=play-options-1"></script>
+    <script src="/static/js/od_clip.js?v=play-together-1"></script>
+    <script src="/static/js/od_invite.js?v=play-together-1"></script>
     <script src="/static/js/od_translate.js?v=play-options-1"></script>
-    <script src="./od-options.js?v=play-options-1"></script>
+    <script src="./od-options.js?v=play-together-1"></script>
     <script>
         (function () {
             function getQueryStringArgs() {

@@ -5,6 +5,7 @@ import '../components/ThingFields.css'
 import './WaysToPlayPage.css'
 import { isThinSeat } from '../utils/seatMode'
 import { useShellConfig } from '@oneirodex/ui'
+import { ScreensPanel } from '../components/ScreensPanel'
 import { WakeButtons } from '../components/WakeButtons'
 import { VR_COMPAT_COPY } from '../components/VrWayToPlay'
 
@@ -71,6 +72,7 @@ export function WaysToPlayPage() {
       </section>
 
       <WakeButtons />
+      <ScreensPanel />
 
       <section className="od-systems-group">
         <h2 className="od-systems-group__title">Hubs</h2>
