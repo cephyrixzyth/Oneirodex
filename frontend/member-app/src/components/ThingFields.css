@@ -33,6 +33,11 @@
   gap: 0.55rem;
 }
 
+/* A page of its own clears the margins of every list. */
+.od-more-page .od-thing-list {
+  margin-bottom: 0.75rem;
+}
+
 .od-thing-row {
   display: flex;
   flex-wrap: wrap;

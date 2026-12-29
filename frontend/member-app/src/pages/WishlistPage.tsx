@@ -6,6 +6,7 @@ import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { RequestForm, WISHLIST_QUERY_KEY } from './wishlist/RequestForm'
+import { useWishPrices, WishPriceBar, WishPriceLine } from './wishlist/WishPrices'
 import './WishlistPage.css'
 import { useResource, useResourceMutation, useShellConfig } from '@oneirodex/ui'
 import { OneiTonight } from '../onei/OneiScene'
@@ -42,6 +43,12 @@ export function WishlistPage() {
     [...WISHLIST_QUERY_KEY, 'subscriptions'],
     fetchWishedSubscriptions,
   )
+
+  // Prices are for the member's own open wishes, so not while everybody's are listed.
+  const priced = all
+    ? []
+    : (requests ?? []).filter((item: LooseProps) => ['pending', 'approved'].includes(item.status))
+  const prices = useWishPrices(priced)
 
   // Each write refetches the list — `invalidateQueries(['wishlist'])` matches
   // both the `{ all: false }` and `{ all: true }` views, which is exactly the
@@ -175,6 +182,7 @@ export function WishlistPage() {
               <h2 id="wishlist-requests-heading">Requests</h2>
               <span className="od-wishlist__count">{requests.length}</span>
             </div>
+            <WishPriceBar wishes={priced} found={prices} />
             <ul className="od-wishlist__list">
               {requests.map((item: any) => (
                 <li key={item.id} className="od-wishlist__row" data-request-id={item.id}>
@@ -195,6 +203,7 @@ export function WishlistPage() {
                         {subscription.leaving ? ', leaving soon' : ''}
                       </span>
                     ))}
+                    <WishPriceLine price={prices.prices[item.id]} />
                     {item.notes ? <p className="od-wishlist__notes">{item.notes}</p> : null}
                     {item.linked_game_uuid ? (
                       <a href={`/game_details/${item.linked_game_uuid}`}>Open game</a>

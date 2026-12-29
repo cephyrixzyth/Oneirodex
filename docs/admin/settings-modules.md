@@ -12,7 +12,7 @@ Admin settings use **grouped rows** at `/admin/settings` (one sheet, section hea
 
 If a non-admin session is active while first-run setup is unfinished, the app signs that session out and returns to the admin sign-in page. This avoids sending the member back through setup and login in a redirect loop. If a setup form was opened before another request advanced the wizard, submitting it returns to the active step; routes with a legacy stale-step warning retain that guidance. If two first-admin submissions race, the app creates one admin account and sends the losing submission to sign-in with a setup-completed notice.
 
-**Emulator release watch:** In Admin → Play → Emulators, choose **Stable** or **Prerelease**, then **Check releases**. The watch queries the public RetroArch and EmulatorJS release listings and reports when upstream is unavailable or rate limited. A failed check preserves the last successful observation in the current server process. The prerelease check scans the ten most recent upstream releases. The watch leaves installed versions unknown and never downloads or installs packages.
+**Emulator release watch:** In Admin → Play → Emulators, choose **Stable** or **Prerelease**, then **Check releases**. The watch queries the public release listings of RetroArch, EmulatorJS, Ruffle, PCSX2, PPSSPP, Cemu, melonDS, mGBA, Flycast, xemu, Vita3K and ScummVM and reports when upstream is unavailable or rate limited. A failed check preserves the last successful observation in the current server process. The prerelease check scans the ten most recent upstream releases. The watch leaves installed versions unknown and never downloads or installs packages.
 
 The flow follows the optional, ordered setup used by Plex and Jellyfin: establish the administrator first, let the operator skip optional services, and offer initial library creation before entering normal use. See [Plex Basic Setup Wizard](https://support.plex.tv/articles/200288896-basic-setup-wizard/) and [Jellyfin Setup Wizard Walkthrough](https://jellyfin.org/docs/general/post-install/setup-wizard/).
 
@@ -312,6 +312,8 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `GOG_COPIES_DIR` | Folder in the container for those copies (default `/gog-copies`) |
 | `ENABLE_PLUGIN_INSTALL` | `true` lets an admin install event-hook plugins from the Plugins page (default off; needs `ENABLE_PLUGIN_HOOKS`) |
 | `GAME_SERVER_DOCKER_HOST` | Docker endpoint (`tcp://socket-proxy:2375` or `unix:///var/run/docker.sock`) for Start, Stop and Restart on the Game servers page; unset shows status only |
+| `GAME_SERVER_PANEL_URL`, `GAME_SERVER_PANEL_KEY` | Address and client API key of a game server panel (Pterodactyl or Pelican). On the Game servers page, write `panel:` and the server's short id where the Docker container goes, and Start, Stop and Restart go through the panel |
+| `ENABLE_SPEEDRUN_RECORDS` | `true` shows the world's fastest times on a game's Scores tab (default off). Sends the game's name to speedrun.com and keeps the answer for a day; the times are theirs, shared under CC BY-NC 4.0 |
 | `LAUNCHBOX_CACHE_DIR` | Where the dump and its search index live (default `static/library/launchbox/`) |
 | `FREE_GAMES_POLL_HOURS` | Free-games refresh interval (default 3) |
 | `ENABLE_EMAIL_DIGEST` | Batched digest scheduler (default on; members still opt in) |

@@ -8,7 +8,12 @@ from datetime import datetime, timezone
 
 import httpx2 as httpx
 
-PROJECTS = {'retroarch': 'libretro/RetroArch', 'emulatorjs': 'EmulatorJS/EmulatorJS'}
+PROJECTS = {
+    'retroarch': 'libretro/RetroArch', 'emulatorjs': 'EmulatorJS/EmulatorJS', 'ruffle': 'ruffle-rs/ruffle',
+    'pcsx2': 'PCSX2/pcsx2', 'ppsspp': 'hrydgard/ppsspp', 'cemu': 'cemu-project/Cemu', 'melonds': 'melonDS-emu/melonDS',
+    'mgba': 'mgba-emu/mgba', 'flycast': 'flyinghead/flycast', 'xemu': 'xemu-project/xemu',
+    'vita3k': 'Vita3K/Vita3K', 'scummvm': 'scummvm/scummvm',
+}
 SUCCESS_TTL = 6 * 60 * 60
 RETRY_TTL = 15 * 60
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024

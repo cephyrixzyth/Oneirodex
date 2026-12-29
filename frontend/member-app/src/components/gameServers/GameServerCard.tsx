@@ -113,7 +113,9 @@ export function GameServerCard({ server, canManage, onEdit, onDelete }: CardProp
           {power?.available && server.container_id ? (
             <>
               <span className="od-game-servers__state">
-                Container {server.container_id}: {power.state || power.error || 'unknown'}
+                {server.container_id.startsWith('panel:') ? 'Panel server' : 'Container'}{' '}
+                {server.container_id.replace(/^panel:/, '')}:{' '}
+                {power.state || power.error || 'unknown'}
               </span>
               <Button
                 type="button"
@@ -135,7 +137,9 @@ export function GameServerCard({ server, canManage, onEdit, onDelete }: CardProp
             </>
           ) : server.container_id ? (
             <span className="od-game-servers__state">
-              Set GAME_SERVER_DOCKER_HOST to start and stop this container from here.
+              {server.container_id.startsWith('panel:')
+                ? 'Set GAME_SERVER_PANEL_URL and GAME_SERVER_PANEL_KEY to start and stop this server from here.'
+                : 'Set GAME_SERVER_DOCKER_HOST to start and stop this container from here.'}
             </span>
           ) : null}
           <Button type="button" disabled={busy} onClick={() => onEdit?.(server)}>

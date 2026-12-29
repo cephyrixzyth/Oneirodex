@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import Enum, JSON, and_, inspect, insert, select
-from sqlalchemy.sql.sqltypes import Boolean, Date, DateTime, Float, Integer, LargeBinary, String
+from sqlalchemy.sql.sqltypes import Boolean, Date, DateTime, Integer, LargeBinary, Numeric, String
 
 
 EXPECTED_USER_FKS = {
@@ -24,6 +24,11 @@ EXPECTED_USER_FKS = {
     'play_goals.user_id': 'CASCADE',
     'imported_play_times.user_id': 'CASCADE',
     'play_rooms.user_id': 'CASCADE',
+    'board_games.user_id': 'CASCADE',
+    'board_game_plays.user_id': 'SET NULL',
+    'game_spends.user_id': 'CASCADE',
+    'repeating_tasks.user_id': 'CASCADE',
+    'game_night_items.user_id': 'SET NULL',
     'game_field_changes.user_id': 'SET NULL',
     'play_limits.user_id': 'CASCADE',
     'play_time_requests.user_id': 'CASCADE',
@@ -202,7 +207,7 @@ def _fixture_column_value(column, table_name, suffix):
         return 1
     if isinstance(column_type, LargeBinary):
         return f'fx-{suffix}-{table_name}-{column.name}'.encode()
-    if isinstance(column_type, Float):
+    if isinstance(column_type, Numeric):  # Float is one of these
         return 1.0
     if isinstance(column_type, JSON) or column_type.__class__.__name__ == 'JSONEncodedDict':
         return {}
@@ -217,6 +222,7 @@ def _fixture_column_value(column, table_name, suffix):
 
 def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_path, monkeypatch):
     from oneirodex.models import (
+        BoardGame,
         ChatChannel,
         ChatMessage,
         ChatSpace,
@@ -325,12 +331,14 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
     parent_night = GameNight(host_id=survivor.id, title='Shared fixture night', starts_at=datetime.now(timezone.utc))
     parent_round = TogetherRound(started_by=survivor.id, member_ids=[], games=[])
     parent_along = PlayAlong(host_id=survivor.id, game_uuid=game.uuid, title='Shared fixture play-along', parts=['One'])
-    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round, parent_along])
+    parent_board_game = BoardGame(user_id=survivor.id, name='Shared fixture board game')
+    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round, parent_along, parent_board_game])
     db_session.flush()
     parent_refs = {
         'game_nights.id': parent_night.id,
         'together_rounds.id': parent_round.id,
         'play_alongs.id': parent_along.id,
+        'board_games.id': parent_board_game.id,
         'game_guides.id': parent_guide.id,
         'support_tickets.id': parent_ticket.id,
         'games.uuid': game.uuid,

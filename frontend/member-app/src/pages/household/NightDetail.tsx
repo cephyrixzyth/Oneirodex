@@ -16,6 +16,7 @@ import {
 import { EmptyNote } from '../../components/EmptyNote'
 import { PageStatus } from '../../components/PageStatus'
 import { NightForm } from './NightForm'
+import { NightNeeds } from '../../components/tracking/NightNeeds'
 import { SuggestGame } from './SuggestGame'
 import { nightTime } from './nightTime'
 import { useAction } from './useAction'
@@ -228,6 +229,9 @@ export function NightDetail({ id }: { id: string }) {
           onPick={(uuid) => void run(() => suggestGame(night.id, uuid))}
         />
       ) : null}
+      {night.cancelled ? null : (
+        <NightNeeds nightId={night.id} open={open} hosting={night.hosting} />
+      )}
     </article>
   )
 }

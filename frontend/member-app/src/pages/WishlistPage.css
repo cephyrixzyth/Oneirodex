@@ -201,3 +201,13 @@
   border-radius: var(--od-radius-md);
   font-size: var(--od-font-sm);
 }
+
+.od-wishlist__prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+  align-items: center;
+  margin-bottom: var(--od-space-3);
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}

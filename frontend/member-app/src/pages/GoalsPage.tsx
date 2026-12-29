@@ -7,6 +7,7 @@ import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
 import { SaveCardButton } from '../components/SaveCardButton'
+import { RepeatingTasks } from '../components/tracking/RepeatingTasks'
 import '../components/ThingFields.css'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import { GoalForm } from './goals/GoalForm'
@@ -169,6 +170,7 @@ export function GoalsPage() {
             </Button>
           ) : null}
         </section>
+        <RepeatingTasks />
         <MonthPicture />
       </div>
     </>

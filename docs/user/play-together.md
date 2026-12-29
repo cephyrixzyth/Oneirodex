@@ -38,9 +38,19 @@ For a time you can use the timer: **Split** marks a point on the way, and next t
 
 Scores are typed in by the players. Oneirodex does not check them.
 
+If your admin turned it on, the world's fastest times for the game are shown below yours, with links to where they come from.
+
 ## Challenge runs
 
 Play a game with rules of your own, such as no deaths or one weapon. Start from an idea or write your own rules, count deaths, and keep a list of the characters who are with you, resting or lost for good. Only you see a run until you tick **Show it to the others here**.
+
+## Board games
+
+**Board games** (in the menu, under Social) lists the board games in the house. Everybody sees the whole list; you change your own. Fill in **How many of us** and **Minutes we have** to see what fits tonight, or order the list by what you have not played for the longest time.
+
+Open **Plays** under a game to write down who played, the scores and who won. The names you used before are suggested, and people do not need an account. The page counts plays, wins, and the games nobody has touched.
+
+You can bring in a list as a CSV file with a column called Name. The collection file you can export from BoardGameGeek works as it is. You see what will be added first, and games you already have are left alone.
 
 ## Play-alongs
 
@@ -67,3 +77,5 @@ To leave, press **Guest mode** at the top and give the PIN, or your password if 
 ## Wishes you can already play
 
 If your admin turned it on, the **Wishlist** says when something you asked for is included with Game Pass or EA Play, and when it is about to leave.
+
+**Look up Steam prices** on the Wishlist asks Steam for each of your open wishes, one after another, and shows the price, a discount, a free demo where there is one, and what all of them cost together. It only asks when you press it, and sends the titles without your name.

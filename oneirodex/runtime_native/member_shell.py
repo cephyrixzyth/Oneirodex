@@ -41,6 +41,7 @@ STATIC_MEMBER_TITLES = {
     '/tier-list': 'Tier list',
     '/year-review': 'Year in review',
     '/goals': 'Goals',
+    '/board-games': 'Board games',
     '/tournaments': 'Tournaments',
     '/play-alongs': 'Play-alongs',
     '/remember': 'Name that game',
