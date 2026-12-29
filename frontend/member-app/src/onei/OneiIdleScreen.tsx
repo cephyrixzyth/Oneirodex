@@ -23,7 +23,7 @@ import './OneiIdleScreen.css'
 export const ONEI_IDLE_MS = 5 * 60 * 1000
 
 /** Pages where sitting still is the point: watching or a full-screen room. */
-const QUIET_PREFIXES = ['/trailers', '/vr', '/chat', '/social-companion', '/big-picture']
+const QUIET_PREFIXES = ['/trailers', '/vr', '/arcade', '/chat', '/social-companion', '/big-picture']
 
 const WAKE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
 

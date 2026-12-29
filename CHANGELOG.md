@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Your copies of a game stay on the shelf when the game leaves the library.
+- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 
 ### Fixed
 

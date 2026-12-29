@@ -14,6 +14,7 @@ Oneirodex play modes for systems **below PS5 / Xbox Series**. Those two stay **c
 | Genesis / MS / CD / 32X / GG / SG-1000 | Yes | Yes | CD needs region BIOS. SG-1000 uses the same `genesis_plus_gx` WASM as Genesis. |
 | Saturn | Yes | Yes | Needs `saturn_bios.bin` |
 | Atari · Lynx · Jaguar · WS · NGP / NGPC · Coleco · Vectrex · 3DO · Neo Geo CD · INTV · CHAF · O2 | Yes | Yes | BIOS where listed in Admin → emulator BIOS. NGPC uses the same `mednafen_ngp` WASM as NGP. |
+| Arcade · Neo Geo | Yes | – | `.zip` sets with their own file names; parent and system sets in the same folder. See [arcade.md](arcade.md). |
 | PC Engine · Commodore | Companion now (browser when WASM vendored) | Yes (RetroArch cores) | Drop cores via [webretro-cores.md](../runbooks/webretro-cores.md) (`fetch-webretro-cores --from-dir`); auto-unlocks from disk |
 | PC DOS | When flag + WASM | Preferred | Companion default; `ENABLE_PCDOS_BROWSER` (default on) still needs vendored `dosbox_pure` WASM — see runbook |
 | GameCube · Wii | No (WASM) | Preferred | Dolphin mapped; companion_hint on browse; no browser Play |

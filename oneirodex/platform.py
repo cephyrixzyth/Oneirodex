@@ -299,6 +299,7 @@ platform_emulator_mapping = {
 NATIVE_PC_PLATFORMS = frozenset({'PCWIN', 'PCDOS', 'MAC', 'OTHER'})
 
 # Catalog-only: no Play CTA (current-gen bar + Switch / Arcade / Neo Geo AES).
+# ARCADE and NEOGEO play in the browser once EmulatorJS is installed.
 # ACTIONMAX has no emulation path at all (VHS-driven light gun); PINBALL titles
 # are native Windows apps, not ROMs — both stay honest catalog entries.
 CATALOG_ONLY_PLATFORMS = frozenset({
@@ -418,6 +419,12 @@ def play_mode_for_platform(key: str | None) -> str:
     if not key:
         return 'none'
     if key in CATALOG_ONLY_PLATFORMS:
+        # The bundled EmulatorJS brings arcade engines, so a set plays in the
+        # browser wherever that player is installed and switched on.
+        from oneirodex.utils.arcade_sets import arcade_browser_ready, is_arcade_platform
+
+        if is_arcade_platform(key) and arcade_browser_ready():
+            return 'browser'
         # INSP-43: the one platform whose lock an operator can lift, by
         # configuring a core. Everything else in the set stays catalog.
         if key == 'ARCADE' and arcade_core_override_configured():
