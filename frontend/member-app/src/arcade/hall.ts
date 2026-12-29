@@ -105,6 +105,8 @@ export interface ShellPlan {
   ahead: string | null
   behind: string | null
   lobby?: boolean
+  /** Own pictures for the walls, the floor and the ceiling. */
+  paper?: Partial<Record<'wall' | 'floor' | 'ceiling', string>>
 }
 
 /** Walls, floor, ceiling and neon. Drawn from code: no pictures or models to download. */
@@ -125,19 +127,47 @@ export function buildShell(root: THREE.Object3D, plan: ShellPlan) {
   }
   const paint = (color: string, roughness: number) =>
     new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness })
+  /** A picture somebody chose, repeated like wallpaper; until it is there the paint shows. */
+  const paper = (
+    url: string | undefined,
+    material: THREE.MeshStandardMaterial,
+    /** How many metres the picture coordinates of the surface go up to. */
+    metres: { w: number; h: number },
+  ) => {
+    if (!url) return
+    let gone = false
+    material.addEventListener('dispose', () => (gone = true))
+    new THREE.TextureLoader().load(url, (texture) => {
+      if (gone) {
+        texture.dispose()
+        return
+      }
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+      const { width: across, height: up } = texture.image as { width: number; height: number }
+      texture.repeat.set(metres.w / 1.8, metres.h / ((1.8 * up) / across))
+      texture.anisotropy = 8
+      material.map?.dispose()
+      material.map = texture
+      material.color.set('#fff')
+      material.needsUpdate = true
+    })
+  }
   const pattern = carpet(look)
   pattern.repeat.set(width / 2.6, depth / 2.6)
-  const floor = add(
-    new THREE.PlaneGeometry(width, depth),
-    new THREE.MeshStandardMaterial({ map: pattern, roughness: 0.95 }),
-    0,
-    0,
-    0,
-  )
+  const ground = new THREE.MeshStandardMaterial({ map: pattern, roughness: 0.95 })
+  const floor = add(new THREE.PlaneGeometry(width, depth), ground, 0, 0, 0)
   floor.rotation.x = -Math.PI / 2
-  const ceiling = add(new THREE.PlaneGeometry(width, depth), paint(look.ceiling, 0.9), 0, height, 0)
+  const top = paint(look.ceiling, 0.9)
+  const ceiling = add(new THREE.PlaneGeometry(width, depth), top, 0, height, 0)
   ceiling.rotation.x = Math.PI / 2
   const wall = paint(look.wall, 0.85)
+  /** The short walls are cut out around the doors, so their pictures count in metres. */
+  const cut = paint(look.wall, 0.85)
+  paper(plan.paper?.wall, wall, { w: depth, h: height })
+  paper(plan.paper?.wall, cut, { w: 1, h: 1 })
+  paper(plan.paper?.floor, ground, { w: width, h: depth })
+  paper(plan.paper?.ceiling, top, { w: width, h: depth })
   const long = new THREE.PlaneGeometry(depth, height)
   add(long, wall, -width / 2, height / 2, 0).rotation.y = Math.PI / 2
   add(long, wall, width / 2, height / 2, 0).rotation.y = -Math.PI / 2
@@ -155,8 +185,8 @@ export function buildShell(root: THREE.Object3D, plan: ShellPlan) {
     shape.lineTo(-width / 2, height)
     return new THREE.ShapeGeometry(shape)
   }
-  add(end(plan.ahead !== null), wall, 0, 0, -depth / 2)
-  add(end(plan.behind !== null), wall, 0, 0, depth / 2).rotation.y = Math.PI
+  add(end(plan.ahead !== null), cut, 0, 0, -depth / 2)
+  add(end(plan.behind !== null), cut, 0, 0, depth / 2).rotation.y = Math.PI
 
   const glow = (color: string, strength = 2.2) =>
     new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) })

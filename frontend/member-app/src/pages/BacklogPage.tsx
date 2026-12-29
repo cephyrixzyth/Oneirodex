@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, useResource, useShellConfig } from '@oneirodex/ui'
+import { Button, useResource, useShellConfig, prefersLessMotion } from '@oneirodex/ui'
 import { fetchBacklog, type BacklogGame } from '../api/backlog'
 import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
@@ -23,12 +23,6 @@ export function fitsLength(hours: number | null | undefined, length: Length): bo
   if (length === 'short') return hours < 10
   if (length === 'medium') return hours >= 10 && hours <= 30
   return hours > 30
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false
 }
 
 function BacklogTile({ game, highlight }: { game: BacklogGame; highlight?: boolean }) {
@@ -81,7 +75,7 @@ export function BacklogPage() {
     const choice = pool[Math.floor(Math.random() * pool.length)]
     if (timer.current != null) window.clearInterval(timer.current)
     setPicked(null)
-    if (prefersReducedMotion() || pool.length === 1) {
+    if (prefersLessMotion() || pool.length === 1) {
       setRolling(null)
       setPicked(choice)
       return

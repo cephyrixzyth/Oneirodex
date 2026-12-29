@@ -3,7 +3,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = 'd8f3b6c2e491'
-down_revision = 'c5e9a1d3f720'
+down_revision = 'e7b3c1f9a254'
 branch_labels = None
 depends_on = None
 

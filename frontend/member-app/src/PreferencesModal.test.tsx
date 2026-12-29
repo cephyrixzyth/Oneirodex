@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PreferencesModal } from '@oneirodex/ui'
 
@@ -55,6 +55,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
+  for (const { name } of Array.from(document.documentElement.attributes))
+    document.documentElement.removeAttribute(name)
+  window.localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -175,4 +179,109 @@ it('saves a theme when its paired icon pack is not installed', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('Preferences saved.')
   const [, options] = fetchMock.mock.calls[1]
   expect(JSON.parse(options.body)).toMatchObject({ theme: 'deep-space', icon_pack: 'outline' })
+})
+
+const choice = (...values: string[]) => values.map((value) => ({ value, label: value }))
+const withLook = {
+  ...preferenceResponse,
+  preferences: {
+    ...preferenceResponse.preferences,
+    accent: '',
+    text_size: 'standard',
+    spacing: 'standard',
+    motion: 'device',
+    menu_size: 'standard',
+    panel_titles: 'shown',
+  },
+  choices: {
+    ...preferenceResponse.choices,
+    themes: [
+      {
+        id: 'cabinet',
+        label: 'Colour cabinets',
+        items: [
+          {
+            slug: 'default',
+            name: 'Default',
+            era: '90s',
+            accent: '#2fd67b',
+            grounds: ['#0b0d10', '#141820'],
+          },
+        ],
+      },
+    ],
+    look: {
+      text_size: choice('standard', 'large'),
+      spacing: choice('standard', 'compact', 'roomy'),
+      motion: choice('device', 'reduced'),
+      menu_size: choice('standard', 'large'),
+      panel_titles: choice('shown', 'hover', 'hidden'),
+    },
+  },
+}
+
+it('previews look settings at once, and puts the page back when the dialog closes', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(withLook), { status: 200 })),
+  )
+  const { rerender } = render(<PreferencesModal open onClose={() => undefined} />)
+  const root = document.documentElement
+
+  fireEvent.change(await screen.findByLabelText('Text size'), { target: { value: 'large' } })
+  fireEvent.change(screen.getByLabelText('Spacing'), { target: { value: 'compact' } })
+  fireEvent.change(screen.getByLabelText('Accent color'), { target: { value: '#ffcc00' } })
+  expect(root.dataset).toMatchObject({ textSize: 'large', spacing: 'compact' })
+  expect(root.style.getPropertyValue('--od-accent')).toBe('#ffcc00')
+
+  rerender(<PreferencesModal open={false} onClose={() => undefined} />)
+  expect(root.hasAttribute('data-text-size')).toBe(false)
+  expect(root.hasAttribute('data-spacing')).toBe(false)
+  expect(root.style.getPropertyValue('--od-accent')).toBe('')
+})
+
+it('warns about an accent that is hard to read, and resets to the theme’s own', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(withLook), { status: 200 })),
+  )
+  render(<PreferencesModal open onClose={() => undefined} />)
+
+  const accent = await screen.findByLabelText('Accent color')
+  expect(accent).toHaveValue('#2fd67b')
+  fireEvent.change(accent, { target: { value: '#102040' } })
+  expect(screen.getByText(/hard to read on Default/)).toBeInTheDocument()
+  expect(accent).toHaveAccessibleDescription(/hard to read/)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use the theme’s accent' }))
+  expect(screen.queryByText(/hard to read/)).not.toBeInTheDocument()
+  expect(accent).toHaveValue('#2fd67b')
+  expect(document.documentElement.style.getPropertyValue('--od-accent')).toBe('#2fd67b')
+})
+
+it('saves the look on the account and the side menu on the device', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(withLook), { status: 200 }))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, preferences: withLook.preferences }), {
+        status: 200,
+      }),
+    )
+  vi.stubGlobal('fetch', fetchMock)
+  render(<PreferencesModal open onClose={() => undefined} />)
+
+  fireEvent.change(await screen.findByLabelText('Panel titles'), { target: { value: 'hidden' } })
+  fireEvent.change(screen.getByLabelText('Side menu on this device'), {
+    target: { value: 'collapsed' },
+  })
+  expect(window.localStorage.getItem('od-rail-state')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+    panel_titles: 'hidden',
+    accent: '',
+  })
+  await waitFor(() => expect(window.localStorage.getItem('od-rail-state')).toBe('collapsed'))
 })

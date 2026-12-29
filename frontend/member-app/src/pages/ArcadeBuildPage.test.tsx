@@ -26,6 +26,11 @@ beforeEach(() => {
       const url = String(input)
       const body = typeof init.body === 'string' ? JSON.parse(init.body) : null
       if (url.includes('/games?')) return jsonResponse({ games: [1, 2, 3].map(game), total: 3 })
+      if (url.includes('/layouts')) return jsonResponse({ layouts: [] })
+      if (url.includes('/systems'))
+        return jsonResponse({
+          systems: [{ platform: 'NES', name: 'Nintendo', games: 3, handheld: false }],
+        })
       if (url.includes('/files')) return jsonResponse({ files: [] })
       if (url.endsWith('/rooms') && init.method === 'POST') {
         const room = {
@@ -38,6 +43,9 @@ beforeEach(() => {
           fill: '',
           music_id: null,
           revision: 1,
+          kind: 'hall',
+          paper: {},
+          things: [],
           cabinets: [],
           ...body,
         } as ArcadeRoom
@@ -63,7 +71,11 @@ beforeEach(() => {
       }
       if (room) return jsonResponse({ room: { ...room } })
       return jsonResponse({
-        rooms: rooms.map((item) => ({ ...item, cabinets: item.cabinets.length })),
+        rooms: rooms.map((item) => ({
+          ...item,
+          cabinets: item.cabinets.length,
+          things: item.things.length,
+        })),
         most: 60,
       })
     }),
@@ -115,4 +127,25 @@ it('shows what another device did when a change comes too late', async () => {
   await waitFor(() => expect(rooms[0].flicker).toBe(true))
   expect(puts.map(({ revision }) => revision)).toEqual([1, 9])
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('furnishes a living room', async () => {
+  const user = userEvent.setup()
+  open()
+  await user.click(await screen.findByRole('button', { name: 'Add a living room with consoles' }))
+  const what = await screen.findByLabelText('What')
+  await user.selectOptions(what, 'Tube TV')
+  await user.click(screen.getByRole('button', { name: 'Put it in the room' }))
+  await screen.findByRole('heading', { name: 'Tube TV' })
+  await user.selectOptions(what, 'Console')
+  await user.click(screen.getByRole('button', { name: 'Put it in the room' }))
+  await screen.findByRole('heading', { name: 'Nintendo' })
+  await waitFor(() => expect(rooms[0].things).toHaveLength(2))
+  const [tv, console_] = rooms[0].things
+  // The first TV of the room gets its cable.
+  expect(console_).toMatchObject({ kind: 'console', platform: 'NES', tv: tv.id })
+  await user.selectOptions(screen.getByLabelText('Faces'), 'To the back')
+  await waitFor(() => expect(rooms[0].things[1].turn[1]).toBeCloseTo(1))
+  await user.click(screen.getByRole('button', { name: 'Take it out of the room' }))
+  await waitFor(() => expect(rooms[0].things.map(({ id }) => id)).toEqual([tv.id]))
 })

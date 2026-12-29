@@ -25,6 +25,7 @@ export function PanelChrome({
   label,
   noun = 'widget',
   pinned,
+  lockable = true,
   collapsed,
   onToggleCollapse,
   onTogglePin,
@@ -35,6 +36,8 @@ export function PanelChrome({
   label: string
   noun?: string
   pinned: boolean
+  /** False on a page with a Pin of its own, which means something else there. */
+  lockable?: boolean
   collapsed: boolean
   onToggleCollapse: () => void
   onTogglePin: () => void
@@ -70,16 +73,18 @@ export function PanelChrome({
             {PRESET_SHORT[preset]}
           </button>
         ))}
-      <button
-        type="button"
-        className="od-dash__tool"
-        aria-pressed={pinned}
-        title={pinned ? 'Unpin: allow move and resize' : 'Pin: lock position and size'}
-        aria-label={`${pinned ? 'Unpin' : 'Pin'} ${label}`}
-        onClick={onTogglePin}
-      >
-        {pinned ? '📌' : '📍'}
-      </button>
+      {lockable && (
+        <button
+          type="button"
+          className="od-dash__tool"
+          aria-pressed={pinned}
+          title={pinned ? 'Unpin: allow move and resize' : 'Pin: lock position and size'}
+          aria-label={`${pinned ? 'Unpin' : 'Pin'} ${label}`}
+          onClick={onTogglePin}
+        >
+          {pinned ? '📌' : '📍'}
+        </button>
+      )}
       <button
         type="button"
         className="od-dash__tool"
@@ -91,7 +96,7 @@ export function PanelChrome({
       </button>
       <button
         type="button"
-        className="od-dash__tool"
+        className="od-dash__tool od-dash__tool--hide"
         disabled={pinned}
         title={`Hide this ${noun}`}
         aria-label={`Hide ${label}`}

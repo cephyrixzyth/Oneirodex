@@ -160,3 +160,12 @@
     top: 0;
   }
 }
+
+.od-arcade-build__plan--den {
+  aspect-ratio: 1.3;
+}
+
+.od-arcade-build__thing {
+  min-height: 0;
+  transform: translate(-50%, -50%);
+}

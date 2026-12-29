@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ArcadeCabinet } from '../api/arcade'
 import type { ArcadeHost, ArcadeView } from '../arcade/arcadeScene'
 import { jsonResponse } from '../testJsonResponse'
-import { ArcadePage, machineLine } from './ArcadePage'
+import { machineLine } from '../arcade/machineLine'
+import { ArcadePage } from './ArcadePage'
 
 const scene = vi.hoisted(() => ({
   host: null as unknown,
@@ -33,6 +34,9 @@ const view = (change: Partial<ArcadeView> = {}): ArcadeView => ({
   cores: [],
   inVr: false,
   moving: false,
+  den: null,
+  aiming: false,
+  play: null,
   ...change,
 })
 const card = { id: 4, name: 'Den', floor: 0, position: 0, look: 'neon', flicker: false, fill: '' }
@@ -46,7 +50,7 @@ beforeEach(() => {
   own = null
   games = { games: [game], total: 30, page: 1, pages: 2, player_ready: true }
   scene.arcade = Object.fromEntries(
-    'setPlan setCabinets goRoom visit otherGame startMove endMove setBoard setSettings coin leave start tryCore touch dispose'
+    'setPlan setCabinets goRoom visit otherGame startMove endMove setBoard setSettings coin leave start tryCore touch play setScores dispose'
       .split(' ')
       .map((name) => [name, vi.fn()]),
   )
@@ -109,7 +113,12 @@ it('opens your own arcade first, and changes it from the board', async () => {
   open('/arcade?room=4')
   await waitFor(() =>
     expect(scene.arcade.setPlan).toHaveBeenCalledWith(
-      expect.objectContaining({ rooms: [expect.objectContaining({ key: 'room|4' })] }),
+      expect.objectContaining({
+        rooms: [
+          expect.objectContaining({ key: 'room|4' }),
+          expect.objectContaining({ key: 'games' }),
+        ],
+      }),
       0,
     ),
   )
