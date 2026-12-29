@@ -14,7 +14,7 @@ body.od-shell-host header.od-topbar .od-topbar__section,
 /* Sit the rail toggle nearer the rail edge — member chrome reads flush-left;
    admin inherited the full content gutter and looked inset. */
 body.od-shell-host header.od-topbar {
-  padding-inline-start: var(--od-rail-inset, var(--od-space-2));
+  padding-inline-start: 0.9rem;
 }
 
 /* Keep flex: 1 1 0 from od-shell.css so start and actions stay equal width.
