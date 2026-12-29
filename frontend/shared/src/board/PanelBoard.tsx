@@ -357,6 +357,7 @@ export function PanelBoard({
 
   function resetLayout() {
     prefs.reset()
+    if (hiddenPanels?.ids.length) hiddenPanels.set([])
     setAddOpen(false)
     setReordering(false)
     if (isCustom && storageKey && defaultLayout) {

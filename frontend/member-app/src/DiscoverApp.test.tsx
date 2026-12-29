@@ -505,3 +505,14 @@ test('hiding a row panel is kept on the account, and Arrange brings it back', as
   await waitFor(() => expect(rowOrder()).toEqual(['a', 'b', 'c']))
   expect(account.hidden).toEqual(['d'])
 })
+
+test('Reset layout brings every hidden row back', async () => {
+  const user = userEvent.setup()
+  const account = mockAccountFeed({ hidden: ['b', 'd'] })
+  renderDiscover()
+  await screen.findByRole('heading', { name: 'Alpha' })
+  await user.click(screen.getByRole('button', { name: 'Arrange rows' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Reset layout' }))
+  await waitFor(() => expect(account.hidden).toEqual([]))
+  await waitFor(() => expect(rowOrder()).toEqual(['a', 'b', 'c', 'd']))
+})

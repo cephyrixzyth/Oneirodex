@@ -46,6 +46,15 @@ export function arrangeDiscoverSections(
 const rowId = (section: { identifier?: string | null; title?: string | null }) =>
   String(section.identifier || section.title || 'section')
 
+/** The feed's rows, with each row it leaves out put back after the one it follows. */
+function everyRow(feed: string[], known: string[]) {
+  const all = [...new Set(feed)]
+  known.forEach((id, index) => {
+    if (!all.includes(id)) all.splice(index ? all.indexOf(known[index - 1]) + 1 : 0, 0, id)
+  })
+  return all
+}
+
 const sameRows = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index])
 
@@ -261,9 +270,10 @@ export function DiscoverApp() {
   const zoneBar = useDiscoverZoneViews(ALL_ZONES, zones)
 
   // Every row there could be, so one that is away for now keeps its place and width.
-  const rowKey = [
-    ...new Set([...sections.map((section) => rowId(section)), ...known.map(String)]),
-  ].join('\n')
+  const rowKey = everyRow(
+    sections.map((section) => rowId(section)),
+    known.map(String),
+  ).join('\n')
   const layout = useCallback(() => rowLayout(rowKey), [rowKey])
   const hiddenPanels = useMemo(() => ({ ids: hidden, set: changeHidden }), [hidden, changeHidden])
   const BoardActions = useCallback(

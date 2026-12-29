@@ -96,7 +96,7 @@ export function PanelChrome({
       </button>
       <button
         type="button"
-        className="od-dash__tool"
+        className="od-dash__tool od-dash__tool--hide"
         disabled={pinned}
         title={`Hide this ${noun}`}
         aria-label={`Hide ${label}`}
