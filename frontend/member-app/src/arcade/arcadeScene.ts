@@ -61,7 +61,7 @@ import type { Party } from './party/party'
 import { createRoomExtras, type RoomExtras } from './roomExtras'
 import { createRoomSound } from './roomSound'
 import { CALM_MOOD, createRules } from './ruleEngine'
-import type { ArcadeSettings } from './settings'
+import { rememberSlow, wasSlow, type ArcadeSettings } from './settings'
 import { createSky } from './sky'
 import { createTools } from './tools'
 import { createViewer } from './viewer'
@@ -239,8 +239,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   // -- the light goes along with the player -----------------------------------
   // Few lights and no shadows: a headset draws all of this twice, 72 times a
-  // second. Their number never changes, because that would build every
-  // material again.
+  // second. Their number changes only with the graphics level, because that
+  // builds every material again.
   const sky = new THREE.HemisphereLight('#6a63c9', '#2a1638', 1.5)
   root.add(sky)
   const lamps = [
@@ -545,7 +545,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     lamps.forEach(({ light, x, along }, index) => {
       light.color.set(mood.color || look.neon[index === 0 || index === 3 ? 0 : 1])
       light.intensity = look.lamps * strength
-      light.position.set(x, 3, row.middle(here) + along * depth)
+      light.position.set(x, 3, row.middle(here) + (quality === 'low' ? 0 : along) * depth)
+      if (quality === 'low') light.intensity *= 1.7
     })
   }
   /** Switching off the last lamp of a living room makes it dark. */
@@ -560,7 +561,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   function flicker(time: number) {
     const planned = plan.rooms[here]
     if (!planned?.flicker || calm) return
-    const full = ROOM_LOOKS[planned.look].lamps * bright * mood.strength
+    const full =
+      ROOM_LOOKS[planned.look].lamps * bright * mood.strength * (quality === 'low' ? 1.7 : 1)
     lamps.forEach(({ light }, index) => {
       const beat = Math.sin(Math.floor(time / 420) * 12.9898 + index * 78.2) * 43758.5453
       light.intensity = beat - Math.floor(beat) < 0.12 ? full * 0.25 : full
@@ -637,6 +639,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   /** The machine somebody has asked for while a guest is still at it. */
   let waiting: Face | null = null
+  /** The machine somebody stands next to, because a guest or a friend was in front of it. */
+  let aside: { face: Face; x: number; z: number } | null = null
   const guests = () => extras.get(here)?.visitors
   const guestAt = (face: Face) =>
     Boolean(
@@ -945,18 +949,25 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   /** Where to stand and how to look, to play a machine. */
   function placeAt(room: CabinetRoom, face: Face) {
-    if (!friends?.busy(face)) {
+    const friend = friends?.at(face)
+    if (!friend && !guestAt(face)) {
       const spot = playSpot(face.spot, face.info.stand)
       return { ...spot, z: spot.z + room.offset }
     }
-    // Somebody plays there: next to them, turned to the screen.
-    const angle = face.spot.yaw + 0.62
-    const away = face.info.stand + 0.2
-    return {
-      x: face.spot.x + Math.sin(angle) * away,
-      z: face.spot.z + Math.cos(angle) * away + room.offset,
-      yaw: angle,
+    // Somebody plays there: next to them, turned to the screen. The next one stands on the other
+    // side, and more of them a step further back.
+    const nth = (friend && host.party?.order(friend.seat)) || 0
+    const beside = (side: number, back: number) => {
+      const angle = face.spot.yaw + side * (0.62 - back * 0.12)
+      const away = face.info.stand + 0.2 + back * 0.6
+      return {
+        x: face.spot.x + Math.sin(angle) * away,
+        z: face.spot.z + Math.cos(angle) * away + room.offset,
+        yaw: angle,
+      }
     }
+    const spot = beside(nth % 2 ? -1 : 1, Math.floor(nth / 2))
+    return isFree(spot.x, spot.z, solid) ? spot : beside(1, 0)
   }
   /** Walks up to a cabinet of the room somebody is in. */
   function approach(index: number) {
@@ -965,6 +976,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!room || !face?.game) return
     const spot = placeAt(room, face)
     stand(room, face)
+    aside = guestAt(face) || friends?.busy(face) ? { face, x: spot.x, z: spot.z } : null
     viewer.goTo(spot.x, spot.z, spot.yaw, {
       pitch: face.info.pitch,
       now: calm || Boolean(session),
@@ -990,6 +1002,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       return
     }
     guests()?.ask(at.face.index, performance.now(), true)
+    if (aside?.face === at.face && !friends?.busy(at.face)) approach(at.face.index)
     rules.happens('coin', performance.now(), at.face.index)
     if (!player || player.state() === 'failed') switchOn()
     else player.wake()
@@ -1245,6 +1258,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       if (Math.hypot(spot.x - x, spot.z - z) > at.face.info.stand + 0.9) leave()
       return
     }
+    // From beside a machine the next one can be nearer, but that is not the one they went to.
+    if (at && aside?.face === at.face && Math.hypot(aside.x - x, aside.z - z) < 0.6) return
     const room = rooms.get(here)
     const near = room ? nearestCabinet(x, z - room.offset, room.spots, 0.75) : -1
     const face = room?.faces[near]
@@ -1584,6 +1599,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!slow) return
     quality = quality === 'high' ? 'standard' : 'low'
     applyQuality()
+    // The size of the picture in a headset is settled when it starts.
+    if (session) rememberSlow()
   }
   function frame(time: number) {
     if (disposed || graphicsLost) return
@@ -1686,6 +1703,10 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       renderer.xr.setFramebufferScaleFactor({ low: 0.75, standard: 1, high: 1.2 }[quality])
     renderer.xr.setFoveation({ low: 1, standard: 0.6, high: 0.2 }[quality])
     scene.environmentIntensity = quality === 'low' ? 0.2 : 0.35
+    // Every surface counts every light, also a dark one.
+    lamps.forEach(({ light }, index) => (light.visible = quality !== 'low' || index < 2))
+    tools.spare(quality === 'low')
+    lampsFor()
     resize()
   }
   function applySettings(next: ArcadeSettings) {
@@ -1885,6 +1906,10 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     next.addEventListener('end', end, { once: true })
     next.addEventListener('visibilitychange', loop)
+    if (settings.quality === 'auto' && quality !== 'low' && wasSlow()) {
+      quality = 'low'
+      applyQuality()
+    }
     session = next
     try {
       await renderer.xr.setSession(next)
@@ -1945,7 +1970,13 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       const [x, , z] = at_.at
       const [wide, deep] = [HALL.width / 2 - 0.5, row.depth(index) / 2 - 0.5]
       const near = (value: number, most: number) => Math.max(-most, Math.min(most, value))
-      const first = Math.random() * Math.PI * 2
+      // Everybody has a corner of their own when the host calls them all at once.
+      const first = ((host.party?.order() || 0) * 3 * Math.PI) / 4
+      const others = (host.party?.friends() || []).flatMap(({ pose: friend }) =>
+        friend?.key === at_.key ? [friend.at] : [],
+      )
+      const crowded = (x_: number, z_: number) =>
+        others.some((other) => Math.hypot(other[0] - x_, other[2] - (z_ - row.middle(index))) < 0.6)
       const places = [0, 1, 2, 3, 4, 5, 6, 7].map((step) => {
         const angle = first + (step / 8) * Math.PI * 2
         return {
@@ -1954,7 +1985,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
           angle,
         }
       })
-      const free = places.find((place) => isFree(place.x, place.z, solid)) || places[0]
+      const open = places.filter((place) => isFree(place.x, place.z, solid))
+      const free = open.find((place) => !crowded(place.x, place.z)) || open[0] || places[0]
       viewer.goTo(free.x, free.z, free.angle, { pitch: 0, now: true })
       return true
     },

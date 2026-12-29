@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { canvasTexture, dice, fitFont } from './cabinetArt'
+import { fuse } from './kit'
 import { DOOR, HALL, LIFT, WALL, type Spot } from './layout'
 import type { RoomLook } from './looks'
 
@@ -191,15 +192,22 @@ export function buildShell(root: THREE.Object3D, plan: ShellPlan) {
   const glow = (color: string, strength = 2.2) =>
     new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) })
   const [first, second] = look.neon.map((color) => glow(color))
+  /** Everything that shines, of any color: drawn as one. */
+  const neon = new THREE.Group()
+  const shine = (...[geometry, material, x, y, z]: Parameters<typeof add>) => {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.set(x, y, z)
+    neon.add(mesh)
+  }
   const strip = new THREE.BoxGeometry(0.05, 0.05, depth - 0.4)
   const lampGlow = glow(look.panels, 1.3)
   const panel = new THREE.BoxGeometry(1.5, 0.03, 0.14)
   for (const side of [-1, 1]) {
-    add(strip, side < 0 ? first : second, side * (width / 2 - 0.06), 2.55, 0)
-    add(strip, side < 0 ? second : first, side * (width / 2 - 0.06), 0.1, 0)
+    shine(strip, side < 0 ? first : second, side * (width / 2 - 0.06), 2.55, 0)
+    shine(strip, side < 0 ? second : first, side * (width / 2 - 0.06), 0.1, 0)
     // Lit panels in the ceiling over each aisle.
     for (let z = depth / 2 - 2.2; z > -depth / 2 + 1; z -= 3.4)
-      add(panel, lampGlow, side * 2.7, height - 0.03, z)
+      shine(panel, lampGlow, side * 2.7, height - 0.03, z)
   }
   // The doors: a lit frame, the wall's thickness, and a sign with what is behind them.
   const post = new THREE.BoxGeometry(0.06, DOOR.height, 0.06)
@@ -207,8 +215,8 @@ export function buildShell(root: THREE.Object3D, plan: ShellPlan) {
   const doorway = (z: number, name: string, front: boolean) => {
     const material = front ? second : first
     for (const side of [-1, 1])
-      add(post, material, (side * (DOOR.width + 0.06)) / 2, DOOR.height / 2, z)
-    add(lintel, material, 0, DOOR.height + 0.03, z)
+      shine(post, material, (side * (DOOR.width + 0.06)) / 2, DOOR.height / 2, z)
+    shine(lintel, material, 0, DOOR.height + 0.03, z)
     const big = plan.lobby && !front
     const sign = add(
       new THREE.PlaneGeometry(big ? 4.4 : 3, big ? 1.1 : 0.75),
@@ -245,6 +253,9 @@ export function buildShell(root: THREE.Object3D, plan: ShellPlan) {
       Math.PI / 2
     add(new THREE.PlaneGeometry(DOOR.width, WALL), wall, 0, 0.001, middle).rotation.x = -Math.PI / 2
   }
+  fuse(neon, { paint: true })
+  root.add(neon)
+  fuse(root, { keep: [floor] })
   return { floor, veil }
 }
 

@@ -5,7 +5,8 @@ const PHOTO = { width: 888, height: 1280 }
 
 /** A flashlight, and an instant camera. */
 export function createTools(renderer: THREE.WebGLRenderer, scene: THREE.Scene, head: THREE.Camera) {
-  // It is always there, only dark: a light that comes and goes would build every material anew.
+  // On good graphics it is always there, only dark: a light that comes and goes builds every
+  // material anew.
   const lamp = new THREE.SpotLight('#fff3dd', 0, 14, 0.45, 0.6, 0.5)
   lamp.castShadow = false
   const holder = new THREE.Group()
@@ -13,6 +14,7 @@ export function createTools(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
   lamp.target.position.set(0, 0, -1)
   scene.add(holder)
   let on = false
+  let sparing = false
   const lens = new THREE.PerspectiveCamera(66, PHOTO.width / PHOTO.height, 0.05, 60)
   let film: THREE.WebGLRenderTarget | null = null
   let busy = false
@@ -23,6 +25,12 @@ export function createTools(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
     light(next = !on) {
       on = next
       if (!on) lamp.intensity = 0
+      lamp.visible = on || !sparing
+    },
+    /** Leaves the light out altogether while it is off. */
+    spare(next: boolean) {
+      sparing = next
+      lamp.visible = on || !sparing
     },
     /** It shines from a hand, or from the head. */
     tick(hand: THREE.Object3D | null, near: boolean) {

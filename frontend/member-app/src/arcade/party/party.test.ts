@@ -6,6 +6,7 @@ import { createMesh } from './mesh'
 import { packPose, readPlaying, readPose, readThings } from './messages'
 import { createParty, type PartyState } from './party'
 import { partyBoard } from './partyBoard'
+import { otherColor } from './useParty'
 
 const api = vi.hoisted(() => ({
   beatParty: vi.fn(),
@@ -281,6 +282,43 @@ it('a friend plays along once they may, and lets go of every button when it ends
   expect(presses.at(-1)).toEqual([0, 3, 0])
   expect(heard.at(-1)).toEqual({ t: 'answer', as: null })
   party.dispose()
+})
+
+it('nobody loses their place to the next one who asks for it', async () => {
+  const { party, heard, play, state, say, seats } = await hosted()
+  await play()
+  say({ t: 'ask', as: 1 })
+  expect(state().people[1].along).toBe(1)
+  seats.push(seat({ id: 3, user: 3, name: 'Dora', host: false }))
+  await vi.advanceTimersByTimeAsync(5000)
+  const other: Record<string, unknown>[] = []
+  const wire = new FakeChannel()
+  wire.onmessage = ({ data }) => other.push(JSON.parse(data))
+  FakeConnection.all[1].channels[0].join(wire)
+  await vi.advanceTimersByTimeAsync(5000)
+  wire.send(JSON.stringify({ t: 'ask', as: 1 }))
+  expect(state().people.map(({ along, asks }) => [along, asks])).toEqual([
+    [null, null],
+    [1, null],
+    [null, 1],
+  ])
+  // The one who plays decides.
+  party.answer(3, true)
+  expect(state().people[1].along).toBeNull()
+  expect(heard.at(-1)).toEqual({ t: 'answer', as: null })
+  expect(other.at(-1)).toEqual({ t: 'answer', as: 1 })
+  party.dispose()
+})
+
+it('friends who never picked a color get different ones', () => {
+  const people = (['sky', 'coral', 'sky', 'sky'] as const).map((color, i) => ({
+    seat: i + 1,
+    color,
+    me: i === 2,
+  }))
+  expect(otherColor(people, 'sky')).toBe('amber')
+  expect(otherColor(people.slice(1), 'sky')).toBeNull()
+  expect(otherColor([], 'sky')).toBeNull()
 })
 
 it('a game that is not for a friend is never named or shown to them', async () => {

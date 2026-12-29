@@ -195,11 +195,14 @@ export function createBowling(host: GameHost): Game {
     parts.plain('#d0342f', 0.15, 0.2),
     parts.plain('#1f9a6b', 0.15, 0.2),
   ]
+  const waiting = new THREE.Group()
   colors.forEach((material, i) => {
-    const mesh = new THREE.Mesh(ballGeometry, material)
+    const mesh = new THREE.Mesh(ballGeometry.clone(), material.clone())
     mesh.position.set(-1.0, 0.525 + BALL, 0.52 + i * 0.235)
-    group.add(mesh)
+    waiting.add(mesh)
   })
+  parts.still(waiting)
+  group.add(waiting)
   const ball = new THREE.Mesh(ballGeometry, colors[0])
   ball.visible = false
   group.add(ball)

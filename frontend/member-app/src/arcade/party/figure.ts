@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Hat, Tint } from '../../api/arcadeParty'
+import { fuse } from '../kit'
 
 export const TINT: Record<Tint, string> = {
   coral: '#ff7a66',
@@ -155,21 +156,28 @@ export function createFigure(options: { name: string; color: Tint; hat: Hat; hea
   // A bell shape: no legs, so nobody has to guess what they do.
   const bell = new THREE.LatheGeometry(
     [
-      [0.001, 0],
-      [0.05, 0],
-      [0.1, -0.05],
-      [0.15, -0.16],
-      [0.155, -0.34],
-      [0.12, -0.52],
-      [0.05, -0.62],
+      // From the bottom up: the other way round, its outside would be its back.
       [0.001, -0.63],
+      [0.05, -0.62],
+      [0.12, -0.52],
+      [0.155, -0.34],
+      [0.15, -0.16],
+      [0.1, -0.05],
+      [0.05, 0],
+      [0.001, 0],
     ].map(([x, y]) => new THREE.Vector2(x, y)),
     18,
   )
-  // Turned from top to bottom, the outside of a lathe is its back.
-  const shell = inBody(bell, tint)
-  ;(shell.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide
+  inBody(bell, tint)
   inBody(new THREE.TorusGeometry(0.156, 0.012, 8, 24).rotateX(Math.PI / 2), INK.cloth, [0, -0.3, 0])
+
+  fuse(head, { keep: [...eyes, mouth, ...(spins ? [spins] : [])], paint: true })
+  fuse(body, { paint: true })
+  for (const part of [...head.children, ...body.children])
+    if (part instanceof THREE.Mesh) {
+      own(part.geometry)
+      own(part.material)
+    }
 
   const hands = [0, 1].map(() => {
     const hand = into(group)(new THREE.SphereGeometry(0.045, 12, 10), INK.cloth)

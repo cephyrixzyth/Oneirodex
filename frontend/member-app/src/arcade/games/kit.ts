@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { canvasTexture } from '../cabinetArt'
+import { fuse } from '../kit'
 import type { GameHand } from './types'
 
 /** What every game of the room is made of. */
@@ -18,6 +19,15 @@ export function createParts() {
     plain: (color: string, roughness = 0.5, metalness = 0.05) =>
       own(new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness, metalness })),
     glow: (color: string) => own(new THREE.MeshBasicMaterial({ color: new THREE.Color(color) })),
+    /** Everything in a group that never moves, drawn in as few steps as possible. */
+    still(group: THREE.Group) {
+      fuse(group, { paint: true })
+      group.traverse((item) => {
+        if (!(item instanceof THREE.Mesh)) return
+        own(item.geometry)
+        own(item.material)
+      })
+    },
     unseen: own(new THREE.MeshBasicMaterial({ visible: false })),
     dispose() {
       owned.forEach((thing) => thing.dispose())
