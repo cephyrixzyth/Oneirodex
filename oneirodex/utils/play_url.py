@@ -5,12 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from oneirodex.platform import (
+    arcade_core_override_configured,
     cheat_surface_for_platform,
     core_is_browser_playable,
     mapped_core_ids,
     pcdos_browser_enabled,
     play_mode_for_platform,
 )
+from oneirodex.utils.arcade_sets import is_arcade_platform
 from oneirodex.utils.browser_player import browser_play_href, play_engine_fields
 from oneirodex.utils.emulator_bios import firmware_play_state
 from oneirodex.utils.rom_archive import path_supports_browser_extract
@@ -217,7 +219,7 @@ def browse_play_fields(game, *, look_inside: bool = False) -> dict[str, Any]:
 
     # Suppress Play when on-disk path cannot be extracted for WebRetro (e.g. .tar.gz).
     disk_path = getattr(game, 'full_disk_path', None)
-    if key in WEBRETRO_PLATFORMS and not str(disk_path or '').strip():
+    if (key in WEBRETRO_PLATFORMS or is_arcade_platform(key)) and not str(disk_path or '').strip():
         return finish({
             'play_url': None, 'can_play_in_browser': False, 'emulator_cores': [],
             'library_platform': key, 'play_mode': 'catalog', 'play_blocker': 'missing_game_file',
@@ -257,6 +259,29 @@ def browse_play_fields(game, *, look_inside: bool = False) -> dict[str, Any]:
                     'Browser play needs ENABLE_PCDOS_BROWSER=true and a vendored dosbox WASM core.'
                 ),
             })
+
+    if mode == 'browser' and is_arcade_platform(key):
+        from oneirodex.utils.emulatorjs import emulatorjs_core_for_platform, emulatorjs_play_href
+
+        if str(disk_path or '').lower().endswith('.7z'):
+            return finish({
+                'play_url': None, 'can_play_in_browser': False, 'emulator_cores': [],
+                'library_platform': key, 'play_mode': 'companion', 'play_blocker': 'unsupported_archive',
+                'companion_hint': 'The arcade engines in the browser open .zip sets, not .7z.',
+            })
+        core = emulatorjs_core_for_platform(key)
+        chosen = []
+        if key == 'ARCADE' and arcade_core_override_configured():
+            from oneirodex.utils.emulator_profiles import resolve_emulators_for_platform
+
+            chosen = resolve_emulators_for_platform(key)['emulators']
+        return finish({
+            'companion_cores': chosen,
+            'play_url': emulatorjs_play_href(game_uuid=str(game.uuid), platform_key=key, cheat_surface=surface),
+            'can_play_in_browser': True, 'emulator_core': core, 'emulator_cores': [core],
+            'library_platform': key, 'play_mode': 'browser', 'bios': None,
+            'bios_required': False, 'firmware_missing': False,
+        })
 
     if key not in WEBRETRO_PLATFORMS:
         companion = mapped_core_ids(key)

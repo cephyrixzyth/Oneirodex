@@ -65,6 +65,9 @@ EJS_CORE_BY_PLATFORM: dict[str, str] = {
     'NGPC': 'ngp',
     'WS': 'ws',
     'COLECO': 'coleco',
+    # Sets, not single ROMs: see utils/arcade_sets.py.
+    'ARCADE': 'arcade',
+    'NEOGEO': 'arcade',
 }
 
 
