@@ -75,6 +75,7 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
         <Slider {...both} name="volume" label="Game sound" show={percent} />
         <Slider {...both} name="ambience" label="Room sound" show={percent} />
         <Slider {...both} name="music" label="Room music" show={percent} />
+        <Slider {...both} name="voices" label="Voices of friends" show={percent} />
         <label>
           Light gun in
           <select
@@ -117,6 +118,14 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
             onChange={(event) => onChange({ seated: event.target.checked })}
           />
           I play sitting down
+        </label>
+        <label className="od-arcade__check">
+          <input
+            type="checkbox"
+            checked={settings.freeSeat}
+            onChange={(event) => onChange({ freeSeat: event.target.checked })}
+          />
+          Friends may be player two in my game without asking
         </label>
         <label className="od-arcade__check">
           <input

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, useShellConfig } from '@oneirodex/ui'
+import { Button, useShellConfig, useViewer } from '@oneirodex/ui'
 import {
   checkCabinet,
   fetchArcadeGames,
@@ -30,7 +30,11 @@ import { CheckList } from '../arcade/CheckList'
 import type { DenAction } from '../arcade/den/den'
 import { DenPanel } from '../arcade/den/DenPanel'
 import { SHELF_GAMES } from '../arcade/den/things'
+import { partyAction } from '../arcade/party/partyBoard'
+import { PartyPanel } from '../arcade/party/PartyPanel'
+import { useParty, usePartyWithPage } from '../arcade/party/useParty'
 import { machineLine, NOBODY } from '../arcade/machineLine'
+import { RoomGames } from '../arcade/RoomGames'
 import { TouchPad } from '../arcade/TouchPad'
 import { GAME_ROOM, useArcadeFloors, type ArcadeSource } from '../arcade/useArcadeFloors'
 import { useArcadeScores } from '../arcade/useArcadeScores'
@@ -74,7 +78,10 @@ export function ArcadePage() {
     (key: string, things: ArcadeThing[]) => arcade.current?.setThings(key, things),
     [],
   )
-  const floors = useArcadeFloors(words, onChanged, onThings)
+  const { isGuest } = useViewer()
+  const friends = useParty(arcade)
+  const { party, visit, state: partyState, list: partyList } = friends
+  const floors = useArcadeFloors(words, onChanged, onThings, visit)
   const { source, load, edit, loadThings, keepThings } = floors
   const plan = floors.floors[Math.min(floor, floors.floors.length - 1)]
   const at = Math.max(0, Math.min(floor, floors.floors.length - 1))
@@ -108,6 +115,7 @@ export function ArcadePage() {
           loadThings,
           onThings: (key, things) => {
             keepThings(key, things).catch((error: Error) => setProblem(error.message))
+            party.things(key, things)
           },
           shelfGames: (platform, page) =>
             fetchArcadeGames({ kind: 'all', q: '', page, perPage: SHELF_GAMES, platform }),
@@ -115,6 +123,7 @@ export function ArcadePage() {
           engineFor,
           gunFor,
           onScore,
+          party,
           onGraphicsLost: () =>
             setProblem('The graphics stopped. Reload the page to open the arcade again.'),
         })
@@ -133,7 +142,7 @@ export function ArcadePage() {
       arcade.current?.dispose()
       arcade.current = null
     }
-  }, [usable, load, loadThings, keepThings, onScore])
+  }, [usable, load, loadThings, keepThings, onScore, party])
 
   const change = useCallback((next: Partial<ArcadeSettings>) => {
     setSettings((now) => ({ ...now, ...next }))
@@ -168,6 +177,24 @@ export function ArcadePage() {
     // The place to go is used once; after that people walk.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, floors.ready, plan])
+
+  const place = { source, words: visit ? visit.place.words : words }
+  usePartyWithPage(friends, {
+    ready: ready && floors.ready,
+    view,
+    settings,
+    place,
+    floors: floors.floors,
+    floor: at,
+    setFloor,
+  })
+  friends.heard.current = {
+    room: (changed) => void floors.reload(changed).catch(() => {}),
+    things(changed, things) {
+      arcade.current?.setThings(changed, things)
+      keepThings(changed, things).catch(() => {})
+    },
+  }
 
   const key = plan?.rooms[view.room]?.key || ''
   useEffect(() => {
@@ -220,7 +247,10 @@ export function ArcadePage() {
   }
   function editHere(edited: (cabinets: ArcadeCabinet[]) => ArcadeCabinet[]) {
     setProblem('')
-    edit(key, edited).catch((error: Error) => setProblem(error.message))
+    edit(key, edited).then(
+      () => party.room(key),
+      (error: Error) => setProblem(error.message),
+    )
   }
 
   function keepRoom() {
@@ -234,7 +264,7 @@ export function ArcadePage() {
     )
   }
 
-  const mine = key.startsWith('room|')
+  const mine = !visit && !isGuest && key.startsWith('room|')
   const sports = key === GAME_ROOM
   const cabinet =
     (here?.key === key && here.cabinets.find(({ spot }) => spot === view.at)) || undefined
@@ -254,9 +284,11 @@ export function ArcadePage() {
         what === 'rooms' ||
         what === 'cabinet' ||
         what === 'thing' ||
-        what === 'guns'
+        what === 'guns' ||
+        (what === 'party' && !first)
       )
         setBoard({ page: what, from: 0 })
+      else if (what === 'party') partyAction(friends, [first, second, action.split(' ')[3]], place)
       else if (what === 'rooms-on') setBoard((now) => ({ ...now, from: now.from + 10 }))
       else if (what === 'rooms-back')
         setBoard((now) => ({ ...now, from: Math.max(0, now.from - 10) }))
@@ -296,6 +328,7 @@ export function ArcadePage() {
         cabinet: mine && cabinet ? cabinet : null,
         checks: shownChecks,
         problem,
+        party: { state: partyState, list: partyList },
       }),
     )
   }, [
@@ -310,6 +343,8 @@ export function ArcadePage() {
     cabinet,
     shownChecks,
     problem,
+    partyState,
+    partyList,
   ])
 
   const on = view.machine !== null
@@ -320,7 +355,7 @@ export function ArcadePage() {
     <>
       {shell.enableNewChrome ? (
         <ContextBar
-          views={SOURCES}
+          views={visit ? [] : SOURCES}
           activeView={source}
           onSelectView={pick}
           summary={floors.halls ? `${floors.halls.total} games` : null}
@@ -432,12 +467,14 @@ export function ArcadePage() {
                     {view.inVr ? 'Leave VR' : 'Enter VR'}
                   </Button>
                 ) : null}
-                <Link
-                  className="od-btn"
-                  to={mine ? `/arcade/build?room=${key.split('|')[1]}` : '/arcade/build'}
-                >
-                  Build my arcade
-                </Link>
+                {isGuest ? null : (
+                  <Link
+                    className="od-btn"
+                    to={mine ? `/arcade/build?room=${key.split('|')[1]}` : '/arcade/build'}
+                  >
+                    Build my arcade
+                  </Link>
+                )}
                 {asked ? <span role="status">{asked}</span> : null}
               </div>
             ) : null}
@@ -461,6 +498,14 @@ export function ArcadePage() {
               />
             ) : null}
             {ready && view.den ? <DenPanel den={view.den} act={arcade.current!.den} /> : null}
+            {ready && !isGuest ? (
+              <PartyPanel
+                hook={friends}
+                view={view}
+                place={place}
+                linked={Number(query.get('party')) || 0}
+              />
+            ) : null}
             <ArcadeSettingsPanel settings={settings} onChange={change} />
             <section aria-labelledby="od-arcade-games">
               <div className="od-arcade__finder">
@@ -497,7 +542,7 @@ export function ArcadePage() {
                     />
                   </label>
                 )}
-                {shell.enableNewChrome ? null : (
+                {shell.enableNewChrome || visit ? null : (
                   <label>
                     Show{' '}
                     <select value={source} onChange={(event) => pick(event.target.value)}>
@@ -527,44 +572,18 @@ export function ArcadePage() {
               {here && !here.cabinets.length && !view.den && !sports ? (
                 <EmptyNote>No cabinets in this room yet.</EmptyNote>
               ) : null}
-              <ul className="od-arcade__games">
-                {(here?.cabinets || []).map((item) =>
-                  item.games.length ? (
-                    <li key={item.spot}>
-                      <button
-                        type="button"
-                        className="od-cbtn"
-                        aria-pressed={view.at === item.spot}
-                        disabled={!ready}
-                        onClick={() => {
-                          arcade.current?.visit(view.room, item.spot)
-                          canvas.current?.focus()
-                          canvas.current?.scrollIntoView?.({ block: 'nearest' })
-                        }}
-                      >
-                        {item.games[0].name}
-                        {item.games.length > 1 ? ` and ${item.games.length - 1} more` : ''}
-                      </button>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-              {view.room < 0 && plan ? (
-                <ul className="od-arcade__games">
-                  {plan.rooms.map((room, index) => (
-                    <li key={room.key}>
-                      <button
-                        type="button"
-                        className="od-cbtn"
-                        disabled={!ready}
-                        onClick={() => go(at, index)}
-                      >
-                        {room.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <RoomGames
+                ready={ready}
+                view={view}
+                cabinets={here?.cabinets || []}
+                rooms={view.room < 0 && plan ? plan.rooms : []}
+                onCabinet={(spot) => {
+                  arcade.current?.visit(view.room, spot)
+                  canvas.current?.focus()
+                  canvas.current?.scrollIntoView?.({ block: 'nearest' })
+                }}
+                onRoom={(index) => go(at, index)}
+              />
             </section>
           </>
         ) : null}

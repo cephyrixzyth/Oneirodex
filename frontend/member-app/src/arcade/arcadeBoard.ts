@@ -14,9 +14,10 @@ import { denLine, thingName } from './den/names'
 import { isTv, plays, THINGS } from './den/things'
 import { gunFor, GUNS } from './guns/kinds'
 import { isHouse } from './houseGames'
+import { partyBoard, type PartyBoardState } from './party/partyBoard'
 import type { ArcadeSettings } from './settings'
 
-export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check' | 'thing' | 'guns'
+export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check' | 'thing' | 'guns' | 'party'
 const ROOMS_PER_PAGE = 10
 
 interface BoardState {
@@ -31,6 +32,7 @@ interface BoardState {
   cabinet: ArcadeCabinet | null
   checks: ArcadeCheck[] | null
   problem: string
+  party?: PartyBoardState
 }
 
 /** Every room of every floor, in the order of the lift. */
@@ -44,6 +46,7 @@ export function allRooms(floors: ArcadePlan[]) {
 export function boardFor(state: BoardState): ArcadeBoard {
   const { view, settings, floors, floor, cabinet } = state
   const back = { label: 'Back', action: 'main' }
+  if (state.page === 'party' && state.party) return partyBoard(state.party, view)
   if (state.page === 'rooms') {
     const rooms = allRooms(floors)
     const shown = rooms.slice(state.roomsFrom, state.roomsFrom + ROOMS_PER_PAGE)
@@ -246,6 +249,7 @@ export function boardFor(state: BoardState): ArcadeBoard {
         ? { label: 'What I chose', action: 'thing' }
         : { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
       { label: 'Light guns', action: 'guns' },
+      { label: 'Friends', action: 'party' },
       { label: settings.move === 'walk' ? 'Moving: walk' : 'Moving: teleport', action: 'moving' },
       { label: settings.turn === 'snap' ? 'Turning: steps' : 'Turning: smooth', action: 'turn' },
       { label: settings.seated ? 'Sitting' : 'Standing', action: 'seated' },
