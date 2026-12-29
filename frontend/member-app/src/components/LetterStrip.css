@@ -1,6 +1,7 @@
 .od-letter-strip {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
   margin: 0 0 var(--od-space-3);
 }
@@ -37,6 +38,8 @@
 @media (max-width: 640px) {
   .od-letter-strip {
     flex-wrap: nowrap;
+    /* A centered row that overflows cannot be scrolled back to its first letters. */
+    justify-content: flex-start;
     overflow-x: auto;
   }
 
