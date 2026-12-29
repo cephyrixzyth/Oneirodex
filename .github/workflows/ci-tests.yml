@@ -332,6 +332,7 @@ jobs:
           node tests/js/admin_html_injection.test.mjs
           node tests/js/od_play_session.test.mjs
           node tests/js/od_keep_place.test.mjs
+          node tests/js/od_invite.test.mjs
 
       - name: Run CSS token lint
         working-directory: .

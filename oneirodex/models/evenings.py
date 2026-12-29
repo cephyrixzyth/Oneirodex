@@ -5,7 +5,8 @@ from oneirodex.models.household import _game, _member, _now
 from oneirodex.models.orm import db
 
 __all__ = ['Tournament', 'GameScore', 'ChallengeRun', 'PlayAlong', 'PlayAlongMember', 'PlayAlongComment',
-           'PrivateGame', 'UpNextGame', 'GuestLock', 'SubscriptionGame']
+           'PrivateGame', 'UpNextGame', 'GuestLock', 'SubscriptionGame',
+           'PlayRoom', 'PlayRoomGuest']
 
 
 class Tournament(db.Model):
@@ -141,3 +142,30 @@ class SubscriptionGame(db.Model):
     title = db.Column(db.String(255), nullable=False)
     title_key = db.Column(db.String(255), nullable=False, index=True)
     read_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class PlayRoom(db.Model):
+    """A browser game its player opened to friends with a link. It ends when that player's tab stops asking."""
+
+    __tablename__ = 'play_rooms'
+
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    user_id = _member(nullable=False, index=True)
+    game_uuid = _game(nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+    seen_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class PlayRoomGuest(db.Model):
+    """One friend finding the way to the host's browser. After that the two browsers talk to each other."""
+
+    __tablename__ = 'play_room_guests'
+
+    id = db.Column(db.Integer, primary_key=True)
+    room_id = db.Column(db.Integer, db.ForeignKey('play_rooms.id', ondelete='CASCADE'), nullable=False, index=True)
+    key_hash = db.Column(db.String(64), nullable=False)
+    name = db.Column(db.String(40), nullable=False)
+    offer = db.Column(db.Text, nullable=False)
+    answer = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)

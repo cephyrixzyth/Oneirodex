@@ -87,8 +87,8 @@
     return contexts;
   }
 
-  function streamOf(canvas) {
-    var stream = canvas.captureStream(FPS);
+  function streamOf(canvas, rate) {
+    var stream = canvas.captureStream(rate || FPS);
     // A recorder takes one sound track; the players use one context.
     var sound = soundTracks(liveContexts())[0];
     if (sound) stream.addTrack(sound);
@@ -346,5 +346,5 @@
 
   watchContexts();
   watchSound();
-  window.odClip = { create: create, button: wire, record: record, supported: supported };
+  window.odClip = { create: create, button: wire, record: record, supported: supported, stream: streamOf };
 })();

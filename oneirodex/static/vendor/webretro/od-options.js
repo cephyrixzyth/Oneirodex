@@ -72,6 +72,13 @@
       gameUuid: options.gameUuid, canvas: canvas, pause: pause, say: options.say,
     });
 
+    window.odInvite.button(el('od-invite'), {
+      gameUuid: options.gameUuid,
+      win: function () { var frame = options.frame(); return frame && frame.contentWindow; },
+      canvas: canvas,
+      say: options.say,
+    });
+
     var clip = window.odClip.button(el('od-clip'), {
       gameUuid: options.gameUuid,
       win: function () { var frame = options.frame(); return frame && frame.contentWindow; },

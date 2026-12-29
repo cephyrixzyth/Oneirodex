@@ -109,7 +109,7 @@ class ListFeed(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    kind = db.Column(db.String(16), nullable=False)  # collection | favorites | wishlist | releases
+    kind = db.Column(db.String(16), nullable=False)  # list_feeds.KINDS and SCREEN_KINDS
     collection_uuid = db.Column(db.String(36), nullable=True)
     token_hash = db.Column(db.String(64), nullable=False, unique=True)
     token_hint = db.Column(db.String(8), nullable=False)

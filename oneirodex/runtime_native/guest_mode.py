@@ -39,7 +39,7 @@ _READ = (
     '/api/set-completion', '/api/theme', '/api/themes', '/api/trailers', '/api/vr', '/api/me/guest',
 )
 #: The member's own things about a game, under the paths above.
-_OWN = re.compile(r'/api/games/[^/]+/(notebook|history|copies|captures|achievements|play-log|guides|runs|private)(/|$)')
+_OWN = re.compile(r'/api/games/[^/]+/(notebook|history|copies|captures|achievements|play-log|guides|runs|private|play-room)(/|$)')
 _PAGES_REFUSED = (
     '/admin', '/setup', '/logout', '/user', '/settings_panel', '/settings_password', '/settings_profile_edit',
     '/settings_profile_view', '/chat', '/notifications', '/social-companion', '/download_zip', '/tokens', '/pair',

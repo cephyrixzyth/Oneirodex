@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hours played elsewhere: read them from a CSV file on the Playtime page. A newer file replaces the older hours, and they can be taken out again.
 - Download the library as a spreadsheet, or as RetroArch playlists for another device (Systems, Export packs).
 - Handheld sync can fill a card up to a size you set, with your favorites and the best games of every system.
+- **Play together from a link**: friends see and hear your browser game and play as player 2, 3 or 4, from their own browser and without an account. A phone can be the gamepad. Off until `ENABLE_PLAY_LINKS=true` is set.
+- **Show what you play** on a stream, on the sign of a cabinet or on a small display, with an address you can take back (Ways to play).
 
 ### Changed
 
