@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Choose your language.** Oneirodex comes in twelve languages: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Russian, Japanese, Korean and Chinese. Regional versions sit on top: American and British English, Spanish for Spain and Mexico, French for France and Canada, German for Germany and Switzerland, Portuguese for Brazil and Portugal, and Simplified and Traditional Chinese. Pick yours under **Preferences > Language**, or on the sign-in page before you sign in. Dates and numbers follow.
+- Admins set the language new people start with under **Server > Default language**, or let it match each visitor's browser. American English is the default. Longer texts are machine translated, and anything without a good translation stays in English.
+
 ### Changed
 
 - Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.

@@ -43,6 +43,10 @@ The flow follows the optional, ordered setup used by Plex and Jellyfin: establis
 - Propose-only also remains on **Server Settings** (`proposeOnlyScan` / `propose_only_scan`) with a link to this page.
 - **Post-ship:** Reset Themes **not** required for this API (UI shell already shipped). Details: [libraries-and-scans.md](libraries-and-scans.md#scan--match-policy-w20-4).
 
+## Default language
+
+**Admin → Server → Default language** is the language for everybody who has not picked their own, and for the sign-in page. **Match each browser** uses the browser's language when Oneirodex has it, and American English when it does not. Each person can choose another language under **Preferences → Language**.
+
 ## Hub badges
 
 Settings hub shows On/Off (and Storage “Apply off”) as pills beside the module title so you can see state without opening each page. Badge CSS ships in `admin-app.css` — Reset Themes is not required for the hub look; an **admin SPA rebuild** is.
