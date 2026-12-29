@@ -3,7 +3,9 @@
  * residents, water, weather and light. Layers are painted once per visit
  * (scenery.ts); everything else is drawn fresh each frame.
  */
-import { drawItem, drawKiteString, drawOnei, drawTram, drawWick } from './actors'
+import { drawHeld, drawItem, drawKiteString, drawTram } from './actors'
+import { drawArms, drawOnei } from './crab'
+import { drawCat, drawWick } from './folk'
 import { clamp, lerp } from './motion'
 import { css, mix, skyAt, type Palette, type Rgb, type Sky } from './palette'
 import { halo, LAYER_H, LAYER_W, paintLayer, PARALLAX, type LayerName } from './scenery'
@@ -17,6 +19,8 @@ const fract = (v: number) => v - Math.floor(v)
 export function isFestive(today: Date): boolean {
   return today.getMonth() === 11 && today.getDate() >= 18 && today.getDate() <= 26
 }
+
+const FAR = new Set<Particle['kind']>(['firework', 'ember'])
 
 export class Painter {
   private layers = new Map<LayerName, HTMLCanvasElement>()
@@ -78,19 +82,38 @@ export class Painter {
     const inWater = s.setting.water
     if (!inWater) this.blit('front')
     this.drawLamps(s)
-    drawOnei(ctx, s, p, this.festive)
-    this.drawMoths(s)
+    if (!s.cat.near) drawCat(ctx, s, p)
+    // Light in the sky is behind everyone.
+    for (const particle of s.particles) if (FAR.has(particle.kind)) this.drawParticle(particle)
+    const hue = (i: number) => this.hue(s, i)
+    drawOnei(ctx, s, p, this.festive, hue)
+    // What rides on the shell, then what a claw holds, then the claws closed on it.
+    for (const item of s.items) if (item.grip === 'shell') drawItem(ctx, s, p, item)
+    if (s.cat.near) drawCat(ctx, s, p)
     if (s.moonHeld > 0) this.drawMoon(s, true)
+    drawHeld(ctx, s, p)
+    for (const item of s.items) {
+      if (item.kind !== 'gull' && (item.grip === 'l' || item.grip === 'r'))
+        drawItem(ctx, s, p, item)
+    }
+    drawArms(ctx, s, p, hue)
+    // The gull stands on the claw; everything else is held between its fingers.
+    for (const item of s.items) {
+      if (item.kind === 'gull' && item.grip && item.grip !== 'shell') drawItem(ctx, s, p, item)
+    }
+    this.drawMoths(s)
     if (inWater) {
       this.blit('front')
       this.drawWater(s, sky)
     } else if (s.weather === 'rain') this.reflect(s, GROUND + 8, 0.2)
     this.world(s, 1, shakeX, shakeY)
-    for (const item of s.items) if (!item.behind) drawItem(ctx, s, p, item)
+    for (const item of s.items) {
+      if (!item.behind && (!item.grip || item.grip === 'hook')) drawItem(ctx, s, p, item)
+    }
     drawKiteString(ctx, s, p)
     drawWick(ctx, s, p)
     drawTram(ctx, s, p)
-    for (const particle of s.particles) this.drawParticle(particle)
+    for (const particle of s.particles) if (!FAR.has(particle.kind)) this.drawParticle(particle)
     this.lampLight(s)
     this.world(s, PARALLAX.near, shakeX, shakeY)
     this.blit('near')
@@ -197,10 +220,10 @@ export class Painter {
     const seen = s.camera * depth
     const skyX = seen + s.viewWidth * lerp(0.18, 0.84, across)
     const skyY = Math.max(this.top + 24, 34 - Math.sin(across * Math.PI) * 10)
-    const [handX, handY] = s.hand('r')
+    const [handX, handY] = s.clawTip('r')
     const k = s.moonHeld
-    const x = lerp(skyX, handX + 2, k)
-    const y = lerp(skyY, handY - 12, k)
+    const x = lerp(skyX, handX, k)
+    const y = lerp(skyY, handY, k)
     const r = lerp(12, 10, k)
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
@@ -694,7 +717,7 @@ export class Painter {
     const k = particle.age / particle.life
     const fade = 1 - k
     const hue = p.hues[particle.hue % 5]
-    if (particle.kind === 'spark' || particle.kind === 'firework') {
+    if (particle.kind === 'spark' || FAR.has(particle.kind)) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       this.glow(hue, x, y, 4 + size * 3, fade * 0.8)
@@ -715,7 +738,10 @@ export class Painter {
       ctx.ellipse(x, y, (3 + k * 18) * size, (0.6 + k * 2.6) * size, 0, 0, Math.PI * 2)
       ctx.stroke()
     } else if (particle.kind === 'dust' || particle.kind === 'puff' || particle.kind === 'flake') {
-      ctx.fillStyle = css(mix(p.pale, p.night, particle.kind === 'dust' ? 0.35 : 0.05), fade * 0.4)
+      ctx.fillStyle = css(
+        mix(p.pale, p.night, particle.kind === 'dust' ? 0.35 : 0.05),
+        fade * (particle.kind === 'puff' ? 0.55 : 0.4),
+      )
       ctx.beginPath()
       ctx.arc(x, y, size * (1.2 + k * 3.4), 0, Math.PI * 2)
       ctx.fill()

@@ -123,3 +123,69 @@ test.each(ROUTINES.map((routine) => [routine.id, routine] as const))(
     expect(played).toBeGreaterThan(0)
   },
 )
+
+/** Plays one routine and looks at the stage after every step. */
+function play(id: string, place: OneiPlace, look: (stage: Stage) => void, seed = 3) {
+  const routine = ROUTINES.find((other) => other.id === id)!
+  const stage = new Stage(seed)
+  stage.enter(place, [0, 1, 2, 3, 4], [])
+  stage.onei.x = 200
+  stage.camera = stage.cameraAim()
+  let done = false
+  stage.spawn(
+    (function* () {
+      yield* routine.run(stage)
+      done = true
+    })(),
+  )
+  while (!done && stage.time < 60) {
+    stage.update(1 / 60)
+    look(stage)
+  }
+  return stage
+}
+
+test('the cat jumps stretched out, and curls up only once it is on the shell', () => {
+  const poses: string[] = []
+  const stage = play('cat', 'gate', ({ cat, onei }) => {
+    if (cat.pose !== poses.at(-1)) poses.push(cat.pose)
+    if (cat.pose === 'curl') expect(cat.aboard).toBe(true)
+    // Long in the air: the front feet are far ahead of the back ones.
+    if (cat.pose === 'drop') expect(cat.shape.f1x - cat.shape.b1x).toBeGreaterThan(14)
+    if (cat.aboard) expect(Math.abs(cat.x - 32)).toBeLessThan(12)
+    expect(Number.isFinite(onei.x + cat.x + cat.y)).toBe(true)
+  })
+  expect(poses.filter((pose) => pose === 'leap')).toHaveLength(2)
+  expect(poses.at(-1)).toBe('curl')
+  expect(stage.cat.aboard).toBe(true)
+})
+
+test('what a claw holds stays in the claw', () => {
+  let held = 0
+  play('tea', 'tramyard', (stage) => {
+    for (const item of stage.items) {
+      if (item.grip !== 'r' || item.held < 0.99) continue
+      held += 1
+      const [x, y] = stage.clawTip('r')
+      expect(Math.hypot(item.x - x, item.y - y)).toBeLessThan(9)
+    }
+  })
+  expect(held).toBeGreaterThan(60)
+})
+
+test('claws move without snapping, whatever the routine', () => {
+  for (const [id, place] of [
+    ['nap', 'gate'],
+    ['dance', 'gate'],
+    ['fishing', 'harbor'],
+    ['borrow-moon', 'gate'],
+  ] as const) {
+    let last: [number, number] | null = null
+    play(id, place, (stage) => {
+      const [x, y] = stage.clawTip('r')
+      const now: [number, number] = [x - stage.onei.x, y]
+      if (last) expect(Math.hypot(now[0] - last[0], now[1] - last[1])).toBeLessThan(9)
+      last = now
+    })
+  }
+})
