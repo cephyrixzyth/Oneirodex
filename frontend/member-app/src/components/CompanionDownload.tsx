@@ -34,11 +34,9 @@ const INSTALLERS: Array<{
     label: 'Windows',
     files: [{ label: 'Installer (.exe)', asset: (p, v) => `${p}_${v}_x64-setup.exe` }],
   },
-  {
-    platform: 'mac',
-    label: 'macOS',
-    files: [{ label: 'Disk image (.dmg)', asset: (p, v) => `${p}_${v}_universal.dmg` }],
-  },
+  // Mac files are built apart from the others and can arrive later or not at
+  // all, so macOS gets the release page instead of a file that may be missing.
+  { platform: 'mac', label: 'macOS', files: [] },
   {
     platform: 'linux',
     label: 'Linux',
@@ -138,6 +136,15 @@ export function CompanionDownload() {
                     {file.label}
                   </a>
                 ))}
+                {entry.files.length === 0 && (
+                  <a
+                    className="od-companion-download__link"
+                    href={base.replace('/releases/download/', '/releases/tag/')}
+                    rel="noreferrer"
+                  >
+                    See the release page
+                  </a>
+                )}
               </li>
             ))}
           </ul>

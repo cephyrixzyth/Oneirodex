@@ -8,7 +8,7 @@ Optional **Tauri** client under `clients/desktop/` for Install / Update / Uninst
 
 ## Download
 
-Open **Account → API tokens** (`/tokens`). **Get a desktop app** links the Windows installer, the macOS disk image, and the Linux AppImage and `.deb` from the release that matches the server's version. Pick **Full companion** for this app, or **Thin client** for the connect-only shell ([thin-client.md](thin-client.md)). The entry for the device you are using is listed first. The links come from the server's source URL (`ONEIRODEX_SOURCE_URL`) when it points at a GitHub repository. Otherwise the page asks you to get the installer from your server admin.
+Open **Account → API tokens** (`/tokens`). **Get a desktop app** links the Windows installer and the Linux AppImage and `.deb` from the release that matches the server's version. For macOS it opens that release's page, because the disk image can be added later or be missing. Pick **Full companion** for this app, or **Thin client** for the connect-only shell ([thin-client.md](thin-client.md)). The entry for the device you are using is listed first. The links come from the server's source URL (`ONEIRODEX_SOURCE_URL`) when it points at a GitHub repository. Otherwise the page asks you to get the installer from your server admin.
 
 ## Connect
 
@@ -211,7 +211,7 @@ On a domain PC where Windows Folder Redirection puts Documents, AppData or the p
 
 ## Limits (this polish pass)
 
-- **Unsigned only (product stance).** CI ships unsigned installers for Windows (`.exe`), macOS (`.dmg`, universal) and Linux (`.deb` / `.AppImage`); code-signing certs will never be pursued, so expect a SmartScreen or Gatekeeper warning on first run ([desktop-code-signing.md](../runbooks/desktop-code-signing.md)).
+- **Unsigned only (product stance).** Installers are unsigned: Windows (`.exe`), Linux (`.deb` / `.AppImage`) and, when a release has one, macOS (`.dmg`, universal); code-signing certs will never be pursued, so expect a SmartScreen or Gatekeeper warning on first run ([desktop-code-signing.md](../runbooks/desktop-code-signing.md)).
 - **Installing games works best on the platform the game was built for.** The companion restores archived permission bits when it extracts, so a native macOS/Linux build launches; a Windows-authored archive carries no executable bit and holds `.exe` files, which are not launchable on macOS or Linux regardless.
 - Emulator systems that are companion-only still need the mapped core / external app — see [browser-play.md](browser-play.md).
 

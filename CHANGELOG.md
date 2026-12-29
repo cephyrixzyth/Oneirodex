@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
 - Friends in one arcade look different from each other from the start, also when nobody picked a color.
+- The download page for the desktop apps sends Mac users to the release page. Mac files are no longer built on GitHub, so they can come later than the others.
 
 ### Fixed
 

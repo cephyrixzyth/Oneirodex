@@ -26,25 +26,42 @@ build produced no bundles rather than reporting success over an empty directory.
 
 `.msi` and `.rpm` remain excluded while their native build and signing behavior is
 validated. Plain `X.Y.Z` release versions are compatible with those formats, but does
-not itself enable them. The release runs six OS/flavor builds and attaches eight assets: Windows NSIS, universal
-macOS DMG, Linux DEB and AppImage for both full and thin clients.
+not itself enable them. The release runs four OS/flavor builds on GitHub and attaches six assets: Windows NSIS,
+Linux DEB and AppImage for both full and thin clients. The two macOS DMGs are added from a Mac, below.
 
 Both flavors bundle under distinct product names (`Oneirodex` vs
 `OneirodexThin`), so full and thin installers can share one output directory.
+
+## macOS files for a release
+
+GitHub does not build macOS for this project. On a Mac (your own or a rented one):
+
+```bash
+scripts/build-mac-release.sh v1.10.0            # build and check
+scripts/build-mac-release.sh v1.10.0 --upload   # and attach to the GitHub release
+```
+
+It needs the Xcode Command Line Tools (`xcode-select --install`), Rust, Node 26 and, for
+`--upload`, the GitHub CLI signed in with write access. It takes a fresh copy of the tag,
+runs the desktop tests, builds the full and the thin client for Apple silicon and Intel,
+and checks each disk image. Files already on the release are never replaced. The app's
+download page sends Mac users to the release page, so a release without Mac files is fine.
+
+Apple's license allows macOS only on Apple computers, also in a virtual machine. A Windows
+PC or a Linux server cannot take this job.
 
 ## Why macOS needs a Mac
 
 This is the one real constraint and it is not something CI hides from you.
 Tauri's macOS bundler shells out to `hdiutil` for the disk image, `codesign`
 for signing and the `.icns` toolchain for icons. All three are Apple-only and
-none of them cross-compile. GitHub Actions builds `.dmg` by renting a macOS
-runner, not by cross-compiling — so dropping CI does not lose a capability you
-otherwise had.
+none of them cross-compile. A hosted macOS runner is a rented Mac
+too, not a cross-compile.
 
 If you have no Mac, the options are a macOS runner, a rented build host, or
 shipping Windows and Linux only.
 
-CI builds macOS with `--target universal-apple-darwin` so one disk image serves
+The release script builds with `--target universal-apple-darwin` so one disk image serves
 Apple silicon and Intel. Locally, a plain `./scripts/build-installers.sh` on a
 Mac produces a `.dmg` for that Mac's own architecture; add
 `-- --target universal-apple-darwin` to `npm run tauri:build` for a universal one

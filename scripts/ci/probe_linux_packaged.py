@@ -37,7 +37,7 @@ def require_ci_execution(platform, env, uid):
 
 def validate_selection(env):
     if (env.get('LINUX_PACKAGED_SMOKE_ONLY') != 'true'
-            or any(env.get(key) == 'true' for key in ('PROBE_ONLY','PROBE_FAMILY',
+            or any(env.get(key) == 'true' for key in (
                 'WINDOWS_PACKAGED_SMOKE_ONLY','WINDOWS_USER_FIXTURE_ONLY')) or env.get('RELEASE_TAG')
             or env.get('PACKAGE_SOURCE_RUN') != '43803881137'
             or env.get('PACKAGE_SOURCE_COMMIT') != SOURCE or env.get('PACKAGE_ARCHIVE_DIGEST') != ARCHIVE_DIGEST):

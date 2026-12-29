@@ -56,7 +56,7 @@ Bundling is on, so a build produces a real (unsigned) installer under `src-tauri
 | macOS | `.app` + `.dmg` |
 | Linux | `.deb` + `.AppImage` |
 
-`.msi` and `.rpm` remain excluded pending validation on their native build environments; the release runs six OS/flavor builds and attaches eight assets: NSIS, DMG, DEB and AppImage for both full and thin clients. The flavors bundle under distinct product names (`Oneirodex` / `OneirodexThin`), so they no longer overwrite each other; only the **bare** `target/release/oneirodex-desktop[.exe]` path is still shared.
+`.msi` and `.rpm` remain excluded pending validation on their native build environments; the release runs four OS/flavor builds and attaches six assets: NSIS, DEB and AppImage for both full and thin clients. The two DMGs come from `scripts/build-mac-release.sh` on a Mac. The flavors bundle under distinct product names (`Oneirodex` / `OneirodexThin`), so they no longer overwrite each other; only the **bare** `target/release/oneirodex-desktop[.exe]` path is still shared.
 
 For all three platforms in one go, use [`scripts/build-installers.sh`](../../scripts/build-installers.sh) — [local-installers.md](../../docs/runbooks/local-installers.md).
 
@@ -196,7 +196,7 @@ Unit tests mock `fetch`, Tauri `invoke`, and the download initiate API — no li
 
 **Product stance:** code-signing certificates will never be pursued — on any platform. Unsigned installers are the supported path for both flavors; do not set signing secrets or Apple notarization credentials.
 
-CI (`.github/workflows/desktop-build.yml`) builds and uploads **six** unsigned artifacts — full and thin × Windows / macOS / Linux — named `oneirodex-<flavor>-<platform>`. macOS is built `--target universal-apple-darwin`, so one `.dmg` covers Apple silicon and Intel.
+CI (`.github/workflows/desktop-build.yml`) builds and uploads **four** unsigned artifacts — full and thin × Windows / Linux — named `oneirodex-<flavor>-<platform>`. macOS is built on our own Mac (`scripts/build-mac-release.sh`) with `--target universal-apple-darwin`, so one `.dmg` covers Apple silicon and Intel.
 
 See [desktop-code-signing.md](../../docs/runbooks/desktop-code-signing.md) for the locked stance and [local-installers.md](../../docs/runbooks/local-installers.md) for building without CI.
 

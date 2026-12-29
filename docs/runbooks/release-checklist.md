@@ -11,7 +11,7 @@ Use before tagging a release; read the intended version from the root [`VERSION`
 - [ ] `clients/desktop/package.json`, `src-tauri/tauri.conf.json`, **`src-tauri/tauri.thin.conf.json`**, `Cargo.toml` **and `Cargo.lock`** (the lock records the crate's own version; a stale one breaks `--locked` builds); `oneirodex/__init__.py` fallback and `docs/openapi/openapi.json`
 - [ ] `frontend/member-app`, `frontend/admin-app`, `frontend/ops-glance`, `frontend/api-client`, `frontend/shared` package versions (npm workspaces — the single root [`package-lock.json`](../../package-lock.json) is the only lockfile; there are no per-app lockfiles to bump)
 - [ ] Desktop `client_version` needs no edit — it is injected from `package.json` at build time (`__APP_VERSION__`)
-- [ ] The six full and thin platform bundles contain eight installer files across NSIS, DMG, DEB, and AppImage. Linux bundles build on Ubuntu 24.04 with a checksum-verified Tauri launcher. Each AppImage opens its main window on that baseline before upload. `.msi` and `.rpm` remain disabled pending native-environment verification. [Desktop packaging](desktop-code-signing.md)
+- [ ] The four full and thin platform bundles from GitHub contain six installer files across NSIS, DEB, and AppImage. Linux bundles build on Ubuntu 24.04 with a checksum-verified Tauri launcher. Each AppImage opens its main window on that baseline before upload. `.msi` and `.rpm` remain disabled pending native-environment verification. [Desktop packaging](desktop-code-signing.md)
 - [ ] `docker-compose.yml` and `docker-compose.single.yml` image tags (`APP_IMAGE`, preferred Hub `cephyrixzyth/oneirodex:X.Y.Z`; local defaults must match root `VERSION`)
 - [ ] Root `README.md`, `docs/README.md`, active env examples, Unraid template/library path and project release snapshot
 
@@ -52,7 +52,7 @@ pytest tests/test_ops_followons.py tests/test_hardlinks_ai_vr_layouts.py tests/t
 ```
 
 - [ ] CI `ci-tests` workflow green on the release PR / commit
-- [ ] CI `desktop-build` green — six unsigned artifacts (full + thin × Windows / macOS / Linux); the upload fails the job if bundling produced nothing
+- [ ] CI `desktop-build` green — four unsigned artifacts (full + thin × Windows / Linux); the upload fails the job if bundling produced nothing
 
 The Linux Rust job also runs the opt-in real archive disk-full check through
 [`test-real-game-archive-enospc.sh`](../../scripts/ci/test-real-game-archive-enospc.sh).
@@ -86,7 +86,8 @@ and startup initialization checks pass.
 ## Publish
 
 - [ ] Commit + push release branch / PR to `main`
-- [ ] Git tag `vX.Y.Z` matching `VERSION` and GitHub Release notes from CHANGELOG. Pushing the tag runs six OS/flavor builds and attaches eight assets (`.exe`, `.dmg`, `.deb` and `.AppImage` for both the full and thin clients; `desktop-build.yml`, `release` job). To attach builds manually, dispatch from the default branch or the matching tag, set `release_tag` to that tag, and ensure it points to the exact build commit reachable from the default branch and an existing GitHub Release. Create the GitHub Release as soon as the tag is pushed: the `release` job confirms it exists after the builds finish and stops if it does not (create it, then re-run the failed job). The job downloads only the installer artifacts and refuses to attach anything unless it finds exactly those eight files, so diagnostics uploaded by other jobs cannot reach a release. Confirm all eight files before announcing
+- [ ] Git tag `vX.Y.Z` matching `VERSION` and GitHub Release notes from CHANGELOG. Pushing the tag runs four OS/flavor builds and attaches six assets (`.exe`, `.deb` and `.AppImage` for both the full and thin clients; `desktop-build.yml`, `release` job). To attach builds manually, dispatch from the default branch or the matching tag, set `release_tag` to that tag, and ensure it points to the exact build commit reachable from the default branch and an existing GitHub Release. Create the GitHub Release as soon as the tag is pushed: the `release` job confirms it exists after the builds finish and stops if it does not (create it, then re-run the failed job). The job downloads only the installer artifacts and refuses to attach anything unless it finds exactly those six files, so diagnostics uploaded by other jobs cannot reach a release. Confirm all six files before announcing
+- [ ] macOS: run `scripts/build-mac-release.sh vX.Y.Z --upload` on a Mac to add the two `.dmg` files ([local-installers.md](local-installers.md)). They can follow later
 - [ ] Push Docker image tags `:X.Y.Z` and `:latest` (when publishing images). The Docker workflow requires the version tag to match `VERSION` and its commit to be reachable from the default branch.
 - [ ] Unraid / docs note if env vars changed
 
