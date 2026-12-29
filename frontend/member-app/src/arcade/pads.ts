@@ -114,6 +114,36 @@ export function readHands(hands: Iterable<HandLike>, ignoreTrigger = ''): Set<nu
   return down
 }
 
+const DIRECTIONS: number[] = [PAD.UP, PAD.DOWN, PAD.LEFT, PAD.RIGHT]
+
+/**
+ * A cabinet's own controls: what each of its buttons sends, and a stick that
+ * only goes four ways, which old maze games want.
+ */
+export function createPanel(buttons?: number[], fourWay = false) {
+  const usual: number[] = [PAD.B, PAD.A, PAD.Y, PAD.X, PAD.L, PAD.R]
+  let before = new Set<number>()
+  let going = -1
+  return (held: Set<number>): Set<number> => {
+    if (!buttons && !fourWay) return held
+    const sent = new Set<number>()
+    for (const button of held) {
+      const at = buttons ? usual.indexOf(button) : -1
+      const send = at < 0 ? button : buttons![at]
+      if (send >= 0) sent.add(send)
+    }
+    if (fourWay) {
+      const directions = DIRECTIONS.filter((direction) => sent.has(direction))
+      const fresh = directions.find((direction) => !before.has(direction))
+      if (fresh !== undefined) going = fresh
+      else if (!directions.includes(going)) going = directions[0] ?? -1
+      before = new Set(directions)
+      for (const direction of directions) if (direction !== going) sent.delete(direction)
+    }
+    return sent
+  }
+}
+
 type Press = (player: number, button: number, value: number) => void
 
 /** Sends only what changed, so the game sees one press and one release. */
