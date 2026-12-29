@@ -93,7 +93,7 @@ Friends in your arcade see and hear films, channels and music where they stand.
 
 ## Guests, holidays and tools
 
-- **Guests** walk through the halls and play. When you insert a coin at a machine where one plays, they make room. **Guests finish their game before I play** lets them finish first. There are none while friends are here, and **Other guests** switches them off.
+- **Guests** walk through the halls and play. When you insert a coin at a machine where one plays, they make room. **Guests finish their game before I play** lets them finish first: you wait beside them, and step up when they are done. There are none while friends are here, and **Other guests** switches them off.
 - **Windows** follow the clock and the season where you live. Choose always day, evening or night, and which half of the world you live on.
 - **Holidays** decorate the rooms for a few days. **Surprises** are small things to find; look into the corners, there is one coin a day.
 - **Flashlight:** the button below the picture, or `F`. In a headset it is under **Tools and guests** on the board.
@@ -157,7 +157,7 @@ Up to six can be in one arcade at the same time, in a headset, on a computer or 
 - **Talk:** press **Talk to the others**. The microphone is off until you do, and the browser asks first. Voices come from where people stand; somebody on another floor sounds soft. Wear headphones if others hear themselves. The volume is under **Voices of friends** in the settings.
 - **Find each other:** **Go to** brings you to somebody, and the host can **Call everybody to me**.
 - **Watch:** a game that a friend plays shows on that machine for everybody, with its sound. **Watch** walks you there.
-- **Play along:** at a friend's machine, press **Play as player two**, or **Ask for a turn** to take their place. Somebody in a headset sees the question above the machine and says yes by holding both grips. **Take the buttons back** ends it. In the settings you can choose that player two has to ask as well.
+- **Play along:** at a friend's machine, press **Play as player two**, or **Ask for a turn** to take their place. Somebody in a headset sees the question above the machine and says yes by holding both grips. **Take the buttons back** ends it. Player two only has to ask when somebody already has that place, or always, if you choose so in the settings.
 
 The host can also lock the door, silence somebody for everybody, remove somebody (they stay out until invited again), let guests move things in the living rooms, and **Connect everybody again** when a voice or picture is stuck. Everyone can mute anyone just for themselves.
 
@@ -177,7 +177,7 @@ Controllers show up as gloves that close with the grip and the trigger. If your 
 
 ## Comfort
 
-**Comfort, sound, guests, light guns and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
+**Comfort, sound, guests, light guns and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow, and in a headset remembers that for two weeks. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
 
 ## When an arcade game does not start
 

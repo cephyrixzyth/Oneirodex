@@ -29,14 +29,18 @@ export function createPunch(host: GameHost): Game {
   hinge.add(bagMesh)
   group.add(hinge)
   const lampGeometry = parts.own(new THREE.BoxGeometry(0.05, 0.075, 0.02))
-  const dark = parts.glow('#3a1218')
-  const colors = [parts.glow('#7dff9a'), parts.glow('#ffd84a'), parts.glow('#ff5a5a')]
-  const lamps = Array.from({ length: LAMPS * 2 }, (_, i) => {
-    const mesh = new THREE.Mesh(lampGeometry, dark)
-    mesh.position.set(i % 2 ? 0.33 : -0.33, 0.72 + Math.floor(i / 2) * 0.105, -0.515)
-    group.add(mesh)
-    return mesh
-  })
+  const dark = new THREE.Color('#3a1218')
+  const colors = ['#7dff9a', '#ffd84a', '#ff5a5a'].map((color) => new THREE.Color(color))
+  // All lamps are one shape for the headset, only their colors change.
+  const lamps = parts.own(new THREE.InstancedMesh(lampGeometry, parts.glow('#ffffff'), LAMPS * 2))
+  const spot = new THREE.Matrix4()
+  for (let i = 0; i < LAMPS * 2; i++) {
+    spot.setPosition(i % 2 ? 0.33 : -0.33, 0.72 + Math.floor(i / 2) * 0.105, -0.515)
+    lamps.setMatrixAt(i, spot)
+    lamps.setColorAt(i, dark)
+  }
+  group.add(lamps)
+  let lighted = 0
   const sign = createSign(parts, 0.8, 0.36, '#ffd84a')
   sign.mesh.position.set(0, 2.58, -0.6)
   group.add(sign.mesh)
@@ -123,10 +127,14 @@ export function createPunch(host: GameHost): Game {
         }
       shown += (last - shown) * Math.min(1, seconds * 4)
       const lit = Math.round((shown / 999) * LAMPS)
-      lamps.forEach((lamp, i) => {
-        const row = Math.floor(i / 2)
-        lamp.material = row < lit ? colors[row < 5 ? 0 : row < 9 ? 1 : 2] : dark
-      })
+      if (lit !== lighted) {
+        lighted = lit
+        for (let i = 0; i < LAMPS * 2; i++) {
+          const row = Math.floor(i / 2)
+          lamps.setColorAt(i, row < lit ? colors[row < 5 ? 0 : row < 9 ? 1 : 2] : dark)
+        }
+        if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true
+      }
       sign.say(
         'PUNCH',
         String(Math.round(shown)).padStart(3, '0'),

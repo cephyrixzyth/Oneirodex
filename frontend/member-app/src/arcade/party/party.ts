@@ -314,7 +314,9 @@ export function createParty(hooks: Hooks) {
         mesh?.send(from, { t: 'answer', as: null })
       else {
         guest.asks = as
-        if (as === 1 && freeSeat) {
+        // A place somebody has is asked for, also when an empty one is free to take.
+        const taken = [...guests.values()].some((other) => other.along === as)
+        if (as === 1 && freeSeat && !taken) {
           agree(from, true)
           return
         }
@@ -535,6 +537,9 @@ export function createParty(hooks: Hooks) {
       freeSeat = next.freeSeat
       voices.apply(next)
     },
+    /** How many came in before this member, `but` for one: so that no two stand in one spot. */
+    order: (but?: number) =>
+      seats.filter(({ id }) => ticket && id < ticket.seat && id !== but).length,
     friends(): Friend[] {
       return [...guests].map(([id, guest]) => ({
         seat: id,

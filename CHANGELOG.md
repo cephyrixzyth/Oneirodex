@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
+- Friends in one arcade look different from each other from the start, also when nobody picked a color.
+
+### Fixed
+
+- A second friend who pressed **Play as player two** took the place from the one who had it. Now they ask, and the one who plays decides.
+- Several friends who watch the same machine, or are called by the host, no longer stand inside each other.
+- With **Guests finish their game before I play** you wait beside the guest, not inside them, and step up to the machine when they are done.
+
 ## [1.10.0] - 2026-12-29
 
 The biggest update so far: an arcade you can walk through, alone or with friends, and many new ways to play, plan, collect and look after a library.

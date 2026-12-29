@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { merge } from '../cabinetShapes'
 import { kit } from '../kit'
 import { createParts, createSign } from './kit'
 import type { Game, GameHand, GameHost } from './types'
@@ -76,20 +77,19 @@ export function createMoles(host: GameHost): Game {
   body.box([1.16, 0.9, 0.06], '#2f8f5b', [0, 1.3, -0.86])
   body.box([1.2, 0.1, 0.12], '#ffd84a', [0, 0.72, 0.03])
   group.add(new THREE.Mesh(parts.own(body.done()), parts.painted))
-  const hole = parts.own(new THREE.CircleGeometry(0.088, 28).rotateX(-Math.PI / 2))
-  const dark = parts.glow('#0c1710')
+  const hole = new THREE.CircleGeometry(0.088, 28).rotateX(-Math.PI / 2).toNonIndexed()
+  const holes: THREE.BufferGeometry[] = []
   const heads = { mole: head('mole'), gold: head('gold'), cat: head('cat') }
   const white = parts.glow('#ffffff')
   const holders = HOLES.map(([x, z]) => {
-    const spot = new THREE.Mesh(hole, dark)
-    spot.position.set(x, TOP + 0.002, z)
-    group.add(spot)
+    holes.push(hole.clone().translate(x, TOP + 0.002, z))
     const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(heads.mole, parts.painted)
     mesh.position.set(x, 0, z)
     mesh.visible = false
     group.add(mesh)
     return mesh
   })
+  group.add(new THREE.Mesh(parts.own(merge(holes)), parts.glow('#0c1710')))
   function head(kind: Kind) {
     const { ball, rod, box, done } = kit()
     const fur = { mole: '#7a5236', gold: '#ffc93d', cat: '#e9e4da' }[kind]

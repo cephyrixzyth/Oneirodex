@@ -11,28 +11,42 @@ import {
 import type { Arcade, ArcadePlan, ArcadeView } from '../arcadeScene'
 import type { ArcadeSettings } from '../settings'
 import type { Pose } from './messages'
-import { ALONE, createParty, type Party, type PartyState } from './party'
+import { ALONE, createParty, type Party, type PartyState, type Person } from './party'
 
 const KEY = 'od-arcade-figure'
 export type Figure = Pick<PartyLook, 'color' | 'hat'>
 
-export function loadFigure(): Figure {
+/** `chosen` is false for somebody who never picked a look. */
+export function loadFigure(): Figure & { chosen: boolean } {
   try {
     const { color, hat } = JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<Figure>
     return {
       color: TINTS.includes(color!) ? color! : 'sky',
       hat: HATS.includes(hat!) ? hat! : 'none',
+      chosen: TINTS.includes(color!),
     }
   } catch {
-    return { color: 'sky', hat: 'none' }
+    return { color: 'sky', hat: 'none', chosen: false }
   }
+}
+
+/** A color nobody has who came in earlier; null when this one is fine. */
+export function otherColor(
+  people: Pick<Person, 'seat' | 'color' | 'me'>[],
+  color: Figure['color'],
+) {
+  const me = people.find((person) => person.me)
+  const taken = people.filter(({ seat }) => me && seat < me.seat).map((person) => person.color)
+  return taken.includes(color) ? TINTS.find((tint) => !taken.includes(tint)) || null : null
 }
 
 /** Friends in the arcade, for the page: the party, the parties to choose from, and finding each other. */
 export function useParty(arcade: RefObject<Arcade | null>) {
   const [state, setState] = useState<PartyState>(ALONE)
   const [list, setList] = useState<PartyList | null>(null)
-  const [figure, setFigure] = useState(loadFigure)
+  const [{ chosen, ...figure }, setLook] = useState(loadFigure)
+  const { color, hat } = figure
+  const setFigure = useCallback((next: Figure) => setLook({ ...next, chosen: true }), [])
   const party = useRef<Party | null>(null)
   const heard = useRef({
     things: (_key: string, _things: ArcadeThing[]) => {},
@@ -71,12 +85,19 @@ export function useParty(arcade: RefObject<Arcade | null>) {
     return () => window.clearInterval(timer)
   }, [alone, refresh])
   useEffect(() => {
+    if (!chosen) return
     try {
-      localStorage.setItem(KEY, JSON.stringify(figure))
+      localStorage.setItem(KEY, JSON.stringify({ color, hat }))
     } catch {
       // Private browsing: it lasts for this visit.
     }
-  }, [figure])
+  }, [chosen, color, hat])
+  // Friends who never picked a color should still look different from each other.
+  const { people } = state
+  useEffect(() => {
+    const other = chosen ? null : otherColor(people, color)
+    if (other) setLook((now) => ({ ...now, color: other }))
+  }, [chosen, color, people])
 
   const visit = useMemo(
     () => (state.party && !state.host ? { party: state.party.id, place: state.party.place } : null),
@@ -116,7 +137,8 @@ export function usePartyWithPage(
   const { party, figure, visit, asked, going, arcade } = hook
   const { ready, view, settings, place, floors, floor, setFloor } = page
   const { voices, volume, freeSeat } = settings
-  useEffect(() => party.setLook({ ...figure, headset: view.inVr }), [party, figure, view.inVr])
+  const { color, hat } = figure
+  useEffect(() => party.setLook({ color, hat, headset: view.inVr }), [party, color, hat, view.inVr])
   useEffect(() => party.levels({ voices, volume, freeSeat }), [party, voices, volume, freeSeat])
   const { source, words } = place
   useEffect(() => {

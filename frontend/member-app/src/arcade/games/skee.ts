@@ -61,6 +61,7 @@ export function createSkee(host: GameHost): Game {
     ring.position.set(x, y, 0.025)
     slope.add(ring)
   }
+  parts.still(slope)
   group.add(slope)
   const sign = createSign(parts, 0.86, 0.36, '#c78bff')
   sign.mesh.position.set(0, 1.86, -2.86)
@@ -70,12 +71,13 @@ export function createSkee(host: GameHost): Game {
   group.add(target)
   const ballGeometry = parts.own(new THREE.IcosahedronGeometry(BALL, 2))
   const ballMaterial = parts.plain('#e2483d', 0.35)
-  const tray = Array.from({ length: BALLS }, (_, i) => {
-    const mesh = new THREE.Mesh(ballGeometry, ballMaterial)
-    mesh.position.set(-0.62 + (i % 2) * 0.09, LANE.y + 0.25, -0.54 + Math.floor(i / 2) * 0.095)
-    group.add(mesh)
-    return mesh
-  })
+  const tray = parts.own(new THREE.InstancedMesh(ballGeometry, ballMaterial, BALLS))
+  const place = new THREE.Matrix4()
+  for (let i = 0; i < BALLS; i++) {
+    place.setPosition(-0.62 + (i % 2) * 0.09, LANE.y + 0.25, -0.54 + Math.floor(i / 2) * 0.095)
+    tray.setMatrixAt(i, place)
+  }
+  group.add(tray)
   const ball = new THREE.Mesh(ballGeometry, ballMaterial)
   ball.visible = false
   group.add(ball)
@@ -103,7 +105,7 @@ export function createSkee(host: GameHost): Game {
     used = score = 0
     state = 'none'
     note = 'Nine balls. The small holes count most.'
-    tray.forEach((one) => (one.visible = true))
+    tray.count = BALLS
     ball.visible = false
   }
   function roll(x: number, speed: number, across: number) {
@@ -115,7 +117,7 @@ export function createSkee(host: GameHost): Game {
     host.noise('roll')
   }
   function take() {
-    tray[BALLS - 1 - used].visible = false
+    tray.count = BALLS - 1 - used
     used++
   }
   /** Where the mouse points on the board: left and right. */
@@ -179,7 +181,7 @@ export function createSkee(host: GameHost): Game {
         else {
           // Put down again: it goes back into the tray.
           used--
-          tray[BALLS - 1 - used].visible = true
+          tray.count = BALLS - used
           ball.visible = false
           state = 'none'
         }

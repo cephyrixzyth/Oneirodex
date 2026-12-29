@@ -153,3 +153,20 @@ export function saveSettings(settings: ArcadeSettings) {
     // Private browsing: the settings last for this visit.
   }
 }
+
+const SLOW = 'od-arcade-slow'
+/** This headset was too slow for more than the lowest graphics: start there for two weeks. */
+export function rememberSlow() {
+  try {
+    localStorage.setItem(SLOW, String(Date.now()))
+  } catch {
+    // Private browsing: it finds out again next time.
+  }
+}
+export function wasSlow() {
+  try {
+    return Date.now() - Number(localStorage.getItem(SLOW)) < 14 * 86_400_000
+  } catch {
+    return false
+  }
+}

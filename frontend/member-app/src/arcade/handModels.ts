@@ -29,35 +29,46 @@ const BONES = CHAINS.flatMap((chain) =>
 /** A glove around a controller: the fingers close with the grip and the trigger. */
 export function createGlove(material: THREE.Material, left: boolean) {
   const glove = new THREE.Group()
-  const geometries: THREE.BufferGeometry[] = []
-  const part = (geometry: THREE.BufferGeometry, parent: THREE.Object3D) => {
-    geometries.push(geometry)
-    const mesh = new THREE.Mesh(geometry, material)
-    parent.add(mesh)
-    return mesh
+  // Every piece of a finger is the same capsule in another size, so all are drawn as one.
+  const capsule = new THREE.CapsuleGeometry(0.0095, 0.03, 3, 8).rotateX(Math.PI / 2)
+  const bones: THREE.Object3D[] = []
+  const bone = (parent: THREE.Object3D, size: number) => {
+    const piece = new THREE.Object3D()
+    piece.scale.setScalar(size)
+    parent.add(piece)
+    bones.push(piece)
+    return piece
   }
   const side = left ? 1 : -1
-  const palm = part(new THREE.CapsuleGeometry(0.03, 0.045, 4, 10), glove)
+  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.045, 4, 10), material)
+  glove.add(palm)
   palm.scale.set(0.55, 1, 1.15)
   palm.rotation.x = Math.PI / 2
   palm.position.set(-side * 0.012, -0.01, 0.05)
   const fingers = [0, 1, 2, 3].map((index) => {
     const first = new THREE.Group()
     first.position.set(-side * 0.01, 0.012 - index * 0.019, 0.012 + index * 0.004)
-    const near = part(new THREE.CapsuleGeometry(0.0095, 0.03, 3, 8).rotateX(Math.PI / 2), first)
+    const near = bone(first, 1)
     near.position.z = -0.02
     const second = new THREE.Group()
     second.position.z = -0.042
     first.add(second)
-    const far = part(new THREE.CapsuleGeometry(0.0085, 0.026, 3, 8).rotateX(Math.PI / 2), second)
+    const far = bone(second, 0.88)
     far.position.z = -0.016
     glove.add(first)
     return { first, second }
   })
-  const thumb = part(new THREE.CapsuleGeometry(0.0105, 0.035, 3, 8).rotateX(Math.PI / 2), glove)
+  const thumb = bone(glove, 1.13)
   thumb.position.set(side * 0.014, 0.022, 0.022)
   thumb.rotation.set(0.25, side * 0.35, 0)
+  const pieces = new THREE.InstancedMesh(capsule, material, bones.length)
+  // They go wherever the hand goes, so the place where they were made says nothing.
+  pieces.frustumCulled = false
+  glove.add(pieces)
+  const back = new THREE.Matrix4()
+  const matrix = new THREE.Matrix4()
   let [grip, trigger] = [0, 0]
+  let shown = -1
   return {
     group: glove,
     close(wantedGrip: number, wantedTrigger: number, seconds: number) {
@@ -69,9 +80,19 @@ export function createGlove(material: THREE.Material, left: boolean) {
         first.rotation.y = side * bend
         second.rotation.y = side * bend * 1.2
       })
+      if (Math.abs(grip + trigger * 2 - shown) < 1e-4) return
+      shown = grip + trigger * 2
+      glove.updateWorldMatrix(true, true)
+      back.copy(glove.matrixWorld).invert()
+      bones.forEach((piece, index) =>
+        pieces.setMatrixAt(index, matrix.multiplyMatrices(back, piece.matrixWorld)),
+      )
+      pieces.instanceMatrix.needsUpdate = true
     },
     dispose() {
-      geometries.forEach((geometry) => geometry.dispose())
+      palm.geometry.dispose()
+      capsule.dispose()
+      pieces.dispose()
       glove.removeFromParent()
     },
   }
