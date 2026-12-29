@@ -5,20 +5,24 @@
  */
 export const ONEI_IDLE_STORAGE_KEY = 'od-onei-idle'
 
-export function oneiIdleEnabled(storage: Pick<Storage, 'getItem'> | null = safeStorage()): boolean {
+/** `on` is Onei's night city, `art` the pictures of the member's own games. */
+export type IdleShow = 'on' | 'art' | 'off'
+
+export function idleShow(storage: Pick<Storage, 'getItem'> | null = safeStorage()): IdleShow {
   try {
-    return storage?.getItem(ONEI_IDLE_STORAGE_KEY) !== 'off'
+    const kept = storage?.getItem(ONEI_IDLE_STORAGE_KEY)
+    return kept === 'off' || kept === 'art' ? kept : 'on'
   } catch {
-    return true
+    return 'on'
   }
 }
 
-export function setOneiIdleEnabled(
-  enabled: boolean,
+export function setIdleShow(
+  show: IdleShow,
   storage: Pick<Storage, 'setItem'> | null = safeStorage(),
 ): void {
   try {
-    storage?.setItem(ONEI_IDLE_STORAGE_KEY, enabled ? 'on' : 'off')
+    storage?.setItem(ONEI_IDLE_STORAGE_KEY, show)
   } catch {
     // Private mode or a full store: the screen keeps its default.
   }

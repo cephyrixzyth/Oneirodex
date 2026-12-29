@@ -7,6 +7,7 @@ import {
   ReactionLabel,
 } from '../chat/chatHelpers'
 import { Button } from '@oneirodex/ui'
+import { QuickReplies } from './QuickReplies'
 
 /** Reply bar, pending attachments, attach hint, emoji picker and the composer form. */
 export function ChatComposer({
@@ -109,6 +110,8 @@ export function ChatComposer({
           ))}
         </div>
       ) : null}
+
+      {activeId ? <QuickReplies body={body} onPick={setBody} composerRef={composerRef} /> : null}
 
       <form className="od-chat-composer" onSubmit={sendMessage}>
         <div className="od-chat-composer__tools">

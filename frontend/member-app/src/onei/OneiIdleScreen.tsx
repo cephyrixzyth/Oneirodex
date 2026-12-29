@@ -10,7 +10,9 @@ import {
   type ComponentType,
 } from 'react'
 import { useLocation } from 'react-router-dom'
-import { oneiIdleEnabled, registerOneiIdlePreview } from '@oneirodex/ui'
+import { idleShow, registerOneiIdlePreview, type IdleShow } from '@oneirodex/ui'
+import { ArtIdleView } from './ArtIdleView'
+import { aboveDialogs, setIdleShowing } from './idleState'
 import { chapterOf } from './chapters'
 import { NIGHTS_PER_CHAPTER, PLACE_NAMES, storyNight } from './story'
 import { OneiSceneView } from './OneiScene'
@@ -23,7 +25,10 @@ import './OneiIdleScreen.css'
 export const ONEI_IDLE_MS = 5 * 60 * 1000
 
 /** Pages where sitting still is the point: watching or a full-screen room. */
-const QUIET_PREFIXES = ['/trailers', '/vr', '/chat', '/social-companion', '/big-picture']
+const QUIET_PREFIXES = ['/trailers', '/vr', '/chat', '/social-companion']
+
+/** Big Picture is for a TV, where pictures of the library belong and a story does not. */
+const ART_ONLY_PREFIX = '/big-picture'
 
 const WAKE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
 
@@ -66,17 +71,20 @@ const PREVIEW_GRACE_MS = 1200
  */
 export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
   const { pathname } = useLocation()
-  const [showing, setShowing] = useState(false)
+  const [showing, setShowing] = useState<IdleShow | null>(null)
   const showingRef = useRef(false)
+  const artOnly = pathname.startsWith(ART_ONLY_PREFIX)
   const quiet = QUIET_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 
   useEffect(() => {
-    showingRef.current = showing
+    showingRef.current = showing !== null
+    setIdleShowing(showing !== null)
+    return () => setIdleShowing(false)
   }, [showing])
 
   useEffect(() => {
     if (quiet) {
-      setShowing(false)
+      setShowing(null)
       return undefined
     }
     let timer = 0
@@ -86,16 +94,22 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
     const arm = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        if (document.visibilityState === 'hidden' || somethingIsPlaying() || !oneiIdleEnabled()) {
+        const show = idleShow()
+        if (
+          document.visibilityState === 'hidden' ||
+          somethingIsPlaying() ||
+          show === 'off' ||
+          (artOnly && show !== 'art')
+        ) {
           arm()
           return
         }
-        setShowing(true)
+        setShowing(show)
       }, idleMs)
     }
     const stopPreview = registerOneiIdlePreview(() => {
       ignoreMovesUntil = Date.now() + PREVIEW_GRACE_MS
-      setShowing(true)
+      setShowing(idleShow() === 'art' ? 'art' : 'on')
     })
     const onActivity = (event: Event) => {
       if (event.type === 'pointermove') {
@@ -117,7 +131,7 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
           event.stopPropagation()
           swallowClick = event.type !== 'keydown'
         }
-        setShowing(false)
+        setShowing(null)
       } else if (event.type === 'pointermove' || event.type === 'wheel') {
         swallowClick = false
       }
@@ -140,7 +154,7 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
             const stamp = gamepadInputStamp()
             if (stamp === padStamp) return
             padStamp = stamp
-            if (showingRef.current) setShowing(false)
+            if (showingRef.current) setShowing(null)
             arm()
           }, GAMEPAD_POLL_MS)
     for (const name of WAKE_EVENTS) {
@@ -157,10 +171,13 @@ export function OneiIdleScreen({ idleMs = ONEI_IDLE_MS }: { idleMs?: number }) {
       }
       window.removeEventListener('click', onClick, { capture: true })
     }
-  }, [idleMs, quiet])
+  }, [idleMs, quiet, artOnly])
+
+  // A library without wide pictures: Onei steps in, but not on the TV screen.
+  const noArt = useCallback(() => setShowing(artOnly ? null : 'on'), [artOnly])
 
   if (!showing) return null
-  return <OneiIdleView />
+  return showing === 'art' ? <ArtIdleView onEmpty={noArt} /> : <OneiIdleView />
 }
 
 /** How long to wait for the household's night before starting with this browser's own count. */
@@ -206,6 +223,8 @@ function OneiIdleView() {
   const caption = moment?.caption ?? scene.caption
   return (
     <div
+      ref={aboveDialogs}
+      popover="manual"
       className={still ? 'od-onei-idle is-still' : 'od-onei-idle'}
       data-testid="onei-idle"
       {...(still ? {} : { role: 'img', 'aria-label': `${PLACE_NAMES[place]}. ${caption}` })}

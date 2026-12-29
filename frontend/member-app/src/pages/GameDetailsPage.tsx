@@ -45,6 +45,7 @@ import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
 import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { coverUrl } from '../utils/coverUrl'
 import { useCoverTint } from '../utils/coverTint'
+import { useGameMusic } from '../utils/gameMusic'
 import { browserPlayHref } from './gameDetails/browserPlayHref'
 import { DetailsCheatsSection } from './gameDetails/DetailsCheatsSection'
 import { DetailsSavesSection } from './gameDetails/DetailsSavesSection'
@@ -71,6 +72,7 @@ export function GameDetailsPage() {
   const { state: returnState } = useLocation()
   const { game, setGame, versions, setVersions, versionsLoading, error, retry, setRetryCount } =
     useGameDetails(gameUuid)
+  useGameMusic(gameUuid)
   const versionActions = useVersionActions({ game, gameUuid, setVersions })
   const {
     busyVersionKey,

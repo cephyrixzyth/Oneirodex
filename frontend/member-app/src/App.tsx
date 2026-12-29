@@ -24,6 +24,7 @@ import { DiscoverApp } from './DiscoverApp'
 import { FavoritesApp } from './FavoritesApp'
 import { LibraryApp } from './LibraryApp'
 import { OneiIdleScreen } from './onei/OneiIdleScreen'
+import { startMenuSounds } from './utils/menuSounds'
 import { MusicPlayerBar } from './components/MusicPlayerBar'
 import './chrome/SideRail.css'
 import { SystemsPage } from './pages/SystemsPage'
@@ -336,6 +337,7 @@ export function App() {
      is what actually sizes the tiles. */
   const showTileTitles = shellConfig.showTileTitles !== false
 
+  useEffect(startMenuSounds, [])
   useEffect(() => {
     applyTileSizeCssVars(tileSize, showTileTitles)
     let timer = 0

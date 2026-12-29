@@ -865,11 +865,13 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .library_care import register_library_care_routes
     from .playing import register_playing_routes
     from .copies_member import register_copy_routes
+    from .rooms_member import register_room_routes
 
     register_household_routes(routes)
     register_library_care_routes(routes)
     register_playing_routes(routes)
     register_copy_routes(routes)
+    register_room_routes(routes)
     return routes
 
 

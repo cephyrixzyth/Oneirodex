@@ -27,6 +27,12 @@ Kid mode uses the same browse and open controls; parental ACL filters the list. 
 
 ### Looks
 
+**Guide → Sort and filter** (or press the left stick, or **S**) chooses the order and what the Home and Systems shelves show: games you have not played, your favorites, games that play in the browser, games to play together, recent additions, and any filter you saved in the catalog. While a filter is on, Home shows only that shelf. The choice lasts until you close the tab.
+
+**Guide → Send a message** sends a friend one of your ready-made replies, so you do not need a keyboard. Change the list in Chat, under **Ready-made replies**; it is kept on that device.
+
+**Guide → Sound and idle picture** sets menu sounds, the soft music of the game you rest on, and what appears when nobody is there. See [preferences-themes.md](preferences-themes.md#menu-sounds-and-game-music).
+
 **Guide → Look** changes how Big Picture is arranged. The colours still come from your theme, and the choice is remembered on that screen, so a TV and a handheld can differ.
 
 - **Shelves:** rows of games, the usual look.
@@ -41,6 +47,10 @@ Kid mode uses the same browse and open controls; parental ACL filters the list. 
 ## Library room and headsets
 
 Open **Game Catalog → Library room → Explore in 3D** to enter the room with your full collection. **Play → VR → Open room** opens the same space with the VR catalog selected. The server’s VR browse setting controls both entrances.
+
+**Arrange my room** puts your own things in it: a figure for each game you marked as beaten or completed, a cover on a stand, a plant, a lamp, a table, a beanbag, a crate or a rug, up to 40. Drag them on the floor plan, or use the arrow keys to move, **R** to turn and **Delete** to take away. Changes save by themselves, together with the room you chose under **Visit room**. The furniture that comes with a room stays where it is.
+
+Tick **My friends can visit this room** to let friends look around; it is off at first. They see **Visit** and your name in their own room. A visitor never sees the name or cover of a game they have no access to.
 
 | Activity | Controls |
 |---|---|

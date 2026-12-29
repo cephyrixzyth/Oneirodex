@@ -20,6 +20,7 @@ const BUTTONS: Array<[number, BpAction]> = [
   [7, 'nextLetter'],
   [8, 'controls'],
   [9, 'guide'],
+  [10, 'filter'],
 ]
 
 const REPEATING = new Set<BpAction>(['up', 'down', 'left', 'right', 'prevLetter', 'nextLetter'])
@@ -126,6 +127,9 @@ export function keyAction(event: { key: string }): BpAction | null {
     case 'g':
     case 'G':
       return 'guide'
+    case 's':
+    case 'S':
+      return 'filter'
     case '?':
       return 'controls'
     case 'q':

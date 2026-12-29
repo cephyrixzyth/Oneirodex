@@ -41,7 +41,10 @@ from sqlalchemy import and_, cast, exists, false, func, not_, or_, select, true
 
 from sqlalchemy.dialects.postgresql import JSONB
 
-from oneirodex.models import Game, GameUpdate, PlayerPerspective
+from oneirodex.models import (
+    Game, GameMode, GameUpdate, Library, PlayerPerspective, user_favorites, user_game_status,
+)
+from oneirodex.platform import platforms_for_play_mode
 from oneirodex.utils.access_features import FEATURES
 from oneirodex.utils.content_topics import TOPICS
 from oneirodex.utils.item_kind import parse_item_kinds_param
@@ -62,6 +65,7 @@ __all__ = [
     'compile_filter_tree',
     'describe_fields',
     'parse_filter_tree',
+    'parse_household_tree',
 ]
 
 MAX_DEPTH = 6
@@ -188,6 +192,38 @@ def _as_list(value) -> list[str]:
     return [str(v).strip().lower() for v in raw if str(v).strip()]
 
 
+def _favorite(_value, ctx):
+    user = ctx.get('user')
+    if user is None:
+        return false()
+    return exists().where(user_favorites.c.game_uuid == Game.uuid, user_favorites.c.user_id == user.id)
+
+
+def _play_status(value, ctx):
+    user = ctx.get('user')
+    values = _as_list(value)
+    if user is None or not values:
+        return false()
+    mine = (user_game_status.c.game_uuid == Game.uuid, user_game_status.c.user_id == user.id)
+    clauses = [exists().where(*mine, user_game_status.c.status.in_(values))]
+    if 'unplayed' in values:
+        # A game nobody said anything about has not been played either.
+        clauses.append(~exists().where(*mine))
+    return or_(*clauses)
+
+
+#: A word for a way to play, and what IGDB calls it.
+_PLAYERS = {'single': 'Single player', 'multi': 'Multiplayer', 'coop': 'Co-operative', 'split': 'Split screen'}
+
+
+def _players(value, _ctx):
+    return Game.game_modes.any(GameMode.name.in_([_PLAYERS[item] for item in _as_list(value)]))
+
+
+def _plays_here(_value, _ctx):
+    return Game.library.has(Library.platform.in_(platforms_for_play_mode('browser')))
+
+
 # field -> (value kind, allowed values or None, builder)
 FIELDS: dict[str, tuple[str, tuple[str, ...] | None, Any]] = {
     'is_vr': ('flag', None, _is_vr),
@@ -202,6 +238,10 @@ FIELDS: dict[str, tuple[str, tuple[str, ...] | None, Any]] = {
     'path_status': ('enum_list', _PATH_STATUS_ALLOWED, _path_status),
     'item_kind': ('enum_list', ('game', 'experience', 'emulator', 'tool'), _item_kind),
     'name': ('text', None, _name),
+    'favorite': ('flag', None, _favorite),
+    'play_status': ('enum_list', ('unplayed', 'unfinished', 'beaten', 'completed', 'null'), _play_status),
+    'players': ('enum_list', tuple(_PLAYERS), _players),
+    'plays_here': ('flag', None, _plays_here),
 }
 
 
@@ -219,7 +259,14 @@ FIELDS['content_topic'] = ('enum_list', tuple(TOPICS), _content_topic)
 # All of them: a game that has one of two things somebody needs is no use to them.
 FIELDS['access_feature'] = ('enum_list', tuple(FEATURES), lambda value, _ctx: _in_list(Game.access_features, value))
 
-_VALUE_LABELS = {'content_topic': TOPICS, 'access_feature': FEATURES}
+_VALUE_LABELS = {
+    'content_topic': TOPICS, 'access_feature': FEATURES,
+    'play_status': {'unplayed': 'Unplayed', 'unfinished': 'Unfinished', 'beaten': 'Beaten', 'completed': 'Completed',
+                    'null': "Won't play"},
+    'players': {'single': 'One player', 'multi': 'Multiplayer', 'coop': 'Together (co-op)', 'split': 'Split screen'},
+}
+#: Different for each member, so a rule for the whole household cannot use them.
+_PERSONAL = frozenset({'favorite', 'play_status'})
 
 _TRUTHY = frozenset({'1', 'true', 'yes', 'on', 1, True})
 
@@ -233,11 +280,25 @@ def describe_fields() -> list[dict[str, Any]]:
             row['values'] = list(allowed)
         if field in _VALUE_LABELS:
             row['labels'] = _VALUE_LABELS[field]
+        if field in _PERSONAL:
+            row['personal'] = True
         out.append(row)
     return out
 
 
 # --- parsing ----------------------------------------------------------------
+
+
+def parse_household_tree(raw: Any) -> dict:
+    """A tree for a rule that runs for everyone, so nothing in it may depend on who looks."""
+    tree = parse_filter_tree(raw)
+    parts = [tree]
+    while parts:
+        part = parts.pop()
+        parts.extend(part.get('nodes', ()))
+        if part.get('field') in _PERSONAL:
+            raise FilterTreeError('Favorites and play status differ per member, so a rule for everyone cannot use them')
+    return tree
 
 
 def parse_filter_tree(raw: Any) -> dict:

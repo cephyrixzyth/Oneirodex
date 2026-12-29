@@ -11,13 +11,14 @@ import {
   searchLibrary,
 } from './bpData'
 import type { BpGame, BpRow, BpSystem, BpTab } from './bpTypes'
+import { BP_SORTS, isFiltered, viewTitle, type BpView } from './bpView'
 
 /**
  * Every shelf the shell shows, per tab, loaded lazily: Home on mount, the rest
  * the first time their tab opens. Only Home's own library read can fail the
  * page; extra shelves that fail are simply not shown.
  */
-export function useBpRows(tab: BpTab, perPage: number, retry: number) {
+export function useBpRows(tab: BpTab, perPage: number, retry: number, view: BpView) {
   const [recent, setRecent] = useState<BpGame[] | null>(null)
   const [recentNext, setRecentNext] = useState(0)
   const [initialIndex, setInitialIndex] = useState(0)
@@ -31,6 +32,12 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<BpGame[]>([])
   const [loadingMore, setLoadingMore] = useState(false)
+  const filtered = isFiltered(view)
+  // A new view is a new list: its key keeps one system's shelves apart.
+  const viewKey = `${view.sort}|${viewTitle(view)}`
+  const systemShelf = `${systemKey}|${viewKey}`
+  const viewRef = useRef(view)
+  viewRef.current = view
   const pageRequest = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -38,11 +45,13 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
     let active = true
     setError(null)
     setRecent(null)
-    loadRecentPage(1, perPage, controller.signal)
+    loadRecentPage(1, perPage, viewRef.current, controller.signal)
       .then(async ({ games, nextPage }) => {
         let found = -1
         try {
-          found = await placeFocusedGame(games, controller.signal)
+          if (!isFiltered(viewRef.current)) {
+            found = await placeFocusedGame(games, controller.signal)
+          }
         } catch {
           if (active) showToast('That game is unavailable in your library.', 'info')
         }
@@ -54,16 +63,22 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
       .catch((err: LooseProps) => {
         if (active && err?.name !== 'AbortError') setError(err)
       })
-    loadHomeExtras(controller.signal)
-      .then((rows) => active && setExtras(rows))
-      .catch(() => {})
     return () => {
       active = false
       controller.abort()
       pageRequest.current?.abort()
       pageRequest.current = null
     }
-  }, [perPage, retry])
+  }, [perPage, retry, viewKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadHomeExtras(controller.signal).then(
+      (rows) => !controller.signal.aborted && setExtras(rows),
+      () => {},
+    )
+    return () => controller.abort()
+  }, [retry])
 
   useEffect(() => {
     if (tab !== 'discover' || discover) return undefined
@@ -87,11 +102,11 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
   }, [tab, systems])
 
   useEffect(() => {
-    if (!systemKey || systemGames[systemKey]) return undefined
+    if (!systemKey || systemGames[systemShelf]) return undefined
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      loadSystemGames(systemKey, controller.signal).then(
-        (games) => setSystemGames((cache) => ({ ...cache, [systemKey]: games })),
+      loadSystemGames(systemKey, viewRef.current, controller.signal).then(
+        (games) => setSystemGames((cache) => ({ ...cache, [systemShelf]: games })),
         () => {},
       )
     }, 250)
@@ -99,7 +114,7 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [systemKey, systemGames])
+  }, [systemKey, systemShelf, systemGames])
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -124,7 +139,7 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
     pageRequest.current = controller
     setLoadingMore(true)
     try {
-      const { games, nextPage } = await loadRecentPage(recentNext, perPage, controller.signal)
+      const { games, nextPage } = await loadRecentPage(recentNext, perPage, view, controller.signal)
       if (controller.signal.aborted) return -1
       const ids = new Set(recent.map((game) => game.uuid))
       const added = games.filter((game) => !ids.has(game.uuid))
@@ -166,7 +181,10 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
 
   const recentRow: BpRow = {
     id: 'recent',
-    title: 'Recently added',
+    title:
+      viewTitle(view) ||
+      (view.sort && view.sort !== 'date_identified' ? 'All games' : 'Recently added'),
+    subtitle: view.sort ? BP_SORTS.find((sort) => sort.id === view.sort)?.label : undefined,
     kind: 'tall',
     games: recent || [],
     nextPage: recentNext,
@@ -177,8 +195,11 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
     const [first, ...rest] = extras
     const lead = first?.id === 'continue' ? [first] : []
     const tail = first?.id === 'continue' ? rest : extras
-    rows = [surprise, ...lead, recentRow, ...tail].filter(Boolean) as BpRow[]
-    if (!recent?.length) rows = surprise ? [surprise] : []
+    // A filter is a question; the other shelves would only bury its answer.
+    rows = filtered
+      ? [recentRow]
+      : ([surprise, ...lead, recentRow, ...tail].filter(Boolean) as BpRow[])
+    if (!recent?.length) rows = surprise && !filtered ? [surprise] : []
   } else if (tab === 'discover') {
     rows = discover || []
   } else if (tab === 'systems') {
@@ -189,9 +210,16 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
           {
             id: `system-${systemKey}`,
             title: current?.name || 'Games',
-            subtitle: 'A–Z · LT / RT jump a letter',
+            subtitle: [
+              viewTitle(view),
+              view.sort && view.sort !== 'name'
+                ? BP_SORTS.find((sort) => sort.id === view.sort)?.label
+                : 'A–Z · LT / RT jump a letter',
+            ]
+              .filter(Boolean)
+              .join(' · '),
             kind: 'tall',
-            games: systemGames[systemKey] || [],
+            games: systemGames[systemShelf] || [],
           },
         ]
       : []
@@ -207,7 +235,7 @@ export function useBpRows(tab: BpTab, perPage: number, retry: number) {
     initialIndex,
     tabLoading:
       (tab === 'discover' && discover === null) ||
-      (tab === 'systems' && (systems === null || (!!systemKey && !systemGames[systemKey]))),
+      (tab === 'systems' && (systems === null || (!!systemKey && !systemGames[systemShelf]))),
     systems: systems || [],
     systemKey,
     setSystemKey,

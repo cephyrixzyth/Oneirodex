@@ -27,6 +27,7 @@ vi.mock('./roomScene', () => ({
     return {
       game: { ...runtime, deny: () => runtime.dispose() },
       update: vi.fn(),
+      setPieces: vi.fn(),
       move: vi.fn(),
       setGameMenu: vi.fn(),
       dispose: () => runtime.dispose(),

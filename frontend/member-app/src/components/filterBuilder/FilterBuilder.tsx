@@ -40,6 +40,10 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Title contains',
   content_topic: 'Contains any of',
   access_feature: 'Has all these options',
+  favorite: 'One of my favorites',
+  play_status: 'My play status is',
+  players: 'Can be played',
+  plays_here: 'Plays in the browser',
 }
 
 export function fieldLabel(field: string) {

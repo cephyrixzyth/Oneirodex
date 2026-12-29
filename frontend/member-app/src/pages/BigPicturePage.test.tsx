@@ -6,6 +6,9 @@ import { BigPicturePage } from './BigPicturePage'
 import * as browseApi from '../api/browse'
 import * as downloadsApi from '../api/downloads'
 import { ShellHarness } from '../testShell'
+import { postChatMessage } from '../api/chat'
+import * as companion from '../hooks/socialCompanionApi'
+import * as socialApi from '../api/social'
 
 vi.mock('../api/browse', () => ({
   fetchBrowseGames: vi.fn(),
@@ -13,6 +16,13 @@ vi.mock('../api/browse', () => ({
 
 vi.mock('../api/downloads', () => ({
   initiateGameDownload: vi.fn(),
+}))
+
+vi.mock('../api/chat', () => ({ postChatMessage: vi.fn(async () => ({ error: null })) }))
+
+vi.mock('../hooks/socialCompanionApi', async (original) => ({
+  ...(await original<typeof companion>()),
+  openDirectMessage: vi.fn(async () => ({ channel: { id: 9 } })),
 }))
 
 vi.mock('../api/clientCommands', () => ({
@@ -37,6 +47,7 @@ function renderPage(ui: any) {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear()
   vi.mocked(browseApi.fetchBrowseGames).mockReset()
   vi.mocked(downloadsApi.initiateGameDownload).mockReset()
   vi.mocked(downloadsApi.initiateGameDownload).mockResolvedValue({})
@@ -419,4 +430,50 @@ test('the Guide steps through the looks, stays open and remembers the choice', a
   await user.keyboard('{Escape}{ArrowDown}')
   await waitFor(() => expect(screen.getByRole('option', { name: 'Beta Game' })).toHaveFocus())
   window.localStorage.clear()
+})
+
+test('S opens Sort and filter, and the shelf asks the library again', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES, pages: 1 })
+  renderPage(
+    <ShellHarness>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  await screen.findAllByText('Alpha Game')
+  await userEvent.keyboard('s')
+  const sheet = screen.getByRole('dialog', { name: 'Sort and filter' })
+  await userEvent.keyboard('{Enter}{ArrowDown}{Enter}')
+  expect(sheet).toHaveTextContent('Newest here first')
+  expect(screen.getByRole('menuitemcheckbox', { name: /Not played yet/ })).toBeChecked()
+  await waitFor(() =>
+    expect(browseApi.fetchBrowseGames).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sort_by: 'date_identified',
+        filter_tree: expect.stringContaining('unplayed'),
+      }),
+      expect.anything(),
+    ),
+  )
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Sort and filter' })).toBeNull()
+  expect(await screen.findByRole('heading', { name: /Not played yet/ })).toBeInTheDocument()
+})
+
+test('a ready-made reply reaches a friend without typing', async () => {
+  vi.mocked(browseApi.fetchBrowseGames).mockResolvedValue({ games: GAMES, pages: 1 })
+  vi.spyOn(socialApi, 'fetchFriends').mockResolvedValue({
+    friends: [{ user: { id: 4, name: 'Robin' } }],
+  })
+  renderPage(
+    <ShellHarness>
+      <BigPicturePage />
+    </ShellHarness>,
+  )
+  await screen.findAllByText('Alpha Game')
+  await userEvent.keyboard('g')
+  await userEvent.click(screen.getByRole('menuitem', { name: /Send a message/ }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Robin' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'On my way!' }))
+  await waitFor(() => expect(postChatMessage).toHaveBeenCalledWith(9, { body: 'On my way!' }))
+  expect(companion.openDirectMessage).toHaveBeenCalledWith({ userId: 4 })
 })
