@@ -4,6 +4,8 @@
   height: clamp(18rem, 66vh, 46rem);
   border-radius: var(--od-radius-md);
   touch-action: none;
+  /* Clear of the bar on top of the page, which would cover the scores. */
+  scroll-margin-top: 7rem;
 }
 
 .od-arcade__canvas:focus-visible {
@@ -116,4 +118,59 @@
 
 .od-arcade__checks [data-state='bad'] strong {
   color: var(--od-danger);
+}
+
+.od-arcade__den {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.od-arcade__machines {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.od-arcade__machines .od-arcade__controls {
+  margin-top: 0.35rem;
+}
+
+.od-arcade__scores {
+  overflow-x: auto;
+}
+
+.od-arcade__scores table {
+  border-collapse: collapse;
+}
+
+.od-arcade__scores caption {
+  text-align: start;
+  font-weight: 700;
+}
+
+.od-arcade__scores :is(th, td) {
+  padding: 0.35rem 1.25rem 0.35rem 0;
+  text-align: start;
+}
+
+.od-arcade__badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.od-arcade__badges li {
+  display: grid;
+}
+
+.od-arcade__badges [data-earned='false'] {
+  color: var(--od-text-muted);
+}
+
+.od-arcade__badges [data-earned='true'] strong {
+  color: var(--od-accent);
 }

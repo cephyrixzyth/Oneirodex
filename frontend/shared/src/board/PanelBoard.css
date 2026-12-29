@@ -43,6 +43,11 @@
   flex-direction: column;
 }
 
+/* A panel that turned out to have nothing to say. */
+.od-dash__item:has(> .od-dash__body:empty) {
+  display: none;
+}
+
 .od-dash__item.is-dragging {
   opacity: 0.7;
 }
@@ -105,6 +110,15 @@
 .od-dash__reorder {
   margin-block-end: 0.375rem;
   justify-self: start;
+}
+
+/* On its own above the board, it stays in reach while the page scrolls. */
+.od-dash > .od-dash__reorder {
+  position: sticky;
+  top: calc(var(--od-topbar-reserve-h, 0px) + 0.5rem);
+  z-index: 6;
+  align-self: flex-end;
+  background: var(--od-surface);
 }
 
 .od-dash__grip {
@@ -199,7 +213,10 @@
   padding-inline-end: 3rem;
 }
 
-.od-dash__board--stacked .od-dash__tool:not(.od-dash__tool--collapse) {
+.od-dash__board--stacked .od-dash__tools > .od-dash__tools-handle,
+.od-dash__board--stacked
+  .od-dash__tools
+  > .od-dash__tool:not(.od-dash__tool--collapse, .od-dash__tool--hide) {
   display: none;
 }
 
@@ -306,10 +323,26 @@
   display: inline-block;
 }
 
+/* In one column the two that matter there, fold and hide, are plain buttons: a
+   finger cannot hover to find them. */
+.od-dash__board--stacked .od-dash__tools > :is(.od-dash__tool--collapse, .od-dash__tool--hide) {
+  display: inline-grid;
+  place-items: center;
+}
+
 @media (hover: none) {
   .od-dash__tools {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* The dots stay under the finger when the controls open beside them, so the
+     tap that opens them does not press one. */
+  .od-dash__board:not(.od-dash__board--stacked)
+    .od-dash__tools:is(:hover, :has(:focus-visible))
+    > .od-dash__tools-handle {
+    display: grid;
+    order: 1;
   }
 }
 

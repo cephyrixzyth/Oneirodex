@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import { useEffect } from 'react'
 
 /**
@@ -81,9 +82,7 @@ export function useShelfGridNavigation(rootRef: any, { enabled = true }: LoosePr
     // *clamped* to — destroying the memory on the very move that needs it.
     let moving = false
 
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedMotion = prefersLessMotion()
 
     /** Exactly one cell in the stack is tabbable. */
     function applyRoving() {

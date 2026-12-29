@@ -88,6 +88,7 @@ def pilot(tmp_path, monkeypatch):
     return flask_app, create_admin_pilot(flask_app, shell_path=shell_path, chrome_fields=lambda: {
         'avatar_url': '/static/avatar.svg', 'preferences_url': '/settings_panel',
         'theme': {'name': 'default', 'era': 'wood_den_80s', 'icon_pack': 'outline', 'stylesheets': []},
+        'look': {'text_size': 'large'},
     }, database_scope=lambda _app: nullcontext(),
         shell_entity_exists=lambda _request: entity_exists['value'])
 
@@ -130,6 +131,7 @@ def test_existing_signed_session_and_csrf_roundtrip(pilot):
     assert 'meta name="csrf-token"' not in page.text
     assert 'id="admin-app-root"' in page.text
     assert response.json()['theme']['name'] == 'default'
+    assert response.json()['look'] == {'text_size': 'large'}
 
 
 def test_admin_shell_head_matches_get_without_body(pilot):

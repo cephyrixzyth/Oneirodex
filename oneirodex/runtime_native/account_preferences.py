@@ -32,6 +32,7 @@ class AccountPreferencesData:
         from oneirodex.forms_native import UserPreferencesForm, stored_preference_formdata
         from oneirodex.utils.browser_player import play_engine_fields
         from oneirodex.utils.icon_themes import list_icon_packs
+        from oneirodex.utils.member_look import LOOK_CHOICES
         from oneirodex.utils.preset_themes import theme_picker_groups
 
         form = UserPreferencesForm(formdata=None, app=self.app)
@@ -56,6 +57,10 @@ class AccountPreferencesData:
                     {'value': value, 'label': label}
                     for value, label in form.font.choices
                 ],
+                'look': {
+                    field: [{'value': value, 'label': label} for value, label in options]
+                    for field, options in LOOK_CHOICES.items()
+                },
                 'browser_player_engines': [
                     {'value': value, 'label': label}
                     for value, label in form.browser_player_engine.choices
@@ -78,6 +83,7 @@ class AccountPreferencesData:
             preference_update_formdata, stored_preference_formdata,
         )
         from oneirodex.models import UserPreference
+        from oneirodex.utils.member_look import LOOK_FIELDS, stored_look
 
         prefs = user.preferences
         values = preference_update_formdata(prefs, payload)
@@ -96,6 +102,7 @@ class AccountPreferencesData:
         prefs.font = form.font.data or 'system-ui'
         prefs.tile_size = normalize_tile_percent(form.tile_size.data)
         prefs.show_tile_titles = bool(form.show_tile_titles.data)
+        prefs.look = stored_look({field: getattr(form, field).data or '' for field in LOOK_FIELDS})
         prefs.browser_player_engine = form.browser_player_engine.data or None
         prefs.preferred_game_locale = form.preferred_game_locale.data or 'en-US'
         try:

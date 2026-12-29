@@ -1,3 +1,4 @@
+import { placeByStack } from './panelBoardHelpers.js'
 import { describe, expect, test, vi } from 'vitest'
 import {
   DASHBOARD_COLS,
@@ -228,5 +229,20 @@ describe('pinned widgets, presets and add/hide helpers', () => {
     window.localStorage.setItem('test:bad', '{"not":"an array"}')
     expect(loadIdSet('test:bad')).toBeNull()
     expect(loadIdSet('test:missing')).toBeNull()
+  })
+})
+
+describe('placeByStack', () => {
+  test('keeps the page order until something is moved', () => {
+    expect(placeByStack(['a', 'b', 'c'], [])).toEqual(['a', 'b', 'c'])
+  })
+  test('puts a new panel after the one it follows on the page', () => {
+    expect(placeByStack(['a', 'new', 'b', 'c'], ['c', 'a', 'gone', 'b'])).toEqual([
+      'c',
+      'a',
+      'new',
+      'b',
+    ])
+    expect(placeByStack(['first', 'a', 'b'], ['b', 'a'])).toEqual(['first', 'b', 'a'])
   })
 })

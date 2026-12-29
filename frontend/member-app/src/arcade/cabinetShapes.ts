@@ -130,7 +130,7 @@ function slab(points: Line, thickness: number, x: number) {
   return geometry
 }
 
-function painted(geometry: THREE.BufferGeometry, color: string) {
+export function painted(geometry: THREE.BufferGeometry, color: string) {
   const plain = geometry.index ? geometry.toNonIndexed() : geometry
   const { r, g, b } = new THREE.Color(color)
   const count = plain.getAttribute('position').count
@@ -141,7 +141,7 @@ function painted(geometry: THREE.BufferGeometry, color: string) {
   return plain
 }
 
-function merge(parts: THREE.BufferGeometry[]) {
+export function merge(parts: THREE.BufferGeometry[]) {
   const merged = mergeGeometries(parts)
   parts.forEach((part) => part.dispose())
   return merged
@@ -227,7 +227,7 @@ export function screenGeometry(shape: Shape) {
 }
 
 /** Where buttons sit on the deck: [x, along the slope, colour]. */
-const SIX: [number, number, string][] = [
+export const SIX: [number, number, string][] = [
   [0.02, -0.02, '#e0b02c'],
   [0.095, -0.02, '#2f8fdc'],
   [0.17, -0.02, '#3aa655'],

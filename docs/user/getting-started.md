@@ -73,7 +73,7 @@ If you are an admin and the new member has no email at all — a child's console
 
 **Menu:** **Ctrl+\\** switches the side menu between icons with labels and icons only; **Ctrl+Shift+\\** hides it completely and brings it back. The account menu has **Hide menu** and **Show menu** too.
 
-**Panels:** Activity and Updates are made of panels. Drag one by its grip, or focus the grip and use the arrow keys. The controls in a panel's corner change its width, collapse, pin or hide it, or open it in its own window. **Layouts** saves arrangements by name and exports or imports them.
+**Panels:** Activity, Updates, Discover and the lower half of a game's page are made of panels. Drag one by its grip, or focus the grip and use the arrow keys. The controls in a panel's corner change its width, collapse, pin or hide it, or open it in its own window. **Layouts** starts you with Default, One column and Two columns, saves your own arrangements by name, and exports or imports them. On Discover and a game's page it is in the **Arrange** menu, with **Reorder** (up and down buttons, handy on a phone), **Reset layout** and any hidden panels. Arrangements stay in this browser; hidden and pinned Discover rows follow your account.
 
 Screenshot backlog for palette / Ops / health probes: [CAPTURE.md](../assets/readme/CAPTURE.md).
 

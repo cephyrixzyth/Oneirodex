@@ -13,6 +13,10 @@ export interface ThemeChoice {
   era: string
   icon_pack?: string
   season?: string
+  /** The theme's own accent, as #rrggbb. */
+  accent?: string
+  /** The solid colours this theme puts text on, as #rrggbb. */
+  grounds?: string[]
 }
 export interface ThemeGroup {
   id: string
@@ -31,6 +35,8 @@ export interface PreferencesPayload {
     fonts: PreferenceChoice[]
     browser_player_engines: PreferenceChoice[]
     game_locales: PreferenceChoice[]
+    /** Choices for each look setting, by field name. */
+    look?: Record<string, PreferenceChoice[]>
   }
   member_engine_choice: boolean
   is_admin: boolean
