@@ -73,6 +73,17 @@ Below the theme cards, **Day, night and seasons** lets this device change its th
 > era rather than imitating a brand. An admin can still drop a licensed font in
 > and have it offered alongside — [theme-fonts-and-images.md](../admin/theme-fonts-and-images.md).
 
+## Your own touches
+
+Under **Look & density**, these sit on top of whichever theme you use. They stay when you change theme, follow your account to your other devices, and also apply in the admin pages. Each change shows at once; closing without saving puts the old look back.
+
+- **Accent color**: any colour in place of the theme's own. If it would be hard to read on this theme, a note says so. **Use the theme's accent** goes back.
+- **Text size**: Standard, Large, Larger or Largest. Buttons and icons grow with the text.
+- **Spacing**: Standard, Compact or Roomy.
+- **Motion**: follow the device's own setting, or always use less motion.
+- **Side menu size**: Standard, Small or Large. **Side menu on this device** picks icons and names or icons only, and stays in this browser.
+- **Panel titles**: shown, shown when you point at a panel, or hidden. Screen readers always read them.
+
 ## Tile size
 
 - Preference: continuous **0–100% slider** (TopNav) — changes save automatically to the same validated preferences API used by the dialog; legacy S/M/L/XL values still load and map onto the scale.

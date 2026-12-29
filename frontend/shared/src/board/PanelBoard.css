@@ -112,6 +112,15 @@
   justify-self: start;
 }
 
+/* On its own above the board, it stays in reach while the page scrolls. */
+.od-dash > .od-dash__reorder {
+  position: sticky;
+  top: calc(var(--od-topbar-reserve-h, 0px) + 0.5rem);
+  z-index: 6;
+  align-self: flex-end;
+  background: var(--od-surface);
+}
+
 .od-dash__grip {
   position: absolute;
   top: 0.125rem;

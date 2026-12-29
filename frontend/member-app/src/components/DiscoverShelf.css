@@ -664,3 +664,10 @@
 .od-discover-board .od-shelf__head {
   padding-inline-end: max(var(--od-shelf-edge), 4rem);
 }
+
+/* A long heading wraps on a phone or at a large text size instead of making
+   the page scroll sideways. */
+.od-shelf__title {
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}

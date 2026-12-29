@@ -365,11 +365,6 @@
   gap: var(--od-space-5) var(--od-space-6);
 }
 
-/* One line of controls, tight against the first panel. */
-.od-details-board .od-dash__actions {
-  margin-bottom: calc(-1 * var(--od-space-3));
-}
-
 .od-details-page__story {
   min-width: 0;
   display: flex;
@@ -927,4 +922,11 @@
    full tile menu, runs well past the cover. */
 .od-details-page > .od-details-page__top {
   z-index: 2;
+}
+
+/* A section in its own window shows only that section. */
+.od-popout-main
+  .od-details-page
+  > :is(.od-details-page__backdrop, .od-details-page__crumbs, .od-details-page__top) {
+  display: none;
 }

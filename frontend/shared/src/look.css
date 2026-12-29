@@ -18,6 +18,33 @@
   font-size: 150%;
 }
 
+/* At these sizes a page's own controls no longer fit beside the search and the
+   account button, so they take a row of their own, as they do on a phone. */
+:root:is([data-text-size='larger'], [data-text-size='largest']) .od-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'start actions'
+    'page page';
+}
+:root:is([data-text-size='larger'], [data-text-size='largest']) .od-topbar .od-topbar__start {
+  grid-area: start;
+}
+:root:is([data-text-size='larger'], [data-text-size='largest']) .od-topbar .od-topbar__actions {
+  grid-area: actions;
+}
+:root:is([data-text-size='larger'], [data-text-size='largest']) .od-topbar .od-topbar__page {
+  grid-area: page;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  width: 100%;
+}
+:root:is([data-text-size='larger'], [data-text-size='largest'])
+  .od-topbar
+  .od-topbar__page:not(:empty) {
+  padding-block-end: var(--od-space-2);
+}
+
 /* Spacing. A region that sets its own density keeps it and scales with the
    steps it is built from. Names are repeated on [data-density='comfortable']
    because od-density.css sets them there again for the admin body. */

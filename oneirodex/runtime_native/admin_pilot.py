@@ -368,6 +368,7 @@ def create_admin_pilot(
                     },
                     'theme': fields.get('theme'),
                     'preferences_url': fields.get('preferences_url'),
+                    'look': fields.get('look'),
                     'rail_logo_url': fields.get('rail_logo_url', '/discover'),
                     'runtime': 'fastapi-session-compat-pilot',
                 })
