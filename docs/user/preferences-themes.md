@@ -109,7 +109,15 @@ After five minutes without a touch, key or mouse move, the member app plays Onei
 
 Any key, tap or mouse move brings the page back; that first press only wakes the screen, so it never clicks anything. The night is shared by everyone in the household and moves forward one night a day, plus one for each household milestone (the first game, ten games, the first play and so on); new places join the show as the story opens them. It stays away on Trailers, VR and Chat and while a video or song plays.
 
-In Preferences, **Play it now** starts the show without the wait. To turn it off on one device, clear **Show Onei's night city when this device sits idle**; the choice is kept in that browser. If your system asks for reduced motion, the show plays a calmer version without shaking, flicker or fast weather.
+In Preferences, **Play it now** starts the show without the wait. **When this device sits idle** chooses what appears: Onei's night city, **pictures of my games**, or nothing. Pictures are the wide art and screenshots of games in your own library, one every 12 seconds, and this choice also works in Big Picture. It is kept in that browser. If your system asks for reduced motion, the show plays a calmer version without shaking, flicker or fast weather.
+
+## Menu sounds and game music
+
+Both are off until you turn them on in Preferences, and both are kept per device, so a TV and a laptop can differ.
+
+- **Menu sounds on this device:** a short tick when you press something. Pick Soft, Glass, Arcade or Wood, or let the set follow your theme. Big Picture also ticks as you move.
+- **Play a game's own soundtrack softly:** on a game's page, and in Big Picture after you rest on a game for two seconds. It uses soundtrack files found in the game's folder. It stays silent while the music player is playing and fades out when a video with sound starts or you leave the tab.
+- **How loud** sets both. Game music never goes above half of full volume.
 
 ## Tips
 

@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Swap list** (Shelf): show others which copies you would swap, and ask for theirs.
 - Print the shelf as cards, with a code on each that opens the game.
 - Tap or scan to play: a code or NFC tag for a box or card opens or starts the game.
+- Big Picture can sort and filter with the controller, and send a friend a ready-made reply without typing (Guide). The replies are also in Chat, where you can change them.
+- Pictures from your own library when a device sits idle, also in Big Picture. Choose it in Preferences.
+- Menu sounds in four styles, and a game's own soundtrack played softly on its page and in Big Picture. Both are off until you turn them on, on each device.
+- **Arrange my room**: place figures of finished games, covers and furniture in the 3D library room, and visit a friend's room when they open it to you.
+- Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
+- Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
 - **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 - Preferences, Look & density: your own accent colour, text size, spacing, motion, side menu size and panel titles, on top of any theme. They follow your account and apply in the admin pages too.
 - Discover's rows and the sections of a game's page are panels: move, narrow, fold or hide them, or open one in its own window. Default, One column and Two columns are ready to use, next to layouts you save yourself.

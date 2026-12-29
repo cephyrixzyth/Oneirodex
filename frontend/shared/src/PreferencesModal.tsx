@@ -10,6 +10,7 @@ import { LookFields } from './LookFields.js'
 import { LOOK_FIELDS, applyLook, captureLook, setAccent } from './look.js'
 import { PrefsSection, SelectField } from './preferencesParts.js'
 import { readRailMode, saveRailMode, type RailMode } from './useRailState.js'
+import { SoundFields } from './SoundFields.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
 import { ThemeAutoFields } from './ThemeAutoFields.js'
 import { applyThemeAuto, readThemeAuto, saveThemeAuto, type ThemeAutoConfig } from './themeAuto.js'
@@ -401,7 +402,10 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                 />
                 Show titles under tiles
               </label>
-              <OneiIdleFields />
+              <div className="od-preferences__device">
+                <OneiIdleFields />
+                <SoundFields />
+              </div>
               {data.is_admin && (
                 <div className="od-preferences__hint">
                   <p>

@@ -4,6 +4,10 @@ import { createMoonfallSession } from './pinball/session'
 import type { MoonfallSession } from './pinball/session'
 import { MoonfallPanel, moonfallMenu } from './pinball/MoonfallPanel'
 import { MoonfallNavigationGuard } from './pinball/MoonfallNavigationGuard'
+import { RoomArranger } from './RoomArranger'
+import { useOwnRoom } from './useOwnRoom'
+import { comfortModes, graphicsModes, useRoomSettings } from './useRoomSettings'
+import type { ComfortMode, GraphicsMode } from './useRoomSettings'
 
 const stations: { id: Station; name: string }[] = [
   { id: 'library', name: 'Library wall' },
@@ -12,14 +16,6 @@ const stations: { id: Station; name: string }[] = [
   { id: 'overview', name: 'Room overview' },
 ]
 const shelfSize = 4
-const comfortModes = ['Standard', 'Seated', 'Close reach'] as const
-type ComfortMode = (typeof comfortModes)[number]
-const graphicsModes = [
-  ['low', 'Low (fastest)'],
-  ['standard', 'Standard'],
-  ['high', 'High (ambient occlusion)'],
-] as const
-type GraphicsMode = (typeof graphicsModes)[number][0]
 interface Props {
   memberId?: string
   initiallyOpen?: boolean
@@ -60,54 +56,8 @@ export function LibraryRoom({
   onSelect,
   onPage,
 }: Props) {
-  const storageKey = memberId ? 'od.room.comfort.v1.' + memberId : ''
-  const [comfort, setComfort] = useState<ComfortMode>(() => {
-    try {
-      const value = storageKey && localStorage.getItem(storageKey)
-      return comfortModes.find((mode) => mode === value) || 'Standard'
-    } catch {
-      return 'Standard'
-    }
-  })
-  function chooseComfort(mode: ComfortMode) {
-    setComfort(mode)
-    try {
-      if (storageKey) localStorage.setItem(storageKey, mode)
-    } catch {
-      /* session only */
-    }
-  }
-  const [largeText, setLargeText] = useState(() => {
-    try {
-      return Boolean(storageKey && localStorage.getItem(storageKey + '.largeText') === 'true')
-    } catch {
-      return false
-    }
-  })
-  function chooseText(value: boolean) {
-    setLargeText(value)
-    try {
-      if (storageKey) localStorage.setItem(storageKey + '.largeText', String(value))
-    } catch {
-      /* session only */
-    }
-  }
-  const [graphics, setGraphics] = useState<GraphicsMode>(() => {
-    try {
-      const value = storageKey && localStorage.getItem(storageKey + '.graphics')
-      return graphicsModes.find(([mode]) => mode === value)?.[0] || 'standard'
-    } catch {
-      return 'standard'
-    }
-  })
-  function chooseGraphics(mode: GraphicsMode) {
-    setGraphics(mode)
-    try {
-      if (storageKey) localStorage.setItem(storageKey + '.graphics', mode)
-    } catch {
-      /* session only */
-    }
-  }
+  const { comfort, chooseComfort, largeText, chooseText, graphics, chooseGraphics } =
+    useRoomSettings(memberId)
   const chooseGraphicsRef = useRef(chooseGraphics)
   chooseGraphicsRef.current = chooseGraphics
   const lastScope = useRef(scope)
@@ -173,6 +123,14 @@ export function LibraryRoom({
     })
     return () => observer.disconnect()
   }, [open, visitedRoom, accountTheme, leave])
+  const goToRoom = (theme: string) => {
+    // Controlled inputs need their displayed value updated in this event;
+    // activating the scene still waits for saving.
+    setRequestedRoom(theme)
+    void leave(() => setVisitedRoom(theme))
+  }
+  const [arranging, setArranging] = useState(false)
+  const ownRoom = useOwnRoom(open, goToRoom)
   const [shelf, setShelf] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<ReturnType<typeof createRoom> | null>(null)
@@ -251,9 +209,10 @@ export function LibraryRoom({
       onSelect(id)
     }
   }
-  const latest = useRef({ view, activate })
+  const { pieces } = ownRoom
+  const latest = useRef({ view, activate, pieces })
   useEffect(() => {
-    latest.current = { view, activate }
+    latest.current = { view, activate, pieces }
   })
   useEffect(() => {
     if (!open || !canvas.current) return
@@ -302,6 +261,7 @@ export function LibraryRoom({
           void ownedSession.initialize()
         }
         scene.update(latest.current.view)
+        scene.setPieces(latest.current.pieces)
         setStarted(true)
         navigator.xr
           ?.isSessionSupported('immersive-vr')
@@ -342,6 +302,9 @@ export function LibraryRoom({
     largeText,
     graphics,
   ])
+  useEffect(() => {
+    engine.current?.setPieces(pieces)
+  }, [pieces])
   async function enter() {
     setRequesting(true)
     setProblem('')
@@ -400,12 +363,10 @@ export function LibraryRoom({
                     aria-label="Visit room"
                     value={requestedRoom}
                     aria-busy={requestedRoom !== visitedRoom}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      // Controlled inputs need their displayed value updated in
-                      // this event; activating the scene still waits for saving.
-                      setRequestedRoom(value)
-                      void leave(() => setVisitedRoom(value))
+                    onChange={({ target }) => {
+                      goToRoom(target.value)
+                      if (ownRoom.own && !ownRoom.visit)
+                        ownRoom.change({ ...ownRoom.own.room, theme: target.value })
                     }}
                   >
                     <option value="">Follow my theme</option>
@@ -514,6 +475,56 @@ export function LibraryRoom({
                   </button>
                 ) : null}
               </div>
+              {ownRoom.own ? (
+                <div className="od-library-room__controls" role="group" aria-label="Your own room">
+                  {ownRoom.visit ? (
+                    <>
+                      <span role="status">You are in {ownRoom.visit.name}’s room.</span>
+                      <button type="button" className="od-cbtn" onClick={ownRoom.goHome}>
+                        Back to my room
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="od-cbtn"
+                      aria-expanded={arranging}
+                      onClick={() => setArranging((on) => !on)}
+                    >
+                      Arrange my room
+                    </button>
+                  )}
+                  {ownRoom.own.friends.map((friend) =>
+                    friend.id === ownRoom.visit?.id ? null : (
+                      <button
+                        key={friend.id}
+                        type="button"
+                        className="od-cbtn"
+                        onClick={() => void ownRoom.visitFriend(friend.id)}
+                      >
+                        Visit {friend.name}
+                      </button>
+                    ),
+                  )}
+                </div>
+              ) : null}
+              {ownRoom.own && arranging && !ownRoom.visit ? (
+                <RoomArranger
+                  room={ownRoom.own.room}
+                  finished={ownRoom.own.finished}
+                  atDesk={
+                    selected
+                      ? {
+                          uuid: selected.uuid,
+                          name: selected.name,
+                          cover_url: selected.cover_url || null,
+                        }
+                      : null
+                  }
+                  saved={ownRoom.saved}
+                  onChange={ownRoom.change}
+                />
+              ) : null}
               {requestedRoom !== visitedRoom && <p role="status">Changing rooms…</p>}
               {gameView && (
                 <MoonfallPanel

@@ -10,8 +10,14 @@ import { coverUrl } from '../../utils/coverUrl'
 import { devicePlayHref } from '../../utils/deviceCores'
 import { isThinSeat } from '../../utils/seatMode'
 import { showToast } from '../../utils/toast'
+import { playMenuSound } from '../../utils/menuSounds'
+import { useGameMusic } from '../../utils/gameMusic'
+import { idleCoversPage } from '../../onei/idleState'
+import { attractUrl, refuseOnThinSeat } from './bpSeat'
 import { letterJump } from './bpData'
 import { BpHero } from './BpHero'
+import { useBpGuide } from './useBpGuide'
+import { isFiltered, readBpView, saveBpView, viewTitle, type BpView } from './bpView'
 import { BpRowStrip } from './BpRowStrip'
 import { BpShelf, gameDetailsUrl } from './BpShelf'
 import {
@@ -34,6 +40,7 @@ import {
 } from './bpLooks'
 import { BP_TABS, type BpAction, type BpGame, type BpTab } from './bpTypes'
 import { keyAction, useBpGamepad } from './useBpGamepad'
+import { BpClock } from './BpClock'
 import { useBpRows } from './useBpRows'
 import './BigPicturePage.css'
 import './bpLooks.css'
@@ -49,41 +56,12 @@ interface Focus {
   key: number
 }
 
-function attractUrl(uuid?: string) {
-  const qs = new URLSearchParams({ attract_mode: 'true' })
-  if (uuid) qs.set('game', uuid)
-  return `/trailers?${qs.toString()}`
-}
-
-/**
- * TC-3 honesty on the ten-foot screen: a thin seat can never download or
- * install, so say so at the press instead of failing further away.
- */
-function refuseOnThinSeat() {
-  if (!isThinSeat()) return false
-  showToast(
-    'Browse & social seat — downloads and installs happen on the desktop companion.',
-    'info',
-  )
-  return true
-}
-
-function useClock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
-
 export function BigPicturePage() {
   const navigate = useNavigate()
   const shellConfig = useShellConfig()
   const isChild = String(shellConfig.role || '').toLowerCase() === 'child'
   const perPage = Number(shellConfig.perPage) || DEFAULT_PER_PAGE
   const thinSeat = isThinSeat()
-  const clock = useClock()
   useDocumentTitle('Big Picture')
 
   const [tab, setTab] = useState<BpTab>('home')
@@ -97,14 +75,17 @@ export function BigPicturePage() {
     tab: 0,
     key: 0,
   })
-  const [guideOpen, setGuideOpen] = useState(false)
-  const [guideIndex, setGuideIndex] = useState(0)
+  const [view, setViewState] = useState(readBpView)
+  const setView = (next: BpView) => {
+    setViewState(next)
+    saveBpView(next)
+  }
   const [mapOpen, setMapOpen] = useState(false)
   // Default closed so /api/activity/stream is not held open on enter (SSE gate).
   const [socialOpen, setSocialOpen] = useState(false)
   const [lastGame, setLastGame] = useState<BpGame | null>(null)
 
-  const data = useBpRows(tab, perPage, retry)
+  const data = useBpRows(tab, perPage, retry, view)
   const { rows } = data
   const elements = useRef(new Map<string, HTMLElement>())
   const colMemory = useRef(new Map<string, number>())
@@ -146,10 +127,63 @@ export function BigPicturePage() {
   const searchLead = tab === 'search' && rows[0] ? rows[0].games[0] || null : null
   const heroGame = focusedSystem ? null : focusedGame || searchLead || lastGame
 
+  // Rest on a game for a moment and its own music starts, where that is on.
+  useGameMusic(heroGame?.uuid, 2000)
+
+  const guideItems: GuideItem[] = [
+    ...(heroGame && !thinSeat && devicePlayHref(heroGame)
+      ? [{ id: 'play', label: '▶ Play here', detail: heroGame.name }]
+      : []),
+    { id: 'surprise', label: 'Surprise me', detail: 'A pick from your taste' },
+    ...(thinSeat ? [] : [{ id: 'downloads', label: 'Downloads' }]),
+    {
+      id: 'view',
+      label: 'Sort and filter',
+      detail: viewTitle(view) || 'Everything',
+    },
+    { id: 'dock', label: socialOpen ? 'Hide friends' : 'Friends' },
+    { id: 'friends', label: 'Send a message', detail: 'Ready-made replies' },
+    { id: 'look', label: 'Look', detail: BP_LOOKS.find((entry) => entry.id === look)?.label },
+    { id: 'sound', label: 'Sound and idle picture' },
+    { id: 'attract', label: 'Attract mode' },
+    { id: 'controls', label: 'Controller map' },
+    { id: 'exit', label: 'Exit Big Picture' },
+  ]
+
+  const guide = useBpGuide({
+    mainItems: guideItems,
+    view,
+    setView,
+    onMain: (id) => {
+      if (id === 'look') {
+        // The Guide stays open so each press shows the next look behind it.
+        const next = nextBpLook(look)
+        setLook(next)
+        saveBpLook(next)
+        return true
+      }
+      if (id === 'play' && heroGame) window.location.href = devicePlayHref(heroGame) || ''
+      else if (id === 'downloads') navigate('/downloads')
+      else if (id === 'dock') setSocialOpen((open) => !open)
+      else if (id === 'attract') window.location.href = attractUrl(heroGame?.uuid)
+      else if (id === 'controls') setMapOpen(true)
+      else if (id === 'exit') navigate('/library')
+      else if (id === 'surprise') {
+        void data.surpriseMe().then((picked) => {
+          if (!picked) return
+          if (isFiltered(view)) setView({ ...view, only: [], saved: null })
+          setTab('home')
+          setFocus((f) => ({ ...f, zone: 'rows', tab: 0, rowId: 'surprise', col: 0 }))
+        })
+      }
+      return false
+    },
+  })
+
   // Move real DOM focus only when the logical focus moves, so typing in the
   // friends dock or voice lobby is never pulled back to a tile.
-  const domKey = guideOpen
-    ? `guide:${guideIndex}`
+  const domKey = guide.open
+    ? `guide:${guide.index}`
     : mapOpen
       ? ''
       : focus.zone === 'tabs'
@@ -237,40 +271,6 @@ export function BigPicturePage() {
     else data.setQuery((q) => `${q}${key}`)
   }
 
-  const guideItems: GuideItem[] = [
-    ...(heroGame && !thinSeat && devicePlayHref(heroGame)
-      ? [{ id: 'play', label: '▶ Play here', detail: heroGame.name }]
-      : []),
-    { id: 'surprise', label: 'Surprise me', detail: 'A pick from your taste' },
-    ...(thinSeat ? [] : [{ id: 'downloads', label: 'Downloads' }]),
-    { id: 'friends', label: socialOpen ? 'Hide friends' : 'Friends' },
-    { id: 'look', label: 'Look', detail: BP_LOOKS.find((entry) => entry.id === look)?.label },
-    { id: 'attract', label: 'Attract mode' },
-    { id: 'controls', label: 'Controller map' },
-    { id: 'exit', label: 'Exit Big Picture' },
-  ]
-
-  const pickGuide = async (id: string) => {
-    if (id === 'look') {
-      // The Guide stays open so each press shows the next look behind it.
-      const next = nextBpLook(look)
-      setLook(next)
-      saveBpLook(next)
-      return
-    }
-    setGuideOpen(false)
-    if (id === 'play' && heroGame) window.location.href = devicePlayHref(heroGame) || ''
-    else if (id === 'downloads') navigate('/downloads')
-    else if (id === 'friends') setSocialOpen((open) => !open)
-    else if (id === 'attract') window.location.href = attractUrl(heroGame?.uuid)
-    else if (id === 'controls') setMapOpen(true)
-    else if (id === 'exit') navigate('/library')
-    else if (id === 'surprise' && (await data.surpriseMe())) {
-      setTab('home')
-      setFocus((f) => ({ ...f, zone: 'rows', tab: 0, rowId: 'surprise', col: 0 }))
-    }
-  }
-
   const leaveRows = () => {
     if (row) colMemory.current.set(row.id, col)
     setFocus((f) => ({ ...f, zone: tab === 'search' ? 'keys' : 'tabs' }))
@@ -346,23 +346,16 @@ export function BigPicturePage() {
   }
 
   const onAction = (action: BpAction) => {
+    if (idleCoversPage()) return
     interacted.current = true
     if (mapOpen) {
       if (action === 'back' || action === 'confirm' || action === 'controls') setMapOpen(false)
       return
     }
-    if (guideOpen) {
-      if (action === 'up') setGuideIndex((i) => Math.max(0, i - 1))
-      else if (action === 'down') setGuideIndex((i) => Math.min(guideItems.length - 1, i + 1))
-      else if (action === 'confirm') void pickGuide(guideItems[guideIndex].id)
-      else if (action === 'back' || action === 'guide') setGuideOpen(false)
-      return
-    }
-    if (action === 'guide') {
-      setGuideIndex(0)
-      setGuideOpen(true)
-      return
-    }
+    if (guide.open) return guide.act(action)
+    if (action === 'guide') return guide.show('main')
+    if (action === 'filter') return guide.show('view')
+    playMenuSound(action === 'confirm' ? 'select' : action === 'back' ? 'back' : 'move')
     if (action === 'controls') return setMapOpen(true)
     if (action === 'friends') return setSocialOpen((open) => !open)
     if (action === 'prevTab') return switchTab(focus.tab - 1)
@@ -386,7 +379,7 @@ export function BigPicturePage() {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
       return
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    if (focus.zone === 'keys' && !guideOpen && !mapOpen) {
+    if (focus.zone === 'keys' && !guide.open && !mapOpen) {
       if (event.key.length === 1 && event.key !== '?') {
         event.preventDefault()
         pressKey(event.key === ' ' ? 'space' : event.key.toLowerCase())
@@ -405,7 +398,7 @@ export function BigPicturePage() {
       action === 'confirm' &&
       event.target instanceof HTMLButtonElement &&
       focus.zone !== 'keys' &&
-      !guideOpen
+      !guide.open
     ) {
       if (!event.target.closest('.od-bp__row')) return
     }
@@ -417,7 +410,7 @@ export function BigPicturePage() {
   if (data.loading) heroTitle = 'Loading…'
   else if (heroGame) heroTitle = heroGame.name || 'Untitled'
 
-  const legendMode = guideOpen
+  const legendMode = guide.open
     ? 'guide'
     : focus.zone === 'tabs'
       ? 'tabs'
@@ -486,7 +479,7 @@ export function BigPicturePage() {
           >
             Guide
           </button>
-          <span className="od-bp__clock">{clock}</span>
+          <BpClock />
           <a className="od-bp__exit" href="/library">
             Exit
           </a>
@@ -534,7 +527,14 @@ export function BigPicturePage() {
             <PageStatus loading loadingMessage="Loading games…" className="od-bp__empty" />
           ) : null}
           {tab === 'home' && data.libraryEmpty && !rows.length ? (
-            <PageStatus emptyMessage="No games in your library yet." className="od-bp__empty" />
+            <PageStatus
+              emptyMessage={
+                isFiltered(view)
+                  ? 'No games fit that filter. Press S or the left stick to change it.'
+                  : 'No games in your library yet.'
+              }
+              className="od-bp__empty"
+            />
           ) : null}
           {tab !== 'home' && tab !== 'search' && data.tabLoading && !rows.length ? (
             <PageStatus loading loadingMessage="Loading…" className="od-bp__empty" />
@@ -572,12 +572,13 @@ export function BigPicturePage() {
 
       <BpLegend mode={legendMode} kid={isChild || thinSeat} onAction={onAction} />
 
-      {guideOpen ? (
+      {guide.open ? (
         <BpGuide
-          items={guideItems}
-          index={guideIndex}
-          subtitle={heroGame?.name ? `On ${heroGame.name}` : 'Big Picture'}
-          onPick={(id) => void pickGuide(id)}
+          title={guide.title}
+          items={guide.items}
+          index={guide.index}
+          subtitle={guide.subtitle || (heroGame?.name ? `On ${heroGame.name}` : 'Big Picture')}
+          onPick={guide.pick}
           register={register}
         />
       ) : null}

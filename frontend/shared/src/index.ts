@@ -54,6 +54,7 @@ export * from './themeFavicon.js'
 // from `api/preferences`.
 export * from './copyText.js'
 export * from './oneiIdle.js'
+export * from './deviceSound.js'
 export * from './rematchSkips.js'
 export * from './accountApi.js'
 export * from './accountSessionsApi.js'

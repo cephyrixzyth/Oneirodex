@@ -19,6 +19,13 @@ function renderAt(path: string) {
   )
 }
 
+vi.mock('../api/browse', () => ({
+  fetchBrowseGames: vi.fn(async () => ({ games: [{ uuid: 'g' }], pages: 1 })),
+}))
+vi.mock('../api/gameDetails', () => ({
+  fetchGameDetails: vi.fn(async () => ({ name: 'Harbor', backdrop_url: '/static/wide.jpg' })),
+}))
+
 const onPageClick = vi.fn()
 
 beforeEach(() => {
@@ -167,4 +174,23 @@ test('shows the still scene where the browser cannot draw the show', async () =>
     expect(screen.getByTestId('onei-idle').querySelector('[data-scene]')).toBeTruthy(),
   )
   draw.mockRestore()
+})
+
+test('shows pictures of the library when that is chosen, on the TV screen too', async () => {
+  const decode = vi.fn(() => Promise.resolve())
+  HTMLImageElement.prototype.decode = decode
+  window.localStorage.setItem(ONEI_IDLE_STORAGE_KEY, 'art')
+  renderAt('/big-picture')
+  await act(() => vi.advanceTimersByTimeAsync(1100))
+  expect(screen.getByTestId('art-idle')).toHaveTextContent('Harbor')
+  fireEvent.keyDown(window, { key: 'a' })
+  expect(screen.queryByTestId('art-idle')).toBeNull()
+})
+
+test('the TV screen keeps its shelves unless pictures were chosen', () => {
+  renderAt('/big-picture')
+  act(() => {
+    vi.advanceTimersByTime(5000)
+  })
+  expect(screen.queryByTestId('onei-idle')).toBeNull()
 })

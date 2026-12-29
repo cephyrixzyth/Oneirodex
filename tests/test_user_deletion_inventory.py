@@ -83,6 +83,7 @@ EXPECTED_USER_FKS = {
     'user_second_factors.user_id': 'CASCADE',
     'user_passkeys.user_id': 'CASCADE',
     'user_guide_places.user_id': 'CASCADE',
+    'member_rooms.user_id': 'CASCADE',
     'music_playlists.user_id': 'CASCADE',
     'user_pc_specs.user_id': 'CASCADE',
     'user_hardware.user_id': 'CASCADE',

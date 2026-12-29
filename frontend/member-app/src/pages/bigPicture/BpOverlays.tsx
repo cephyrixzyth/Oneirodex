@@ -4,16 +4,20 @@ export interface GuideItem {
   id: string
   label: string
   detail?: string
+  /** Something that is on or off; the row then says which. */
+  checked?: boolean
 }
 
 /** The Guide: a side sheet opened from Menu / G, after the in-game quick panels. */
 export function BpGuide({
+  title,
   items,
   index,
   subtitle,
   onPick,
   register,
 }: {
+  title: string
   items: GuideItem[]
   index: number
   subtitle: string
@@ -22,21 +26,23 @@ export function BpGuide({
 }) {
   return (
     <div className="od-bp__scrim">
-      <aside className="od-bp__guide" role="dialog" aria-modal="true" aria-label="Guide">
-        <h2 className="od-bp__guide-title">Guide</h2>
+      <aside className="od-bp__guide" role="dialog" aria-modal="true" aria-label={title}>
+        <h2 className="od-bp__guide-title">{title}</h2>
         <p className="od-bp__guide-sub">{subtitle}</p>
-        <div role="menu" aria-label="Guide actions">
+        <div role="menu" aria-label={`${title} actions`}>
           {items.map((item, i) => (
             <button
               key={item.id}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={item.checked}
               className={`od-bp__guide-item${i === index ? ' is-focused' : ''}`}
               ref={(element) => register(`guide:${i}`, element)}
               tabIndex={i === index ? 0 : -1}
               onClick={() => onPick(item.id)}
             >
               <span>{item.label}</span>
+              {item.checked === undefined ? null : <small>{item.checked ? 'On' : 'Off'}</small>}
               {item.detail ? <small>{item.detail}</small> : null}
             </button>
           ))}
@@ -54,6 +60,7 @@ const MAP: Array<[string, string, string]> = [
   ['Y / Triangle', 'F', 'Friends'],
   ['LB / RB', 'Q / E', 'Switch tabs'],
   ['LT / RT', 'Page Up / Down', 'Jump a letter (A–Z shelves)'],
+  ['Left stick press', 'S', 'Sort and filter'],
   ['Menu / Options', 'G', 'Guide'],
   ['View / Create', '?', 'This map'],
 ]

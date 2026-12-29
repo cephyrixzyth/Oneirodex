@@ -1,0 +1,56 @@
+.od-room-arranger {
+  display: grid;
+  gap: var(--od-space-3);
+  padding: var(--od-space-3) var(--od-space-4);
+}
+
+.od-room-arranger__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-2);
+}
+
+.od-room-arranger__add select {
+  max-width: 18rem;
+}
+
+.od-room-arranger__floor {
+  position: relative;
+  width: min(44rem, 100%);
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  background: color-mix(in srgb, var(--od-surface-2) 80%, transparent);
+}
+
+.od-room-arranger__wall {
+  position: absolute;
+  inset: 0.3rem 0 auto;
+  color: var(--od-text-muted);
+  font-size: var(--od-font-xs);
+  text-align: center;
+  pointer-events: none;
+}
+
+.od-room-arranger__piece {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  translate: -50% -50%;
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-pill);
+  background: var(--od-surface);
+  color: inherit;
+  font-size: var(--od-font-lg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.od-room-arranger__piece[aria-pressed='true'] {
+  border-color: var(--od-accent);
+  outline: 2px solid var(--od-accent);
+}
