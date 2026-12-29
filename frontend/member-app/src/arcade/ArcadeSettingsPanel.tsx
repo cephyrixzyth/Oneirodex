@@ -73,6 +73,8 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
         <Slider {...both} name="height" label="Eye height" show={signed} />
         <Slider {...both} name="scale" label="Player size" show={percent} />
         <Slider {...both} name="volume" label="Game sound" show={percent} />
+        <Slider {...both} name="ambience" label="Room sound" show={percent} />
+        <Slider {...both} name="music" label="Room music" show={percent} />
         <label>
           Graphics
           <select
@@ -81,6 +83,7 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
               onChange({ quality: event.target.value as ArcadeSettings['quality'] })
             }
           >
+            <option value="auto">Automatic</option>
             <option value="low">Low, for a steady picture</option>
             <option value="standard">Standard</option>
             <option value="high">High</option>
@@ -101,6 +104,23 @@ export function ArcadeSettingsPanel({ settings, onChange }: Props) {
             onChange={(event) => onChange({ keepPlace: event.target.checked })}
           />
           Carry on where I left a game, with its high scores
+        </label>
+        <label className="od-arcade__check">
+          <input
+            type="checkbox"
+            checked={settings.attract}
+            onChange={(event) => onChange({ attract: event.target.checked })}
+          />
+          Machines nobody plays show clips and pictures
+        </label>
+        <label className="od-arcade__check">
+          <input
+            type="checkbox"
+            checked={settings.attractSound}
+            disabled={!settings.attract}
+            onChange={(event) => onChange({ attractSound: event.target.checked })}
+          />
+          Let me hear the nearest one
         </label>
       </div>
     </details>

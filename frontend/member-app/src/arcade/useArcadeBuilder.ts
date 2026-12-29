@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  addFile,
+  addRoom,
+  fetchFiles,
+  fetchRoom,
+  fetchRooms,
+  moveRoom,
+  removeFile,
+  removeRoom,
+  saveRoom,
+  type ArcadeCabinet,
+  type ArcadeFile,
+  type ArcadeRoom,
+  type ArcadeRoomCard,
+} from '../api/arcade'
+
+type Change = Partial<Omit<ArcadeRoom, 'id' | 'revision' | 'position'>>
+
+/** The member's rooms and files, and every change to them. Changes are saved one after another. */
+export function useArcadeBuilder(wanted: number) {
+  const [rooms, setRooms] = useState<ArcadeRoomCard[] | null>(null)
+  const [most, setMost] = useState(60)
+  const [files, setFiles] = useState<ArcadeFile[]>([])
+  const [room, setRoom] = useState<ArcadeRoom | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(0)
+  const [retry, setRetry] = useState(0)
+  /** The room as the server has it, for the next change. */
+  const latest = useRef<ArcadeRoom | null>(null)
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+
+  const show = useCallback((next: ArcadeRoom | null) => {
+    latest.current = next
+    setRoom(next)
+  }, [])
+  const refresh = useCallback(async () => {
+    const answer = await fetchRooms()
+    setRooms(answer.rooms)
+    setMost(answer.most)
+    return answer.rooms
+  }, [])
+
+  useEffect(() => {
+    setError(null)
+    Promise.all([refresh(), fetchFiles().then((answer) => setFiles(answer.files))]).catch(setError)
+  }, [refresh, retry])
+
+  const id = rooms?.find((item) => item.id === wanted)?.id || rooms?.[0]?.id || 0
+  useEffect(() => {
+    if (!id) {
+      show(null)
+      return undefined
+    }
+    let gone = false
+    fetchRoom(id).then(
+      (answer) => !gone && show(answer.room),
+      (err) => !gone && setError(err),
+    )
+    return () => {
+      gone = true
+    }
+  }, [id, show])
+
+  /** Runs one change after the ones before it. */
+  const run = useCallback(<T>(work: () => Promise<T>): Promise<T | null> => {
+    setSaving((count) => count + 1)
+    setProblem('')
+    const done = queue.current.then(work).then(
+      (value) => value as T | null,
+      (err: Error) => {
+        setProblem(err.message || 'That did not work. Try again.')
+        return null
+      },
+    )
+    queue.current = done
+    return done.finally(() => setSaving((count) => count - 1))
+  }, [])
+
+  const save = useCallback(
+    (change: Change | ((now: ArcadeRoom) => Change)) =>
+      run(async () => {
+        const now = latest.current
+        if (!now) return
+        const body = typeof change === 'function' ? change(now) : change
+        try {
+          const answer = await saveRoom(now, body)
+          if (latest.current?.id === now.id) show(answer.room)
+        } catch (err) {
+          const answer = await fetchRoom(now.id)
+          if (latest.current?.id === now.id) show(answer.room)
+          throw err
+        }
+        await refresh()
+      }),
+    [run, show, refresh],
+  )
+
+  return {
+    rooms,
+    most,
+    files,
+    room,
+    id,
+    error,
+    problem,
+    saving: saving > 0,
+    retry: () => setRetry((count) => count + 1),
+    save,
+    cabinets: (change: (cabinets: ArcadeCabinet[]) => ArcadeCabinet[]) =>
+      save((now) => ({ cabinets: change(now.cabinets) })),
+    add: (body: Parameters<typeof addRoom>[0]) =>
+      run(async () => {
+        const answer = await addRoom(body)
+        await refresh()
+        return answer.room.id
+      }),
+    remove: (roomId: number) =>
+      run(async () => {
+        await removeRoom(roomId)
+        await refresh()
+      }),
+    move: (roomId: number, step: -1 | 1) =>
+      run(async () => setRooms((await moveRoom(roomId, step)).rooms)),
+    addFile: (file: File) =>
+      run(async () => {
+        const answer = await addFile(file)
+        setFiles((now) => [answer.file, ...now.filter(({ id: known }) => known !== answer.file.id)])
+        return answer.file
+      }),
+    removeFile: (fileId: number) =>
+      run(async () => {
+        await removeFile(fileId)
+        setFiles((now) => now.filter(({ id: known }) => known !== fileId))
+        const now = latest.current
+        if (now) show((await fetchRoom(now.id)).room)
+      }),
+  }
+}
+export type ArcadeBuilder = ReturnType<typeof useArcadeBuilder>
