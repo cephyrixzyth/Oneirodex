@@ -24,6 +24,13 @@ GB = 1024 ** 3
 
 
 @pytest.fixture(autouse=True)
+def _now_is_the_test():
+    """Count from the test, not from when this file was read: a full run takes longer than some of these times."""
+    global NOW
+    NOW = datetime.now(timezone.utc)
+
+
+@pytest.fixture(autouse=True)
 def nobody_signed_in():
     set_acting_user(None)
     yield
