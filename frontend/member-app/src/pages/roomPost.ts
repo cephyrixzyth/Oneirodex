@@ -66,7 +66,9 @@ export function createRoomPost(
     if (!effects.composer) return
     const target = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
-      samples: effects.msaa,
+      // On a Quest three.js forgets the samples of a target after each pass that draws
+      // into it. Bloom draws into it once more, and the page would stay empty.
+      samples: /OculusBrowser/.test(navigator.userAgent) ? 0 : effects.msaa,
     })
     composer = new EffectComposer(renderer, target)
     composer.setPixelRatio(renderer.getPixelRatio())

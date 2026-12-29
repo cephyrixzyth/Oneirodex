@@ -10,6 +10,7 @@ import {
   type ArcadeKind,
   type ArcadeRoom,
   type ArcadeRoomCard,
+  type ArcadeRule,
   type ArcadeThing,
 } from '../api/arcade'
 import {
@@ -69,6 +70,14 @@ export function withGameRoom(floors: ArcadePlan[]): ArcadePlan[] {
   const room = { key: GAME_ROOM, name: 'Game room', look: 'sunset', kind: 'games' } as const
   return [{ ...first, rooms: [...first.rooms, room] }, ...others]
 }
+
+/** The stairs in each lobby lead one floor up and one down. */
+export const withStairs = (floors: ArcadePlan[]): ArcadePlan[] =>
+  floors.map((floor, index) => ({
+    ...floor,
+    up: floors[index + 1]?.name || '',
+    down: floors[index - 1]?.name || '',
+  }))
 
 function firstSource(): ArcadeSource | null {
   try {
@@ -152,9 +161,9 @@ export function useArcadeFloors(
   const pages = halls?.total ? halls.pages : 0
   const floors = useMemo(
     () =>
-      withGameRoom(source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)).map(
-        (floor) => (guest ? { ...floor, visit: guest } : floor),
-      ),
+      withStairs(
+        withGameRoom(source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)),
+      ).map((floor) => (guest ? { ...floor, visit: guest } : floor)),
     [source, rooms, pages, kind, words, guest],
   )
 
@@ -216,6 +225,13 @@ export function useArcadeFloors(
     },
     [load],
   )
+  const loadRules = useCallback(
+    async (key: string): Promise<ArcadeRule[]> => {
+      await load(key)
+      return own.current.get(key)?.rules || []
+    },
+    [load],
+  )
   /** Keeps where everything in a living room lies now. The room shows it already. */
   const keepThings = useCallback((key: string, things: ArcadeThing[]) => {
     const done = saving.current.then(async () => {
@@ -272,6 +288,7 @@ export function useArcadeFloors(
     load,
     edit,
     loadThings,
+    loadRules,
     keepThings,
   }
 }

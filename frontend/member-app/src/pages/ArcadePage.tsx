@@ -12,7 +12,6 @@ import {
 } from '../api/arcade'
 import { askForTime } from '../api/household'
 import {
-  allRooms,
   boardFor,
   moveCabinet,
   nextChoice,
@@ -34,9 +33,12 @@ import { partyAction } from '../arcade/party/partyBoard'
 import { PartyPanel } from '../arcade/party/PartyPanel'
 import { useParty, usePartyWithPage } from '../arcade/party/useParty'
 import { machineLine, NOBODY } from '../arcade/machineLine'
+import { ExtraButtons } from '../arcade/ExtraButtons'
+import { RoomFinder } from '../arcade/RoomFinder'
 import { RoomGames } from '../arcade/RoomGames'
 import { TouchPad } from '../arcade/TouchPad'
 import { GAME_ROOM, useArcadeFloors, type ArcadeSource } from '../arcade/useArcadeFloors'
+import { useArcadeExtras } from '../arcade/useArcadeExtras'
 import { useArcadeScores } from '../arcade/useArcadeScores'
 import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
@@ -82,7 +84,9 @@ export function ArcadePage() {
   const friends = useParty(arcade)
   const { party, visit, state: partyState, list: partyList } = friends
   const floors = useArcadeFloors(words, onChanged, onThings, visit)
-  const { source, load, edit, loadThings, keepThings } = floors
+  const { source, load, edit, loadThings, loadRules, keepThings } = floors
+  const extras = useArcadeExtras(arcade)
+  const { host: extraHost, hanging } = extras
   const plan = floors.floors[Math.min(floor, floors.floors.length - 1)]
   const at = Math.max(0, Math.min(floor, floors.floors.length - 1))
   const actions = useRef({
@@ -113,6 +117,8 @@ export function ArcadePage() {
           onMove: (from, to) => actions.current.move(from, to),
           loadRoom: load,
           loadThings,
+          loadRules,
+          ...extraHost,
           onThings: (key, things) => {
             keepThings(key, things).catch((error: Error) => setProblem(error.message))
             party.things(key, things)
@@ -142,7 +148,7 @@ export function ArcadePage() {
       arcade.current?.dispose()
       arcade.current = null
     }
-  }, [usable, load, loadThings, keepThings, onScore, party])
+  }, [usable, load, loadThings, loadRules, extraHost, keepThings, onScore, party])
 
   const change = useCallback((next: Partial<ArcadeSettings>) => {
     setSettings((now) => ({ ...now, ...next }))
@@ -266,6 +272,7 @@ export function ArcadePage() {
 
   const mine = !visit && !isGuest && key.startsWith('room|')
   const sports = key === GAME_ROOM
+  hanging.current = mine && Boolean(view.den)
   const cabinet =
     (here?.key === key && here.cabinets.find(({ spot }) => spot === view.at)) || undefined
   // The board in the arcade does what the page does, for people in a headset.
@@ -278,17 +285,26 @@ export function ArcadePage() {
       else if (what === 'go') {
         go(Number(first), Number(second))
         setBoard({ page: 'main', from: 0 })
-      } else if (what === 'den') arcade.current?.den(first as DenAction)
+      } else if (what === 'den')
+        arcade.current?.den(
+          first as DenAction,
+          undefined,
+          second === undefined ? undefined : Number(second),
+        )
       else if (
         what === 'main' ||
         what === 'rooms' ||
         what === 'cabinet' ||
         what === 'thing' ||
         what === 'guns' ||
+        what === 'tools' ||
         (what === 'party' && !first)
       )
         setBoard({ page: what, from: 0 })
       else if (what === 'party') partyAction(friends, [first, second, action.split(' ')[3]], place)
+      else if (what === 'torch') arcade.current?.torch()
+      else if (what === 'photo') void arcade.current?.photo()
+      else if (what === 'stairs') go(at + (first === 'up' ? 1 : -1), -1)
       else if (what === 'rooms-on') setBoard((now) => ({ ...now, from: now.from + 10 }))
       else if (what === 'rooms-back')
         setBoard((now) => ({ ...now, from: Math.max(0, now.from - 10) }))
@@ -467,6 +483,13 @@ export function ArcadePage() {
                     {view.inVr ? 'Leave VR' : 'Enter VR'}
                   </Button>
                 ) : null}
+                <ExtraButtons
+                  arcade={() => arcade.current}
+                  view={view}
+                  cabinets={here?.cabinets || []}
+                  ar={extras.ar}
+                  onProblem={setProblem}
+                />
                 {isGuest ? null : (
                   <Link
                     className="od-btn"
@@ -497,7 +520,9 @@ export function ArcadePage() {
                 }}
               />
             ) : null}
-            {ready && view.den ? <DenPanel den={view.den} act={arcade.current!.den} /> : null}
+            {ready && view.den ? (
+              <DenPanel den={view.den} act={arcade.current!.den} onProblem={setProblem} />
+            ) : null}
             {ready && !isGuest ? (
               <PartyPanel
                 hook={friends}
@@ -508,53 +533,19 @@ export function ArcadePage() {
             ) : null}
             <ArcadeSettingsPanel settings={settings} onChange={change} />
             <section aria-labelledby="od-arcade-games">
-              <div className="od-arcade__finder">
-                <h2 id="od-arcade-games">{plan?.rooms[view.room]?.name || 'Lobby'}</h2>
-                <label>
-                  Room{' '}
-                  <select
-                    value={`${at} ${view.room}`}
-                    disabled={!ready}
-                    onChange={(event) => {
-                      const [nextFloor, room] = event.target.value.split(' ').map(Number)
-                      go(nextFloor, room)
-                    }}
-                  >
-                    <option value={`${at} -1`}>Lobby</option>
-                    {allRooms(floors.floors).map((room) => (
-                      <option
-                        key={`${room.floor} ${room.room}`}
-                        value={`${room.floor} ${room.room}`}
-                      >
-                        {floors.floors.length > 1 ? `${room.floorName}: ` : ''}
-                        {room.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {source === 'mine' ? null : (
-                  <label>
-                    Find a game{' '}
-                    <input
-                      type="search"
-                      value={typed}
-                      onChange={(event) => setTyped(event.target.value)}
-                    />
-                  </label>
-                )}
-                {shell.enableNewChrome || visit ? null : (
-                  <label>
-                    Show{' '}
-                    <select value={source} onChange={(event) => pick(event.target.value)}>
-                      {SOURCES.map(({ id, label }) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
+              <RoomFinder
+                name={plan?.rooms[view.room]?.name || 'Lobby'}
+                floors={floors.floors}
+                floor={at}
+                room={view.room}
+                ready={ready}
+                onGo={go}
+                typed={source === 'mine' ? null : typed}
+                onTyped={setTyped}
+                source={shell.enableNewChrome || visit ? null : source}
+                sources={SOURCES}
+                onSource={pick}
+              />
               {empty ? (
                 <EmptyNote>
                   {source === 'mine' ? (

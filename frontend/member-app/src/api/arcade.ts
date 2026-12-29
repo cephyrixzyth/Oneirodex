@@ -70,6 +70,9 @@ export interface ArcadeCabinet {
   bezel?: number
   clip?: number
   sound?: number
+  /** An own 3D model in place of the body, and pictures and colors for its parts. */
+  model?: number
+  parts?: { name: string; file?: number; color?: string }[]
 }
 
 export const THING_KINDS = [
@@ -91,6 +94,19 @@ export const THING_KINDS = [
   'bin',
   'ball',
   'crate',
+  'vcr',
+  'tape',
+  'boombox',
+  'cassette',
+  'jukebox',
+  'counter',
+  'stool',
+  'rope',
+  'neon',
+  'window',
+  'guitar',
+  'drums',
+  'model',
 ] as const
 export type ThingKind = (typeof THING_KINDS)[number]
 
@@ -111,14 +127,47 @@ export interface ArcadeThing {
   /** The TV a console is plugged into. */
   tv?: string
   game?: ArcadeGame
-  /** One of the member's pictures: the label of a cartridge, or a poster. */
+  /** One of the member's files: a label or a poster, the clip of a tape, the sound of a cassette, a model. */
   file?: number
+  /** Subtitles for a tape. */
+  words?: number
+  /** The game whose soundtrack is on a cassette. */
+  album?: string
+  /** What the file or the soundtrack is called; only told, never kept. */
+  title?: string
+  /** What a neon sign says. */
+  text?: string
+  /** What a TV receives without a console. */
+  channel?: number
+  /** The beat of a drum machine: 16 steps for each of 4 sounds, as bits. */
+  notes?: [number, number, number, number]
+  tempo?: number
   guide?: number
   page?: number
   color?: string
   volume?: number
   size?: number
 }
+export const DEN_STYLES = ['living', 'cinema', 'bar', 'vip'] as const
+export type DenStyle = (typeof DEN_STYLES)[number]
+
+export const RULE_WHEN = ['enter', 'coin', 'play', 'leave', 'visitor', 'time'] as const
+export const RULE_DO = ['lights', 'dark', 'flash', 'sound', 'music', 'say'] as const
+/** "When a coin drops, turn the lights red." */
+export interface ArcadeRule {
+  when: (typeof RULE_WHEN)[number]
+  do: (typeof RULE_DO)[number]
+  /** Only this cabinet; missing means any. */
+  spot?: number
+  /** A time of day, such as 18:30. */
+  at?: string
+  color?: string
+  /** 0 stays until somebody leaves the room. */
+  seconds?: number
+  file?: number
+  text?: string
+}
+
 export type Paper = Partial<Record<'wall' | 'floor' | 'ceiling', number>>
 
 export interface ArcadeSystem {
@@ -130,9 +179,25 @@ export interface ArcadeSystem {
 export interface ArcadeLayout {
   id: number
   name: string
-  kind: 'hall' | 'den'
+  kind: 'hall' | 'den' | 'cabinet'
   picture: string
   created_at: string
+  /** Every member may copy it. */
+  shared: boolean
+  /** Who made it, for somebody else's. */
+  owner?: string
+  cabinet?: Omit<ArcadeCabinet, 'spot'>
+}
+/** What a cabinet pack turned into. */
+export interface ArcadePack {
+  name: string
+  cabinet: Omit<ArcadeCabinet, 'spot'>
+  /** What could not be taken over. */
+  notes: string[]
+}
+export interface ArcadeChannel {
+  name: string
+  clips: { url: string; title: string }[]
 }
 
 export interface ArcadeRoomCard {
@@ -153,11 +218,12 @@ export interface ArcadeRoomCard {
 export type ArcadeRoom = Omit<ArcadeRoomCard, 'cabinets' | 'things'> & {
   cabinets: ArcadeCabinet[]
   things: ArcadeThing[]
+  rules: ArcadeRule[]
 }
 
 export interface ArcadeFile {
   id: number
-  kind: 'picture' | 'clip' | 'sound'
+  kind: 'picture' | 'clip' | 'sound' | 'words' | 'model'
   title: string
   size_bytes: number
   url: string
@@ -222,7 +288,9 @@ export const fetchRooms = ({ signal }: Abort = {}): Promise<{
 export const fetchRoom = (id: number, { signal }: Abort = {}): Promise<{ room: ArcadeRoom }> =>
   getJson(`/api/arcade/rooms/${id}`, { signal })
 export const addRoom = (
-  body: Partial<Pick<ArcadeRoom, 'name' | 'floor' | 'look' | 'fill' | 'kind'>>,
+  body: Partial<Pick<ArcadeRoom, 'name' | 'floor' | 'look' | 'fill' | 'kind'>> & {
+    style?: DenStyle
+  },
 ): Promise<{ room: ArcadeRoom }> => postJson('/api/arcade/rooms', body)
 
 /** What is kept of a cabinet: its games by id only. */
@@ -232,7 +300,7 @@ export function cabinetBody(cabinet: ArcadeCabinet) {
     games: cabinet.games.map(({ uuid, core }) => (core ? { uuid, core } : { uuid })),
   }
 }
-export const thingBody = (thing: ArcadeThing) =>
+export const thingBody = ({ title: _title, ...thing }: ArcadeThing) =>
   thing.game ? { ...thing, game: { uuid: thing.game.uuid } } : thing
 
 export function saveRoom(
@@ -265,14 +333,60 @@ export const keepLayout = (
 /** Builds a kept room again: as a new room, or in place of what `room` holds now. */
 export const buildLayout = (id: number, room?: ArcadeRoom): Promise<{ room: ArcadeRoom }> =>
   postJson(`/api/arcade/layouts/${id}`, room ? { room_id: room.id, revision: room.revision } : {})
+/** Keeps one cabinet of a room, to put it into another one or to share it. */
+export const keepCabinet = (
+  roomId: number,
+  spot: number,
+  name: string,
+): Promise<{ layout: ArcadeLayout }> =>
+  postJson('/api/arcade/layouts', { room_id: roomId, spot, name: name.slice(0, 40) })
+export const shareLayout = (id: number, shared: boolean): Promise<{ layout: ArcadeLayout }> =>
+  putJson(`/api/arcade/layouts/${id}`, { shared })
+export const fetchShared = ({ signal }: Abort = {}): Promise<{ layouts: ArcadeLayout[] }> =>
+  getJson('/api/arcade/shared', { signal })
+/** Somebody else's room or cabinet as an own kept one. */
+export const copyShared = (id: number): Promise<{ layout: ArcadeLayout }> =>
+  postJson(`/api/arcade/shared/${id}`, {})
+export const fetchChannels = (): Promise<{ channels: ArcadeChannel[] }> =>
+  getJson('/api/arcade/channels')
 export const dropLayout = (id: number) => deleteJson(`/api/arcade/layouts/${id}`)
 
 export const fetchFiles = ({ signal }: Abort = {}): Promise<{ files: ArcadeFile[] }> =>
   getJson('/api/arcade/files', { signal })
-export const addFile = (file: File): Promise<{ file: ArcadeFile }> =>
-  send(`/api/arcade/files?name=${encodeURIComponent(file.name)}`, {
-    method: 'POST',
-    body: file,
-    headers: { 'Content-Type': 'application/octet-stream' },
-  }) as Promise<{ file: ArcadeFile }>
+const BINARY = { 'Content-Type': 'application/octet-stream' }
+/** A large file goes up in pieces: a proxy in front of the server may refuse it whole. */
+const PIECE = 8 * 1024 * 1024
+async function inPieces(file: File, done: 'file' | 'pack', onPart?: (part: number) => void) {
+  const upload = [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+  for (let at = 0; ; at += PIECE) {
+    const last = at + PIECE >= file.size
+    const query = new URLSearchParams({ upload, at: String(at), name: file.name })
+    if (last) query.set('done', done)
+    const answer = await send(`/api/arcade/files/parts?${query}`, {
+      method: 'POST',
+      body: file.slice(at, at + PIECE),
+      headers: BINARY,
+    })
+    onPart?.(Math.min(1, (at + PIECE) / Math.max(1, file.size)))
+    if (last) return answer
+  }
+}
+export const addFile = (
+  file: File,
+  onPart?: (part: number) => void,
+): Promise<{ file: ArcadeFile }> =>
+  (file.size > PIECE
+    ? inPieces(file, 'file', onPart)
+    : send(`/api/arcade/files?name=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        body: file,
+        headers: BINARY,
+      })) as Promise<{ file: ArcadeFile }>
+/** A ZIP with a description, models and pictures of one cabinet. */
+export const addPack = (
+  file: File,
+  onPart?: (part: number) => void,
+): Promise<{ pack: ArcadePack }> => inPieces(file, 'pack', onPart) as Promise<{ pack: ArcadePack }>
 export const removeFile = (id: number) => deleteJson(`/api/arcade/files/${id}`)
