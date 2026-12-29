@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, tServer } from '@oneirodex/ui'
 import { getJson, postJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 
@@ -105,7 +105,7 @@ const STATUS_LABEL: Record<string, string> = {
   done: 'Done',
   skipped: 'Skipped',
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
 }
 
 /**
@@ -321,7 +321,7 @@ export function NoctifluxPanel() {
                 <tbody>
                   {settings.recipe_catalog.map((recipe) => (
                     <tr key={recipe.key}>
-                      <th scope="row">{recipe.label}</th>
+                      <th scope="row">{tServer(recipe.label)}</th>
                       <td>
                         {recipe.kind === 'download'
                           ? 'Finished downloads'
@@ -330,7 +330,7 @@ export function NoctifluxPanel() {
                       <td>
                         <input
                           className="od-admin-input"
-                          aria-label={`Blueprint id for ${recipe.label}`}
+                          aria-label={`Blueprint id for ${tServer(recipe.label)}`}
                           maxLength={64}
                           value={draft.recipes[recipe.key] || ''}
                           onChange={(event) =>

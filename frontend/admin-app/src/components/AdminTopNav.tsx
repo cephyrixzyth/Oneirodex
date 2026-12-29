@@ -12,6 +12,7 @@ import {
   type AccountPanelId,
   ActionMenuIcon,
   type ActionMenuIconName,
+  tServer,
 } from '@oneirodex/ui'
 import AdminCommandPalette from './AdminCommandPalette'
 import { resolveAdminPage } from './adminSection'
@@ -97,9 +98,10 @@ export function AdminTopNav({
   // It is only a fallback: when the page puts its own title in the bar, CSS
   // hides this label so a collapsed rail never shows two titles side by side.
   const railSectionId = findHubLink(pathname, search)?.sectionId
-  const sectionLabel =
+  const sectionLabel = tServer(
     ADMIN_NAV.find(({ id }) => id === railSectionId)?.label ||
-    (SECTION_HOME[section as keyof typeof SECTION_HOME] || SECTION_HOME.generic).label
+      (SECTION_HOME[section as keyof typeof SECTION_HOME] || SECTION_HOME.generic).label,
+  )
 
   const [identity, setIdentity] = useState(readAdminIdentity)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -269,7 +271,7 @@ export function AdminTopNav({
                     return (
                       <a key={link.id} href={link.href} onClick={openAccountModal(link.modal)}>
                         <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                        {link.label}
+                        {tServer(link.label)}
                       </a>
                     )
                   }
@@ -277,14 +279,14 @@ export function AdminTopNav({
                     return (
                       <a key={link.id} href={link.href} onClick={handlePreferencesClick}>
                         <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                        {link.label}
+                        {tServer(link.label)}
                       </a>
                     )
                   }
                   return (
                     <a key={link.id} href={link.href} onClick={() => setAccountOpen(false)}>
                       <ActionMenuIcon name={ACCOUNT_ICONS[link.id]} />
-                      {link.label}
+                      {tServer(link.label)}
                     </a>
                   )
                 })}

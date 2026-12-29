@@ -636,6 +636,7 @@ class LazyASGIApp:
             '/api/account/preferences',
             '/settings_panel',
             '/api/locale',
+            '/api/i18n.js',
             '/api/account/avatar/stock',
             '/api/account/avatar',
             '/settings_profile_edit',
@@ -761,6 +762,7 @@ class LazyASGIApp:
             from oneirodex.runtime_native.onei_world import mount_onei_world_routes
             from oneirodex.runtime_native.account_preferences import mount_account_preferences_routes
             from oneirodex.runtime_native.room_games import mount_room_games_routes
+            from oneirodex.runtime_native.i18n_script import mount_i18n_script_routes
             from oneirodex.runtime_native.locale import mount_locale_routes
             from oneirodex.runtime_native.account_stock_avatar import mount_account_stock_avatar_routes
             from oneirodex.runtime_native.account_avatar_upload import mount_account_avatar_upload_routes
@@ -1546,6 +1548,15 @@ class LazyASGIApp:
                 database_scope=lambda app: self._native_database_scope(app),
             )
             mount_room_games_routes(
+                self._native_read_api_app,
+                self._flask_app,
+                find_user=find_user,
+                find_token=find_token,
+                commit_token_touch=commit_token_touch,
+                login_manager=manager,
+                database_scope=lambda app: self._native_database_scope(app),
+            )
+            mount_i18n_script_routes(
                 self._native_read_api_app,
                 self._flask_app,
                 find_user=find_user,

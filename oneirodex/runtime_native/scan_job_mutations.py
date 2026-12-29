@@ -40,7 +40,7 @@ class ScanJobMutationData:
         ).rowcount
         db.session.commit()
         if cancelled:
-            return (f'Queued scan job {job_id} cancelled.', 'message')
+            return (f'Queued scan job {job_id} canceled.', 'message')
         return ('Scan job not found or not in a cancellable state.', 'error')
 
     def delete(self, job_id):

@@ -123,7 +123,7 @@ export const STATE_LABEL: Record<StoreConnectionState, string> = {
   partial: 'Partly synced',
   reauth_required: 'Reconnect needed',
   failed: 'Sync failed',
-  cancelled: 'Sync cancelled',
+  cancelled: 'Sync canceled',
 }
 
 export const STATE_TONE: Record<StoreConnectionState, Tone> = {

@@ -34,7 +34,7 @@ function NightList({ nights, label }: { nights: GameNight[]; label: string }) {
             </div>
             <span className="od-household__badge">
               {night.cancelled
-                ? 'Cancelled'
+                ? 'Canceled'
                 : night.my_answer
                   ? SAID[night.my_answer]
                   : 'Waiting for your answer'}

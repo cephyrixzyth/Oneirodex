@@ -30,7 +30,7 @@ const STATE_LABEL: Record<string, string> = {
   partial: 'Partly synced',
   reauth_required: 'Reconnect needed',
   failed: 'Sync failed',
-  cancelled: 'Sync cancelled',
+  cancelled: 'Sync canceled',
 }
 const STATE_TONE: Record<string, string> = {
   connected: 'good',

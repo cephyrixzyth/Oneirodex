@@ -7,6 +7,7 @@ import {
   confirmEmail,
   signIn,
   Button,
+  VisitorLanguagePicker,
   type RegistrationResult,
   errorFromResponse,
 } from '@oneirodex/ui'
@@ -574,6 +575,7 @@ export function AuthApp({
             </button>
           </div>
         ) : null}
+        <VisitorLanguagePicker />
       </section>
     </main>
   )

@@ -1,3 +1,4 @@
+import { t as translate } from '@oneirodex/ui'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -277,7 +278,7 @@ export function ContextBar({
   viewUnfurl = null,
   actions = null,
   overflow = null,
-  t = (key: any) => key,
+  t = translate,
 }: LooseProps) {
   const [slots, setSlots] = useState<any>(null)
   const instanceId = useId()

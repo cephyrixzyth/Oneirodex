@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button } from '@oneirodex/ui'
+import { Button, tServer } from '@oneirodex/ui'
 import {
   newSupportRequestId,
   previewSupportTicket,
@@ -32,7 +32,7 @@ const AREA_NAMES: Record<string, string> = { oidc: 'OIDC', webretro: 'Browser pl
 
 /** How a stored area or deploy value reads in the list. */
 const areaLabel = (value: string) =>
-  AREA_NAMES[value] ?? value.charAt(0).toUpperCase() + value.slice(1)
+  tServer(AREA_NAMES[value] ?? value.charAt(0).toUpperCase() + value.slice(1))
 
 /**
  * Seed the form from the query string, for reports opened from somewhere.

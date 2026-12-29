@@ -1,3 +1,4 @@
+import { t } from '@oneirodex/ui'
 import type { ArcadeCabinet } from '../api/arcade'
 import { CABINET, cabinetSpots, HALL } from './layout'
 
@@ -23,7 +24,7 @@ export function FloorPlan({
     <div className="od-arcade-build__plan" role="group" aria-label="Floor plan">
       {SPOTS.map(({ x, z, yaw }, spot) => {
         const cabinet = cabinets.find((item) => item.spot === spot)
-        const name = cabinet ? cabinet.games[0]?.name || 'A game you cannot see' : 'Free'
+        const name = cabinet ? cabinet.games[0]?.name || 'A game you cannot see' : t('Free')
         return (
           <button
             key={spot}

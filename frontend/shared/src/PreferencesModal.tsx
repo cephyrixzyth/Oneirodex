@@ -10,6 +10,8 @@ import { LookFields } from './LookFields.js'
 import { LOOK_FIELDS, applyLook, captureLook, setAccent } from './look.js'
 import { PrefsSection, SelectField } from './preferencesParts.js'
 import { readRailMode, saveRailMode, type RailMode } from './useRailState.js'
+import { LanguageFields, readLocale, saveLocale } from './LanguagePicker.js'
+import { tServer } from './i18n.js'
 import { SoundFields } from './SoundFields.js'
 import { ThemeCardMini } from './ThemeCardMini.js'
 import { ThemeAutoFields } from './ThemeAutoFields.js'
@@ -42,6 +44,8 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     }
   })
   const [menu, setMenu] = useState<RailMode>(readRailMode)
+  const [locale, setLocale] = useState('')
+  const savedLocale = useRef('')
   const undoPreview = useRef<(() => void) | null>(null)
 
   function rememberPreview() {
@@ -134,6 +138,12 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
         if (!controller.signal.aborted)
           setError(reason instanceof Error ? reason.message : 'Preferences could not be loaded.')
       })
+    readLocale(controller.signal)
+      .then((current) => {
+        savedLocale.current = current
+        setLocale(current)
+      })
+      .catch(() => undefined)
     return () => controller.abort()
   }, [open])
 
@@ -166,6 +176,10 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
     setSaved(false)
     try {
       const result = await putPreferences(values)
+      if (locale && locale !== savedLocale.current) {
+        await saveLocale(locale)
+        savedLocale.current = locale
+      }
       setValues(result.preferences)
       saveThemeAuto(themeAuto)
       saveRailMode(menu)
@@ -275,15 +289,15 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
             <PrefsSection
               id="prefs-look-heading"
               title="Look & density"
-              description="Each theme is a room with its own colours, controls and icons. Daybreak Loft is the light one, Blackout is true black, and Beacon suits colour-blind eyes. Theme and icons are independent; tile size is continuous."
+              description="Each theme is a room with its own colors, controls and icons. Daybreak Loft is the light one, Blackout is true black, and Beacon suits color-blind eyes. Theme and icons are independent; tile size is continuous."
               collapsed={collapsedSections.includes('prefs-look-heading')}
               onToggle={toggleSection}
             >
               <span className="od-preferences__label">Theme</span>
               {data.choices.themes.map((group) => (
                 <div className="od-preferences__theme-group" key={group.id}>
-                  <h4>{group.label}</h4>
-                  {group.hint && <p>{group.hint}</p>}
+                  <h4>{tServer(group.label)}</h4>
+                  {group.hint && <p>{tServer(group.hint)}</p>}
                   <div className="od-preferences__themes">
                     {group.items.map((theme) => (
                       <button
@@ -321,7 +335,7 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
                           ) : null}
                         </span>
                         <strong>{theme.name}</strong>
-                        {theme.description && <small>{theme.description}</small>}
+                        {theme.description && <small>{tServer(theme.description)}</small>}
                       </button>
                     ))}
                   </div>
@@ -440,11 +454,22 @@ export function PreferencesModal({ open, onClose }: Props): ReactNode {
             )}
             <PrefsSection
               id="prefs-lang-heading"
-              title="Game language"
-              description="Content language preference, separate from interface language."
+              title="Language"
+              description="The language of menus and messages, and the one you prefer to play in."
               collapsed={collapsedSections.includes('prefs-lang-heading')}
               onToggle={toggleSection}
             >
+              {locale && (
+                <LanguageFields
+                  id="od-prefs-language"
+                  className="od-preferences__grid"
+                  value={locale}
+                  onChange={(next) => {
+                    setLocale(next)
+                    setSaved(false)
+                  }}
+                />
+              )}
               <SelectField
                 label="Preferred game language"
                 value={values.preferred_game_locale}

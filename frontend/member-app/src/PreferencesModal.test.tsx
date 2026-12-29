@@ -28,7 +28,7 @@ const preferenceResponse = {
     themes: [
       {
         id: 'cabinet',
-        label: 'Colour cabinets',
+        label: 'Color cabinets',
         items: [{ slug: 'default', name: 'Default', era: '90s' }],
       },
     ],
@@ -63,10 +63,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const localeResponse = () => new Response(JSON.stringify({ locale: 'en-US' }), { status: 200 })
+
 it('loads unified choices and saves changed preferences through the JSON API', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(preferenceResponse), { status: 200 }))
+    .mockResolvedValueOnce(localeResponse())
     .mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -87,10 +90,10 @@ it('loads unified choices and saves changed preferences through the JSON API', a
   fireEvent.click(screen.getByRole('button', { name: 'Solid' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
   expect(screen.getByRole('status')).toHaveTextContent('Preferences saved.')
   expect(window.setTimeout).toHaveBeenCalledWith(expect.any(Function), 650)
-  const [, options] = fetchMock.mock.calls[1]
+  const [, options] = fetchMock.mock.calls[2]
   expect(options.method).toBe('PUT')
   expect(JSON.parse(options.body)).toMatchObject({ items_per_page: '100', icon_pack: 'solid' })
 })
@@ -107,6 +110,7 @@ it('shows and saves an uploaded operator font from the server-provided choices',
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(withUploadedFont), { status: 200 }))
+    .mockResolvedValueOnce(localeResponse())
     .mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -124,9 +128,9 @@ it('shows and saves an uploaded operator font from the server-provided choices',
   fireEvent.change(font, { target: { value: uploadedFont.value } })
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
   expect(screen.getByRole('status')).toHaveTextContent('Preferences saved.')
-  const [, options] = fetchMock.mock.calls[1]
+  const [, options] = fetchMock.mock.calls[2]
   expect(options.method).toBe('PUT')
   expect(JSON.parse(options.body)).toMatchObject({ font: uploadedFont.value })
 })
@@ -139,7 +143,7 @@ it('saves a theme when its paired icon pack is not installed', async () => {
       themes: [
         {
           id: 'cabinet',
-          label: 'Colour cabinets',
+          label: 'Color cabinets',
           items: [
             { slug: 'default', name: 'Default', era: '90s', icon_pack: 'outline' },
             {
@@ -156,6 +160,7 @@ it('saves a theme when its paired icon pack is not installed', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(withUninstalledThemeIcon), { status: 200 }))
+    .mockResolvedValueOnce(localeResponse())
     .mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -175,9 +180,9 @@ it('saves a theme when its paired icon pack is not installed', async () => {
   expect(screen.getByRole('button', { name: 'Outline' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
   expect(screen.getByRole('status')).toHaveTextContent('Preferences saved.')
-  const [, options] = fetchMock.mock.calls[1]
+  const [, options] = fetchMock.mock.calls[2]
   expect(JSON.parse(options.body)).toMatchObject({ theme: 'deep-space', icon_pack: 'outline' })
 })
 
@@ -198,7 +203,7 @@ const withLook = {
     themes: [
       {
         id: 'cabinet',
-        label: 'Colour cabinets',
+        label: 'Color cabinets',
         items: [
           {
             slug: 'default',
@@ -263,6 +268,7 @@ it('saves the look on the account and the side menu on the device', async () => 
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(withLook), { status: 200 }))
+    .mockResolvedValueOnce(localeResponse())
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true, preferences: withLook.preferences }), {
         status: 200,
@@ -278,10 +284,33 @@ it('saves the look on the account and the side menu on the device', async () => 
   expect(window.localStorage.getItem('od-rail-state')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({
     panel_titles: 'hidden',
     accent: '',
   })
   await waitFor(() => expect(window.localStorage.getItem('od-rail-state')).toBe('collapsed'))
+})
+
+it('saves a picked language and its regional version', async () => {
+  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/locale'
+      ? localeResponse()
+      : new Response(JSON.stringify(preferenceResponse), { status: 200 }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  render(<PreferencesModal open onClose={() => undefined} />)
+
+  const language = await screen.findByLabelText('Language')
+  expect(language).toHaveValue('en')
+  fireEvent.change(language, { target: { value: 'es' } })
+  fireEvent.change(screen.getByLabelText('Regional version'), { target: { value: 'es-MX' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  await waitFor(() => {
+    const saved = fetchMock.mock.calls.find(
+      ([url, init]) => url === '/api/locale' && init?.method === 'POST',
+    )
+    expect(JSON.parse(String(saved?.[1]?.body))).toEqual({ locale: 'es-MX' })
+  })
 })

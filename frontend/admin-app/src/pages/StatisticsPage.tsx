@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, DataTable, PageStatus, type DataTableColumn } from '@oneirodex/ui'
+import { Button, DataTable, PageStatus, type DataTableColumn, t } from '@oneirodex/ui'
 import { getJson } from '../api/adminApi'
 import { Page } from '../components/Page'
 import { errorText } from '../utils/errorText'
@@ -85,11 +85,11 @@ export function StatisticsPage() {
   }, [reload])
   const totals = stats?.totals
   const metrics = [
-    ['Games', totals?.games],
-    ['Libraries', totals?.libraries],
-    ['Members', totals?.users],
-    ['Downloads', totals?.downloads],
-    ['Favorites', totals?.favorites],
+    [t('Games'), totals?.games],
+    [t('Libraries'), totals?.libraries],
+    [t('Members'), totals?.users],
+    [t('Downloads'), totals?.downloads],
+    [t('Favorites'), totals?.favorites],
     ['Library size', totals?.library_bytes == null ? 'n/a' : formatBytes(totals.library_bytes)],
   ] as const
   return (

@@ -5,7 +5,7 @@ import { useAdminDocumentTitle } from '../components/Page'
 import { CreateUserForm } from '../components/CreateUserForm'
 import { DataTable } from '../components/DataTable'
 import { RequestRulesPanel } from '../components/RequestRulesPanel'
-import { Button, PageStatus, confirmAction } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction, t } from '@oneirodex/ui'
 import { MetricStrip } from '../components/opsWidgets'
 import { PM_IGNORE } from '../components/formIgnore'
 import { errorText } from '../utils/errorText'
@@ -421,11 +421,11 @@ export function UsersPage() {
             { key: 'email', label: 'Email' },
             { key: 'role', label: 'Role' },
             // Sort/filter on the word shown, so typing "yes" filters as expected.
-            { key: 'state', label: 'Active', value: (u) => (u.state ? 'yes' : 'no') },
+            { key: 'state', label: 'Active', value: (u) => (u.state ? t('Yes') : t('No')) },
             {
               key: 'is_email_verified',
               label: 'Email verified',
-              value: (u) => (u.is_email_verified ? 'yes' : 'no'),
+              value: (u) => (u.is_email_verified ? t('Yes') : t('No')),
             },
             {
               key: 'actions',

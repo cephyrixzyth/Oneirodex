@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom'
 
 import { ADMIN_NAV, findHubLink, railDestinations, type AdminNavSection } from './navConfig'
 import { RailIcon } from './railIcons'
-import { RailBrandMark, showToast, signOut } from '@oneirodex/ui'
+import { RailBrandMark, showToast, signOut, tServer } from '@oneirodex/ui'
 import { AdminLink } from './AdminLink'
 import { useLibrarySummary } from './libraries/useLibrarySummary'
 import { useRailLogoUrl } from '../hooks/useRailLogoUrl'
@@ -119,13 +119,13 @@ export function AdminSideRail({
           to={section.path}
           data-rail-item={section.id}
           onClick={onCloseDrawer}
-          title={iconOnly ? section.label : undefined}
+          title={iconOnly ? tServer(section.label) : undefined}
           aria-current={active ? 'page' : undefined}
         >
           <span className="od-rail__icon" aria-hidden="true">
             <RailIcon name={section.icon} />
           </span>
-          <span className="od-rail__label">{section.label}</span>
+          <span className="od-rail__label">{tServer(section.label)}</span>
         </AdminLink>
       </li>
     )
@@ -178,7 +178,7 @@ export function AdminSideRail({
                   onClick={() => toggleSection(section.id)}
                 >
                   <span className="od-rail__group-caret" aria-hidden="true" />
-                  <span>{section.label}</span>
+                  <span>{tServer(section.label)}</span>
                 </button>
               </li>
               {folded
@@ -201,7 +201,9 @@ export function AdminSideRail({
                           <span className="od-rail__icon" aria-hidden="true">
                             <RailIcon name={page.icon} />
                           </span>
-                          <span className="od-rail__label">{page.railLabel || page.label}</span>
+                          <span className="od-rail__label">
+                            {tServer(page.railLabel || page.label)}
+                          </span>
                           {section.id === 'libraries' ? badgeFor(page.label) : null}
                         </AdminLink>
                       </li>

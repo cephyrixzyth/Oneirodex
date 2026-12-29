@@ -1,4 +1,4 @@
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, tServer } from '@oneirodex/ui'
 import { type ReactNode } from 'react'
 import { DataTable } from '../components/DataTable'
 import { formatScanJobCounters } from '../components/opsWidgets'
@@ -13,6 +13,9 @@ import {
 } from './scanJobHistory'
 import './ScansPage.css'
 import { useScans } from './useScans'
+
+/** How a stored scan status reads on the page. */
+const statusText = (status: string) => tServer(status === 'Cancelled' ? 'Canceled' : status)
 
 export function ScansPage() {
   const {
@@ -133,7 +136,7 @@ export function ScansPage() {
                       aria-pressed={statusFilter === filter}
                       onClick={() => setStatusFilter(filter)}
                     >
-                      {filter} ({statusCount(filter)})
+                      {statusText(filter)} ({statusCount(filter)})
                     </Button>
                   ),
                 )}
@@ -225,7 +228,7 @@ export function ScansPage() {
                   label: 'Status',
                   value: (job) => job.status,
                   render: (job) =>
-                    `${job.status}${
+                    `${statusText(job.status)}${
                       job.queue_position != null && isScanQueuedStatus(job.status)
                         ? ` (#${job.queue_position})`
                         : ''
@@ -400,7 +403,7 @@ export function ScansPage() {
                       >
                         {busyJobKey === job.id
                           ? queued
-                            ? 'Cancelling…'
+                            ? 'Canceling…'
                             : 'Stopping…'
                           : queued
                             ? 'Cancel queue'

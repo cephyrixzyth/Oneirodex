@@ -126,7 +126,7 @@ export function BackupsPanel() {
   function cancelRestore() {
     return change(
       () => deleteJson(RESTORE_API),
-      () => 'Restore cancelled.',
+      () => 'Restore canceled.',
       'Could not cancel the restore.',
     )
   }

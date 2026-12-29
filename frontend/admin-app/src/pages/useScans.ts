@@ -172,7 +172,7 @@ export function useScans() {
       }
       setActionMessage(
         queued
-          ? `Queued scan job ${id} cancelled.`
+          ? `Queued scan job ${id} canceled.`
           : 'Scan is stopping. Waiting for threads to complete…',
       )
       try {
@@ -200,7 +200,7 @@ export function useScans() {
         ? 'Clear completed scan jobs?'
         : `Clear ${target.toLowerCase()} scan jobs?`,
       body: allTerminal
-        ? 'Completed, failed, and cancelled history will be removed. Running, stopping, queued, and scheduled scans will stay.'
+        ? 'Completed, failed, and canceled history will be removed. Running, stopping, queued, and scheduled scans will stay.'
         : `All ${target.toLowerCase()} scan history will be removed. Active and scheduled scans will stay.`,
       confirmLabel: allTerminal ? 'Clear all' : `Clear ${target.toLowerCase()}`,
       cancelLabel: 'Keep scan history',
@@ -232,7 +232,7 @@ export function useScans() {
       }).length
       setActionMessage(
         allTerminal
-          ? `Cleared ${clearedCount} completed/failed/cancelled scan jobs (Running/Stopping/Queued/Scheduled kept).`
+          ? `Cleared ${clearedCount} completed/failed/canceled scan jobs (Running/Stopping/Queued/Scheduled kept).`
           : `Cleared ${clearedCount} ${target} scan jobs.`,
       )
       try {

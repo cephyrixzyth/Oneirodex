@@ -1,3 +1,4 @@
+import { tServer } from '@oneirodex/ui'
 import { type DataTableColumn } from '../../components/DataTable'
 import { formatScanJobCounters } from '../../components/opsWidgets'
 
@@ -105,7 +106,7 @@ export function DetailPanel({
         <tbody>
           {entries.map(([key, value]) => (
             <tr key={key}>
-              <td>{key}</td>
+              <td>{tServer(key)}</td>
               <td>{formatDetailValue(key, value)}</td>
             </tr>
           ))}
@@ -119,7 +120,7 @@ export function DetailPanel({
 export function formatDetailValue(key: string, value: unknown): string {
   if (value == null) return '—'
   if (typeof value === 'string' || typeof value === 'number') return String(value)
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'boolean') return tServer(value ? 'Yes' : 'No')
   if (typeof value !== 'object' || Array.isArray(value)) return 'Details available'
 
   const row = value as Record<string, unknown>

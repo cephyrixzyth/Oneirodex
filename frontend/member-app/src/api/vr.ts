@@ -16,7 +16,7 @@ export async function requirePrivateVrControl(
   const ready = await window.odPwaPrivacyReady
   const worker = navigator.serviceWorker?.controller
   const legacy = worker && new URL(worker.scriptURL, location.href).pathname === '/vr/sw.js'
-  if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
+  if (signal?.aborted) throw new DOMException('Request canceled', 'AbortError')
   if (ready === false || (ready !== true && legacy)) {
     throw new Error(message)
   }

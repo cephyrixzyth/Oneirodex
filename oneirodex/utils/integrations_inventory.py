@@ -91,7 +91,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#metadata',
         configured=True,
-        notes='PC storefront metadata — normalised into the IGDB field shape',
+        notes='PC storefront metadata — normalized into the IGDB field shape',
     )
     add(
         id='gog',
@@ -99,7 +99,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#metadata',
         configured=True,
-        notes='PC storefront search — DRM-free catalogue',
+        notes='PC storefront search — DRM-free catalog',
     )
     add(
         id='epic',
@@ -123,7 +123,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#metadata',
         configured=True,
-        notes='Catalogue database backstop for PC and console',
+        notes='Catalog database backstop for PC and console',
     )
     add(
         id='wikidata',
@@ -139,7 +139,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         category='metadata',
         admin_href='/admin/integrations#metadata',
         configured=True,
-        notes='Keyless visual-novel catalogue for exact titles',
+        notes='Keyless visual-novel catalog for exact titles',
     )
     launchbox_ready = False
     try:

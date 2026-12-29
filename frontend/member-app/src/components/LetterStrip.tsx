@@ -1,3 +1,4 @@
+import { t as translate } from '@oneirodex/ui'
 import type { LetterPage } from '../library/libraryTypes'
 import './LetterStrip.css'
 
@@ -10,7 +11,7 @@ const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 export function LetterStrip({
   letters,
   onJump,
-  t = (key: string) => key,
+  t = translate,
 }: {
   letters: LetterPage[]
   onJump: (target: LetterPage) => void

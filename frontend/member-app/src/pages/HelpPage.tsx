@@ -56,7 +56,7 @@ const FAQ_SECTIONS = [
     items: [
       'Heart a cover; open Favorites from top nav.',
       'One tile per title, not per copy. A game you hold on NES and SNES is one tile; Preview → Available on lists the other systems, and store / trailer marks (Steam / GOG / Epic / YouTube) when the title has them.',
-      'A greyed-out Play button still opens: it explains why (missing BIOS, companion-only, catalog-only) instead of sitting dead.',
+      'A grayed-out Play button still opens: it explains why (missing BIOS, companion-only, catalog-only) instead of sitting dead.',
       'Game Catalog multi-select: checkbox / long-press / Shift+click → Select page · Favorite · Unfavorite · Add to wishlist · Play status · Refresh freshness / Refresh covers (More; librarian+ · max 20) · Clear; Esc clears. Batch toasts report updated/queued / skipped / failed counts.',
       'Discover is split into zones \u2014 For you \u00b7 New & updated \u00b7 Popular here \u00b7 Elsewhere \u00b7 Curated. The strip above the feed opens each one on its own page; the full feed stays below it. A zone only shows up when it has shelves with something in them.',
       'On Grid and Discover, focus a tile to enter keyboard navigation: Left/Right move along a shelf, Up/Down between shelves, Home/End jump to the ends of a shelf and Ctrl+Home/End to the ends of the stack. Arrows only move — Enter opens a title and Space toggles its selection.',

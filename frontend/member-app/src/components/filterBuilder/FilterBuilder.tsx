@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, t as translate } from '@oneirodex/ui'
 import {
   type FilterField,
   type FilterGroup,
@@ -69,7 +69,7 @@ export function FilterBuilder({
   errorPath = '',
   path = 'root',
   onRemove,
-  t = (key: string) => key,
+  t = translate,
 }: {
   value: FilterNode
   fields: FilterField[]

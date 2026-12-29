@@ -43,7 +43,7 @@ function sameFilters(a: Record<string, unknown>, b: Record<string, unknown>) {
 export function LibraryApp({ initialConfig }: LooseProps = {}) {
   const viewer = useViewer()
   const shellConfig = useShellConfig()
-  const t = useMemo(() => createTranslator(initialConfig.locale), [initialConfig.locale])
+  const t = useMemo(() => createTranslator(), [])
   const canBatchRefreshImages = Boolean(
     viewer.isLibrarian || viewer.isAdmin || initialConfig.isAdmin,
   )

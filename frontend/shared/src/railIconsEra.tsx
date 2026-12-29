@@ -262,7 +262,7 @@ export function eraGlyph(name: string, era: string | null | undefined): ReactNod
 }
 
 /** Theme slugs whose rail is drawn in the room's hand: the decade rooms and the
- * system-family packs. Colour cabinets and the default theme keep the shared
+ * system-family packs. Color cabinets and the default theme keep the shared
  * glyphs — they sit in a room for scenery, not for period chrome, and the
  * default rail must not change under every household at once. */
 export function themeUsesEraGlyphs(themeSlug: string | null | undefined): boolean {

@@ -120,7 +120,7 @@ ERA_STOCK_PACKS: list[dict[str, str]] = [
     {
         'id': 'era-00s-media',
         'era': 'media_center_00s',
-        'label': '2000s media centre',
+        'label': '2000s media center',
         'motif': 'controller',
     },
     {

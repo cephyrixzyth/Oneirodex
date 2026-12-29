@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, tServer } from '@oneirodex/ui'
 import type { Arcade } from '../arcadeScene'
 import type { DenThingView, DenView } from './den'
 import { extraButtons } from './extraButtons'
@@ -53,9 +53,9 @@ function Drums({ thing, act }: { thing: DenThingView; act: Do }) {
       </label>
       <div className="od-arcade__beat">
         {DRUMS.map((name, drum) => (
-          <div key={name} role="group" aria-label={name}>
+          <div key={name} role="group" aria-label={tServer(name)}>
             <Button size="sm" onClick={() => act('hit', thing.id, drum)}>
-              {name}
+              {tServer(name)}
             </Button>
             {Array.from({ length: STEPS }, (_, step) => (
               <button

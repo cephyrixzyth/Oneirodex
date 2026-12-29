@@ -1,0 +1,22 @@
+.od-language {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--od-space-3);
+}
+
+.od-language__field {
+  display: grid;
+  gap: var(--od-space-1);
+  min-width: 0;
+  color: var(--od-text);
+  font-size: 0.9rem;
+}
+
+.od-language__field .od-select {
+  width: 100%;
+}
+
+.od-language__error {
+  margin: 0;
+  color: var(--od-danger);
+}

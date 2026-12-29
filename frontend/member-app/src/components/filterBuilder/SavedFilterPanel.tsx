@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, t as translate } from '@oneirodex/ui'
 import {
   FilterTreeRejected,
   createSavedFilter,
@@ -31,7 +31,7 @@ function startingTree(field: FilterField): FilterNode {
 export function SavedFilterPanel({
   activeTree,
   onApply,
-  t = (key: string) => key,
+  t = translate,
 }: {
   /** The tree currently applied to browse, if any. */
   activeTree?: FilterNode | null

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { panelWindowId, useShellConfig, useViewer, type WidgetItem } from '@oneirodex/ui'
+import { panelWindowId, useShellConfig, useViewer, type WidgetItem, t } from '@oneirodex/ui'
 import { fetchDiscoverSections } from './api/discover'
 import { fetchDiscoverPins, saveDiscoverPins } from './api/discoverPins'
 import { useShelfGridNavigation } from './hooks/useShelfGridNavigation'
@@ -398,7 +398,7 @@ export function prettifyIdentifier(identifier: any) {
   const words = String(identifier || '')
     .replace(/[_:-]+/g, ' ')
     .trim()
-  if (!words) return 'Row'
+  if (!words) return t('Row')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

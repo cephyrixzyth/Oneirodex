@@ -1,3 +1,4 @@
+import { t } from '@oneirodex/ui'
 import { createChatDmOrThrow } from '../api/chat'
 import { mintRtcToken } from '../api/rtc'
 
@@ -12,7 +13,7 @@ export const OPEN_SOCIAL_EVENT = 'od-open-social-companion'
 export function presenceLabel(status: any) {
   if (status === 'in-game') return 'In game'
   if (status === 'online') return 'Online'
-  if (status === 'away') return 'Away'
+  if (status === 'away') return t('Away')
   return 'Offline'
 }
 

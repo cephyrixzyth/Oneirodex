@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { ServerSettingsPanel } from '../components/ServerSettingsPanel'
-import { Button, Modal, PageStatus } from '@oneirodex/ui'
+import { Button, Modal, PageStatus, tServer } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 import { RailIcon } from '../components/railIcons'
 import { utcInput, useDiscoverySections } from './useDiscoverySections'
@@ -104,7 +104,7 @@ export function DiscoverySectionsPage() {
                 className="od-discovery-shelf__drag-handle"
                 draggable={!disabled}
                 disabled={disabled}
-                aria-label={`Drag ${row.name} to reorder`}
+                aria-label={`Drag ${tServer(row.name)} to reorder`}
                 title="Drag to reorder; Move up and Move down also work with a keyboard."
                 onDragStart={(event) => {
                   setDragIndex(index)
@@ -119,7 +119,7 @@ export function DiscoverySectionsPage() {
               >
                 <RailIcon name="grip" size={18} />
               </Button>
-              <h2 className="od-discovery-shelf-heading">{row.name}</h2>
+              <h2 className="od-discovery-shelf-heading">{tServer(row.name)}</h2>
             </div>
             <p className="od-admin-hint">
               {row.section_type === 'custom'
@@ -134,7 +134,7 @@ export function DiscoverySectionsPage() {
                   type="checkbox"
                   className="od-discovery-shelf__visibility-toggle"
                   checked={row.is_visible}
-                  aria-label={`Visible ${row.name}`}
+                  aria-label={`Visible ${tServer(row.name)}`}
                   disabled={disabled}
                   onChange={(event) => {
                     const visible = event.target.checked
@@ -151,25 +151,25 @@ export function DiscoverySectionsPage() {
                 Visible
               </label>
               <details className="od-discovery-shelf__actions">
-                <summary aria-label={`More actions for ${row.name}`}>Actions</summary>
+                <summary aria-label={`More actions for ${tServer(row.name)}`}>Actions</summary>
                 <div className="od-admin-actions-row">
                   <Button
                     disabled={disabled || index === 0}
-                    aria-label={`Move ${row.name} up`}
+                    aria-label={`Move ${tServer(row.name)} up`}
                     onClick={() => move(index, -1)}
                   >
                     Move up
                   </Button>
                   <Button
                     disabled={disabled || index === sections.length - 1}
-                    aria-label={`Move ${row.name} down`}
+                    aria-label={`Move ${tServer(row.name)} down`}
                     onClick={() => move(index, 1)}
                   >
                     Move down
                   </Button>
                   <Button
                     disabled={disabled}
-                    aria-label={`Schedule and pin ${row.name}`}
+                    aria-label={`Schedule and pin ${tServer(row.name)}`}
                     onClick={() => {
                       setError('')
                       setMessage('')
@@ -188,7 +188,7 @@ export function DiscoverySectionsPage() {
                     <>
                       <Button
                         disabled={disabled}
-                        aria-label={`Edit ${row.name}`}
+                        aria-label={`Edit ${tServer(row.name)}`}
                         onClick={() => openEditor(row)}
                       >
                         Edit shelf
@@ -196,7 +196,7 @@ export function DiscoverySectionsPage() {
                       <Button
                         variant="danger"
                         disabled={disabled}
-                        aria-label={`Delete ${row.name}`}
+                        aria-label={`Delete ${tServer(row.name)}`}
                         onClick={() => remove(row)}
                       >
                         Delete shelf

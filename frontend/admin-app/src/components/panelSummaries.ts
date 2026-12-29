@@ -14,7 +14,8 @@ export interface PanelSummary {
 }
 
 const read = (url: string, signal: AbortSignal) => getJson(url, { signal })
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** Both forms are whole phrases, so each can be translated. */
+const count = (n: number, forms: (n: number) => [string, string]) => forms(n)[n === 1 ? 0 : 1]
 const list = (value: unknown) => (Array.isArray(value) ? value : [])
 const onOff = (on: unknown, label: string): PanelChip =>
   on ? { text: `${label} on`, tone: 'good' } : { text: `${label} off` }
@@ -30,10 +31,10 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
     blurb: 'Folders and files a scan skips before matching',
     load: async (signal) => [
       {
-        text: count(
-          list((await read('/api/admin/scan-filters', signal))?.filters).length,
-          'filter',
-        ),
+        text: count(list((await read('/api/admin/scan-filters', signal))?.filters).length, (n) => [
+          `${n} filter`,
+          `${n} filters`,
+        ]),
       },
     ],
   },
@@ -41,7 +42,10 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
     blurb: 'Which file types a scan picks up',
     load: async (signal) => [
       {
-        text: count(list(await read('/api/file_types/allowed', signal)).length, 'extension'),
+        text: count(list(await read('/api/file_types/allowed', signal)).length, (n) => [
+          `${n} extension`,
+          `${n} extensions`,
+        ]),
         tone: 'good',
       },
     ],
@@ -56,7 +60,7 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
           : { text: 'Propose-only off' },
       ]
       if (typeof s.scanThreadCount === 'number')
-        chips.push({ text: count(s.scanThreadCount, 'thread') })
+        chips.push({ text: count(s.scanThreadCount, (n) => [`${n} thread`, `${n} threads`]) })
       if (s.useLocalMetadata) chips.push({ text: 'Local metadata on' })
       return chips
     },
@@ -65,7 +69,11 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
     blurb: 'No-Intro / Redump DATs for set completeness',
     load: async (signal) => {
       const sets = list((await read('/api/admin/reference-sets', signal))?.sets).length
-      return [sets ? { text: count(sets, 'DAT set'), tone: 'info' } : { text: 'No DATs yet' }]
+      return [
+        sets
+          ? { text: count(sets, (n) => [`${n} DAT set`, `${n} DAT sets`]), tone: 'info' }
+          : { text: 'No DATs yet' },
+      ]
     },
   },
   // Members › Access
@@ -74,14 +82,14 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
     load: async (signal) => {
       const users = list((await read('/admin/api/invites', signal))?.users)
       const unused = users.reduce((sum, u) => sum + (Number(u?.unused_invites) || 0), 0)
-      return [{ text: count(unused, 'unused invite') }]
+      return [{ text: count(unused, (n) => [`${n} unused invite`, `${n} unused invites`]) }]
     },
   },
   whitelist: {
     blurb: 'Email addresses allowed to sign up',
     load: async (signal) => {
       const n = list((await read('/admin/api/whitelist', signal))?.entries).length
-      return [{ text: n ? count(n, 'address', 'addresses') : 'Empty' }]
+      return [{ text: n ? count(n, (n) => [`${n} address`, `${n} addresses`]) : 'Empty' }]
     },
   },
   // Members › Community
@@ -98,7 +106,7 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
     blurb: 'Installed theme packs, loading motif and interface switches',
     load: async (signal) => {
       const d = await read('/api/admin/themes', signal)
-      return [{ text: count(list(d?.themes).length + 1, 'theme') }]
+      return [{ text: count(list(d?.themes).length + 1, (n) => [`${n} theme`, `${n} themes`]) }]
     },
   },
   announcements: {
@@ -107,7 +115,7 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
       const n = list(
         (await read('/api/announcements?include_drafts=1', signal))?.announcements,
       ).length
-      return [{ text: count(n, 'announcement') }]
+      return [{ text: count(n, (n) => [`${n} announcement`, `${n} announcements`]) }]
     },
   },
   newsletter: {
@@ -117,7 +125,9 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
       const chips = [onOff(d?.newsletter_enabled, 'Newsletter')]
       if (d?.newsletter_enabled && !d?.smtp_ready)
         chips.push({ text: 'Mail not set up', tone: 'warn' })
-      chips.push({ text: count(list(d?.newsletters).length, 'sent issue') })
+      chips.push({
+        text: count(list(d?.newsletters).length, (n) => [`${n} sent issue`, `${n} sent issues`]),
+      })
       return chips
     },
   },
@@ -156,8 +166,10 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
         (key) => key.endsWith('_url') && String(config[key] || '').trim(),
       ).length
       return [
-        { text: count(list(indexers?.indexers).length, 'indexer') },
-        clients ? { text: count(clients, 'client'), tone: 'good' } : { text: 'No clients' },
+        { text: count(list(indexers?.indexers).length, (n) => [`${n} indexer`, `${n} indexers`]) },
+        clients
+          ? { text: count(clients, (n) => [`${n} client`, `${n} clients`]), tone: 'good' }
+          : { text: 'No clients' },
       ]
     },
   },
@@ -168,7 +180,7 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
       const profiles = list(d?.profiles)
       const active = profiles.find((p) => p?.id === d?.active_id)
       return [
-        { text: count(profiles.length, 'profile') },
+        { text: count(profiles.length, (n) => [`${n} profile`, `${n} profiles`]) },
         ...(active?.name ? [{ text: `Active: ${active.name}`, tone: 'info' as const }] : []),
       ]
     },
@@ -195,7 +207,8 @@ export const PANEL_SUMMARIES: Record<string, PanelSummary> = {
           : { text: 'Needs URL and token', tone: 'warn' },
       ]
       const summary = d.summary || {}
-      if (summary.active) chips.push({ text: count(summary.active, 'job'), tone: 'info' })
+      if (summary.active)
+        chips.push({ text: count(summary.active, (n) => [`${n} job`, `${n} jobs`]), tone: 'info' })
       if (summary.failed) chips.push({ text: `${summary.failed} failed`, tone: 'warn' })
       return chips
     },

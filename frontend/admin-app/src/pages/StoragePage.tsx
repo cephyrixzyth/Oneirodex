@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { MetricStrip } from '../components/opsWidgets'
-import { PageStatus, Button } from '@oneirodex/ui'
+import { PageStatus, Button, t } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 
 interface StorageStatus {
@@ -160,14 +160,14 @@ export function StoragePage() {
             {
               id: 'apply',
               label: 'Apply',
-              value: allowApply ? 'Allowed' : 'Preview only',
+              value: allowApply ? t('Allowed') : t('Preview only'),
               hint: 'server safety switch',
               tone: allowApply ? 'good' : 'info',
             },
             {
               id: 'games',
               label: 'Games mount',
-              value: !status.games_exists ? 'Missing' : gamesRo ? 'Read-only' : 'Writable',
+              value: !status.games_exists ? t('Missing') : gamesRo ? t('Read-only') : t('Writable'),
               hint: 'destination volume',
               tone: !status.games_exists ? 'action' : gamesRo ? 'warning' : 'good',
             },

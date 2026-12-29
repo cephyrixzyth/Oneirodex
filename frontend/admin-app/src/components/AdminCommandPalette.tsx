@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { openPreferencesModal, requestRail } from '@oneirodex/ui'
+import { openPreferencesModal, requestRail, tServer } from '@oneirodex/ui'
 import { buildAdminCommands, filterAdminCommands, type AdminCommand } from './adminCommands'
 import { AdminLink } from './AdminLink'
 import './AdminCommandPalette.css'
@@ -141,7 +141,7 @@ export default function AdminCommandPalette() {
                   onMouseEnter={() => setActive(index)}
                 >
                   <span className="od-admin-palette__label">{command.label}</span>
-                  <span className="od-admin-palette__section">{command.section}</span>
+                  <span className="od-admin-palette__section">{tServer(command.section)}</span>
                 </button>
               ) : (
                 <AdminLink
@@ -154,7 +154,7 @@ export default function AdminCommandPalette() {
                   onMouseEnter={() => setActive(index)}
                 >
                   <span className="od-admin-palette__label">{command.label}</span>
-                  <span className="od-admin-palette__section">{command.section}</span>
+                  <span className="od-admin-palette__section">{tServer(command.section)}</span>
                 </AdminLink>
               )}
             </li>

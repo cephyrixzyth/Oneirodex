@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { translateText } from '../shared/i18n/transform.mjs'
 import path from 'path'
 import { renameSync } from 'node:fs'
 
@@ -10,6 +11,7 @@ const outputDir = nativeDistRoot
 
 export default defineConfig({
   plugins: [
+    translateText(),
     react(),
     {
       name: 'pilot-shell-name',

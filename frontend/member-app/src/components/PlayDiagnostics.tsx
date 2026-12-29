@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@oneirodex/ui'
+import { Button, tServer } from '@oneirodex/ui'
 import { getJson } from '../api/client'
 import { ControllerTest } from './ControllerTest'
 interface BrowserReadiness {
@@ -157,9 +157,9 @@ export function PlayDiagnostics({ browser, connected, gameId }: Props) {
               : 'No recent report available.'}
         </dd>
       </dl>
-      <p>Controller · {controller}</p>
+      <p>Controller · {tServer(controller)}</p>
       {opened ? <ControllerTest /> : null}
-      <p>Microphone permission · {microphone}</p>
+      <p>Microphone permission · {tServer(microphone)}</p>
       {devices.map((device) => (
         <p key={device.device_id}>
           {device.device_name || 'Companion'} · {device.online ? 'Online' : 'Last report is stale'}

@@ -5,6 +5,8 @@ import math
 from pathlib import PureWindowsPath
 from urllib.parse import urlsplit
 
+from oneirodex.utils.locale_core import MATCH_BROWSER, SUPPORTED_LOCALES
+
 
 FIELD_MAPPINGS = {
     'enableDeleteGameOnDisk': 'enable_delete_game_on_disk',
@@ -50,7 +52,7 @@ SERVER_NUMBER_BOUNDS = {
 SERVER_TEXT_LIMITS = {
     'siteUrl': 255, 'updateFolderName': 100,
     'extrasFolderName': 100, 'localMetadataFilename': 50,
-    'railLogoUrl': 2048,
+    'railLogoUrl': 2048, 'defaultLanguage': 10,
 }
 SERVER_FIELDS = frozenset(SERVER_BOOLEAN_FIELDS) | SERVER_NUMBER_BOUNDS.keys() | SERVER_TEXT_LIMITS.keys()
 
@@ -81,6 +83,7 @@ SERVER_DEFAULTS = {
     'hltbRateLimitDelay': 2.0,
     'siteUrl': 'http://127.0.0.1',
     'railLogoUrl': '/discover',
+    'defaultLanguage': 'en-US',
     'updateFolderName': 'updates',
     'extrasFolderName': 'extras',
     'localMetadataFilename': 'oneirodex.json',
@@ -159,6 +162,9 @@ def validate_server_settings(data):
             elif key == 'railLogoUrl':
                 if not _valid_rail_logo_url(result[key]):
                     raise ValueError('Logo destination must be a local path or an HTTP or HTTPS URL without embedded credentials')
+            elif key == 'defaultLanguage':
+                if result[key] != MATCH_BROWSER and result[key] not in SUPPORTED_LOCALES:
+                    raise ValueError('Choose one of the listed languages')
             elif key in ('updateFolderName', 'extrasFolderName'):
                 normalized = value.strip().replace('\\', '/')
                 if normalized.startswith('/') or PureWindowsPath(value.strip()).drive or any(part in ('.', '..') for part in normalized.split('/')):

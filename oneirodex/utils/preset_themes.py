@@ -377,8 +377,8 @@ def theme_picker_groups(choices) -> list[dict]:
         },
         'cabinet': {
             'id': 'cabinet',
-            'label': 'Colour cabinets',
-            'hint': 'Palette packs that still sit in an era room, not a flat colour.',
+            'label': 'Color cabinets',
+            'hint': 'Palette packs that still sit in an era room, not a flat color.',
             'items': [],
         },
         'installed': {

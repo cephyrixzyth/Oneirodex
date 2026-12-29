@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Button, DEFAULT_RAIL_LOGO_URL, PageStatus } from '@oneirodex/ui'
+import { Button, DEFAULT_RAIL_LOGO_URL, LANGUAGES, PageStatus } from '@oneirodex/ui'
 import { getJson, putJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { updateRailLogoUrl } from '../hooks/useRailLogoUrl'
 
 const API = '/api/admin/server-settings'
-type Field = { key: string; label: string; type?: 'text' | 'url' | 'number'; help?: string }
+type Field = {
+  key: string
+  label: string
+  type?: 'text' | 'url' | 'number' | 'language'
+  help?: string
+}
 type ServerSettingsValues = Record<string, string | number | boolean | null>
 
 export type ServerSettingGroupId =
@@ -37,6 +42,12 @@ export const SERVER_SETTING_GROUPS: { id: ServerSettingGroupId; title: string; f
           label: 'Site URL',
           type: 'url',
           help: 'The HTTP or HTTPS base URL used for this server.',
+        },
+        {
+          key: 'defaultLanguage',
+          label: 'Default language',
+          type: 'language',
+          help: 'For the sign-in page and everyone who has not picked a language. Each person can change theirs in Preferences.',
         },
         {
           key: 'enableServerStatusFeature',
@@ -354,7 +365,26 @@ export function ServerSettingsPanel({
                       ) : null}{' '}
                       {field.label}
                     </label>
-                    {field.type ? (
+                    {field.type === 'language' ? (
+                      <select
+                        id={id}
+                        className="od-admin-input"
+                        value={String(draft[field.key])}
+                        aria-describedby={help}
+                        onChange={(event) => edit(field.key, event.target.value)}
+                      >
+                        <option value="auto">Match each browser</option>
+                        {LANGUAGES.map((language) => (
+                          <optgroup key={language.code} label={language.name}>
+                            {language.regions.map((region) => (
+                              <option key={region.code} value={region.code}>
+                                {language.name} ({region.name})
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    ) : field.type ? (
                       <input
                         id={id}
                         className="od-admin-input"

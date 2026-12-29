@@ -1,3 +1,4 @@
+import { tServer } from '@oneirodex/ui'
 import { ChallengeSolverPanel } from '../components/ChallengeSolverPanel'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -50,10 +51,14 @@ function Stacked({
   const link = HUB_LINKS[section].find((item) => item.label === row)
   const panels = (link?.panels || [])
     .filter((panel) => elements[panel.label] !== undefined)
-    .map((panel) => ({ id: panelSlug(panel), label: panel.label, element: elements[panel.label] }))
+    .map((panel) => ({
+      id: panelSlug(panel),
+      label: tServer(panel.label),
+      element: elements[panel.label],
+    }))
   return (
     <StackedPage
-      title={row}
+      title={tServer(row)}
       lede={lede}
       panels={panels}
       focus={panelForPath(link, pathname, hash)}

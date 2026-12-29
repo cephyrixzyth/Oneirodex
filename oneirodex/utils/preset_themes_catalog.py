@@ -209,7 +209,7 @@ PRESET_THEMES = [
     {
         'slug': 'beacon',
         'name': 'Beacon',
-        'description': 'A lighthouse at dusk in blue and orange. Its status colours stay apart for colour-blind eyes.',
+        'description': 'A lighthouse at dusk in blue and orange. Its status colors stay apart for color-blind eyes.',
         'group': 'cabinet',
         'era': 'media_center_00s',
         'btn_primary': '#6cb8ff',

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { tServer } from './i18n.js'
 import type { PreferenceChoice } from './preferencesApi.js'
 
 export function SelectField({
@@ -22,7 +23,7 @@ export function SelectField({
       >
         {choices.map((choice) => (
           <option key={choice.value} value={choice.value}>
-            {choice.label}
+            {tServer(choice.label)}
           </option>
         ))}
       </select>

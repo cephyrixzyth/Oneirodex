@@ -76,7 +76,11 @@ export async function loadHomeExtras(signal: AbortSignal): Promise<BpRow[]> {
   ])
   // Discover can carry its own "Continue Playing"; one of them is enough here.
   const extra = continueRow
-    ? discover.filter((row) => row.title.toLowerCase() !== continueRow.title.toLowerCase())
+    ? discover.filter(
+        (row) =>
+          row.id !== 'discover-continue_playing' &&
+          row.title.toLowerCase() !== continueRow.title.toLowerCase(),
+      )
     : discover
   return [continueRow, upNext, ...extra.slice(0, DISCOVER_ON_HOME)].filter(Boolean) as BpRow[]
 }

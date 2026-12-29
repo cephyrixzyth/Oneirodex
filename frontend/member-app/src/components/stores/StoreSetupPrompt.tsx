@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, useViewer } from '@oneirodex/ui'
+import { Button, useViewer, t as translate } from '@oneirodex/ui'
 import { fetchOwnershipConnections } from '../../api/ownership'
 import './StoreConnections.css'
 
@@ -29,7 +29,7 @@ export function dismissStoreSetup(userId: unknown) {
  * error on the page someone came to browse.
  */
 export function StoreSetupPrompt({
-  t = (key: string) => key,
+  t = translate,
 }: {
   t?: (key: string, vars?: Record<string, unknown>) => string
 }) {
