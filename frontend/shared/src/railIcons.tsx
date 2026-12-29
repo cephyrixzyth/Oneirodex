@@ -456,6 +456,15 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <circle cx="15.8" cy="11.6" r="1.5" fill="currentColor" stroke="none" />
     </>
   ),
+  // An upright cabinet: marquee, screen and controls.
+  arcade: (
+    <>
+      <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17z" />
+      <path d="M6 7h12M4.5 14.5h15" />
+      <rect x="8.7" y="9" width="6.6" height="3.4" rx="0.6" fill="currentColor" stroke="none" />
+      <path d="M10 18h4" />
+    </>
+  ),
   // Two stacked server units with status lights.
   servers: (
     <>

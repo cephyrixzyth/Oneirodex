@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrange my room**: place figures of finished games, covers and furniture in the 3D library room, and visit a friend's room when they open it to you.
 - Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
 - Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
+- **Arcade**: a room of cabinets you walk up to and play, on a screen, a phone or in a VR headset. Drop a coin in the slot, use the stick and buttons, and your place and high scores are kept. Arcade and Neo Geo sets now play in the browser, here and from the game page.
 
 ### Changed
 

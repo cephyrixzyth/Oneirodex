@@ -25,7 +25,7 @@ import './OneiIdleScreen.css'
 export const ONEI_IDLE_MS = 5 * 60 * 1000
 
 /** Pages where sitting still is the point: watching or a full-screen room. */
-const QUIET_PREFIXES = ['/trailers', '/vr', '/chat', '/social-companion']
+const QUIET_PREFIXES = ['/trailers', '/vr', '/arcade', '/chat', '/social-companion']
 
 /** Big Picture is for a TV, where pictures of the library belong and a story does not. */
 const ART_ONLY_PREFIX = '/big-picture'

@@ -46,6 +46,10 @@ FORBIDDEN = (
     'docs/dev/agent-skills.md',
     'docs/dev/issue-assess-agent.md',
     'scripts/ship_commit.py',
+    'scripts/ops/README.md',
+    'scripts/ops/unraid_*.py',
+    'docs/strategy/',
+    'docs/research/',
     'docs/dev/parity-evidence/',
     'docs/dev/behavior-parity-review.md',
 )
