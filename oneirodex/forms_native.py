@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from wtforms import BooleanField, Form, SelectField, StringField, SubmitField
+from wtforms.validators import Regexp
 
 from oneirodex.utils.icon_themes import list_icon_packs
+from oneirodex.utils.member_look import ACCENT_PATTERN, LOOK_CHOICES, member_look
 from oneirodex.utils.preset_themes import theme_picker_groups
 from oneirodex.utils.themes import ThemeManager
 
@@ -34,6 +36,7 @@ def stored_preference_formdata(prefs) -> dict:
         'font': getattr(prefs, 'font', None) or 'system-ui',
         'tile_size': normalize_tile_percent(getattr(prefs, 'tile_size', None)),
         'show_tile_titles': 'true' if getattr(prefs, 'show_tile_titles', True) else 'false',
+        **member_look(prefs),
         'browser_player_engine': getattr(prefs, 'browser_player_engine', None) or '',
         'preferred_game_locale': getattr(prefs, 'preferred_game_locale', None) or 'en-US',
     }
@@ -73,6 +76,15 @@ class UserPreferencesForm(Form):
     font = SelectField('Font', choices=[('system-ui', 'System UI (default)')])
     tile_size = StringField('Tile size %', default='50')
     show_tile_titles = BooleanField('Show titles under tiles', default=True)
+    accent = StringField(
+        'Accent color',
+        validators=[Regexp(rf'{ACCENT_PATTERN}\Z', message='Use a color such as #2fd67b.')],
+    )
+    text_size = SelectField('Text size', choices=list(LOOK_CHOICES['text_size']))
+    spacing = SelectField('Spacing', choices=list(LOOK_CHOICES['spacing']))
+    motion = SelectField('Motion', choices=list(LOOK_CHOICES['motion']))
+    menu_size = SelectField('Menu size', choices=list(LOOK_CHOICES['menu_size']))
+    panel_titles = SelectField('Panel titles', choices=list(LOOK_CHOICES['panel_titles']))
     browser_player_engine = SelectField(
         'Play in browser with', choices=[('', 'Server default')], default='',
     )

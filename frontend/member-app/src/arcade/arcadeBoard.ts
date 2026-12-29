@@ -10,9 +10,13 @@ import {
 import type { ArcadeBoard, ArcadePlan, ArcadeView } from './arcadeScene'
 import { cabinetLook } from './cabinetLook'
 import { FINISH_LABELS, MARQUEE_LABELS, PICTURE_LABELS, SHAPE_LABELS, STYLE_LABELS } from './labels'
+import { denLine, thingName } from './den/names'
+import { isTv, plays, THINGS } from './den/things'
+import { gunFor, GUNS } from './guns/kinds'
+import { isHouse } from './houseGames'
 import type { ArcadeSettings } from './settings'
 
-export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check'
+export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check' | 'thing' | 'guns'
 const ROOMS_PER_PAGE = 10
 
 interface BoardState {
@@ -126,21 +130,122 @@ export function boardFor(state: BoardState): ArcadeBoard {
       ],
     }
   }
+  if (state.page === 'guns') {
+    const { game } = view
+    const kinds = (game && !isHouse(game.uuid) && GUNS[game.platform]) || []
+    const kept = game ? gunFor(game) : ''
+    const hands = { right: 'right hand', left: 'left hand', both: 'both hands' }
+    return {
+      title: 'Light guns',
+      lines: [
+        kinds.length
+          ? 'Choose the gun the game was made for. The game starts again.'
+          : 'Walk up to a game for a light gun to plug one in.',
+        `The gun points ${settings.gunAim > 0 ? '+' : ''}${settings.gunAim}° from the controller.`,
+      ],
+      buttons: [
+        back,
+        { label: `Held in: ${hands[settings.gunHands]}`, action: 'gun-hands' },
+        { label: 'Aim lower', action: 'gun-down', disabled: settings.gunAim <= -45 },
+        { label: 'Aim higher', action: 'gun-up', disabled: settings.gunAim >= 45 },
+        { label: settings.gunDot ? 'Dot: on' : 'Dot: off', action: 'gun-dot' },
+        { label: settings.gunKick > 0 ? 'Recoil: on' : 'Recoil: off', action: 'gun-kick' },
+        ...(kinds.length
+          ? [{ label: kept ? 'Unplug the gun' : 'No gun', action: 'gun none', disabled: !kept }]
+          : []),
+        ...kinds.map(({ id, name }) => ({
+          label: `Plug in: ${name}`,
+          action: `gun ${id}`,
+          disabled: kept === id,
+        })),
+      ],
+    }
+  }
+  if (state.page === 'thing' && view.den) {
+    const { den } = view
+    const thing = den.things.find(({ id }) => id === den.chosen)
+    const loose = thing && THINGS[thing.kind].mass > 0
+    return {
+      title: thing ? thingName(thing) : 'Nothing chosen',
+      lines: [den.note || (thing ? '' : 'Point at a thing in the room first, or take it.')],
+      buttons: [
+        back,
+        { label: 'Bring back from the bin', action: 'den undo', disabled: !den.canUndo },
+        ...(thing
+          ? [
+              ...(plays(thing)
+                ? [
+                    { label: 'Play', action: 'den use', disabled: !thing.game },
+                    { label: thing.on ? 'Switch off' : 'Switch on', action: 'den power' },
+                    { label: 'Take the game out', action: 'den eject', disabled: !thing.game },
+                  ]
+                : []),
+              ...(thing.kind === 'console'
+                ? [{ label: 'Plug into another TV', action: 'den cable' }]
+                : []),
+              ...(isTv(thing) || thing.kind === 'handheld'
+                ? [
+                    { label: 'Quieter', action: 'den quieter', disabled: thing.volume <= 0 },
+                    { label: 'Louder', action: 'den louder', disabled: thing.volume >= 1 },
+                  ]
+                : []),
+              ...(thing.pages > 1
+                ? [
+                    {
+                      label: `More games (${thing.page} of ${thing.pages})`,
+                      action: 'den shelf-on',
+                    },
+                  ]
+                : []),
+              ...(loose
+                ? [
+                    {
+                      label: thing.frozen ? 'Let it move' : 'Hold it in place',
+                      action: 'den freeze',
+                    },
+                  ]
+                : []),
+              { label: 'Move it', action: 'den move' },
+              { label: 'Turn it', action: 'den turn' },
+              { label: 'Throw it away', action: 'den bin' },
+            ]
+          : []),
+      ],
+    }
+  }
   const room = floors[floor]?.rooms[view.room]
+  const { play } = view
   return {
-    title: room ? room.name : 'Welcome to the arcade',
-    lines: view.inVr
-      ? [
-          'Squeeze the grip to take a coin. Drop it in the slot.',
-          'Left stick click starts, right stick click leaves.',
-        ]
-      : [
-          'Click a cabinet to walk up to it. Click again for a coin.',
-          'Arrows and Z, X, A, S play. 5 is a coin, 1 starts, Esc leaves.',
-        ],
+    title: play ? play.name : room ? room.name : 'Welcome to the arcade',
+    lines: play
+      ? [play.help, [play.note, play.best ? `Your best: ${play.best}.` : ''].join(' ').trim()]
+      : view.den
+        ? denLine(view.den, view.inVr)
+        : room?.kind === 'games'
+          ? view.inVr
+            ? [
+                'Walk up to a game and take a ball, a dart or a mallet with the grip.',
+                'Or point at a game and pull the trigger.',
+              ]
+            : [
+                'Click a game to walk up to it and start.',
+                'Hold the mouse button and let go to throw. Esc leaves.',
+              ]
+          : view.inVr
+            ? [
+                'Squeeze the grip to take a coin. Drop it in the slot.',
+                'Left stick click starts, right stick click leaves.',
+              ]
+            : [
+                'Click a cabinet to walk up to it. Click again for a coin.',
+                'Arrows and Z, X, A, S play. 5 is a coin, 1 starts, Esc leaves.',
+              ],
     buttons: [
       { label: 'Rooms and floors', action: 'rooms' },
-      { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
+      view.den
+        ? { label: 'What I chose', action: 'thing' }
+        : { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
+      { label: 'Light guns', action: 'guns' },
       { label: settings.move === 'walk' ? 'Moving: walk' : 'Moving: teleport', action: 'moving' },
       { label: settings.turn === 'snap' ? 'Turning: steps' : 'Turning: smooth', action: 'turn' },
       { label: settings.seated ? 'Sitting' : 'Standing', action: 'seated' },
@@ -193,6 +298,18 @@ export function settingFor(
       return { seated: !settings.seated }
     case 'ambience':
       return { ambience: settings.ambience > 0 ? 0 : 0.4 }
+    case 'gun-hands':
+      return {
+        gunHands: ({ right: 'left', left: 'both', both: 'right' } as const)[settings.gunHands],
+      }
+    case 'gun-up':
+      return { gunAim: Math.min(45, settings.gunAim + 3) }
+    case 'gun-down':
+      return { gunAim: Math.max(-45, settings.gunAim - 3) }
+    case 'gun-dot':
+      return { gunDot: !settings.gunDot }
+    case 'gun-kick':
+      return { gunKick: settings.gunKick > 0 ? 0 : 0.6 }
     case 'attract':
       return { attract: !settings.attract }
     case 'quality': {

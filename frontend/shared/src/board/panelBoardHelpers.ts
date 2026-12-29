@@ -52,3 +52,18 @@ export function alignRowNeeds(
     if (key) needs.set(id, rowNeed.get(key) ?? needs.get(id)!)
   }
 }
+
+/**
+ * Panel ids in the order the member left them. A panel they have never moved
+ * goes after the one it follows on the page, so a new one lands where the page
+ * would put it and not at the end.
+ */
+export function placeByStack(ids: readonly string[], stack: readonly string[]): string[] {
+  if (!stack.length) return [...ids]
+  const placed = stack.filter((id) => ids.includes(id))
+  ids.forEach((id, index) => {
+    if (placed.includes(id)) return
+    placed.splice(index ? placed.indexOf(ids[index - 1]) + 1 : 0, 0, id)
+  })
+  return placed
+}

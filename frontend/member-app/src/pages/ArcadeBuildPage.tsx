@@ -5,8 +5,10 @@ import type { ArcadeCabinet, ArcadeKind, ArcadeRoom, Look } from '../api/arcade'
 import { Choice, FileChoice, TextField } from '../arcade/ArcadeFields'
 import { moveCabinet } from '../arcade/arcadeBoard'
 import { CabinetEditor } from '../arcade/CabinetEditor'
+import { DenEditor } from '../arcade/DenEditor'
 import { FloorPlan } from '../arcade/FloorPlan'
 import { GamePicker } from '../arcade/GamePicker'
+import { KeptRooms } from '../arcade/KeptRooms'
 import { ROOM_LOOKS } from '../arcade/looks'
 import { useArcadeBuilder, type ArcadeBuilder } from '../arcade/useArcadeBuilder'
 import { floorName } from '../arcade/useArcadeFloors'
@@ -24,6 +26,7 @@ const FILLS: Record<ArcadeKind, string> = {
   arcade: 'With new arcade games',
   console: 'With new console games',
 }
+const PAPERS = { wall: 'Wallpaper', floor: 'Floor covering', ceiling: 'Ceiling' }
 const FILE_KINDS = { picture: 'Picture', clip: 'Clip', sound: 'Sound' }
 
 function RoomSettings({
@@ -59,13 +62,15 @@ function RoomSettings({
           options={LOOK_LABELS}
           onChange={(look) => look && builder.save({ look })}
         />
-        <Choice
-          label="Fill free spots"
-          value={room.fill || undefined}
-          auto="I choose every game"
-          options={FILLS}
-          onChange={(fill) => builder.save({ fill: fill || '' })}
-        />
+        {room.kind === 'den' ? null : (
+          <Choice
+            label="Fill free spots"
+            value={room.fill || undefined}
+            auto="I choose every game"
+            options={FILLS}
+            onChange={(fill) => builder.save({ fill: fill || '' })}
+          />
+        )}
         <FileChoice
           label="Music"
           kind="sound"
@@ -74,6 +79,24 @@ function RoomSettings({
           builder={builder}
           onChange={(id) => builder.save({ music_id: id || null })}
         />
+        {(Object.entries(PAPERS) as [keyof typeof PAPERS, string][]).map(([side, label]) => (
+          <FileChoice
+            key={side}
+            label={label}
+            kind="picture"
+            none="As the look has it"
+            value={room.paper[side]}
+            builder={builder}
+            onChange={(id) =>
+              builder.save((now) => {
+                const paper = { ...now.paper }
+                if (id) paper[side] = id
+                else delete paper[side]
+                return { paper }
+              })
+            }
+          />
+        ))}
       </div>
       <label className="od-arcade__check">
         <input
@@ -158,9 +181,8 @@ export function ArcadeBuildPage() {
     setMoving(false)
     setQuery(id ? { room: String(id) } : {}, { replace: true })
   }
-  const add = async (fill: '' | ArcadeKind) => {
-    const floor = room?.floor || 0
-    const id = await builder.add(fill ? { fill, floor } : { floor })
+  const add = async (body: { fill?: ArcadeKind; kind?: 'den'; look?: Look }) => {
+    const id = await builder.add({ ...body, floor: room?.floor || 0 })
     if (id) open(id)
   }
   const cabinet = room?.cabinets.find((item) => item.spot === spot)
@@ -204,15 +226,22 @@ export function ArcadeBuildPage() {
             >
               {item.name}
               <small>
-                {floorName(item.floor)}, {item.cabinets} of 24
+                {floorName(item.floor)},{' '}
+                {item.kind === 'den' ? `${item.things} things` : `${item.cabinets} of 24`}
               </small>
             </button>
           ))}
-          <Button disabled={full || builder.saving} onClick={() => add('')}>
+          <Button disabled={full || builder.saving} onClick={() => add({})}>
             Add an empty room
           </Button>
-          <Button disabled={full || builder.saving} onClick={() => add('all')}>
+          <Button disabled={full || builder.saving} onClick={() => add({ fill: 'all' })}>
             Add a room that fills itself
+          </Button>
+          <Button
+            disabled={full || builder.saving}
+            onClick={() => add({ kind: 'den', look: 'home' })}
+          >
+            Add a living room with consoles
           </Button>
         </nav>
       ) : null}
@@ -224,54 +253,63 @@ export function ArcadeBuildPage() {
             builder={builder}
             onGone={() => open(0)}
           />
-          <div className="od-arcade-build__floor">
-            <FloorPlan
-              cabinets={room.cabinets}
-              chosen={spot}
-              moving={moving}
-              onChoose={(next) => {
-                if (moving && spot >= 0 && next !== spot)
-                  builder.cabinets((cabinets) => moveCabinet(cabinets, spot, next))
-                setMoving(false)
-                setSpot(next)
-              }}
-            />
-            <section aria-label="Chosen spot">
-              {spot < 0 ? (
-                <p>Choose a spot on the floor plan to put a cabinet there or change it.</p>
-              ) : cabinet ? (
-                <>
-                  <h2>
-                    {cabinet.games[0]?.name || 'A game you cannot see'}
-                    {cabinet.games.length > 1 ? ` and ${cabinet.games.length - 1} more` : ''}
-                  </h2>
-                  <CabinetEditor
-                    key={`${room.id} ${spot}`}
-                    cabinet={cabinet}
-                    builder={builder}
-                    moving={moving}
-                    onMove={() => setMoving((now) => !now)}
-                    onChange={change}
-                    onRemove={() =>
-                      builder.cabinets((cabinets) => cabinets.filter((item) => item.spot !== spot))
-                    }
-                  />
-                </>
-              ) : (
-                <>
-                  <h2>Spot {spot + 1} is free</h2>
-                  <GamePicker
-                    label="Put a cabinet here with"
-                    known={room.cabinets.flatMap(({ games }) => games.map(({ uuid }) => uuid))}
-                    onPick={(game) =>
-                      builder.cabinets((cabinets) => [...cabinets, { spot, games: [game] }])
-                    }
-                  />
-                </>
-              )}
-            </section>
-          </div>
+          {room.kind === 'den' ? (
+            <DenEditor key={room.id} room={room} builder={builder} />
+          ) : (
+            <div className="od-arcade-build__floor">
+              <FloorPlan
+                cabinets={room.cabinets}
+                chosen={spot}
+                moving={moving}
+                onChoose={(next) => {
+                  if (moving && spot >= 0 && next !== spot)
+                    builder.cabinets((cabinets) => moveCabinet(cabinets, spot, next))
+                  setMoving(false)
+                  setSpot(next)
+                }}
+              />
+              <section aria-label="Chosen spot">
+                {spot < 0 ? (
+                  <p>Choose a spot on the floor plan to put a cabinet there or change it.</p>
+                ) : cabinet ? (
+                  <>
+                    <h2>
+                      {cabinet.games[0]?.name || 'A game you cannot see'}
+                      {cabinet.games.length > 1 ? ` and ${cabinet.games.length - 1} more` : ''}
+                    </h2>
+                    <CabinetEditor
+                      key={`${room.id} ${spot}`}
+                      cabinet={cabinet}
+                      builder={builder}
+                      moving={moving}
+                      onMove={() => setMoving((now) => !now)}
+                      onChange={change}
+                      onRemove={() =>
+                        builder.cabinets((cabinets) =>
+                          cabinets.filter((item) => item.spot !== spot),
+                        )
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h2>Spot {spot + 1} is free</h2>
+                    <GamePicker
+                      label="Put a cabinet here with"
+                      known={room.cabinets.flatMap(({ games }) => games.map(({ uuid }) => uuid))}
+                      onPick={(game) =>
+                        builder.cabinets((cabinets) => [...cabinets, { spot, games: [game] }])
+                      }
+                    />
+                  </>
+                )}
+              </section>
+            </div>
+          )}
         </>
+      ) : null}
+      {rooms ? (
+        <KeptRooms key={`kept ${room?.id}`} room={room} builder={builder} onOpen={open} />
       ) : null}
       <MyFiles builder={builder} />
     </div>

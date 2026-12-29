@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { ActionMenu } from '../ActionMenu.js'
 import { AddWidgetMenu } from './PanelChrome.js'
 
 /** Where a board's page-level controls go: the admin top bar, or in place. */
@@ -29,6 +30,55 @@ export function BoardWidgetActions({
         Reset layout
       </button>
     </>
+  )
+}
+
+/** The same controls behind one button, for a page whose bar is already full. */
+export function BoardMenu({
+  noun,
+  hidden,
+  labelFor,
+  onAdd,
+  onLayouts,
+  onReset,
+  reordering,
+  onReorder,
+}: {
+  noun: string
+  hidden: string[]
+  labelFor: (id: string) => string
+  onAdd: (id: string) => void
+  onLayouts: () => void
+  onReset: () => void
+  reordering: boolean
+  onReorder: () => void
+}) {
+  return (
+    <ActionMenu
+      label={`Arrange ${noun}s`}
+      triggerClassName="od-cbtn"
+      placement="bottom-end"
+      sections={[
+        [
+          { key: 'layouts', label: 'Layouts…', icon: 'widget', onSelect: onLayouts },
+          {
+            key: 'reorder',
+            label: reordering ? 'Done reordering' : `Reorder ${noun}s`,
+            icon: 'move',
+            onSelect: onReorder,
+          },
+          { key: 'reset', label: 'Reset layout', icon: 'refresh', onSelect: onReset },
+        ],
+        hidden.map((id) => ({
+          key: `show-${id}`,
+          label: `Show ${labelFor(id)}`,
+          icon: 'show' as const,
+          onSelect: () => onAdd(id),
+        })),
+      ]}
+    >
+      Arrange
+    </ActionMenu>
   )
 }
 

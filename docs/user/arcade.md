@@ -16,7 +16,7 @@ Oneirodex never supplies games or system files.
 
 You start in the lobby. The door leads to the first room, and every room has a door to the next. The **Room** list below the picture and **Rooms and floors** on the board in each room work like a lift: they take you anywhere at once. The machine in the lobby teaches the controls and then plays a small game.
 
-Machines nobody plays show the game's own clip or pictures. Switch that off, or let yourself hear the nearest one, under **Comfort, sound and graphics**.
+Machines nobody plays show the game's own clip or pictures. Switch that off, or let yourself hear the nearest one, under **Comfort, sound, light guns and graphics**.
 
 ## Playing
 
@@ -34,7 +34,7 @@ Machines nobody plays show the game's own clip or pictures. Switch that off, or 
 
 On a phone, a stick and buttons appear under the room while you play. USB arcade sticks count as gamepads, including ones that report their lever as a hat.
 
-Oneirodex keeps your place when you leave a cabinet and opens it there next time, high scores included. Turn that off under **Comfort, sound and graphics**.
+Oneirodex keeps your place when you leave a cabinet and opens it there next time, high scores included. Turn that off under **Comfort, sound, light guns and graphics**.
 
 Play-time limits count here too. When a child's time is up the game pauses and they can ask for more.
 
@@ -42,17 +42,91 @@ Play-time limits count here too. When a child's time is up the game pauses and t
 
 Choose **Build my arcade** below the room.
 
-- **Rooms.** Add an empty room, or one that fills itself with the games you have and with every new one. Give each a name, a floor, one of six looks, your own music and, if you like, a lamp that flickers. **Closer to the lobby** and **Further back** change the order. When a room that fills itself is full, the next one is built behind it. A game you take out stays out.
+- **Rooms.** Add an empty room, or one that fills itself with the games you have and with every new one. Give each a name, a floor, one of seven looks, your own music, your own pictures as wallpaper, floor and ceiling, and, if you like, a lamp that flickers. **Closer to the lobby** and **Further back** change the order. When a room that fills itself is full, the next one is built behind it. A game you take out stays out.
 - **Cabinets.** Choose one of the 24 spots on the floor plan, then a game. A cabinet holds up to twelve games; **Next game on this cabinet** switches between them. **Move it** puts it on another spot, and a taken spot swaps.
 - **Looks.** Five shapes: upright, upright with a tall screen, a table, a dome that curves around you and three screens side by side. Paint, finish, colors, glass, the lit sign, the kind of picture and a number are yours to choose. What you leave alone follows from the game.
 - **Controls.** Choose the panel, what each button presses, and a stick that only goes four ways for old maze games.
 - **Your own files.** Side art, sign art, a frame around the screen, a clip and a sound. Pictures, `.mp4` and `.webm` clips and common sound files up to 64 MB each. Only you can see them.
 
+- **Kept rooms.** **Keep** stores a copy of a room, and **Keep a copy of this room** in the arcade adds a picture of it. Put a copy back in place later, or build it as a new room.
+
 In the arcade, the board's **This cabinet** page changes and moves cabinets too, so it also works in a headset. Your arcade belongs to your account and is the same on every device.
+
+## Living rooms
+
+**Add a living room with consoles** builds a room with TVs, consoles and shelves in place of cabinets. It starts with the systems you have most games of.
+
+- **Shelves** hold your games, one system to a shelf, 48 at a time. **More games** shows the next ones.
+- **Play.** Take a game from the shelf and put it into its console, then choose the TV. A game that does not fit says so. Some handhelds also take the games of the one before. PlayStation discs play here too, if they play in your browser.
+- **Several at once.** Each console has a cable. **TV** on the page, or a click on the yellow plug and then on a TV, plugs it in elsewhere. Consoles stay on when you walk away, and get quieter with the distance. On **Low** graphics only the one you play keeps running, on **Standard** two do and on **High** three.
+- **Handhelds** have their own screen. Pick one up and play it in your hand.
+- **Things.** Pick things up, stack them, throw them. Put a thing into the bin to be rid of it, and **Bring back from the bin** if you did not mean to. **Hold it in place** makes a thing stay where it is. Furniture moves with **Move it** and **Turn it**.
+- **Manuals.** Add **Manual** under **Build my arcade** for a game that has a walkthrough or manual, and read it in the room while you play. The page you were on is remembered.
+- **Posters** show a game's cover or a picture of your own, and a game's label can be your own picture as well.
+
+Everything stays where you left it. The buttons under the picture do all of this without aiming, for keyboards and phones.
+
+| | Mouse | Headset |
+|---|---|---|
+| Take a thing | Click it | Squeeze the grip near it, or while pointing at it |
+| Put it down | Click a place | Let go |
+| Throw it | **Throw it** | Let go while moving your hand |
+| Put a game in | Click the console | Hold it to the slot and let go |
+| Play | Click the TV | Point at the TV and pull the trigger |
+| Turn a page | Click the manual | Pull the trigger |
+
+## Light guns
+
+Nine light guns can be plugged into the games that were made for them. Walk up to the game, choose the gun under **Light gun** below the picture, or under **Light guns** on the board, and start the game. Oneirodex remembers it for that game on this device.
+
+| System | Guns |
+|---|---|
+| NES | Zapper |
+| Super Nintendo | Super Scope, Justifier |
+| Mega Drive | Menacer, Justifier |
+| Master System | Light Phaser |
+| PlayStation | GunCon, Justifier |
+| Arcade boards | Light gun |
+
+- **On a screen** the gun follows the mouse, or your finger. The left button shoots and the right button is the gun's second button. Without a mouse, the arrow keys aim, `Z` shoots and `X` is the second button.
+- **In a headset** the gun is in your hand. The trigger shoots and the grip is the second button. Choose the hand, or both hands, in the settings.
+- **Reload** by shooting beside the screen, or with the second button, whichever the game wants.
+- **Aim:** if the gun points too high or too low for your wrist, change **Gun points higher or lower**. You can also switch off the dot, and set how strongly the gun recoils and the controllers shake.
+
+Things to know:
+
+- A console or arcade game follows **one** gun, also when you hold two. The last hand that shot is the one that counts. The two shooters of the game room take two.
+- The PlayStation guns need the console's own system file (`scph5500.bin`, `scph5501.bin` or `scph5502.bin`) in the server's firmware folder. An admin puts it there under **Admin → Emulators**.
+- Some games ask you to choose the gun, or to aim at a few points, in their own options first.
+- The Zapper and the Light Phaser are the best tested. The other guns start with the right settings, but not every game was tried with them.
+
+## The game room
+
+The last room on the ground floor of every arcade is for games you play with your arms. They need no coin.
+
+| Game | On a screen | In a headset |
+|---|---|---|
+| Bowling | Point at the pins, hold, let go | Take a ball with the grip, swing, let go |
+| Skeeball | Point left or right, hold longer for a higher ball | Roll a ball up the lane |
+| Basketball | Point at the ring, hold, let go | Throw a ball |
+| Darts | The ring wanders, click when it is right | Throw a dart |
+| Air hockey | Your mallet follows the mouse | Put your hand on the table and push |
+| Whack a mole | Click the moles, not the cats | Squeeze the grip for a mallet |
+| Punching machine | Hold, let go in the green part | Punch the bag |
+
+**Sharp Shot** and **Night Shift** are two shooters of our own, made for light guns, for one or two guns. Hold a gun in both hands to play them with two.
+
+Click a game, or point at it and pull the trigger, to walk up to it and start. `Esc` leaves it. Without a mouse, the arrow keys or a stick aim, and `Space` or the first button of the gamepad throws. In a headset, make sure nothing and nobody is in front of you before you throw or punch.
+
+Your best scores and sixteen achievements are kept on the server and hang on the wall. Everyone sees the best scores of the house. If you switched off sharing what you play in your preferences, only you see yours.
+
+## Your hands in a headset
+
+Controllers show up as gloves that close with the grip and the trigger. If your headset follows your bare hands, put the controllers down: pinch to choose or to take a thing, and on a cabinet press the buttons with your fingers and push the stick with your hand. Consoles in a living room need a controller or gamepad.
 
 ## Comfort
 
-**Comfort, sound and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
+**Comfort, sound, light guns and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
 
 ## When an arcade game does not start
 

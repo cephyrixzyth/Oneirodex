@@ -28,6 +28,14 @@ export interface ArcadeSettings {
   attractSound: boolean
   /** Carry on where you left a game, with its high scores. */
   keepPlace: boolean
+  /** A dot where a light gun points. */
+  gunDot: boolean
+  /** How far a gun jumps when it fires, and how strongly controllers shake. */
+  gunKick: number
+  vibration: number
+  /** Degrees added to where a gun points: up is above zero. */
+  gunAim: number
+  gunHands: 'right' | 'left' | 'both'
 }
 
 export const DEFAULTS: ArcadeSettings = {
@@ -46,6 +54,11 @@ export const DEFAULTS: ArcadeSettings = {
   attract: true,
   attractSound: false,
   keepPlace: true,
+  gunDot: true,
+  gunKick: 0.6,
+  vibration: 0.7,
+  gunAim: 0,
+  gunHands: 'right',
 }
 
 export const RANGES = {
@@ -57,6 +70,9 @@ export const RANGES = {
   volume: { min: 0, max: 1, step: 0.05 },
   ambience: { min: 0, max: 1, step: 0.05 },
   music: { min: 0, max: 1, step: 0.05 },
+  gunKick: { min: 0, max: 1, step: 0.1 },
+  vibration: { min: 0, max: 1, step: 0.1 },
+  gunAim: { min: -45, max: 45, step: 1 },
 } as const
 
 const KEY = 'od-arcade-settings'
@@ -72,6 +88,8 @@ export function cleanSettings(raw: unknown): ArcadeSettings {
   if (given.attractSound === true) result.attractSound = true
   if (given.seated === true) result.seated = true
   if (given.keepPlace === false) result.keepPlace = false
+  if (given.gunDot === false) result.gunDot = false
+  if (given.gunHands === 'left' || given.gunHands === 'both') result.gunHands = given.gunHands
   for (const [key, range] of Object.entries(RANGES) as [
     keyof typeof RANGES,
     { min: number; max: number },

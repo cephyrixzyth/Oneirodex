@@ -1,6 +1,12 @@
 import { useCallback, useState } from 'react'
 import { loadIdSet, saveIdSet } from './panelLayout.js'
 
+/** Which panels are hidden, when the page keeps that itself (Discover: on the account). */
+export interface HiddenPanels {
+  ids: string[]
+  set: (ids: string[]) => void
+}
+
 export type BoardPreferences = Record<'pinned' | 'hidden' | 'stack' | 'collapsed', string[]>
 
 /**
@@ -9,7 +15,11 @@ export type BoardPreferences = Record<'pinned' | 'hidden' | 'stack' | 'collapsed
  * `defaultHidden` seeds the hidden set until the admin has made a choice, which
  * is how optional widgets stay off the board until they are added.
  */
-export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[] = []) {
+export function useBoardPrefs(
+  layoutKey: string,
+  defaultHidden: readonly string[] = [],
+  external: HiddenPanels | null = null,
+) {
   const pinnedKey = `${layoutKey}:pinned`
   const hiddenKey = `${layoutKey}:hidden`
   const stackKey = `${layoutKey}:stack`
@@ -17,7 +27,11 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
   const [collapsed, setCollapsed] = useState<string[]>(() => loadIdSet(collapsedKey) ?? [])
   const [stack, setStack] = useState<string[]>(() => loadIdSet(stackKey) ?? [])
   const [pinned, setPinned] = useState<string[]>(() => loadIdSet(pinnedKey) ?? [])
-  const [hidden, setHidden] = useState<string[]>(() => loadIdSet(hiddenKey) ?? [...defaultHidden])
+  const [ownHidden, setHidden] = useState<string[]>(
+    () => loadIdSet(hiddenKey) ?? [...defaultHidden],
+  )
+
+  const hidden = external?.ids ?? ownHidden
 
   const quietKey = `${layoutKey}:quiet`
   const [quiet, setQuietState] = useState(() => loadIdSet(quietKey)?.includes('on') ?? false)
@@ -42,13 +56,17 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
 
   const setHiddenIds = useCallback(
     (updater: (prev: string[]) => string[]) => {
+      if (external) {
+        external.set(updater(external.ids))
+        return
+      }
       setHidden((prev) => {
         const next = updater(prev)
         saveIdSet(hiddenKey, next)
         return next
       })
     },
-    [hiddenKey],
+    [hiddenKey, external],
   )
 
   const hide = useCallback(
@@ -83,6 +101,17 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     [stackKey],
   )
 
+  const unfold = useCallback(
+    (id: string) =>
+      setCollapsed((previous) => {
+        if (!previous.includes(id)) return previous
+        const next = previous.filter((value) => value !== id)
+        saveIdSet(collapsedKey, next)
+        return next
+      }),
+    [collapsedKey],
+  )
+
   const toggleCollapse = (id: string) => {
     setCollapsed((previous) => {
       const next = previous.includes(id)
@@ -94,12 +123,11 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
   }
 
   const restore = (preferences: BoardPreferences) => {
+    setHiddenIds(() => preferences.hidden)
     setPinned(preferences.pinned)
-    setHidden(preferences.hidden)
     setStack(preferences.stack)
     setCollapsed(preferences.collapsed)
     saveIdSet(pinnedKey, preferences.pinned)
-    saveIdSet(hiddenKey, preferences.hidden)
     saveIdSet(stackKey, preferences.stack)
     saveIdSet(collapsedKey, preferences.collapsed)
   }
@@ -116,6 +144,7 @@ export function useBoardPrefs(layoutKey: string, defaultHidden: readonly string[
     orderStack,
     collapsed,
     toggleCollapse,
+    unfold,
     quiet,
     setQuiet,
   }

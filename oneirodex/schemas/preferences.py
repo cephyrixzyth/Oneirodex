@@ -14,5 +14,11 @@ class MemberPreferencesBody(BaseModel):
     font: str | None = Field(default=None, max_length=64)
     tile_size: str | None = Field(default=None, max_length=8)
     show_tile_titles: bool | None = None
+    accent: str | None = Field(default=None, max_length=7)
+    text_size: str | None = Field(default=None, max_length=16)
+    spacing: str | None = Field(default=None, max_length=16)
+    motion: str | None = Field(default=None, max_length=16)
+    menu_size: str | None = Field(default=None, max_length=16)
+    panel_titles: str | None = Field(default=None, max_length=16)
     browser_player_engine: str | None = Field(default=None, max_length=16)
     preferred_game_locale: str | None = Field(default=None, max_length=16)

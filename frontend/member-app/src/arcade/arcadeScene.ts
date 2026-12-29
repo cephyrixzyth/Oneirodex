@@ -1,23 +1,42 @@
+import { prefersLessMotion } from '@oneirodex/ui'
 import * as THREE from 'three'
-import type { ArcadeAttract, ArcadeCabinet, ArcadeGame, Look } from '../api/arcade'
+import {
+  arcadeFileUrl,
+  type ArcadeAttract,
+  type ArcadeCabinet,
+  type ArcadeGame,
+  type ArcadeScores,
+  type ArcadeThing,
+  type Look,
+  type Paper,
+} from '../api/arcade'
 import { createObservatoryLighting } from '../pages/roomLighting'
 import { createRoomPost, roomPixelRatio, type RoomQuality } from '../pages/roomPost'
 import { createAttract } from './attract'
 import { openCabinet, type CabinetPlayer, type PlayerState } from './cabinetPlayer'
 import { createCabinetRoom, type CabinetRoom, type Face } from './cabinetRoom'
+import { createDen, type Den, type DenAction, type DenView } from './den/den'
 import { buildBoard, disposeTree, type BoardButton } from './hall'
+import { createGames, GAMES_BOARD, GAMES_DEPTH, SHOOTER_SPOTS, type Games } from './games/play'
+import { createTrophies, NO_SCORES } from './games/trophies'
+import type { GameId, GameView } from './games/types'
+import { createGuns, type GunScreen } from './guns/guns'
 import { createHands } from './hands'
+import { openHouse } from './house'
+import { GALLERY, isHouse, NIGHT_SHIFT, PRACTICE } from './houseGames'
 import {
+  BOARD,
   cabinetSpots,
-  ENTRY,
+  createRow,
+  DEN_BOARD,
+  DEN_DEPTH,
+  entry,
+  HALL,
+  LOBBY_BOARD,
   nearestCabinet,
   playSpot,
   PRACTICE_SPOT,
-  roomAt,
-  roomDepth,
-  roomOffset,
   START,
-  walls,
   type Block,
 } from './layout'
 import { ROOM_LOOKS } from './looks'
@@ -30,7 +49,6 @@ import {
   readGamepad,
   readHands,
 } from './pads'
-import { openPractice, PRACTICE } from './practice'
 import { createRoomSound } from './roomSound'
 import type { ArcadeSettings } from './settings'
 import { createViewer } from './viewer'
@@ -48,10 +66,20 @@ export function playFov(aspect: number, width = 0.6, away = 0.88) {
   return Math.min(95, Math.max(PLAY_FOV, needed))
 }
 
+/** The same on a tall phone, where the sides would fall off. */
+export function wideEnough(fov: number, aspect: number) {
+  if (aspect >= 1.2) return fov
+  const half = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * (1.2 / aspect)
+  return Math.min(95, THREE.MathUtils.radToDeg(2 * Math.atan(half)))
+}
+
 export interface PlannedRoom {
   key: string
   name: string
   look: Look
+  /** A living room with consoles, or the game room, in place of a hall of cabinets. */
+  kind?: 'hall' | 'den' | 'games'
+  paper?: Paper
   flicker?: boolean
   musicUrl?: string
 }
@@ -78,6 +106,12 @@ export interface ArcadeView {
   inVr: boolean
   /** A cabinet is being moved, and waits for its new spot. */
   moving: boolean
+  /** The living room somebody is in, if it is one. */
+  den: DenView | null
+  /** A light gun follows the mouse or the hands right now. */
+  aiming: boolean
+  /** The game of the game room somebody stands at. */
+  play: (Omit<GameView, 'power'> & { help: string }) | null
 }
 
 export interface ArcadeBoard {
@@ -96,7 +130,15 @@ export interface ArcadeHost {
   attract: (uuid: string) => Promise<ArcadeAttract>
   /** The engine somebody chose for a game before, on this device. */
   engineFor: (uuid: string) => string
+  /** The light gun that is plugged in for a game; empty for none. */
+  gunFor: (game: ArcadeGame) => string
+  onScore: (game: string, score: number, badges: string[]) => void
   onMove: (from: number, to: number) => void
+  /** What stands in a living room, and what became of it. */
+  loadThings: (key: string) => Promise<ArcadeThing[]>
+  onThings: (key: string, things: ArcadeThing[]) => void
+  /** The games a shelf holds. */
+  shelfGames: (platform: string, page: number) => Promise<{ games: ArcadeGame[]; pages: number }>
 }
 
 export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
@@ -121,7 +163,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   const solid: Block[] = []
   const viewer = createViewer(scene, solid)
   const post = createRoomPost(renderer, scene, viewer.camera)
-  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const calm = prefersLessMotion()
   const sound = createRoomSound(settings)
   const attract = createAttract(host.attract)
   let disposed = false
@@ -154,26 +196,56 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   // -- the floor ----------------------------------------------------------------
   let plan: ArcadePlan = { name: '', rooms: [] }
   let planKey = ''
+  let row = createRow([])
   const rooms = new Map<number, CabinetRoom>()
+  const dens = new Map<number, Den>()
+  const seen = new Map<Den, Block[]>()
+  let play: { index: number; games: Games; trophies: ReturnType<typeof createTrophies> } | null =
+    null
+  let scores: ArcadeScores = NO_SCORES
   let here = -1
   /** A cabinet to walk up to as soon as it stands. */
   let wanted: { room: number; spot: number } | null = null
 
   function gather() {
     solid.length = 0
-    solid.push(...walls(plan.rooms.length))
+    solid.push(...row.walls())
     for (const room of rooms.values()) solid.push(...room.solid)
+    const add = (index: number, blocks: Block[]) => {
+      const offset = row.middle(index)
+      solid.push(
+        ...blocks.map((block) => ({
+          ...block,
+          minZ: block.minZ + offset,
+          maxZ: block.maxZ + offset,
+        })),
+      )
+    }
+    for (const [index, den] of dens) {
+      seen.set(den, den.solid)
+      add(index, den.solid)
+    }
+    if (play) add(play.index, play.games.solid)
   }
   function open(index: number) {
     if (rooms.has(index) || disposed) return
     const lobby = index < 0
     const planned = plan.rooms[index]
     const next = plan.rooms[index + 1]
+    const home = planned?.kind === 'den'
+    const sport = planned?.kind === 'games'
+    const paper = Object.fromEntries(
+      Object.entries(planned?.paper || {}).map(([side, id]) => [side, arcadeFileUrl(id)]),
+    )
     const room = createCabinetRoom(root, {
       index,
-      spots: lobby ? [PRACTICE_SPOT] : spots,
+      offset: row.middle(index),
+      spots: lobby ? [PRACTICE_SPOT] : home ? [] : sport ? SHOOTER_SPOTS : spots,
+      board: lobby ? LOBBY_BOARD : home ? DEN_BOARD : sport ? GAMES_BOARD : BOARD,
       glass: quality !== 'low',
       shell: {
+        depth: row.depth(index),
+        paper,
         look: ROOM_LOOKS[planned?.look || plan.rooms[0]?.look || 'neon'],
         ahead: next ? (lobby ? 'ARCADE' : next.name) : null,
         behind: lobby ? null : index ? plan.rooms[index - 1].name : 'LOBBY',
@@ -182,6 +254,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     })
     rooms.set(index, room)
     if (lobby) room.setCabinets([{ spot: 0, games: [PRACTICE], style: 'stars', marquee: 'bulbs' }])
+    else if (home) furnish(index, room, planned.key)
+    else if (sport) equip(index, room)
     else
       host.loadRoom(planned.key).then(
         (cabinets) => {
@@ -191,6 +265,81 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       )
     gather()
     lampsFor()
+  }
+  function equip(index: number, room: CabinetRoom) {
+    const games = createGames(room.group, {
+      settings: () => settings,
+      noise: sound.noise,
+      finish: host.onScore,
+      best: (id) => scores.games.find((game) => game.id === id)?.best || 0,
+      onFocus(spot) {
+        keys.clear()
+        if (!spot) return
+        viewer.goTo(spot.x, spot.z + room.offset, spot.yaw, { pitch: spot.pitch, now: calm })
+        canvas.focus({ preventScroll: true })
+      },
+    })
+    const trophies = createTrophies(room.group, { x: 0.5, y: 1.75, z: -GAMES_DEPTH / 2 + 0.03 })
+    trophies.draw(scores)
+    play = { index, games, trophies }
+    room.setCabinets([
+      { spot: 0, games: [GALLERY], style: 'burst', marquee: 'bulbs', panel: 'twin' },
+      { spot: 1, games: [NIGHT_SHIFT], style: 'bolts', marquee: 'tired', panel: 'twin' },
+    ])
+  }
+  function closePlay(index: number) {
+    if (play?.index !== index) return
+    play.games.dispose()
+    play.trophies.dispose()
+    play = null
+  }
+  /** The game room, while somebody is in it. */
+  const sports = () => (play && play.index === here ? play.games : null)
+  function furnish(index: number, room: CabinetRoom, key: string) {
+    const den = createDen(
+      room.group,
+      { depth: row.depth(index), most: 1 },
+      {
+        settings: () => settings,
+        head: () => viewer.camera,
+        games: host.shelfGames,
+        engineFor: host.engineFor,
+        gunFor: host.gunFor,
+        onChange: (things) => host.onThings(key, things),
+        onFocus: (id) => sitDown(den, room, id),
+        thud: sound.thud,
+      },
+    )
+    dens.set(index, den)
+    host.loadThings(key).then(
+      (things) => {
+        if (dens.get(index) !== den) return
+        den.setThings(things)
+        gather()
+        report()
+      },
+      () => {},
+    )
+  }
+  /** Goes to the TV of the console that is played. */
+  function sitDown(den: Den, room: CabinetRoom, id: string | null) {
+    keys.clear()
+    touches.clear()
+    const spot = id ? den.placeFor(id) : null
+    if (spot)
+      viewer.goTo(spot.x, spot.z + room.offset, spot.yaw, {
+        pitch: spot.pitch,
+        now: calm || Boolean(session),
+      })
+    if (!id) screenLight.intensity = 0
+    canvas.focus({ preventScroll: true })
+  }
+  function closeDen(index: number) {
+    const den = dens.get(index)
+    if (!den) return
+    dens.delete(index)
+    seen.delete(den)
+    den.dispose()
   }
   function fill(room: CabinetRoom, cabinets: ArcadeCabinet[]) {
     const busy = at?.room === room ? at.face.index : -1
@@ -216,6 +365,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const room = rooms.get(index)
     if (!room || at?.room === room) return
     room.faces.forEach((face) => face && attract.drop(face))
+    closeDen(index)
+    closePlay(index)
     rooms.delete(index)
     room.dispose()
     gather()
@@ -224,9 +375,9 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   function lookAround() {
     const { z } = viewer.headAt()
     const count = plan.rooms.length
-    const now = roomAt(z, count)
-    const along = z - roomOffset(now)
-    const half = roomDepth(now) / 2
+    const now = row.at(z)
+    const along = z - row.middle(now)
+    const half = row.depth(now) / 2
     const near = quality === 'low' ? 4 : 7
     open(now)
     if (now + 1 < count && along < -half + near) open(now + 1)
@@ -238,6 +389,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
         (index < now && along < half - near - 3)
       )
         close(index)
+    if ([...dens.values()].some((den) => seen.get(den) !== den.solid)) gather()
     for (const room of rooms.values()) if (room.veil) room.veil.visible = !rooms.has(room.index + 1)
     if (now !== here) {
       here = now
@@ -253,22 +405,30 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   function lampsFor() {
     const look = ROOM_LOOKS[plan.rooms[here]?.look || plan.rooms[0]?.look || 'neon']
-    const depth = roomDepth(here)
+    const depth = row.depth(here)
     background.set(look.haze)
     sky.color.set(look.sky)
     sky.groundColor.set(look.ground)
-    sky.intensity = look.ambient
+    sky.intensity = look.ambient * bright
     lamps.forEach(({ light, x, along }, index) => {
       light.color.set(look.neon[index === 0 || index === 3 ? 0 : 1])
-      light.intensity = look.lamps
-      light.position.set(x, 3, roomOffset(here) + along * depth)
+      light.intensity = look.lamps * bright
+      light.position.set(x, 3, row.middle(here) + along * depth)
     })
+  }
+  /** Switching off the last lamp of a living room makes it dark. */
+  let bright = 1
+  function dim() {
+    const now = dens.get(here)?.light ?? 1
+    if (now === bright) return
+    bright = now
+    lampsFor()
   }
   /** Lamps that fail now and then: slowly, and never for people who asked for calm. */
   function flicker(time: number) {
     const planned = plan.rooms[here]
     if (!planned?.flicker || calm) return
-    const { lamps: full } = ROOM_LOOKS[planned.look]
+    const full = ROOM_LOOKS[planned.look].lamps * bright
     lamps.forEach(({ light }, index) => {
       const beat = Math.sin(Math.floor(time / 420) * 12.9898 + index * 78.2) * 43758.5453
       light.intensity = beat - Math.floor(beat) < 0.12 ? full * 0.25 : full
@@ -281,8 +441,15 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (key !== planKey) {
       planKey = key
       plan = next
+      row = createRow(
+        next.rooms.map(
+          ({ kind }) => ({ hall: HALL.depth, den: DEN_DEPTH, games: GAMES_DEPTH })[kind || 'hall'],
+        ),
+      )
       leave()
       attract.clear()
+      for (const index of [...dens.keys()]) closeDen(index)
+      if (play) closePlay(play.index)
       for (const opened of rooms.values()) opened.dispose()
       rooms.clear()
       goRoom(Math.min(room, next.rooms.length - 1))
@@ -291,8 +458,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   /** Straight to a room, as with the lift. */
   function goRoom(index: number) {
     leave()
-    const spot = index < 0 ? START : ENTRY
-    const offset = roomOffset(index)
+    const spot = index < 0 ? START : entry(row.depth(index))
+    const offset = row.middle(index)
     viewer.goTo(spot.x, offset + spot.z, spot.yaw, { pitch: 0, now: true })
     here = index
     open(index)
@@ -305,6 +472,12 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       if (room.index >= 0 && plan.rooms[room.index].key === key) fill(room, cabinets)
   }
 
+  function setThings(key: string, things: ArcadeThing[]) {
+    for (const [index, den] of dens) if (plan.rooms[index].key === key) den.setThings(things)
+    gather()
+    report()
+  }
+
   function idlePrompt(room: CabinetRoom, face: Face) {
     if (!face.game) return ''
     if (player && at?.room === room && at.face === face) {
@@ -313,6 +486,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       if (state === 'time-up') return 'TIME IS UP'
       return 'STARTING…'
     }
+    if (isHouse(face.game.uuid)) return 'FREE PLAY'
     return ARCADE_PLATFORMS.includes(face.game.platform) ? 'INSERT COIN' : 'COIN TO PLAY'
   }
   function drawFace(room: CabinetRoom, index: number, force = false) {
@@ -322,6 +496,9 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   // -- the machine that is on ------------------------------------------------
   let player: CabinetPlayer | null = null
+  /** The machine the buttons go to: a cabinet, or a console in a living room. */
+  let target: CabinetPlayer | null = null
+  const active = () => player || dens.get(here)?.player() || null
   /** The cabinet somebody stands at. */
   let at: { room: CabinetRoom; face: Face } | null = null
   let coins = 0
@@ -329,7 +506,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   /** Machines being switched off: their last frames still have to run. */
   const closing = new Set<CabinetPlayer>()
   let live: { texture: THREE.CanvasTexture; key: string } | null = null
-  const presses = createPresses((who, button, value) => player?.press(who, button, value))
+  const presses = createPresses((who, button, value) => target?.press(who, button, value))
   let panel = createPanel()
   const due = createPacer()
   const keys = new Set<string>()
@@ -337,20 +514,39 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   let moving = false
 
   let last = ''
+  let denView: DenView | null = null
+  let denSeen = 0
   function report() {
     const face = at?.face
+    const den = dens.get(here)
+    const now = performance.now()
+    if (!den) denView = null
+    else if (!denView || now - denSeen > 120) {
+      denSeen = now
+      denView = den.view()
+    }
+    const machine = active()
+    const console_ = denView?.things.find(({ id }) => id === den?.focus)
     const view: ArcadeView = {
       room: here,
       at: face ? face.index : -1,
-      game: face?.game || null,
+      game: face?.game || console_?.game || null,
       games: face?.cabinet.games.length || 0,
       choice: face?.choice || 0,
-      machine: player ? player.state() : null,
-      message: player?.message() || '',
-      core: player?.core() || '',
-      cores: player?.cores() || [],
+      machine: machine ? machine.state() : null,
+      message: machine?.message() || '',
+      core: machine?.core() || '',
+      cores: machine?.cores() || [],
       inVr: Boolean(session),
       moving,
+      den: denView,
+      aiming: guns.on,
+      play: null,
+    }
+    const game = sports()?.view(Boolean(session))
+    if (game) {
+      const { power: _power, ...shown } = game
+      view.play = shown
     }
     const key = JSON.stringify(view)
     if (key === last || disposed) return
@@ -386,6 +582,9 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       )
     }
     live.texture.needsUpdate = true
+    shine(picture, time)
+  }
+  function shine(picture: HTMLCanvasElement, time: number) {
     if (time - sampled < 120 || !sampler) return
     // The picture's average colour, a few times a second.
     sampled = time
@@ -425,14 +624,14 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     switchOff()
     attract.drop(at.face)
     panel = createPanel(at.face.cabinet.buttons, at.face.cabinet.four_way)
-    player =
-      game.uuid === PRACTICE.uuid
-        ? openPractice()
-        : openCabinet(game, {
-            volume: settings.volume,
-            keepPlace: settings.keepPlace,
-            core: core || game.core || host.engineFor(game.uuid) || undefined,
-          })
+    player = isHouse(game.uuid)
+      ? openHouse(game.uuid, host.onScore)
+      : openCabinet(game, {
+          volume: settings.volume,
+          keepPlace: settings.keepPlace,
+          core: core || game.core || host.engineFor(game.uuid) || undefined,
+          gun: host.gunFor(game) || undefined,
+        })
     drawFace(at.room, at.face.index)
   }
   function stand(room: CabinetRoom | null, face: Face | null) {
@@ -474,11 +673,13 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     else player.wake()
     if (ARCADE_PLATFORMS.includes(game.platform)) {
       if (player?.state() === 'running' && wasRunning) presses.tap(PAD.COIN, performance.now())
-      else if (game.uuid !== PRACTICE.uuid) coins++
+      else if (!isHouse(game.uuid)) coins++
     }
     report()
   }
   function leave() {
+    dens.get(here)?.setFocus(null)
+    sports()?.leave()
     if (!at) return
     switchOff()
     at = null
@@ -495,21 +696,91 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     drawFace(at.room, at.face.index, true)
     report()
   }
-  const machineOn = () => Boolean(player) && player?.state() !== 'failed'
+  const machineOn = () => {
+    const machine = active()
+    return Boolean(machine) && machine?.state() !== 'failed'
+  }
+
+  // -- light guns and the game room -------------------------------------------
+  const guns = createGuns(scene, viewer.camera, {
+    settings: () => settings,
+    shot: (hit) => sound.noise(hit ? 'shot' : 'click'),
+  })
+  /** The picture a gun is aimed at. */
+  function gunScreen(): GunScreen | null {
+    if (player && at)
+      return {
+        mesh: at.face.screen,
+        fit: at.face.material.uniforms.fit.value,
+        curved: ['tube', 'mask', 'worn'].includes(at.face.look.picture),
+      }
+    return dens.get(here)?.gunScreen() || null
+  }
+  /** Without a mouse the directions aim, and the first two buttons shoot and reload. */
+  function aimWith(first: Set<number>, seconds: number) {
+    const held = (button: number) => first.delete(button)
+    const across = Number(held(PAD.RIGHT)) - Number(held(PAD.LEFT))
+    const up = Number(held(PAD.UP)) - Number(held(PAD.DOWN))
+    if (across || up) guns.nudge(across * seconds * 0.8, up * seconds * 0.8)
+    const trigger = held(PAD.B)
+    return held(PAD.A) ? 2 : trigger ? 1 : 0
+  }
+  /** Where the mouse or the arrow keys point in the game room. */
+  const aimAt = new THREE.Vector2()
+  const aimRay = new THREE.Raycaster()
+  const aimed = () => {
+    aimRay.setFromCamera(aimAt, viewer.camera)
+    return aimRay.ray
+  }
+  function runSports(seconds: number) {
+    const games = sports()
+    if (!games || !play) return
+    const { x, z } = viewer.headAt()
+    games.tick(seconds, session || !games.focus ? null : aimed(), session ? hands.states() : null, {
+      x,
+      z: z - row.middle(play.index),
+    })
+  }
 
   function runMachine(time: number, elapsed: number) {
     closing.forEach((old) => old.pump(time))
-    if (!player || !at) return
+    const machine = active()
+    if (!machine) guns.tick(time, 0, null, null, null, 0)
+    if (machine !== target) {
+      presses.release()
+      target = machine
+      if (!player) panel = createPanel()
+    }
+    if (!machine) return
+    // A starting game takes the keyboard into its hidden frame; it belongs here.
+    if (document.activeElement?.classList.contains('od-arcade__machine'))
+      canvas.focus({ preventScroll: true })
     const gamepads = Array.from(navigator.getGamepads?.() || []).filter((pad) => pad !== null)
     const first = new Set<number>(touches)
     for (const key of keys) if (key in PLAY_KEYS) first.add(PLAY_KEYS[key])
-    if (session) readHands(hands.sources()).forEach((button) => first.add(button))
+    if (session) {
+      readHands(hands.sources(), guns.on).forEach((button) => first.add(button))
+      hands.fingers().forEach((button) => first.add(button))
+    }
     gamepads.slice(0, 4).forEach((pad, index) => {
       const down = readGamepad(pad)
       if (index === 0) down.forEach((button) => first.add(button))
       else presses.update(index, down, time)
     })
+    const shooting = guns.on && !session ? aimWith(first, elapsed / 1000) : 0
+    guns.tick(time, elapsed / 1000, machine, gunScreen(), session ? hands.states() : null, shooting)
     presses.update(0, panel(first), time)
+    if (!player || !at) {
+      // A living room runs its consoles itself.
+      const den = dens.get(here)
+      const picture = den?.picture()
+      const glow = den?.focus ? den.glowAt(den.focus) : null
+      if (glow && picture && machine.state() === 'running') {
+        screenLight.position.copy(glow)
+        shine(picture, time)
+      }
+      return
+    }
     for (let i = due(elapsed); i > 0; i--) player.pump(time)
     const running = player.state() === 'running'
     if (running && !wasRunning) {
@@ -555,8 +826,34 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   // -- walking and looking on a screen ---------------------------------------
   let padUsed = false
+  /** Aims a ball or a dart without a mouse. */
+  function steer(seconds: number, games: Games) {
+    const held = (...codes: string[]) => Number(codes.some((code) => keys.has(code)))
+    let across = held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA')
+    let up = held('ArrowUp', 'KeyW') - held('ArrowDown', 'KeyS')
+    const pad = Array.from(navigator.getGamepads?.() || []).find((item) => item !== null)
+    if (pad) {
+      const [x, y] = [pad.axes[0] || 0, pad.axes[1] || 0]
+      if (Math.hypot(x, y) > 0.18) {
+        across += x
+        up -= y
+      }
+      const use = Boolean(pad.buttons[0]?.pressed)
+      if (use && !padUsed) games.press(aimed())
+      else if (!use && padUsed) games.release(aimed())
+      padUsed = use
+      if (pad.buttons[1]?.pressed) games.leave()
+    }
+    const most = (value: number) => THREE.MathUtils.clamp(value, -0.98, 0.98)
+    aimAt.set(most(aimAt.x + across * seconds * 0.8), most(aimAt.y + up * seconds * 0.8))
+  }
   function moveOnScreen(seconds: number) {
     if (machineOn()) return
+    const games = sports()
+    if (games?.focus) {
+      steer(seconds, games)
+      return
+    }
     const held = (...codes: string[]) => codes.some((code) => keys.has(code))
     let forward = Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'))
     let right = Number(held('KeyD')) - Number(held('KeyA'))
@@ -575,7 +872,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
         tilt = -axis(3)
       }
       const use = Boolean(pad.buttons[0]?.pressed)
-      if (use && !padUsed && at) coin()
+      if (use && !padUsed) act()
       padUsed = use
     }
     if (!forward && !right && !turn && !tilt) return
@@ -587,9 +884,30 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     if (turn || tilt) viewer.look(-turn * 1.9 * seconds, tilt * 1.2 * seconds)
   }
+  /** The one button for everything: a coin, or whatever is in the middle of the picture. */
+  function act() {
+    if (!dens.has(here)) {
+      if (at) coin()
+      return
+    }
+    ray.setFromCamera(new THREE.Vector2(), viewer.camera)
+    point(ray)
+  }
   /** Standing at a cabinet follows from where the head is, unless a machine holds it. */
   function noticeCabinet() {
     if (viewer.gliding || moving) return
+    if (sports()?.focus) {
+      stand(null, null)
+      return
+    }
+    const den = dens.get(here)
+    if (den) {
+      const spot = den.focus ? den.placeFor(den.focus) : null
+      const { x, z } = viewer.headAt()
+      if (spot && Math.hypot(spot.x - x, spot.z + row.middle(here) - z) > 3) den.setFocus(null)
+      stand(null, null)
+      return
+    }
     const { x, z } = viewer.headAt()
     if (player && at) {
       const spot = placeAt(at.room, at.face)
@@ -604,9 +922,16 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
 
   const ray = new THREE.Raycaster()
-  function point(from: THREE.Raycaster) {
+  const inside = new THREE.Box3()
+  const spotted = new THREE.Vector3()
+  function point(from: THREE.Raycaster, hand?: number, pointer?: THREE.Object3D) {
+    const den = dens.get(here)
+    const home = rooms.get(here)
     // The targets are invisible, which a ray does not mind.
     const targets: THREE.Object3D[] = [board.face, ...marks.children]
+    if (den) targets.push(...den.targets(hand))
+    const games = sports()
+    if (games) targets.push(...games.targets)
     for (const room of rooms.values()) {
       if (room.floor) targets.push(room.floor)
       if (room.lift) targets.push(room.lift)
@@ -614,11 +939,38 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
         room.faces.forEach((face) => face && targets.push(face.target))
     }
     const hit = from.intersectObjects(targets, false)[0]
+    const { thing, plug } = hit?.object.userData || {}
+    if (den && home && hit?.object !== board.face) {
+      if (hand !== undefined && den.trigger(hand, Boolean(thing))) return
+      if (hit) spotted.copy(hit.point)
+      else {
+        const half = row.depth(here) / 2
+        inside.min.set(-HALL.width / 2, 0, home.offset - half)
+        inside.max.set(HALL.width / 2, HALL.height, home.offset + half)
+        if (!from.ray.intersectBox(inside, spotted)) return
+      }
+      spotted.z -= home.offset
+      if (typeof thing === 'string') {
+        den.use(thing, spotted, hand ?? null, pointer)
+        report()
+        return
+      }
+      if (typeof plug === 'string') {
+        den.unplug(plug)
+        return
+      }
+      if (den.ground(spotted)) return
+      if (den.focus) den.setFocus(null)
+    }
     if (!hit) {
       endMove()
       return
     }
     const { object } = hit
+    if (games && object.userData.play) {
+      startSport(object.userData.play as GameId)
+      return
+    }
     const isFloor = [...rooms.values()].some((room) => room.floor === object)
     if (object === board.face) {
       const action = hit.uv && board.actionAt(hit.uv)
@@ -640,6 +992,24 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
   }
 
+  /** Walks up to a game of the game room and starts it. */
+  function startSport(id: GameId) {
+    const games = sports()
+    if (!games) return
+    sound.wake()
+    if (at) leave()
+    aimAt.set(0, 0)
+    if (session) {
+      const spot = games.standFor(id)
+      const { x, z } = viewer.headAt()
+      const offset = row.middle(here)
+      if (spot && Math.hypot(spot.x - x, spot.z + offset - z) > 1)
+        viewer.place(spot.x, spot.z + offset, spot.yaw)
+    }
+    games.begin(id, Boolean(session))
+    report()
+  }
+
   const slotAt = new THREE.Vector3()
   const hands = createHands(renderer, scene, {
     viewer,
@@ -650,6 +1020,19 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     coin,
     leave,
     point,
+    grab(hand, pointer, from) {
+      // The grip reloads a gun, and takes balls and darts.
+      if (guns.on || sports()?.active) return true
+      const den = dens.get(here)
+      if (!den) return false
+      den.grab(hand, pointer, from)
+      // There is no slot for a coin in a living room.
+      return true
+    },
+    near: (_hand, pointer) => dens.get(here)?.near(pointer) || sports()?.wants(pointer) || false,
+    release: (hand) => dens.get(here)?.release(hand),
+    deck: () =>
+      at && player ? { place: at.face.place, info: at.face.info, look: at.face.look } : null,
   })
 
   // -- drawing ----------------------------------------------------------------
@@ -700,8 +1083,18 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       moveOnScreen(seconds)
       const { camera } = viewer
       const { screen, stand: away } = at?.face.info || {}
-      const wide =
-        machineOn() && screen && away ? playFov(camera.aspect, screen.width, away - screen.z) : 60
+      const den = dens.get(here)
+      const tv = den?.focus ? den.placeFor(den.focus) : null
+      const games = sports()
+      const wide = games?.focus
+        ? wideEnough(games.fov, camera.aspect)
+        : !machineOn()
+          ? 60
+          : screen && away
+            ? playFov(camera.aspect, screen.width, away - screen.z)
+            : tv
+              ? playFov(camera.aspect, tv.width, tv.away)
+              : 60
       if (Math.abs(camera.fov - wide) > 0.1) {
         camera.fov += (wide - camera.fov) * (calm ? 1 : 1 - Math.exp(-seconds * 8))
         camera.updateProjectionMatrix()
@@ -730,8 +1123,12 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     for (const room of rooms.values()) room.tick(now)
     flicker(now)
+    const most = { low: 1, standard: 2, high: 3 }[quality]
+    for (const [index, den] of dens) den.tick(now, elapsed, index === here ? most : 0)
+    dim()
     sound.tick(now, machineOn())
     runMachine(now, elapsed)
+    runSports(seconds)
     watchSpeed(elapsed)
     report()
     post.render()
@@ -743,6 +1140,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       : document.visibilityState === 'hidden'
     renderer.setAnimationLoop(disposed || graphicsLost || asleep ? null : frame)
     player?.pause(asleep)
+    for (const den of dens.values()) den.pause(asleep)
     sound.pause(asleep)
     if (asleep) {
       attract.pause()
@@ -781,15 +1179,45 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   // -- mouse, touch and keys ----------------------------------------------------
   let drag: { id: number; x: number; y: number; moved: number } | null = null
+  const placeOf = (event: PointerEvent, into: THREE.Vector2) => {
+    const box = canvas.getBoundingClientRect()
+    return into.set(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      1 - ((event.clientY - box.top) / box.height) * 2,
+    )
+  }
+  const pointed = new THREE.Vector2()
+  /** The mouse belongs to a gun or a game of the game room, and not to looking around. */
+  const aiming = () => !session && (guns.on || Boolean(sports()?.focus))
+  const follow = (event: PointerEvent) => {
+    placeOf(event, pointed)
+    if (guns.on) guns.point(pointed.x, pointed.y)
+    else aimAt.copy(pointed)
+  }
+  const menu = (event: Event) => {
+    if (aiming()) event.preventDefault()
+  }
   const down = (event: PointerEvent) => {
+    if (aiming()) {
+      event.preventDefault()
+      canvas.setPointerCapture?.(event.pointerId)
+      canvas.focus({ preventScroll: true })
+      sound.wake()
+      active()?.wake()
+      follow(event)
+      if (guns.on) guns.push(event.button === 2 ? 2 : 1)
+      else sports()?.press(aimed())
+      return
+    }
     if (drag) return
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 }
     canvas.setPointerCapture?.(event.pointerId)
     canvas.focus({ preventScroll: true })
     sound.wake()
-    player?.wake()
+    active()?.wake()
   }
   const move = (event: PointerEvent) => {
+    if (aiming()) follow(event)
     if (!drag || drag.id !== event.pointerId) return
     const dx = event.clientX - drag.x
     const dy = event.clientY - drag.y
@@ -799,18 +1227,16 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (drag.moved > 6 && !machineOn()) viewer.look(dx * 0.004, dy * 0.004)
   }
   const up = (event: PointerEvent) => {
+    guns.push(0)
+    if (aiming() && !drag) {
+      if (!guns.on) sports()?.release(aimed())
+      return
+    }
     if (!drag || drag.id !== event.pointerId) return
-    const click = drag.moved <= 6 && event.type === 'pointerup'
+    const click = drag.moved <= 6 && event.button !== 2 && event.type === 'pointerup'
     drag = null
     if (!click || session) return
-    const box = canvas.getBoundingClientRect()
-    ray.setFromCamera(
-      new THREE.Vector2(
-        ((event.clientX - box.left) / box.width) * 2 - 1,
-        1 - ((event.clientY - box.top) / box.height) * 2,
-      ),
-      viewer.camera,
-    )
+    ray.setFromCamera(placeOf(event, pointed), viewer.camera)
     point(ray)
   }
   const WALK_KEYS = [
@@ -827,10 +1253,24 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   ]
   const keyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.code === 'Escape' && (moving || (at && player))) {
+    if (event.code === 'Escape' && (moving || active() || dens.get(here)?.holding)) {
       event.preventDefault()
       if (moving) endMove()
-      else leave()
+      else if (active()) leave()
+      else dens.get(here)?.command('drop')
+      return
+    }
+    const games = sports()
+    if (games?.focus) {
+      const push = ['Enter', 'Space'].includes(event.code)
+      if (!push && event.code !== 'Escape' && !WALK_KEYS.includes(event.code)) return
+      event.preventDefault()
+      if (event.code === 'Escape') games.leave()
+      else if (!push) keys.add(event.code)
+      else if (!event.repeat) {
+        sound.wake()
+        games.press(aimed())
+      }
       return
     }
     if (event.code === 'KeyN' && at && !machineOn() && at.face.cabinet.games.length > 1) {
@@ -845,12 +1285,13 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     event.preventDefault()
     if (event.repeat) return
     sound.wake()
-    player?.wake()
-    if (!machineOn() && ['Enter', 'Space', 'Digit5'].includes(event.code)) coin()
+    active()?.wake()
+    if (!machineOn() && ['Enter', 'Space', 'Digit5'].includes(event.code)) act()
     else keys.add(event.code)
   }
   const keyUp = (event: KeyboardEvent) => {
     keys.delete(event.code)
+    if (['Enter', 'Space'].includes(event.code)) sports()?.release(aimed())
   }
   function release() {
     keys.clear()
@@ -869,6 +1310,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     [canvas, 'pointermove', move as EventListener],
     [canvas, 'pointerup', up as EventListener],
     [canvas, 'pointercancel', up as EventListener],
+    [canvas, 'contextmenu', menu],
     [canvas, 'keydown', keyDown as EventListener],
     [canvas, 'keyup', keyUp as EventListener],
     [canvas, 'blur', release],
@@ -884,6 +1326,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!navigator.xr || disposed || session) return
     const next = await navigator.xr.requestSession('immersive-vr', {
       requiredFeatures: ['local-floor'],
+      optionalFeatures: ['hand-tracking'],
     })
     if (disposed) {
       await next.end()
@@ -938,18 +1381,47 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     setSettings: applySettings,
     coin,
     leave,
+    setThings,
+    /** What the buttons of the page do in a living room. */
+    den(action: DenAction, id?: string, extra?: ArcadeGame | string | number) {
+      sound.wake()
+      dens.get(here)?.command(action, id, extra)
+      gather()
+      denView = null
+      report()
+    },
+    /** A small picture of the room as it is seen now. */
+    picture() {
+      post.render()
+      const small = document.createElement('canvas')
+      small.width = 320
+      small.height = 180
+      const scale = Math.max(320 / canvas.width, 180 / canvas.height)
+      const [w, h] = [canvas.width * scale, canvas.height * scale]
+      small.getContext('2d')?.drawImage(canvas, (320 - w) / 2, (180 - h) / 2, w, h)
+      return small.toDataURL('image/webp', 0.7)
+    },
     start: () => {
-      player?.wake()
+      active()?.wake()
       presses.tap(PAD.START, performance.now())
     },
     /** Starts the game at hand again with another engine. */
-    tryCore: (core: string) => {
-      switchOn(core)
+    tryCore: (core?: string) => {
+      if (at) switchOn(core)
+      else dens.get(here)?.tryCore(core)
+      report()
+    },
+    /** Walks up to a game of the game room and starts it. */
+    play: startSport,
+    /** What the board in the game room says. */
+    setScores(next: ArcadeScores) {
+      scores = next
+      play?.trophies.draw(next)
       report()
     },
     touch(button: number, pressed: boolean) {
       if (pressed) {
-        player?.wake()
+        active()?.wake()
         touches.add(button)
       } else touches.delete(button)
     },
@@ -965,9 +1437,12 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       listeners.forEach(([target, name, listener]) => target.removeEventListener(name, listener))
       observer.disconnect()
       hands.dispose()
+      guns.dispose()
+      if (play) closePlay(play.index)
       sound.dispose()
       attract.clear()
       dropLive()
+      for (const index of [...dens.keys()]) closeDen(index)
       for (const room of rooms.values()) room.dispose()
       rooms.clear()
       marks.clear()

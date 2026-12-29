@@ -97,16 +97,16 @@ export interface HandLike {
 /**
  * Headset controllers: the left stick is the lever, A B X Y are the buttons,
  * and the triggers double the first two. The grips are left out: they take
- * coins. `ignoreTrigger` is the hand that is pointing at a sign right now.
+ * coins. With light guns in the hands the triggers shoot, and press nothing else.
  */
-export function readHands(hands: Iterable<HandLike>, ignoreTrigger = ''): Set<number> {
+export function readHands(hands: Iterable<HandLike>, guns = false): Set<number> {
   const down = new Set<number>()
   for (const { handedness, gamepad } of hands) {
     if (!gamepad) continue
     const left = handedness === 'left'
     const pressed = (index: number) => Boolean(gamepad.buttons[index]?.pressed)
     if (left) stick(gamepad.axes[2], gamepad.axes[3], down)
-    if (pressed(0) && handedness !== ignoreTrigger) down.add(left ? PAD.A : PAD.B)
+    if (pressed(0) && !guns) down.add(left ? PAD.A : PAD.B)
     if (pressed(4)) down.add(left ? PAD.Y : PAD.B)
     if (pressed(5)) down.add(left ? PAD.X : PAD.A)
     if (pressed(3) && left) down.add(PAD.START)
