@@ -52,6 +52,8 @@ Open **Game Catalog → Library room → Explore in 3D** to enter the room with 
 
 A standalone headset can enter through its browser. A PC headset needs a browser and active runtime exposing immersive WebXR. The ordinary catalog and desktop preview are available when headset support is absent. To run a game, follow its own browser, companion or streaming requirements.
 
+To play games inside the headset, open the [arcade](arcade.md).
+
 ### PSVR2 on a PC, step by step (VR-PC-1)
 
 A PSVR2 is a SteamVR headset once the PlayStation VR2 PC adapter and the *PlayStation VR2 App* from Steam are installed — nothing Oneirodex ships or configures. Then: 1) on the gaming PC, connect the headset and start SteamVR; 2) in a desktop browser on that same PC, open Oneirodex → Library (or `/vr` for the large-tap view) and use **Big Picture** with the controller; 3) pick a title whose row says **Plays in VR** and launch it with the desktop companion — SteamVR takes over; 4) for a **Plays flat** title, launch it flat and watch it on the SteamVR desktop, or stream it with Moonlight to another seat. A **VR via community profile** title tells you a profile exists and links to its page; installing an injector is your own decision on your own PC, and Oneirodex never does it for you.

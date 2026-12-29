@@ -107,7 +107,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 - **Native ports** (such as recompiled N64 games) installed and launched by the companion from a `Ports/` folder beside the ROMs
 - Browser **Achievements panel** for RetroAchievements sets, and **Play patched** for translation patches (IPS · BPS · UPS · xdelta · PPF)
 - **Big Picture** for the TV, VR / Quest PWA, play rooms grouped by setting, PC cheat *notes* that never touch a binary
-- **An arcade path, opt-in** — choosing an arcade core is what lifts the catalogue-only lock, because promising Play with no core chosen would be a lie
+- **Arcade**: a room of cabinets to walk up to and play on a screen, a phone or in a VR headset, with your own arcade sets and console games — [arcade.md](docs/user/arcade.md)
 - **A Mods panel** per title: tracked mods with the loader each needs, profiles and a shareable code, and a read-only catalogue browse (Thunderstore · Modrinth · GameBanana · Nexus *browse only*). The companion stages; nothing here installs a loader
 - **Anti-cheat** and **save location** facts on PC pages, from community lists — reported, never guaranteed, and the save folder is opened, not copied
 
