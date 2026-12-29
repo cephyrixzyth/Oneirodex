@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Friends in the arcade.** Open your arcade and up to five others walk in, in a headset or on a screen. You see each other as figures with a color and a hat, hear voices from where people stand, watch each other's games on the machine itself, and play along as player two or take turns. The host can invite, lock the door, silence or remove somebody, call everybody and connect everybody again. Pictures and voices go straight from browser to browser. For friends outside your home, an admin can set `ARCADE_ICE_SERVERS`.
 - **Light guns in the arcade.** Plug a Zapper, Super Scope, Menacer, Justifier, Light Phaser or GunCon into the games made for them and aim with the mouse, a finger or a headset controller, with recoil, vibration, reloading beside the screen and an aim adjustment.
 - **A game room in the arcade.** Bowling, skeeball, basketball, darts, air hockey, whack a mole, a punching machine and two shooters of our own for one or two guns, on a screen or with your hands in a headset. Best scores and sixteen achievements are kept and hang on the wall.
 - **Living rooms in the arcade.** Consoles, TVs, shelves with your games, handhelds and furniture that you pick up, stack, throw and plug together, with several consoles on at once. Read a game's manual in the room, hang posters, use your own wallpaper, and keep copies of rooms to go back to. In a headset you see your hands, and bare hands work where the headset follows them.

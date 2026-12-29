@@ -7,12 +7,18 @@ import {
   LOOKS,
   saveRoom,
   type ArcadeCabinet,
-  type ArcadeGames,
   type ArcadeKind,
   type ArcadeRoom,
   type ArcadeRoomCard,
   type ArcadeThing,
 } from '../api/arcade'
+import {
+  fetchPartyGames,
+  fetchPartyRoom,
+  fetchPartyRooms,
+  type PartyGames,
+  type PartyPlace,
+} from '../api/arcadeParty'
 import type { ArcadePlan } from './arcadeScene'
 import { CABINETS_PER_HALL } from './layout'
 
@@ -77,13 +83,19 @@ function firstSource(): ArcadeSource | null {
 
 /** Which floors and rooms there are, and what stands in them. Rooms are fetched when needed. */
 export function useArcadeFloors(
-  words: string,
+  typed: string,
   onChanged: (key: string, cabinets: ArcadeCabinet[]) => void,
   onThings: (key: string, things: ArcadeThing[]) => void = () => {},
+  /** A friend's arcade, while visiting it. */
+  visit: { party: number; place: PartyPlace } | null = null,
 ) {
+  const words = visit ? visit.place.words : typed
+  const guest = visit?.party || 0
   const [chosen, setChosen] = useState<ArcadeSource | null>(firstSource)
   const [rooms, setRooms] = useState<ArcadeRoomCard[] | null>(null)
-  const [halls, setHalls] = useState<ArcadeGames | null>(null)
+  const [halls, setHalls] = useState<PartyGames | null>(null)
+  /** Whose halls those are: 0 for this member's own. */
+  const [hallsOf, setHallsOf] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const [retry, setRetry] = useState(0)
   /** What is known of the rooms, by key. */
@@ -95,43 +107,55 @@ export function useArcadeFloors(
   moved.current = onThings
   const saving = useRef<Promise<unknown>>(Promise.resolve())
 
+  const inside = useRef(guest)
+  if (inside.current !== guest) {
+    // The same names stand for other rooms here.
+    inside.current = guest
+    known.current.clear()
+    own.current.clear()
+  }
+
   // Somebody's own arcade opens first, once there is one.
-  const source: ArcadeSource = chosen || (rooms?.length ? 'mine' : 'all')
+  const source: ArcadeSource = visit
+    ? visit.place.source
+    : chosen || (rooms?.length ? 'mine' : 'all')
   const kind: ArcadeKind = source === 'mine' ? 'all' : source
 
   useEffect(() => {
     const controller = new AbortController()
     setError(null)
-    fetchRooms({ signal: controller.signal }).then(
-      (answer) => setRooms(answer.rooms),
+    setRooms(null)
+    ;(guest ? fetchPartyRooms(guest) : fetchRooms({ signal: controller.signal })).then(
+      (answer) => !controller.signal.aborted && setRooms(answer.rooms),
       (err) => {
         if (!controller.signal.aborted) setError(err)
       },
     )
     return () => controller.abort()
-  }, [retry])
+  }, [retry, guest])
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchArcadeGames(
-      { kind, q: words, page: 1, perPage: CABINETS_PER_HALL },
-      { signal: controller.signal },
-    ).then(
+    gamesOf(guest, { kind, q: words, page: 1, perPage: CABINETS_PER_HALL }, controller.signal).then(
       (answer) => {
         known.current.set(`hall|${kind}|1|${words}`, Promise.resolve(standing(answer)))
         setHalls(answer)
+        setHallsOf(guest)
       },
       (err) => {
         if (!controller.signal.aborted) setError(err)
       },
     )
     return () => controller.abort()
-  }, [kind, words, retry])
+  }, [kind, words, retry, guest])
 
   const pages = halls?.total ? halls.pages : 0
   const floors = useMemo(
-    () => withGameRoom(source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)),
-    [source, rooms, pages, kind, words],
+    () =>
+      withGameRoom(source === 'mine' ? ownFloors(rooms || []) : hallFloors(pages, kind, words)).map(
+        (floor) => (guest ? { ...floor, visit: guest } : floor),
+      ),
+    [source, rooms, pages, kind, words, guest],
   )
 
   const load = useCallback((key: string): Promise<ArcadeCabinet[]> => {
@@ -142,11 +166,14 @@ export function useArcadeFloors(
         what === GAME_ROOM
           ? Promise.resolve([])
           : what === 'room'
-            ? fetchRoom(Number(id)).then(({ room }) => {
+            ? (inside.current
+                ? fetchPartyRoom(inside.current, Number(id))
+                : fetchRoom(Number(id))
+              ).then(({ room }) => {
                 own.current.set(key, room)
                 return room.cabinets
               })
-            : fetchArcadeGames({
+            : gamesOf(inside.current, {
                 kind: id as ArcadeKind,
                 q: rest.join('|'),
                 page: Number(page),
@@ -194,6 +221,11 @@ export function useArcadeFloors(
     const done = saving.current.then(async () => {
       const room = own.current.get(key)
       if (!room) return
+      if (inside.current) {
+        // A friend's room: it stays there, and only they keep it.
+        own.current.set(key, { ...room, things })
+        return
+      }
       try {
         own.current.set(key, (await saveRoom(room, { things })).room)
       } catch (err) {
@@ -208,7 +240,20 @@ export function useArcadeFloors(
     return done
   }, [])
 
+  /** The host changed a room: it is fetched again and shown. */
+  const reload = useCallback(
+    async (key: string) => {
+      if (!known.current.delete(key)) return
+      const cabinets = await load(key)
+      changed.current(key, cabinets)
+      const room = own.current.get(key)
+      if (room) moved.current(key, room.things)
+    },
+    [load],
+  )
+
   return {
+    reload,
     source,
     setSource(next: ArcadeSource) {
       setChosen(next)
@@ -221,7 +266,7 @@ export function useArcadeFloors(
     floors,
     rooms,
     halls,
-    ready: halls !== null && rooms !== null,
+    ready: halls !== null && hallsOf === guest && rooms !== null,
     error,
     retry: () => setRetry((count) => count + 1),
     load,
@@ -231,10 +276,15 @@ export function useArcadeFloors(
   }
 }
 
-function standing(answer: ArcadeGames): ArcadeCabinet[] {
+type HallQuery = Parameters<typeof fetchArcadeGames>[0]
+const gamesOf = (guest: number, query: HallQuery, signal?: AbortSignal): Promise<PartyGames> =>
+  guest ? fetchPartyGames(guest, query, { signal }) : fetchArcadeGames(query, { signal })
+
+/** A game somebody may not see leaves a cabinet that is switched off. */
+function standing(answer: PartyGames): ArcadeCabinet[] {
   return answer.games.map((game, spot) => ({
     spot,
-    games: [game],
+    games: game ? [game] : [],
     number: (answer.page - 1) * CABINETS_PER_HALL + spot + 1,
   }))
 }

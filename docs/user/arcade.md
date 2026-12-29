@@ -120,6 +120,30 @@ Click a game, or point at it and pull the trigger, to walk up to it and start. `
 
 Your best scores and sixteen achievements are kept on the server and hang on the wall. Everyone sees the best scores of the house. If you switched off sharing what you play in your preferences, only you see yours.
 
+## Friends in your arcade
+
+Up to six can be in one arcade at the same time, in a headset, on a computer or on a phone.
+
+- **Open yours:** press **Open my arcade to friends** under **Friends**, below the picture. Everyone on your friends list can walk in, or only who you invite. Invited friends get a notification with a link.
+- **Walk into one:** arcades of friends that are open right now are listed in the same place. You walk in their rooms with their cabinets. Closing or leaving the page takes you out. When the host leaves, it is over for everybody.
+- **Your figure:** choose a color and a hat. Others see where you stand and look, and your hands when you wear a headset.
+- **Talk:** press **Talk to the others**. The microphone is off until you do, and the browser asks first. Voices come from where people stand; somebody on another floor sounds soft. Wear headphones if others hear themselves. The volume is under **Voices of friends** in the settings.
+- **Find each other:** **Go to** brings you to somebody, and the host can **Call everybody to me**.
+- **Watch:** a game that a friend plays shows on that machine for everybody, with its sound. **Watch** walks you there.
+- **Play along:** at a friend's machine, press **Play as player two**, or **Ask for a turn** to take their place. Somebody in a headset sees the question above the machine and says yes by holding both grips. **Take the buttons back** ends it. In the settings you can choose that player two has to ask as well.
+
+The host can also lock the door, silence somebody for everybody, remove somebody (they stay out until invited again), let guests move things in the living rooms, and **Connect everybody again** when a voice or picture is stuck. Everyone can mute anyone just for themselves.
+
+In a headset all of this is on the board, under **Friends**. Turn the microphone on before you enter VR, so that you can answer the browser's question.
+
+Good to know:
+
+- The game runs in the browser of whoever started it. Friends get a picture and send button presses, so they are a moment behind. Taking turns and most games for two are fine; fast fights are harder. Light guns only work for the one who started the game.
+- The games of the game room are played by each person for themselves.
+- The microphone and headsets need an address that starts with `https`.
+- Everyone sees only games they may see. In a room with a game that is not for them, a child finds that cabinet switched off, and gets no picture when somebody plays it. Children talk along only if an admin allows children in the household voice lobby.
+- Friends in the same home connect by themselves. For friends elsewhere, an admin sets a STUN or TURN server with `ARCADE_ICE_SERVERS`; without it their figures and voices do not come through.
+
 ## Your hands in a headset
 
 Controllers show up as gloves that close with the grip and the trigger. If your headset follows your bare hands, put the controllers down: pinch to choose or to take a thing, and on a cabinet press the buttons with your fingers and push the stick with your hand. Consoles in a living room need a controller or gamepad.
