@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Several friends who watch the same machine, or are called by the host, no longer stand inside each other.
 - With **Guests finish their game before I play** you wait beside the guest, not inside them, and step up to the machine when they are done.
 - The A to Z letters above the catalog are centered on wide screens instead of sitting to the left.
+- The icon in the browser tab is no longer squeezed to half its width in Firefox.
 
 ## [1.10.0] - 2026-12-29
 

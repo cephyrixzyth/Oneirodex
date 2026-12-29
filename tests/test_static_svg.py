@@ -87,3 +87,15 @@ def test_the_brand_glyph_has_opaque_geometry_for_the_mask():
         f'{path} parses but has no opaque filled shape, so a CSS mask built '
         'from it would contribute no alpha and paint nothing.'
     )
+
+
+def test_the_brand_glyph_states_a_square_size():
+    """The tab icon draws this file on a canvas (themeFavicon.ts).
+
+    With only a viewBox, Firefox 162 lays it out in a 2:1 box and the drawn
+    icon comes out at half its width.
+    """
+    path = os.path.join(STATIC_ROOT, 'newstyle', 'oneirodex_glyph.svg')
+    root = ET.parse(path).getroot()
+
+    assert (root.get('width'), root.get('height')) == ('64', '64')
