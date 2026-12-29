@@ -31,7 +31,7 @@ export function ImagesSingleTitlePanel({
 }) {
   return (
     <CollapsibleAdminCard title="Single title">
-      <div className="od-images-game-search">
+      <div className="od-images-game-search od-field-row">
         <label className="od-images-game-search__field">
           Find game in library
           <input

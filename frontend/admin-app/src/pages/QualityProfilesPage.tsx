@@ -258,7 +258,7 @@ export function QualityProfilesPage() {
 
   if (error && profiles.length === 0) {
     return (
-      <Page title="Quality Profiles">
+      <Page title="Quality profiles">
         <PageStatus error={error} />
       </Page>
     )
@@ -266,7 +266,7 @@ export function QualityProfilesPage() {
 
   return (
     <Page
-      title="Quality Profiles"
+      title="Quality profiles"
       lede={
         <>
           Preferred / blocked release groups, naming patterns, excluded terms, and size bands. The
@@ -275,7 +275,7 @@ export function QualityProfilesPage() {
       }
     >
       <div className="od-admin-panel od-admin-panel--stacked-below">
-        <div className="od-admin-actions-row od-admin-actions-row--end od-admin-actions-row--flush">
+        <div className="od-admin-actions-row od-admin-actions-row--end od-admin-actions-row--flush od-field-row">
           <label className="od-admin-field od-admin-field--grow od-admin-field--flush">
             Profiles
             <select
@@ -427,7 +427,7 @@ export function QualityProfilesPage() {
           Prefer repack / proper in titles
         </label>
         <div className="od-admin-actions-row">
-          <Button type="submit" disabled={!selectedId || busy}>
+          <Button variant="primary" type="submit" disabled={!selectedId || busy}>
             Save profile
           </Button>
         </div>
@@ -437,7 +437,7 @@ export function QualityProfilesPage() {
         <p className="od-admin-lede">
           Probe <code>POST /api/quality-profiles/score</code> against the selected profile.
         </p>
-        <div className="od-admin-actions-row od-admin-actions-row--end">
+        <div className="od-admin-actions-row od-admin-actions-row--end od-field-row">
           <label className="od-admin-field od-admin-field--grow-lg od-admin-field--flush">
             Release title
             <input

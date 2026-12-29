@@ -85,7 +85,7 @@ test('loads options, applies an IGDB match, and posts a JSON identify payload', 
   expect(
     identityPanel.compareDocumentPosition(customEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
-  expect(customEntry).toHaveClass('od-btn--lg')
+  expect(customEntry).not.toHaveClass('od-btn--lg')
   expect(customEntry).not.toHaveClass('od-btn--primary')
   expect(customEntry.closest('.od-manual-identify__id')).toBeNull()
   expect(
@@ -97,19 +97,12 @@ test('loads options, applies an IGDB match, and posts a JSON identify payload', 
   const providerSearches = screen.getByRole('group', { name: 'Metadata provider searches' })
   expect(providerSearches).toHaveClass('od-manual-identify__providers')
   expect(providerSearches).toContainElement(screen.getByRole('button', { name: 'Search Steam' }))
-  expect(screen.getByRole('button', { name: 'Search IGDB' })).toHaveClass(
-    'od-btn--primary',
-    'od-btn--lg',
-  )
-  expect(screen.getByRole('button', { name: 'Search IGDB by ID' })).toHaveClass(
-    'od-btn--primary',
-    'od-btn--lg',
-  )
-  expect(screen.getByRole('button', { name: /^Save$/ })).toHaveClass('od-btn--lg')
-  for (const provider of ['Steam', 'GOG', 'RAWG', 'MobyGames', 'TheGamesDB']) {
-    expect(screen.getByRole('button', { name: `Search ${provider}` })).toHaveClass(
+  // One main button per panel; each single source is a plain one beside it.
+  expect(screen.getByRole('button', { name: 'Search all sources' })).toHaveClass('od-btn--primary')
+  expect(screen.getByRole('button', { name: 'Search IGDB by ID' })).toHaveClass('od-btn--primary')
+  for (const provider of ['IGDB', 'Steam', 'GOG', 'RAWG', 'MobyGames', 'TheGamesDB']) {
+    expect(screen.getByRole('button', { name: `Search ${provider}` })).not.toHaveClass(
       'od-btn--primary',
-      'od-btn--lg',
     )
   }
   // The form's sections stack with headings; there are no tabs to click.

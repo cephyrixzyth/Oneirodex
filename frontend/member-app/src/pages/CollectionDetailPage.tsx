@@ -354,7 +354,7 @@ export function CollectionDetailPage() {
           loading={!error && !collection}
           error={error}
           errorMessage={error ? loadErrorMessage(error) : null}
-          loadingMessage="Loading shelf…"
+          loadingMessage="Loading collection…"
           onRetry={() => setRetryCount((n) => n + 1)}
         />
 

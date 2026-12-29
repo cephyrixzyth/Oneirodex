@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <title>Oneirodex glyph</title>
   <desc>
     Silhouette of the Oneirodex mark (Onei, the sleeping dream-kaiju) solid on
@@ -13,6 +13,10 @@
     Keep the geometry in step with oneirodex_mark.svg: same viewBox, same
     coordinates. Only the fills differ, and only because a mask reads alpha:
     opacity on the spikes and shelf carries the two-tone reading through.
+
+    Keep the width and height. The browser tab icon is this file drawn on a
+    canvas, and without them current Firefox assumes a box twice as wide as it
+    is tall and squeezes the mark to half its width.
 
     Angle brackets in this text are escaped, and must stay escaped. An SVG is
     XML: a bare tag written in prose here opens an element that is never

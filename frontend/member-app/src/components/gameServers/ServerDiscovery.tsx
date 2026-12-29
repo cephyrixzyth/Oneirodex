@@ -55,7 +55,7 @@ export function ServerDiscovery({
 
   return (
     <section className="od-game-servers__discover" aria-label="Find servers on the network">
-      <div className="od-game-servers__discover-row">
+      <div className="od-game-servers__discover-row od-field-row">
         <label>
           Network to search (optional)
           <input

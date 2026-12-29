@@ -57,14 +57,14 @@ test('crops a selected file to a 512px square PNG with zoom, reset, and keyboard
     expect(imageLoadListener).toHaveBeenCalledWith('load', expect.any(Function), { once: true }),
   )
   fireEvent.load(image)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save Image' })).toBeEnabled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save image' })).toBeEnabled())
 
   fireEvent.click(screen.getByRole('button', { name: 'Zoom In' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zoom Out' }))
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   fireEvent.keyDown(document, { key: 'ArrowLeft' })
   fireEvent.keyDown(document, { key: '=' })
-  fireEvent.click(screen.getByRole('button', { name: 'Save Image' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save image' }))
 
   await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
   const cropped = onSave.mock.calls[0][0] as File

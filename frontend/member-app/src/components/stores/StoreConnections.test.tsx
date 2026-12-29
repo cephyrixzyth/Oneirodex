@@ -844,7 +844,7 @@ test('a launcher export is imported through the launcher route with its own name
   })
   render(<StoreConnections />)
   const heroic = await screen.findByRole('listitem', { name: 'Heroic' })
-  expect(within(heroic).getByText(/Import a Heroic library export/)).toBeInTheDocument()
+  expect(within(heroic).getByText(/Import a library export from Heroic/)).toBeInTheDocument()
   await user.click(within(heroic).getByRole('button', { name: 'Import Heroic export' }))
   const file = new File(['{"library":[]}'], 'legendary_library.json', { type: 'application/json' })
   await user.upload(within(heroic).getByLabelText(/Heroic export/), file)

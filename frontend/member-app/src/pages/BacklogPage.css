@@ -55,6 +55,10 @@
   margin: 0 0 var(--od-space-4);
 }
 
+.od-backlog .od-backlog__filters button.od-filter-chip.od-filter-chip {
+  font-size: var(--od-font-sm);
+}
+
 .od-backlog__count {
   margin-left: auto;
 }

@@ -351,7 +351,7 @@ export function UsersPage() {
 
   return (
     <Page
-      title="Users & access"
+      title="People"
       lede={
         <>
           Everyone who can sign in. Edit an account to change its role, password or, for a child,

@@ -46,7 +46,7 @@ export async function fetchRandomTrailer({ signal, filters }: LooseProps = {}) {
         has_videos: false,
         empty: true,
         code: data.code || 'no_trailers',
-        message: data.message || 'No games with trailers found matching your filters',
+        message: data.message || 'No games with trailers match your filters.',
         cta: data.cta || null,
       }
     }

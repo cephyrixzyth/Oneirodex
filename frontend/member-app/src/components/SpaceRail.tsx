@@ -200,7 +200,7 @@ export function SpaceRail({
         })}
       </ul>
 
-      <form className="od-space-rail__join" onSubmit={redeemInvite}>
+      <form className="od-space-rail__join od-field-row" onSubmit={redeemInvite}>
         <label className="od-space-rail__join-label" htmlFor="od-space-invite">
           Join with invite
         </label>

@@ -288,7 +288,7 @@ export function ActivityPage() {
             friends: (
               <section>
                 <h2>Friends</h2>
-                <form className="od-updates__search-form" onSubmit={requestFriend}>
+                <form className="od-updates__search-form od-field-row" onSubmit={requestFriend}>
                   <label>
                     Add by username
                     <input

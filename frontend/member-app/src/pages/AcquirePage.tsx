@@ -141,7 +141,7 @@ export function AcquirePage() {
           Downloads.
         </p>
       ) : (
-        <form className="od-updates__search-form" onSubmit={onSearch}>
+        <form className="od-updates__search-form od-field-row" onSubmit={onSearch}>
           <label>
             Search indexers
             <input value={query} onChange={(e) => setQuery(e.target.value)} required />

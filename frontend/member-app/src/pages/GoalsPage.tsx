@@ -88,7 +88,7 @@ function MonthPicture() {
       <h2 id="od-goals-picture" className="od-household__heading">
         Your month as a picture
       </h2>
-      <div className="od-thing-actions">
+      <div className="od-thing-actions od-field-row">
         <select
           aria-label="Month"
           value={chosen.id}

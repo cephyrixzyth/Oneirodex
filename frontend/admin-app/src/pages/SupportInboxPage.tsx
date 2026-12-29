@@ -77,7 +77,7 @@ export function SupportInboxPage() {
 
   return (
     <Page
-      title="Support inbox"
+      title="Support"
       lede="Member reports and their linked GitHub issues, when GitHub support is configured."
     >
       <PageStatus

@@ -282,7 +282,11 @@ export function ThemesPage() {
               ) : null}
             </div>
             <div className="od-admin-actions-row">
-              <Button disabled={busy || (mode === 'lock' && !iconId)} onClick={saveLoadingIcon}>
+              <Button
+                variant="primary"
+                disabled={busy || (mode === 'lock' && !iconId)}
+                onClick={saveLoadingIcon}
+              >
                 Save loading motif
               </Button>
               {saved ? (

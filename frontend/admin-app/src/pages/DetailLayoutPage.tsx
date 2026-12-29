@@ -106,10 +106,7 @@ export function DetailLayoutPage() {
   }
 
   return (
-    <Page
-      title="Detail layout"
-      lede={<>Reorder and show/hide sections on the game details page.</>}
-    >
+    <Page title="Game page" lede={<>Reorder and show/hide sections on the game details page.</>}>
       <PageStatus loading={loading} error={loadError} onRetry={() => setReloadKey((k) => k + 1)}>
         <PageStatus error={saveError} />
         {/* A polite live region without a status role: a transient "Saved" / "Reset"

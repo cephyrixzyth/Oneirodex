@@ -88,7 +88,7 @@ export function PluginInstallForm({
         is inside first, and it stays off until you turn it on.
       </p>
       <form
-        className="od-admin-actions-row od-admin-actions-row--end"
+        className="od-admin-actions-row od-admin-actions-row--end od-field-row"
         onSubmit={(event) => {
           event.preventDefault()
           if (link.trim()) void look(link.trim())

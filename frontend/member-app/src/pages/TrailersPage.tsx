@@ -89,7 +89,7 @@ export function TrailersPage() {
             data?.message ||
               (data?.code === 'no_trailers'
                 ? 'No trailers in your library yet.'
-                : 'No games with trailers found matching your filters'),
+                : 'No games with trailers match your filters.'),
           )
         }
         setLoading(false)

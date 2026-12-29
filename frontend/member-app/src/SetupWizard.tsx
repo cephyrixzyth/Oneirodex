@@ -258,7 +258,7 @@ export function SetupWizard({
                   Register an application with the Website Integration category and an OAuth
                   redirect URL of <code>http://localhost</code>.
                 </li>
-                <li>Copy its Client ID and create a Client Secret. Keep both private.</li>
+                <li>Copy its Client ID and create a Client secret. Keep both private.</li>
               </ol>
               <p>IGDB is owned by Twitch. You can safely finish setup without these credentials.</p>
             </details>
@@ -271,7 +271,7 @@ export function SetupWizard({
             )}
             {input(
               'igdb_client_secret',
-              settings.igdb_secret_configured ? 'Client Secret (saved)' : 'Client Secret',
+              settings.igdb_secret_configured ? 'Client secret (saved)' : 'Client secret',
               'password',
               true,
             )}
@@ -312,7 +312,7 @@ export function SetupWizard({
                   title: 'MobyGames',
                   configure: 'Configure metadata lookup',
                   help: 'https://www.mobygames.com/info/api/',
-                  hint: 'Deep catalogue for older and obscure games.',
+                  hint: 'Deep catalog for older and obscure games.',
                 },
                 {
                   key: 'thegamesdb_api_key',
@@ -410,7 +410,7 @@ export function SetupWizard({
             <details className="auth-pilot__message">
               <summary>Other optional services</summary>
               <p>
-                IGDB and email were offered in earlier steps. Keyless catalogue sources work
+                IGDB and email were offered in earlier steps. Keyless catalog sources work
                 automatically. *arr connections, unofficial store links, support integrations, and
                 several community services use installation environment settings; you can review
                 them under Connections › Metadata after setup.

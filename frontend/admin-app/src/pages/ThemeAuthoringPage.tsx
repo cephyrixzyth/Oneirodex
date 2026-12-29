@@ -8,8 +8,8 @@ export function ThemeAuthoringPage() {
   return (
     <Page
       className="od-theme-guide"
-      title="Creating Your Own Theme"
-      lede="Package a ZIP with theme.json and CSS at the archive root, then upload it from Manage Themes."
+      title="Creating your own theme"
+      lede="Package a ZIP with theme.json and CSS at the archive root, then upload it from the Themes page."
     >
       <CollapsibleAdminCard title="Theme structure">
         <p>A theme pack includes:</p>
@@ -90,7 +90,7 @@ export function ThemeAuthoringPage() {
       </CollapsibleAdminCard>
 
       <CollapsibleAdminCard title="Uploading your theme">
-        <p>Use the ZIP upload form on the Manage Themes page to install your theme.</p>
+        <p>Use the ZIP upload form on the Themes page to install your theme.</p>
         <AdminLink className="od-btn" to="/admin/themes">
           Back to Themes
         </AdminLink>

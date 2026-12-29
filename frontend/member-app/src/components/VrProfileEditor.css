@@ -2,7 +2,9 @@
 
 .od-vrprof__toggle {
   align-self: flex-start;
-  font-size: var(--od-font-xs);
+  /* Lines its words up with the pills above and below. */
+  margin-inline-start: calc(-1 * var(--od-btn-pad-x, 0.5rem));
+  font-size: var(--od-font-sm);
 }
 
 .od-vrprof {

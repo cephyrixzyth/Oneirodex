@@ -127,7 +127,7 @@ export function SmtpPage() {
   const disabled = loading || failed || busy
   return (
     <Page
-      title="SMTP Settings"
+      title="SMTP settings"
       documentTitle="SMTP"
       lede="Configure outgoing email for account messages and invitations."
     >
@@ -145,7 +145,7 @@ export function SmtpPage() {
       ) : (
         <form className="od-admin-panel" noValidate onSubmit={save}>
           <div className="od-admin-panel__toolbar od-admin-panel__toolbar--row">
-            <h2 className="od-admin-panel-title">SMTP Settings</h2>
+            <h2 className="od-admin-panel-title">SMTP settings</h2>
             <Button
               ref={helpTriggerRef}
               variant="quiet"
@@ -165,10 +165,10 @@ export function SmtpPage() {
           </p>
           <div className="od-admin-actions-row od-smtp-actions">
             <Button type="submit" variant="primary" disabled={disabled}>
-              {busy ? 'Working…' : 'Save Settings'}
+              {busy ? 'Working…' : 'Save settings'}
             </Button>
             <Button disabled={disabled} onClick={testConnection}>
-              Test Settings
+              Test settings
             </Button>
           </div>
           {lastTested ? <p className="od-admin-hint">Last tested: {lastTested}</p> : null}
@@ -184,7 +184,7 @@ export function SmtpPage() {
               Enable SMTP
             </label>
             <label className="od-admin-field">
-              SMTP Server <span aria-hidden="true">*</span>
+              SMTP server <span aria-hidden="true">*</span>
               <input
                 className="od-admin-input"
                 id="smtp_server"
@@ -246,7 +246,7 @@ export function SmtpPage() {
               STARTTLS.
             </p>
             <label className="od-admin-field">
-              Default Sender Email
+              Default sender email
               <input
                 className="od-admin-input"
                 id="smtp_default_sender"
@@ -270,7 +270,7 @@ export function SmtpPage() {
       >
         <div className="od-open-path__toolbar">
           <h2 id={helpTitleId} className="od-open-path__title">
-            How to Get SMTP Server Information
+            How to get SMTP server information
           </h2>
           <button
             ref={helpCloseRef}
@@ -284,7 +284,7 @@ export function SmtpPage() {
         </div>
         <section aria-labelledby={`${helpTitleId}-isp`}>
           <h3 id={`${helpTitleId}-isp`}>
-            Option 1: Use Your Internet Service Provider’s SMTP Server (Recommended)
+            Option 1: Use Your Internet Service Provider’s SMTP server (Recommended)
           </h3>
           <p>
             Most Internet Service Providers (ISPs) provide SMTP server access. This is typically the

@@ -34,9 +34,9 @@ const FAQ_SECTIONS = [
     summary: 'Nav, Cmd+K, details, health checks',
     items: [
       'Top nav: Discover, Game Catalog, Systems, Downloads, Favorites.',
-      'Ctrl+K / ⌘K (or Search) opens the command palette. Type two letters to search titles from any page. An empty box shows titles you played or opened, plus household favourites — not store trends.',
+      'Ctrl+K / ⌘K (or Search) opens the command palette. Type two letters to search titles from any page. An empty box shows titles you played or opened, plus household favorites — not store trends.',
       'Ctrl+\\ switches the menu between labels and icons; Ctrl+Shift+\\ hides it. Activity and Updates are made of panels you can drag, resize, hide, save as named layouts or open in their own window.',
-      'Discover shelves can be pinned or hidden per account (Rows in the top bar) — Pin and Hide take effect immediately. News See all opens the News page. Genre See all opens a hub (unplayed / newly added / loved) — not a store genre page.',
+      'Discover shelves can be pinned or hidden per account (Arrange in the top bar) — Pin and Hide take effect immediately. News See all opens the News page. Genre See all opens a hub (unplayed / newly added / loved) — not a store genre page.',
       'On long scrollable pages, Jump to top / Jump to bottom controls appear bottom-left (hide when the page does not scroll).',
       'More hubs Collections, Wishlist, Ownership, Big Picture, Ways to Play, and related tools.',
       'Ownership registers titles you already own. Steam, GOG, Epic and Amazon sync live when a token is saved; Xbox and PlayStation live sync is opt-in by your operator; Meta Quest and Playnite import a list. Each store shows its state (Linked, Syncing, Reconnect needed…) with what to do next. First-time setup (/welcome) walks through linking, reviewing matches and opening the library filtered to what you own. A matching name is only a suggestion until you confirm it. Never a store download, never a store password.',
@@ -67,7 +67,7 @@ const FAQ_SECTIONS = [
       'Tile size: the slider on the top bar. Titles under covers moved to Preferences → Look & density, beside tile size. Preferences (sectioned: Library · Look · Language) also sets items per page (20–1000).',
       'Game Catalog layout: the kind bar ends with the active layout name (Tile · Rows · Grid) — open it to switch. Tile is the cover grid; Rows is a title list that scales with the slider; Grid is Steam-like genre shelves (same Discover row chrome, full tile-size slider). The choice is remembered in this browser. Favorites and News use the same control (News: Card · Grid · RSS).',
       'Trailers empty state is normal without metadata. Details use embeds; YouTube demo when no trailers.',
-      'Extras & DLC lists on-server sidecars only - missing folders stay off-server. Discover may show Extras not on the vault for titles you play or favourite.',
+      'Extras & DLC lists on-server sidecars only - missing folders stay off-server. Discover may show Extras not on the vault for titles you play or favorite.',
       'When watch/scan adds titles, a short toast may appear (Notifications inbox keeps the row). More than five at once collapse to “N notifications”.',
     ],
   },
@@ -86,7 +86,7 @@ const FAQ_SECTIONS = [
       'Tile badges use four corners only (occupied corners; no empty reserved slots) with rounded-square chrome. Signals: VR, UPDATE, MISSING, NEW, LANG (vs Preferences → Preferred game language). No OUT/~ / RELEASE on tiles.',
       'Inside a system, accents follow that family; global search keeps default glass.',
       'Export packs (top of Systems, beside the intro): ES-DE gamelist.xml and Pegasus metadata for other frontends — optional; paths stay portable.',
-      'Change themes in Preferences — decade rooms (the place you started) and colour cabinets. Member and admin chrome share the same room scenery as browser play. Theme, icon pack, font and tile size save together. Preferences is the only place a theme is chosen. The change is visible on a normal reload; no hard refresh.',
+      'Change themes in Preferences — decade rooms (the place you started) and color cabinets. Member and admin chrome share the same room scenery as browser play. Theme, icon pack, font and tile size save together. Preferences is the only place a theme is chosen. The change is visible on a normal reload; no hard refresh.',
     ],
   },
   {
@@ -237,13 +237,13 @@ const FAQ_SECTIONS = [
     group: 'Support',
     icon: 'report',
     tone: 'info',
-    title: 'About & licence',
+    title: 'About & license',
     short: 'About',
-    summary: 'Source code, licence, data credits',
+    summary: 'Source code, license, data credits',
     items: [
       'Oneirodex (oh-NY-roh-dex) is free software under the GNU Affero General Public License v3.0. You may run, study, modify and share it.',
       'Running a modified copy as a network service? AGPL §13 means you owe your users that modified source. Admins set ONEIRODEX_SOURCE_URL to point here at their own fork.',
-      'The licence covers Oneirodex itself — not the games, ROMs, BIOS or artwork you point it at. The Python package, Docker image, and GitHub repo still use oneirodex until the identifier wave.',
+      'The license covers Oneirodex itself — not the games, ROMs, BIOS or artwork you point it at. The Python package, Docker image, and GitHub repo still use oneirodex until the identifier wave.',
       'Game metadata and artwork come from IGDB (an Amazon company), Giant Bomb, SteamGridDB and store pages, depending on what your admin configured.',
       'Browser play uses WebRetro with libretro emulator cores, provisioned by your admin rather than shipped with Oneirodex. An optional NES Nostalgist host uses those same household cores.',
     ],
@@ -395,7 +395,7 @@ export function HelpPage() {
           v2 chrome because the bar already names the page. Help is the one page
           where the name is not the point — a member arrives here stuck, and the
           first thing on screen should say what this page can do for them and
-          how it is organised. So it is its own banner, and it says something the
+          how it is organized. So it is its own banner, and it says something the
           bar does not. */}
         {useNewChrome ? (
           <header className="od-help__hero">

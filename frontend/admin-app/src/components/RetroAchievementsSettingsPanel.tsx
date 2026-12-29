@@ -135,6 +135,7 @@ export function RetroAchievementsSettingsPanel() {
         ) : null}
         <div className="od-admin-actions-row">
           <Button
+            variant="primary"
             type="button"
             className="od-btn"
             disabled={

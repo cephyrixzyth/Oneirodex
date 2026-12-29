@@ -166,7 +166,11 @@ export function BacklogPage() {
               </section>
             ) : null}
 
-            <div className="od-backlog__filters" role="group" aria-label="Length to beat">
+            <div
+              className="od-backlog__filters od-filter-chip-group--compact"
+              role="group"
+              aria-label="Length to beat"
+            >
               {LENGTHS.map((option) => (
                 <button
                   key={option.id}

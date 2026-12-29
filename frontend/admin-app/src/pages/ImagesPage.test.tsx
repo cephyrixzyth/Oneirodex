@@ -141,7 +141,7 @@ test('auto-pick posts covers/batch/apply with best-available policy', async () =
         <ImagesPage />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: /Art & images/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Artwork$/ })).toBeInTheDocument()
     expect(await screen.findByText(/IMAGE_SAVE_PATH: Permission denied/i)).toBeInTheDocument()
     expect(await screen.findByText(/HTTP 403 from provider/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Platform filter for mass auto-pick/i)).toBeInTheDocument()

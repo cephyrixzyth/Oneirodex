@@ -491,7 +491,7 @@ export function UpdatesPage() {
                 <div className="od-updates__section-head">
                   <h2>Search stores</h2>
                 </div>
-                <form className="od-updates__search-form" onSubmit={handleSearch}>
+                <form className="od-updates__search-form od-field-row" onSubmit={handleSearch}>
                   <label>
                     Game name
                     <input

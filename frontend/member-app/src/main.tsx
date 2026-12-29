@@ -13,6 +13,7 @@ import {
 } from '@oneirodex/ui'
 import '@oneirodex/ui/bootstrapThemeBridge.css'
 import '@oneirodex/ui/look.css'
+import '@oneirodex/ui/fieldRow.css'
 import { VerifiedMemberBootstrap } from './VerifiedMemberBootstrap'
 import { GameDetailsApp, parseGameDetailsRootConfig } from './GameDetailsApp'
 import { OneiErrorSlide, errorKindOf } from './components/OneiErrorSlide'

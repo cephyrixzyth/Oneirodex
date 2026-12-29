@@ -165,7 +165,7 @@ export function CreateLibraryForm({
         </label>
         <label className="od-admin-field od-create-library__path">
           Folder path inside the server (optional)
-          <span className="od-create-library__path-row">
+          <span className="od-create-library__path-row od-field-row">
             <input
               className="od-admin-input"
               value={path}
