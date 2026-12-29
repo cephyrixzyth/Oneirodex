@@ -28,6 +28,14 @@ When your admin has connected RetroAchievements, the list on a game's page also 
 
 Only you see your goals. They fill in from your play sessions and from the games you mark as beaten or completed.
 
+**Again and again**, on the same page, is for things you do every day or every week, such as a daily reward or a weekly quest. Tick one and it comes back by itself the next day, or on the weekday you chose. It counts how many you kept up in a row.
+
+## What a game cost you
+
+**Spent in this game**, on a game's page under **My copies**, is for season passes, coins, add-ons and subscriptions. Together with what you paid for your copies it shows what an hour of play has cost. The **Playtime** page adds everything up by game and by year. Only you see it, and you type it in yourself; Oneirodex reads no account or receipt.
+
 ## Your month or year as a picture
 
 On **Goals**, choose a month and press **Save as picture**. The whole year is on the **Year in review** page. Nothing is posted anywhere; you get a file.
+
+**Cover picture** on the **Playtime** page is a sheet of the covers you played this week, month, year or ever, bigger the longer you played. Games you made private are left out.

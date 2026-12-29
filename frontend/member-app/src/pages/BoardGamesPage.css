@@ -1,0 +1,32 @@
+.od-more-page .od-board-games {
+  margin-top: var(--od-space-4);
+}
+
+/* What opens under a game takes the whole row. */
+.od-board-game > .od-board-plays,
+.od-board-game > .od-thing-form {
+  flex: 1 1 100%;
+}
+
+.od-board-players {
+  display: grid;
+  gap: var(--od-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-board-players li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+}
+
+.od-board-players input[type='text'] {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.od-board-players input {
+  font-size: var(--od-font-sm);
+}

@@ -12,6 +12,8 @@ On the night's page everyone can suggest games and vote. The host picks what is 
 
 **Subscribe** on the page puts your nights in a phone or desktop calendar. A child account can come along, suggest and vote, but not plan a night.
 
+On a night's page, **What to bring** is a list everyone invited can add to and pick from. **Shared costs** keeps what each person paid; the page splits it evenly among everyone who said yes and says who gives how much to whom. Somebody who paid but is not coming gets all of it back. No money moves through Oneirodex.
+
 ## Pick a game
 
 **Pick a game** answers "what can we play together?". Tick who is playing, and say whether you want one screen, online, or the same team, and something short or long. You get games from the library that suit that many players and that all of you can open, one at a time. Each person answers yes or no, by button, by swiping the card, or with the left and right arrow keys.

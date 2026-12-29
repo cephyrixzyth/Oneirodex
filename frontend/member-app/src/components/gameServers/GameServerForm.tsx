@@ -7,7 +7,7 @@ const FIELDS: Array<[keyof GameServerInput, string, string]> = [
   ['connect_string', 'Address', 'nas.local:2456'],
   ['game_uuid', 'Game id (optional)', 'From the game page address'],
   ['health_url', 'Health URL (optional)', 'http://nas.local:8080/health'],
-  ['container_id', 'Docker container (optional)', 'valheim'],
+  ['container_id', 'Docker container, or panel: and its id (optional)', 'valheim'],
 ]
 
 interface FormProps {

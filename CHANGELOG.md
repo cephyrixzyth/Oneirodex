@@ -77,6 +77,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Show what you play** on a stream, on the sign of a cabinet or on a small display, with an address you can take back (Ways to play).
 - **Web page and Flash games** from the PC, Mac and Other libraries play in the browser, in a sandbox, and keep their saves in your account. Off until `ENABLE_WEB_GAMES=true` is set.
 - Soundtracks play **music in a console's own format** (NSF, SPC, VGM, GBS and more) and tracker modules.
+- **Board games**: the ones in the house, what fits tonight by players and time, who played and who won. Lists from a CSV file or a BoardGameGeek export can be brought in.
+- Game nights keep a list of what to bring and split shared costs among those who come.
+- Things you do again every day or week, such as a daily reward, with how long you kept them up (Goals).
+- What you spent inside a game, and what an hour of it cost you. Only you see it.
+- A picture of the covers you played, bigger the longer you played them (Playtime).
+- The wishlist can look up Steam prices, discounts and demos for your open wishes when you ask it to.
+- The world's fastest times below the household's own on a game's page. Off until `ENABLE_SPEEDRUN_RECORDS=true` is set.
+- Admins can start and stop game servers that run in a Pterodactyl or Pelican panel.
+- The emulator release watch knows ten more emulators.
 
 ### Changed
 

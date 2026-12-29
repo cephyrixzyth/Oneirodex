@@ -6,7 +6,7 @@ import { errorText } from '../utils/errorText'
 
 type Channel = 'stable' | 'prerelease'
 type ReleaseRow = {
-  project: 'retroarch' | 'emulatorjs'
+  project: string
   upstream_url: string
   tag: string | null
   observed_at: string | null
@@ -14,7 +14,20 @@ type ReleaseRow = {
   status: 'available' | 'none' | 'rate_limited' | 'unavailable'
 }
 
-const projectNames = { retroarch: 'RetroArch', emulatorjs: 'EmulatorJS' }
+const projectNames: Record<string, string> = {
+  retroarch: 'RetroArch',
+  emulatorjs: 'EmulatorJS',
+  ruffle: 'Ruffle',
+  pcsx2: 'PCSX2',
+  ppsspp: 'PPSSPP',
+  cemu: 'Cemu',
+  melonds: 'melonDS',
+  mgba: 'mGBA',
+  flycast: 'Flycast',
+  xemu: 'xemu',
+  vita3k: 'Vita3K',
+  scummvm: 'ScummVM',
+}
 const checkLabels = {
   available: 'Release found',
   none: 'No release found in this channel',
@@ -74,7 +87,7 @@ export function EmulatorReleaseWatch() {
           {projects.map((row) => (
             <li key={row.project}>
               <a href={row.upstream_url} target="_blank" rel="noreferrer">
-                {projectNames[row.project]}
+                {projectNames[row.project] ?? row.project}
               </a>
               {' · '}
               {row.tag || 'Unknown version'}

@@ -452,15 +452,19 @@ def _game_server(ctx: JsonContext):
 
 
 def game_server_power(ctx: JsonContext):
+    from oneirodex.utils import game_server_panel as panel
     from oneirodex.utils import game_server_power as power
 
     server = _game_server(ctx)
     container = (server.container_id or '').strip()
-    base = {'uuid': server.uuid, 'available': power.power_available(), 'container': container or None}
+    in_panel = panel.server_id(container)
+    base = {'uuid': server.uuid, 'available': panel.available() if in_panel else power.power_available(),
+            'container': container or None}
     if not base['available'] or not container:
         if ctx.method == 'POST':
             raise ApiFailure(
                 'Server power is not set up for this server' if base['available']
+                else 'Server power is off: set GAME_SERVER_PANEL_URL and GAME_SERVER_PANEL_KEY' if in_panel
                 else 'Server power is off: set GAME_SERVER_DOCKER_HOST',
                 'unavailable',
             )
@@ -468,9 +472,9 @@ def game_server_power(ctx: JsonContext):
     try:
         if ctx.method == 'POST':
             action = str(body_dict(ctx).get('action') or '')
-            state = power.power_container(container, action)
+            state = panel.power(in_panel, action) if in_panel else power.power_container(container, action)
         else:
-            state = power.container_state(container)
+            state = panel.state(in_panel) if in_panel else power.container_state(container)
     except power.PowerError as exc:
         if ctx.method == 'GET':
             return {**base, 'state': None, 'error': str(exc)}
@@ -875,6 +879,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .handheld_apps import register_handheld_app_routes
     from .screens_member import register_screen_routes
     from .sheets_member import register_sheet_routes
+    from .tracking_member import register_tracking_routes
     from .web_games_member import register_web_game_routes
     from .evenings import register_evening_routes
     from .guest_mode import register_guest_mode_routes
@@ -896,6 +901,7 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_sheet_routes(routes)
     register_screen_routes(routes)
     register_web_game_routes(routes)
+    register_tracking_routes(routes)
     register_guest_mode_routes(routes)
     register_copy_routes(routes)
     register_room_routes(routes)

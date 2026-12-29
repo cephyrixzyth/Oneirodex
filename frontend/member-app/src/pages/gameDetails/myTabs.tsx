@@ -4,6 +4,8 @@ import { MyCopiesPanel } from '../../components/MyCopiesPanel'
 import { NotebookPanel } from '../../components/NotebookPanel'
 import { RunsPanel } from '../../components/scores/RunsPanel'
 import { ScoresPanel } from '../../components/scores/ScoresPanel'
+import { SpeedrunRecords } from '../../components/tracking/SpeedrunRecords'
+import { SpendingPanel } from '../../components/tracking/SpendingPanel'
 import { DetailsHistorySection } from './DetailsHistorySection'
 import type { DetailsGame } from './detailsTypes'
 import type { DetailsTab } from './DetailsTabs'
@@ -21,7 +23,12 @@ export function myTabs(game: DetailsGame, playHref: string | null): DetailsTab[]
       // INSP-18: this member's own copies. Private to them.
       id: 'copies',
       label: 'My copies',
-      content: <MyCopiesPanel game={game} canStart={Boolean(playHref)} />,
+      content: (
+        <>
+          <MyCopiesPanel game={game} canStart={Boolean(playHref)} />
+          <SpendingPanel gameUuid={game.uuid} />
+        </>
+      ),
     },
     { id: 'captures', label: 'Captures', content: <CapturesPanel gameUuid={game.uuid} /> },
     { id: 'notes', label: 'Notes', content: <NotebookPanel gameUuid={game.uuid} /> },
@@ -31,6 +38,7 @@ export function myTabs(game: DetailsGame, playHref: string | null): DetailsTab[]
       content: (
         <>
           <ScoresPanel gameUuid={game.uuid} />
+          <SpeedrunRecords gameUuid={game.uuid} />
           <RunsPanel gameUuid={game.uuid} />
         </>
       ),

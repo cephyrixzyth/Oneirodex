@@ -145,6 +145,9 @@ const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default:
 const LibraryCarePage = lazy(() =>
   import('./pages/LibraryCarePage').then((m) => ({ default: m.LibraryCarePage })),
 )
+const BoardGamesPage = lazy(() =>
+  import('./pages/BoardGamesPage').then((m) => ({ default: m.BoardGamesPage })),
+)
 const TournamentsPage = lazy(() =>
   import('./pages/TournamentsPage').then((m) => ({ default: m.TournamentsPage })),
 )
@@ -207,6 +210,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/together/:roundId', TogetherPage],
   ['/family', FamilyPage],
   ['/library-care', LibraryCarePage],
+  ['/board-games', BoardGamesPage],
   ['/tournaments', TournamentsPage],
   ['/tournaments/:cupId', TournamentsPage],
   ['/play-alongs', PlayAlongsPage],

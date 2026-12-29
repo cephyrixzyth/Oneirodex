@@ -7,6 +7,8 @@ import { PlayHeatmap } from '../components/PlayHeatmap'
 import { PlayInsights } from '../components/PlayInsights'
 import { PlayWeekLine } from '../components/PlayWeekLine'
 import { PlaytimeImport } from '../components/sheets/PlaytimeImport'
+import { CoverCollage } from '../components/tracking/CoverCollage'
+import { SpendingTotals } from '../components/tracking/SpendingTotals'
 import './PlaytimePage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
 
@@ -112,6 +114,8 @@ export function PlaytimePage() {
                 </ul>
               </section>
             )}
+            {games.length ? <CoverCollage /> : null}
+            <SpendingTotals />
             <PlaytimeImport onChanged={reload} />
           </>
         ) : null}

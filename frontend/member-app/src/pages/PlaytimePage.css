@@ -106,3 +106,10 @@
   font-size: var(--od-font-lg);
   line-height: 1.45;
 }
+
+.od-playtime__collage {
+  display: block;
+  width: min(100%, 24rem);
+  margin: 0.75rem 0;
+  border-radius: var(--od-radius-md);
+}

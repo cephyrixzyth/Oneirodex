@@ -61,7 +61,7 @@ def _price(value):
         price = Decimal(str(value)).quantize(Decimal('0.01'))
     except (InvalidOperation, ValueError):
         raise CopyError('Price must be a number') from None
-    if price < 0 or price >= Decimal('100000000'):
+    if not price.is_finite() or price < 0 or price >= Decimal('100000000'):
         raise CopyError('Price is out of range')
     return price
 
