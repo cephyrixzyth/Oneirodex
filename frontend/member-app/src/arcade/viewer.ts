@@ -7,7 +7,7 @@ const SEATED_LIFT = 0.42
 
 /** The player's body: a rig the head hangs in, moved by keys, sticks or teleport. */
 export function createViewer(scene: THREE.Scene, solid: Block[]) {
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 40)
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 60)
   camera.rotation.order = 'YXZ'
   const rig = new THREE.Group()
   rig.add(camera)
