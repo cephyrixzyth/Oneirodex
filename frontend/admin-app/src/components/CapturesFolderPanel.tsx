@@ -46,10 +46,11 @@ export function CapturesFolderPanel() {
       <PageStatus error={error || null} loading={!data && !error} loadingMessage="Loading…" />
       {data ? (
         <p className="od-admin-muted">
-          Give the Oneirodex container read-only access to a folder of screenshots and clips at{' '}
-          <code>{data.folder}</code>. A folder inside it with a member’s sign-in name is that
-          member’s own, and one called <code>shared</code> is for everyone. Only admins see the
-          rest. Nothing in the folder is ever changed.
+          Give the Oneirodex container a folder of screenshots and clips at{' '}
+          <code>{data.folder}</code>. Read-only is enough to show them; with write access, members
+          can also keep clips they record in the browser player. A folder inside it with a member’s
+          sign-in name is that member’s own, and one called <code>shared</code> is for everyone.
+          Only admins see the rest. Files already in the folder are never changed.
         </p>
       ) : null}
       {data?.set_up ? (

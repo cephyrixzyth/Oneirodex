@@ -60,6 +60,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Private games**: keep a game out of what other people see of you.
 - **Guest mode**: lend your browser with a PIN. A guest can look around and play, and nothing else.
 - The wishlist can say what Game Pass or EA Play already includes, and what is about to leave. Off until `ENABLE_SUBSCRIPTION_CHECK=true` is set; `SUBSCRIPTION_MARKET` chooses the country.
+- **Second screen**: a phone or tablet beside you follows the game you play and shows its manual, maps, notes, achievements and scores.
+- Clips from the browser player: record picture and sound, or keep the last half minute, and keep a clip with the game when the captures folder is writable.
+- Slow and fast play from a quarter to five times the speed, and an option for less button delay on light systems, in the browser player.
+- Translate the text on a browser game's screen, using a model in your own Ollama that can read pictures. Off until an admin names one.
+- Turn on the gaming PC or the TV from Ways to play or Big Picture, by Wake-on-LAN or through Home Assistant.
+- Big Picture can say the names of what you move to. Off until you turn it on.
+- The library as a shelf in Jellyfin, Emby or Kodi: Oneirodex writes a folder of titles with covers and descriptions those programs can show (`MEDIA_SHELF_DIR`).
+- The desktop companion says in plain words why a game does not start, and can clear cut-off installs and downloads no game uses.
 
 ### Changed
 
@@ -69,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The 3D rooms and the arcade could stay empty on the page in a Quest browser before and after entering VR.
 - A game opens a second time in the EmulatorJS player instead of stopping with an error.
+- The main browser player no longer takes the keyboard back while you type a save name or use its buttons by keyboard.
 
 ## [1.9.0] - 2026-12-28
 

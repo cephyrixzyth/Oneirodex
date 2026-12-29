@@ -18,6 +18,8 @@ Enter the broker's address, port, username and password and save. Saving sends t
 
 Members who do not share their activity are left out. Untick **Include who is playing which game** to send no names at all. Turning the switch off removes the sensors from Home Assistant.
 
+The same broker can turn on a TV or PC from Oneirodex, see [wake-and-media-shelf.md](wake-and-media-shelf.md).
+
 For a dashboard without MQTT, see [dashboard-widgets.md](dashboard-widgets.md).
 
 ## LanCache

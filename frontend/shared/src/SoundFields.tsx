@@ -20,7 +20,7 @@ const SETS: Record<SoundSettings['menu'], string> = {
 export function SoundFields(): ReactNode {
   const settings = useSyncExternalStore(onSoundSettings, soundSettings)
   if (!soundSample()) return null
-  const on = settings.menu !== 'off' || settings.gameMusic
+  const on = settings.menu !== 'off' || settings.gameMusic || settings.speak
   return (
     <>
       <label className="od-preferences__field">
@@ -48,6 +48,16 @@ export function SoundFields(): ReactNode {
         />
         Play a game&rsquo;s own soundtrack softly on its page and in Big Picture
       </label>
+      {'speechSynthesis' in window ? (
+        <label className="od-preferences__check">
+          <input
+            type="checkbox"
+            checked={settings.speak}
+            onChange={(event) => setSoundSettings({ speak: event.target.checked })}
+          />
+          Say the names of games and menus aloud in Big Picture
+        </label>
+      ) : null}
       {on ? (
         <label className="od-preferences__field">
           <span>How loud</span>

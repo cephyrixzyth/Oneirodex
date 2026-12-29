@@ -1,6 +1,6 @@
 """Screenshots and clips from a folder, matched to the game and the play session.
 
-The folder is only read. Inside it, a folder named after a member holds that
+Files already there are only read; the browser players may add one. Inside it, a folder named after a member holds that
 member's own captures, ``shared`` holds the household's, and anything else is
 shown to admins until they share it. Which game a file belongs to is taken from
 its Steam folder, its name or the folder it is in, and failing those from what
@@ -11,12 +11,14 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shutil
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import and_, delete, func, or_, select, text
+from sqlalchemy.exc import IntegrityError
 
 from oneirodex.models import Game, GameCapture, PlaySession, User
 from oneirodex.runtime_native.db_session import native_db as db
@@ -32,6 +34,11 @@ CLIPS = {'.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.
 SHARED_FOLDER = 'shared'
 #: Folders other programs keep small copies in.
 SKIP_FOLDERS = {'thumbnails', 'thumbs', '@eadir', '#recycle', '$recycle.bin'}
+#: What a browser player may hand over: name ending -> the bytes such a file starts with, and where.
+KEPT = {'.webm': (0, b'\x1a\x45\xdf\xa3'), '.mp4': (4, b'ftyp'), '.png': (0, b'\x89PNG\r\n\x1a\n')}
+MAX_KEPT_BYTES = 100 * 1024 * 1024
+#: Room that has to stay free on the drive after keeping one.
+KEEP_FREE_BYTES = 1024 ** 3
 MAX_DEPTH = 8
 MAX_FILES = 200_000
 PAGE = 60
@@ -362,6 +369,74 @@ def change(user, row: GameCapture, body: dict) -> dict:
         session = _session(row.owner_id, row.taken_at, {wanted}) if wanted else None
         row.session_id = session.id if session else None
     db.session.commit()
+    return _payload(user, [row])[0]
+
+
+def can_keep(user) -> bool:
+    """Whether a browser player may add to the folder: only when it was mounted writable."""
+    return is_set_up() and os.access(captures_folder(), os.W_OK) and _member_folder(user) is not None
+
+
+def _member_folder(user) -> Path | None:
+    name = str(user.name or '')
+    if not name or name.startswith('.') or name != name.strip(' .') or re.search(r'[/\\:*?"<>|\x00-\x1f]', name) \
+            or name.lower() == SHARED_FOLDER or name.lower() in SKIP_FOLDERS:
+        return None
+    root = captures_folder()
+    try:
+        # A share made on Windows may spell it differently; the owner is found either way.
+        for entry in root.iterdir():
+            if entry.name.lower() == name.lower() and entry.is_dir() and not entry.is_symlink():
+                return entry
+    except OSError:
+        return None
+    return root / name
+
+
+def keep(user, game: Game, data: bytes) -> dict:
+    """Write a clip or picture from the browser player into the member's own folder."""
+    ending = next((end for end, (at, start) in KEPT.items() if data[at:at + len(start)] == start), None)
+    if ending is None:
+        raise CaptureError('Send a WebM or MP4 clip, or a PNG picture')
+    folder = _member_folder(user) if can_keep(user) else None
+    if folder is None:
+        raise CaptureError('The captures folder cannot be written to')
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    title = re.sub(r'[/\\:*?"<>|\x00-\x1f]', ' ', game.name or 'Game')
+    title = re.sub(r'\s+', ' ', title).strip(' .')[:80].strip(' .') or 'Game'
+    stem = f'{title} {now.astimezone():%Y-%m-%d %H-%M-%S}'
+    try:
+        if shutil.disk_usage(captures_folder()).free < len(data) + KEEP_FREE_BYTES:
+            raise CaptureError('The captures drive is nearly full')
+        folder.mkdir(exist_ok=True)
+        for number in range(1, 100):
+            target = folder / f'{stem}{f" {number}" if number > 1 else ""}{ending}'
+            try:
+                with target.open('xb') as out:
+                    out.write(data)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise CaptureError('Try again in a moment')
+    except OSError as exc:
+        logger.warning('A capture could not be written: %s', exc)
+        raise CaptureError('The captures folder cannot be written to') from None
+    stat = target.stat()
+    session = _session(user.id, now, {game.uuid})
+    path = f'{folder.name}/{target.name}'
+    row = GameCapture(path=path, kind='clip' if ending in CLIPS else 'image',
+                      size=stat.st_size, modified=stat.st_mtime_ns, taken_at=now, owner_id=user.id, shared=False,
+                      game_uuid=game.uuid, session_id=session.id if session else None, matched_by='hand')
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # The ten-minute look through the folder listed it first.
+        db.session.rollback()
+        row = db.session.execute(select(GameCapture).where(GameCapture.path == path)).scalar_one()
+        row.game_uuid, row.matched_by = game.uuid, 'hand'
+        db.session.commit()
     return _payload(user, [row])[0]
 
 

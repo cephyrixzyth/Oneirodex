@@ -13,6 +13,7 @@ type Config = {
   ollama_base_url: string
   ollama_model: string
   auto_apply_enabled: boolean
+  picture_model?: string
 }
 type AiStatus = {
   enabled: boolean
@@ -42,6 +43,7 @@ export function AiAssistPage() {
   const [enabled, setEnabled] = useState(false)
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
+  const [pictureModel, setPictureModel] = useState('')
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [name, setName] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -70,6 +72,7 @@ export function AiAssistPage() {
         setEnabled(next.db_enabled)
         setBaseUrl(next.ollama_base_url)
         setModel(next.ollama_model)
+        setPictureModel(next.picture_model ?? '')
       })
       .catch((err) => {
         if (!cancelled) {
@@ -97,12 +100,14 @@ export function AiAssistPage() {
           enabled,
           ollama_base_url: baseUrl.trim(),
           ollama_model: model.trim(),
+          picture_model: pictureModel.trim(),
         }),
       )
       setConfig(next)
       setEnabled(next.db_enabled)
       setBaseUrl(next.ollama_base_url)
       setModel(next.ollama_model)
+      setPictureModel(next.picture_model ?? '')
       setStatus(null)
       setMessage('AI Assist settings saved.')
     } catch (err) {
@@ -265,6 +270,19 @@ export function AiAssistPage() {
                     onChange={(e) => setModel(e.target.value)}
                   />
                 </label>
+                <label className="od-admin-field">
+                  Model that can read pictures (optional)
+                  <input
+                    className="od-admin-input"
+                    value={pictureModel}
+                    placeholder="qwen2.5vl"
+                    onChange={(e) => setPictureModel(e.target.value)}
+                  />
+                </label>
+                <p className="od-admin-hint">
+                  With one, the browser players get a Translate button that reads the text on the
+                  screen in the member’s own language. Leave it empty for no button.
+                </p>
               </fieldset>
               <div className="od-admin-actions-row">
                 <Button variant="primary" type="submit" disabled={disabled}>

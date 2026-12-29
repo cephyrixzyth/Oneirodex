@@ -164,3 +164,10 @@ export function letterJump(games: BpGame[], from: number, dir: 1 | -1): number {
   while (i > 0 && letterOf(games[i - 1]) === prev) i -= 1
   return i
 }
+
+/** The search text after a press on the on-screen keyboard. */
+export function typed(query: string, key: string): string {
+  if (key === 'del') return query.slice(0, -1)
+  if (key === 'clear') return ''
+  return query + (key === 'space' ? ' ' : key)
+}

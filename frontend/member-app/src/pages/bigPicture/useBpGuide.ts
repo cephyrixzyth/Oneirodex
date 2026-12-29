@@ -11,6 +11,7 @@ import {
 import { postChatMessage } from '../../api/chat'
 import { fetchSavedFilters, type SavedFilter } from '../../api/savedFilters'
 import { fetchFriends } from '../../api/social'
+import { fetchWakeDevices, wakeAndWait, type WakeDevice } from '../../api/devices'
 import { openDirectMessage } from '../../hooks/socialCompanionApi'
 import { playMenuSound } from '../../utils/menuSounds'
 import { readReplies } from '../../utils/quickReplies'
@@ -27,7 +28,7 @@ import {
   type BpView,
 } from './bpView'
 
-type Page = 'main' | 'view' | 'friends' | 'replies' | 'sound'
+type Page = 'main' | 'view' | 'friends' | 'replies' | 'sound' | 'wake'
 
 const TITLES: Record<Page, string> = {
   main: 'Guide',
@@ -35,6 +36,7 @@ const TITLES: Record<Page, string> = {
   friends: 'Send a message',
   replies: 'Send a message',
   sound: 'Sound and idle picture',
+  wake: 'Turn on',
 }
 const SOUND_NAMES: Record<string, string> = {
   off: 'Off',
@@ -102,6 +104,7 @@ export function useBpGuide({
   const [index, setIndex] = useState(0)
   const [saved, setSaved] = useState<SavedFilter[]>([])
   const [friends, setFriends] = useState<Friend[] | null>(null)
+  const [devices, setDevices] = useState<WakeDevice[] | null>(null)
   const [friend, setFriend] = useState<Friend | null>(null)
   const [idle, setIdle] = useState(idleShow)
   const sound = useSyncExternalStore(onSoundSettings, soundSettings)
@@ -110,6 +113,9 @@ export function useBpGuide({
   useEffect(() => {
     const controller = new AbortController()
     if (page === 'view') fetchSavedFilters(controller.signal).then(setSaved, () => {})
+    if (page === 'wake') {
+      fetchWakeDevices({ signal: controller.signal }).then(setDevices, () => setDevices([]))
+    }
     if (page === 'friends') {
       fetchFriends({ signal: controller.signal }).then(
         (data) => setFriends(friendsOf(data)),
@@ -148,10 +154,17 @@ export function useBpGuide({
         return [
           { id: 'menu', label: 'Menu sounds', detail: SOUND_NAMES[sound.menu] },
           { id: 'music', label: 'Music of the game in focus', checked: sound.gameMusic },
+          ...('speechSynthesis' in window
+            ? [{ id: 'speak', label: 'Say names aloud', checked: sound.speak }]
+            : []),
           { id: 'louder', label: 'How loud', detail: `${Math.round(sound.volume * 100)}%` },
           { id: 'idle', label: 'When nobody is here', detail: IDLE_NAMES[idle] },
           { id: 'done', label: 'Done' },
         ]
+      case 'wake':
+        return devices?.length
+          ? devices.map(({ id, name }) => ({ id: `wake:${id}`, label: name }))
+          : [{ id: 'done', label: devices ? 'An admin has not listed a device' : 'Loading…' }]
       default:
         return mainItems
     }
@@ -182,11 +195,23 @@ export function useBpGuide({
     }
   }
 
+  const wake = async (device: WakeDevice) => {
+    close()
+    showToast(`Turning on ${device.name}…`, 'info')
+    try {
+      const on = await wakeAndWait(device)
+      if (on) showToast(`${device.name} is on`, 'success')
+      else if (on === false) showToast(`${device.name} has not answered`, 'error')
+    } catch (error: unknown) {
+      showToast(error instanceof Error ? error.message : 'Could not turn it on.', 'error')
+    }
+  }
+
   const pick = (id: string) => {
     const [kind, value = ''] = [id.split(':')[0], id.slice(id.indexOf(':') + 1)]
     if (id === 'done') return back()
     if (page === 'main') {
-      if (id === 'view' || id === 'friends' || id === 'sound') return show(id)
+      if (id === 'view' || id === 'friends' || id === 'sound' || id === 'wake') return show(id)
       playMenuSound('select')
       if (!onMain(id)) close()
       return
@@ -212,10 +237,14 @@ export function useBpGuide({
       setFriend(friends?.find((entry) => String(entry.id) === value) ?? null)
       show('replies')
     } else if (kind === 'reply') void send(value)
-    else if (id === 'menu') {
+    else if (kind === 'wake') {
+      const device = devices?.find((entry) => entry.id === value)
+      if (device) void wake(device)
+    } else if (id === 'menu') {
       setSoundSettings({ menu: after(['off', ...SOUND_SETS] as const, sound.menu) })
       playMenuSound('open')
     } else if (id === 'music') setSoundSettings({ gameMusic: !sound.gameMusic })
+    else if (id === 'speak') setSoundSettings({ speak: !sound.speak })
     else if (id === 'louder') {
       setSoundSettings({ volume: sound.volume >= 1 ? 0.2 : Math.round(sound.volume * 5 + 1) / 5 })
       playMenuSound('open')

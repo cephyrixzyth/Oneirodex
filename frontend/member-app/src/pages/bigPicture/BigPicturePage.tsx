@@ -11,10 +11,11 @@ import { devicePlayHref } from '../../utils/deviceCores'
 import { isThinSeat } from '../../utils/seatMode'
 import { showToast } from '../../utils/toast'
 import { playMenuSound } from '../../utils/menuSounds'
+import { hushMenu, nameOf, speakMenu } from '../../utils/speakMenu'
 import { useGameMusic } from '../../utils/gameMusic'
 import { idleCoversPage } from '../../onei/idleState'
 import { attractUrl, refuseOnThinSeat } from './bpSeat'
-import { letterJump } from './bpData'
+import { letterJump, typed } from './bpData'
 import { BpHero } from './BpHero'
 import { useBpGuide } from './useBpGuide'
 import { isFiltered, readBpView, saveBpView, viewTitle, type BpView } from './bpView'
@@ -145,6 +146,7 @@ export function BigPicturePage() {
     { id: 'friends', label: 'Send a message', detail: 'Ready-made replies' },
     { id: 'look', label: 'Look', detail: BP_LOOKS.find((entry) => entry.id === look)?.label },
     { id: 'sound', label: 'Sound and idle picture' },
+    { id: 'wake', label: 'Turn on the PC or TV' },
     { id: 'attract', label: 'Attract mode' },
     { id: 'controls', label: 'Controller map' },
     { id: 'exit', label: 'Exit Big Picture' },
@@ -203,6 +205,7 @@ export function BigPicturePage() {
       if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
       return
     }
+    speakMenu(nameOf(element))
     if (document.activeElement === element) return
     element.focus({ preventScroll: true })
     element.scrollIntoView?.({
@@ -211,6 +214,8 @@ export function BigPicturePage() {
       inline: 'center',
     })
   }, [domKey, rows.length, rowLength, tab, oneRow])
+
+  useEffect(() => hushMenu, [])
 
   const requestDownload = async (uuid: string) => {
     if (isChild || refuseOnThinSeat()) return
@@ -264,12 +269,7 @@ export function BigPicturePage() {
     }))
   }
 
-  const pressKey = (key: string) => {
-    if (key === 'del') data.setQuery((q) => q.slice(0, -1))
-    else if (key === 'clear') data.setQuery('')
-    else if (key === 'space') data.setQuery((q) => `${q} `)
-    else data.setQuery((q) => `${q}${key}`)
-  }
+  const pressKey = (key: string) => data.setQuery((q) => typed(q, key))
 
   const leaveRows = () => {
     if (row) colMemory.current.set(row.id, col)

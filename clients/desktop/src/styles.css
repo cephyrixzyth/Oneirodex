@@ -297,6 +297,41 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.od-check-panel {
+  width: min(560px, 100%);
+}
+
+.od-check-panel .muted {
+  font-size: 0.85rem;
+  word-break: normal;
+}
+
+.od-check-body {
+  max-height: 60vh;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+
+.od-check-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.od-check-list li + li {
+  margin-top: 0.5rem;
+}
+
+.od-check-group {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--od-border);
+  border-radius: 8px;
+}
+
+.od-check-group .checkbox-row {
+  overflow-wrap: anywhere;
+}
+
 .pair-panel {
   margin-top: 0.75rem;
   padding: 0.75rem;

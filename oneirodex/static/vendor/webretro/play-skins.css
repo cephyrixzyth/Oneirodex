@@ -424,6 +424,27 @@ body.od-play-shell {
   border: 1px solid color-mix(in srgb, var(--od-play-fg, #eee) 40%, transparent);
 }
 
+.od-options-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.od-options-panel select {
+  font: inherit;
+  padding: 4px 6px;
+}
+
+.od-options-panel .od-saves-hint {
+  margin: 0;
+  max-width: 34rem;
+}
+
+#od-clip[aria-pressed='true'] {
+  outline: 2px solid #ff5a5a;
+}
+
 .od-saves-form {
   display: flex;
   flex-wrap: wrap;

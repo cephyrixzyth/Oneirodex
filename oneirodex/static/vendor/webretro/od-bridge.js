@@ -237,10 +237,12 @@
     }
     if (lastVolumePct <= 0) muted = true;
     lastMuted = muted;
-    var db = muted ? -80 : volumeToDb(lastVolumePct);
+    // Slow play has no sound, whatever the button says.
+    var silent = muted || lastSpeed < 1;
+    var db = silent ? -80 : volumeToDb(lastVolumePct);
     if (typeof extraConfigExtras === 'string') {
       extraConfigExtras = stripAudioConfig(extraConfigExtras);
-      extraConfigExtras += 'audio_mute = "' + (muted ? 'true' : 'false') + '"\n';
+      extraConfigExtras += 'audio_mute = "' + (silent ? 'true' : 'false') + '"\n';
       extraConfigExtras += 'audio_volume = "' + db + '"\n';
     }
     try {
@@ -253,6 +255,83 @@
   var lastFastForward = false;
   var lastRewindHeld = false;
   var lastRewindEnabled = true;
+
+  /* Speed: faster than 1 is RetroArch's fast-forward at that ratio. Its slow
+     motion does nothing in the browser build, so slower is done here: the core
+     gets only some of the screen's frames. That leaves too little sound to fill
+     the time, so slow play is silent. */
+  var SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5];
+  var lastSpeed = 1;
+  var frameCredit = 0;
+
+  function paceFrames() {
+    var plain = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = function (callback) {
+      var loop = typeof Browser === 'object' && Browser.mainLoop ? Browser.mainLoop.runner : null;
+      if (lastSpeed >= 1 || callback !== loop) return plain(callback);
+      return plain(function tick(now) {
+        frameCredit += lastSpeed;
+        if (lastSpeed < 1 && frameCredit < 1) {
+          plain(tick);
+          return;
+        }
+        frameCredit -= 1;
+        callback(now);
+      });
+    };
+  }
+  paceFrames();
+
+  function writeExtra(key, value) {
+    if (typeof extraConfigExtras !== 'string') return;
+    extraConfigExtras = extraConfigExtras.replace(new RegExp('^' + key + ' *= *"[^"]*"\\n?', 'gm'), '');
+    if (value !== null) extraConfigExtras += key + ' = "' + value + '"\n';
+  }
+
+  function reloadConfig() {
+    try {
+      if (typeof tryApplyConfig === 'function') tryApplyConfig();
+    } catch (e) {}
+  }
+
+  function applySpeed(value) {
+    var speed = SPEEDS.indexOf(Number(value)) >= 0 ? Number(value) : 1;
+    var wasSlow = lastSpeed < 1;
+    lastSpeed = speed;
+    frameCredit = 0;
+    writeExtra('fastforward_ratio', speed > 1 ? speed.toFixed(6) : null);
+    if (speed < 1 || wasSlow) applyAudio({});
+    else reloadConfig();
+    // The core reads the new ratio before the switch is pressed.
+    window.setTimeout(function () {
+      if (lastFastForward !== speed > 1) pulseCabinetKey('F5');
+    }, 200);
+    return speed;
+  }
+
+  /* Less button delay: work out one frame ahead, so a press shows a frame
+     sooner. It runs the core twice per frame. Only light cores can afford that
+     in one browser thread, and only when the member asks for it. */
+  var LIGHT_CORES = ['nestopia', 'fceumm', 'quicknes', 'gambatte', 'gearboy', 'tgbdual', 'stella', 'stella2014',
+    'prosystem', 'a5200', 'handy', 'mednafen_ngp', 'mednafen_wswan', 'mednafen_vb', 'gearcoleco', 'freeintv',
+    'freechaf', 'o2em', 'vecx', 'genesis_plus_gx', 'snes9x', 'mednafen_pce_fast', 'mgba', 'vba_next', 'gpsp'];
+  var lastQuick = false;
+
+  function quickOkForCore(id) {
+    return LIGHT_CORES.indexOf(String(id || '').toLowerCase()) >= 0;
+  }
+
+  function applyQuick(on) {
+    var allowed = quickOkForCore(typeof core !== 'undefined' ? core : '');
+    lastQuick = Boolean(on) && allowed;
+    writeExtra('run_ahead_enabled', lastQuick ? 'true' : 'false');
+    writeExtra('run_ahead_frames', lastQuick ? '1' : null);
+    writeExtra('run_ahead_secondary_instance', lastQuick ? 'false' : null);
+    writeExtra('run_ahead_hide_warnings', lastQuick ? 'true' : null);
+    writeExtra('input_poll_type_behavior', lastQuick ? '2' : null);
+    reloadConfig();
+    return lastQuick;
+  }
 
   /** Heavy cores stutter if rewind keeps a frame buffer on single-thread WASM. */
   var HEAVY_REWIND_CORES = {
@@ -350,9 +429,11 @@
 
   function pulseCabinetKey(code) {
     dispatchCabinetKey(code, true);
+    // The core looks at the keys once per frame, and a slow device draws few of
+    // them: a shorter press falls between two frames and the switch is missed.
     window.setTimeout(function () {
       dispatchCabinetKey(code, false);
-    }, 40);
+    }, 150);
     if (code === 'F5') lastFastForward = !lastFastForward;
     return true;
   }
@@ -381,6 +462,9 @@
       fastForward: lastFastForward,
       rewindHeld: lastRewindHeld,
       rewindEnabled: lastRewindEnabled,
+      speed: lastSpeed,
+      quick: lastQuick,
+      quickPossible: quickOkForCore(typeof core !== 'undefined' ? core : ''),
     };
   }
 
@@ -391,6 +475,7 @@
       volumeToDb: volumeToDb,
       rewindOkForCore: rewindOkForCore,
       isTrustedOrigin: isTrustedOrigin,
+      quickOkForCore: quickOkForCore,
     };
   }
 
@@ -596,10 +681,28 @@
         return;
       }
 
+      if (type === 'od-speed') {
+        applySpeed(data.speed);
+        done(Object.assign({ ok: true }, controlState(), { fastForward: lastSpeed > 1 }));
+        return;
+      }
+
+      if (type === 'od-quick') {
+        applyQuick(data.on);
+        done(Object.assign({ ok: true }, controlState()));
+        return;
+      }
+
       if (type === 'od-cabinet-key') {
         var code = String(data.code || '');
         if (!CABINET_KEYS[code]) {
           done({ ok: false, error: 'Unknown cabinet key' });
+          return;
+        }
+        if (data.pulse && code === 'F5' && lastSpeed !== 1) {
+          // Fast-forward while another speed is on: back to normal.
+          applySpeed(1);
+          done(Object.assign({ ok: true }, controlState(), { fastForward: false }));
           return;
         }
         if (data.pulse) {

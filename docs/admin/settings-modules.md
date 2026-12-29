@@ -305,7 +305,8 @@ binaries. Full guide: [theme-fonts-and-images.md](theme-fonts-and-images.md).
 | `ENABLE_PLAYMATCH` | `true` turns on Playmatch, the keyless community lookup from a ROM's checksums to its IGDB id (default off). It is asked when the IGDB title search, reference DATs and hash service miss, and needs IGDB set up for the title. The request carries the checksums, file name and size |
 | `PLAYMATCH_API_URL` | Another Playmatch instance (default `https://playmatch.retrorealm.dev/api/v2`) |
 | `LANCACHE_LOG_DIR` | Folder in the container with a LanCache's access log, mounted read-only (default `/lancache-logs`) — [home-assistant-and-lan-cache.md](home-assistant-and-lan-cache.md) |
-| `CAPTURES_DIR` | Folder in the container with screenshots and clips, mounted read-only (default `/captures`) — [captures.md](captures.md) |
+| `CAPTURES_DIR` | Folder in the container with screenshots and clips, (default `/captures`); read-only is enough unless members keep browser clips there — [captures.md](captures.md) |
+| `MEDIA_SHELF_DIR` | Empty folder in the container for the shelf Jellyfin, Emby or Kodi reads (default `/media-shelf`) — [wake-and-media-shelf.md](wake-and-media-shelf.md) |
 | `ENABLE_SUBSCRIPTION_CHECK` | `true` marks wishes that Game Pass or EA Play includes (default off). Reads Microsoft's public lists once a day; `SUBSCRIPTION_MARKET` is the two-letter country, `US` when empty |
 | `ENABLE_GOG_COPIES` | `true` lets an admin keep copies of their own GOG installers (default off) — [gog-copies.md](gog-copies.md) |
 | `GOG_COPIES_DIR` | Folder in the container for those copies (default `/gog-copies`) |

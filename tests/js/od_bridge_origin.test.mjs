@@ -37,6 +37,7 @@ function loadBridge(origin) {
         btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
         atob: (s) => Buffer.from(s, 'base64').toString('binary'),
         setTimeout,
+        requestAnimationFrame: (callback) => setTimeout(callback, 0),
         location: { origin },
         addEventListener(type, handler) { if (type === 'message') { listeners.push(handler); } },
         document: { getElementById: () => null },

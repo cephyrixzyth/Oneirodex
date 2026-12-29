@@ -2,14 +2,16 @@
 
 > **Doc status:** Active
 
-Oneirodex can show a folder of screenshots and clips, sorted by game. Mount it into the container, read-only:
+Oneirodex can show a folder of screenshots and clips, sorted by game. Mount it into the container. Read-only is enough to show what is there:
 
 ```yaml
     volumes:
       - /path/to/captures:/captures:ro
 ```
 
-Set `CAPTURES_DIR` if you mount it somewhere else. The folder is looked through every ten minutes, and **System → Server → Screenshots and clips** has **Look through it now**. Nothing in the folder is ever changed, moved or deleted.
+Set `CAPTURES_DIR` if you mount it somewhere else. The folder is looked through every ten minutes, and **System → Server → Screenshots and clips** has **Look through it now**. Files already in the folder are never changed, moved or deleted.
+
+To let members keep the clips they record in the browser player, mount it without `:ro`. A kept clip goes into the member's own folder, and only that member sees it until they share it. With a read-only folder, **Clip** still works and offers **Save to this device** only.
 
 ## Who sees what
 
