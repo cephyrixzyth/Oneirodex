@@ -4,6 +4,7 @@ import { copyText } from '../copyText.js'
 import { createConsoleAddress, getConsoleLists, type ConsoleList } from '../consolesApi.js'
 import { messageOf } from './accountModalShared'
 import { Note } from './AccountPanels'
+import { HandheldApps } from './HandheldApps'
 
 /** What to do with the address on each console. */
 const HOW: Record<string, string> = {
@@ -122,6 +123,7 @@ export function ConsolesPanel(): ReactNode {
           <p className="od-acct__hint">To cut a console off, revoke it under API tokens.</p>
         </form>
       )}
+      <HandheldApps />
     </>
   )
 }

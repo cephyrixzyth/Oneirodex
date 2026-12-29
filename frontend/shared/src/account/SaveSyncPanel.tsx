@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { copyText } from '../copyText.js'
 import {
   cardSaveHref,
   createDevicePassword,
@@ -11,25 +10,7 @@ import {
 } from '../retroarchApi.js'
 import { formatWhen, messageOf } from './accountModalShared'
 import { Note } from './AccountPanels'
-
-function Value({ label, value }: { label: string; value: string }): ReactNode {
-  return (
-    <div className="od-acct__row">
-      <div className="od-acct__row-main">
-        <p className="od-acct__row-sub">{label}</p>
-        <code className="od-acct__link">{value}</code>
-      </div>
-      <button
-        type="button"
-        className="od-cbtn"
-        aria-label={`Copy ${label.toLowerCase()}`}
-        onClick={() => copyText(value)}
-      >
-        Copy
-      </button>
-    </div>
-  )
-}
+import { CopyValue } from './CopyValue'
 
 /** RetroArch Cloud Sync: a password per device, what is synced, memory cards. */
 export function SaveSyncPanel(): ReactNode {
@@ -94,9 +75,9 @@ export function SaveSyncPanel(): ReactNode {
       {made ? (
         <div className="od-acct__note od-acct__note--good" role="status">
           <p style={{ margin: 0 }}>Enter these now. The password is not shown again.</p>
-          <Value label="Server address" value={`${window.location.origin}${status.path}`} />
-          <Value label="Username" value={made.username} />
-          <Value label="Password" value={made.password} />
+          <CopyValue label="Server address" value={`${window.location.origin}${status.path}`} />
+          <CopyValue label="Username" value={made.username} />
+          <CopyValue label="Password" value={made.password} />
           <p className="od-acct__hint">
             Turn on Cloud Sync, choose webdav as the backend, and turn on Sync Saves.
           </p>

@@ -5,6 +5,7 @@ import { shelfCsvHref, type InsuranceRow, type Shelf, type ShelfCopy } from '../
 import { EmptyNote } from '../../components/EmptyNote'
 import { CopyList } from '../../components/copies/CopyList'
 import { ValueLine } from '../../components/copies/ValueLine'
+import { ShelfImport } from '../../components/sheets/ShelfImport'
 import { COMPLETENESS, CONDITIONS, money } from '../../components/thingLabels'
 import { ShelfCards } from './ShelfCards'
 
@@ -221,6 +222,7 @@ export function ShelfReports({ shelf, reload }: { shelf: Shelf; reload: () => un
             nameOf={(copy) => copy.game_name || copy.title || ''}
             empty="Own a game the library does not have? Add it here."
           />
+          <ShelfImport onAdded={reload} />
         </div>
       ) : null}
     </section>

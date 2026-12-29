@@ -1,4 +1,4 @@
-"""Native FastAPI exports for ES-DE and Pegasus frontends."""
+"""Native FastAPI exports: ES-DE, Pegasus, RetroArch playlists and a spreadsheet."""
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -75,6 +75,17 @@ class LibraryExportData:
             rows, collection=collection, library_roots=roots,
         )
 
+    def retroarch(self, user, platform, folder):
+        from oneirodex.utils.retroarch_playlists import as_zip, build
+
+        return as_zip(build(self._games(user, platform or None), folder))
+
+    def sheet(self, user, platform):
+        from oneirodex.utils.library_sheet import build
+
+        # Excel knows by the mark at the start that the file is UTF-8.
+        return '\ufeff' + build(user, self._games(user, platform or None))
+
 
 def create_library_export_router(
     flask_app, *, find_user: Callable[[int], Any | None],
@@ -97,6 +108,22 @@ def create_library_export_router(
         platform = (first_query_value(request.query_params, 'platform') or '').strip()
         return await _export(
             request, flask_app, data, 'pegasus', platform, find_user, find_token,
+            commit_token_touch, load_user_id, login_manager, database_scope,
+        )
+
+    @router.api_route('/api/export/csv', methods=['GET', 'HEAD'])
+    async def export_csv(request: Request):
+        platform = (first_query_value(request.query_params, 'platform') or '').strip()
+        return await _export(
+            request, flask_app, data, 'csv', platform, find_user, find_token,
+            commit_token_touch, load_user_id, login_manager, database_scope,
+        )
+
+    @router.api_route('/api/export/retroarch', methods=['GET', 'HEAD'])
+    async def export_retroarch(request: Request):
+        platform = (first_query_value(request.query_params, 'platform') or '').strip()
+        return await _export(
+            request, flask_app, data, 'retroarch', platform, find_user, find_token,
             commit_token_touch, load_user_id, login_manager, database_scope,
         )
 
@@ -124,6 +151,13 @@ async def _export(
                     content = await run_blocking(data.esde, auth.user, platform, flask_app)
                     filename = f'gamelist-{platform or "all"}.xml'
                     media_type = 'application/xml'
+                elif format_name == 'csv':
+                    content = await run_blocking(data.sheet, auth.user, platform)
+                    filename, media_type = 'oneirodex-library.csv', 'text/csv; charset=utf-8'
+                elif format_name == 'retroarch':
+                    folder = first_query_value(request.query_params, 'folder')
+                    content = await run_blocking(data.retroarch, auth.user, platform, folder)
+                    filename, media_type = 'oneirodex-retroarch-playlists.zip', 'application/zip'
                 else:
                     content = await run_blocking(data.pegasus, auth.user, platform, flask_app)
                     collection = platform or 'Library'
@@ -133,6 +167,10 @@ async def _export(
                     content, media_type=media_type,
                     headers={'Content-Disposition': f'attachment; filename="{filename}"'},
                 )
+            except ValueError as exc:
+                from oneirodex.utils.api_contract import api_error_payload
+                payload, status = api_error_payload(str(exc), code='bad_request')
+                response = JSONResponse(payload, status_code=status)
             except Exception:  # noqa: BLE001 — export errors use shared safe API shape
                 from oneirodex.utils.api_contract import api_error_payload
                 payload, status = api_error_payload('Failed to export library', code='internal')

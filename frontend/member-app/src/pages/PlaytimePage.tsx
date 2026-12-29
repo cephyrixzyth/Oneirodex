@@ -6,6 +6,7 @@ import { PageStatus } from '../components/PageStatus'
 import { PlayHeatmap } from '../components/PlayHeatmap'
 import { PlayInsights } from '../components/PlayInsights'
 import { PlayWeekLine } from '../components/PlayWeekLine'
+import { PlaytimeImport } from '../components/sheets/PlaytimeImport'
 import './PlaytimePage.css'
 import { useResource, useShellConfig } from '@oneirodex/ui'
 
@@ -111,6 +112,7 @@ export function PlaytimePage() {
                 </ul>
               </section>
             )}
+            <PlaytimeImport onChanged={reload} />
           </>
         ) : null}
       </div>

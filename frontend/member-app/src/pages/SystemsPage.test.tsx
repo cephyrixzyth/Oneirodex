@@ -66,6 +66,12 @@ test('renders system tiles linking into library platform filter', async () => {
     '/api/export/pegasus?platform=Library',
   )
   expect(screen.getByText(/EmulationStation Desktop Edition/i)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Spreadsheet' })).toHaveAttribute(
+    'href',
+    '/api/export/csv',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'RetroArch playlists' }))
+  expect(screen.getByLabelText('Folder with the games on that device')).toHaveValue('/storage/roms')
 })
 
 test('shows error retry instead of empty state when fetch fails', async () => {

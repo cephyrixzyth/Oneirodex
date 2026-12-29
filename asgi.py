@@ -2497,6 +2497,9 @@ class LazyASGIApp:
         if scope["type"] == "lifespan":
             await self._handle_lifespan(receive, send)
         elif scope["type"] == "http":
+            from oneirodex.runtime_native.handheld_apps import translate
+
+            scope = translate(scope)
             path = scope["path"]
             if _vary_cookie_required(path):
                 cookie_downstream_send = send

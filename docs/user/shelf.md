@@ -16,6 +16,12 @@ A game the library does not have can be on the shelf too: add it under **Games t
 
 Each list can be downloaded as a spreadsheet (CSV), or printed. **Show as cards** prints it as cards to cut out, with a code on each that opens the game. To get a PDF, choose **Print or save as PDF** and pick PDF as the printer.
 
+## Bring in a spreadsheet
+
+**Bring in a spreadsheet**, at the bottom of **Everything**, reads a CSV file from Excel, Google Sheets or a collection app. It needs a column called Title or Name. System, edition, region, condition, what came in the box, price, value, currency, date, place, barcode and notes are read when they are there, under the names most apps use.
+
+You see each row before anything is saved: which game of the library it belongs to, what is left out, and cells that could not be read. A name that two systems share is only tied to a library game when the row says the system. A date such as 03/04/2020 can be two days, so it is left empty. The same file again adds nothing, because a game with the same system, edition and region is already on the shelf. A file can hold 5,000 rows.
+
 ## Scan boxes
 
 **Scan boxes** adds one box after another. Use a barcode scanner, the camera, a photo, or type the digits. The camera only works on the server's `https://` address; a photo works anywhere. Pictures are read in your browser and are not sent.

@@ -10,7 +10,9 @@
 #
 # Settings (oneirodex.conf or the environment):
 #   SERVER   https://oneirodex.example.lan  (required)
-#   SOURCE   favorites | collection:<uuid>  (default favorites)
+#   SOURCE   favorites | mix | collection:<uuid>  (default favorites)
+#            mix: favorites, then the best rated games of every system in turn
+#   FIT      stop at this many GB, such as 60  (default: no limit)
 #   CFW      muos | knulli                  (default: detected)
 #   DEVICE   name shown when pairing        (default: hostname)
 
@@ -23,6 +25,7 @@ ROOT=${ONEIRODEX_ROOT:-}
 SERVER=${SERVER:-}
 TOKEN=${TOKEN:-}
 SOURCE=${SOURCE:-favorites}
+FIT=${FIT:-}
 CFW=${CFW:-}
 DEVICE=${DEVICE:-}
 # shellcheck disable=SC1090
@@ -51,6 +54,7 @@ save_conf() {
 		printf "SERVER='%s'\n" "$SERVER"
 		printf "TOKEN='%s'\n" "$TOKEN"
 		printf "SOURCE='%s'\n" "$SOURCE"
+		[ -n "$FIT" ] && printf "FIT='%s'\n" "$FIT"
 		[ -n "$CFW" ] && printf "CFW='%s'\n" "$CFW"
 	} >"$CONF"
 }
@@ -227,7 +231,7 @@ main() {
 	SERVER=${SERVER%/}
 	detect_cfw
 	[ -n "$TOKEN" ] || pair
-	api -o "$WORK/manifest" "$SERVER/api/handheld/manifest?cfw=$CFW&source=$SOURCE" ||
+	api -o "$WORK/manifest" "$SERVER/api/handheld/manifest?cfw=$CFW&source=$SOURCE&fit=$FIT" ||
 		fail "could not read the manifest (is the token still valid?)"
 	layout=$(grep "^layout$TAB" "$WORK/manifest" | head -n 1)
 	ROMS="$ROOT$(printf '%s' "$layout" | cut -f 3)"

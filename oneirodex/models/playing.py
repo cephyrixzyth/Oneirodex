@@ -4,7 +4,7 @@ from sqlalchemy import Date
 from oneirodex.models.household import _game, _member, _now
 from oneirodex.models.orm import db
 
-__all__ = ['GameNotebook', 'PlayGoal']
+__all__ = ['GameNotebook', 'ImportedPlayTime', 'PlayGoal']
 
 
 class GameNotebook(db.Model):
@@ -35,3 +35,13 @@ class PlayGoal(db.Model):
     game_uuid = _game(nullable=True, index=True)
     due_on = db.Column(Date, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+class ImportedPlayTime(db.Model):
+    """What a file said a member played a game elsewhere. Part of the game's total, and taken out with it."""
+
+    __tablename__ = 'imported_play_times'
+
+    user_id = _member(primary_key=True)
+    game_uuid = _game(primary_key=True)
+    seconds = db.Column(db.Integer, nullable=False)
