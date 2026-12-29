@@ -56,13 +56,13 @@ def test_esde_and_pegasus_export():
 def test_esde_export_no_absolute_paths():
     games = [{
         'name': 'Mario',
-        'full_disk_path': '/mnt/user/infernal-data-streams/_software/_games/nes/Mario.nes',
+        'full_disk_path': '/mnt/user/example-share/_software/_games/nes/Mario.nes',
         'uuid': 'u2',
     }]
     xml = build_es_de_gamelist(
         games,
         system='NES',
-        library_roots=['/mnt/user/infernal-data-streams/_software/_games'],
+        library_roots=['/mnt/user/example-share/_software/_games'],
     )
     assert b'/mnt/user' not in xml
     assert b'<path>./nes/Mario.nes</path>' in xml

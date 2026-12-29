@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Oneirodex · Cabinet</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    #game { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <script>
+    // One game on a cabinet in the arcade room. The room holds this page in a
+    // hidden frame, shows its canvas on the cabinet, and talks to it through
+    // `window.odCabinet`. Nothing on this page is ever seen or clicked.
+    //
+    // In a headset the browser may stop this page's animation frames, so they
+    // are collected here and run when the room draws a frame. That also lets
+    // the room pace the game: headsets draw 72 to 120 frames a second and most
+    // games expect 60. This has to be in place before the emulator loads.
+    (function () {
+      var waiting = [];
+      var nextId = 0;
+      window.requestAnimationFrame = function (callback) {
+        waiting.push({ id: ++nextId, run: callback });
+        return nextId;
+      };
+      window.cancelAnimationFrame = function (id) {
+        waiting = waiting.filter(function (item) { return item.id !== id; });
+      };
+      // The room reads the controllers and presses the buttons.
+      navigator.getGamepads = function () { return []; };
+
+      var cabinet = window.odCabinet = {
+        // loading | running | time-up | failed
+        state: 'loading',
+        message: '',
+        core: '',
+        cores: [],
+        /** Runs one game frame. */
+        pump: function (time) {
+          var due = waiting;
+          waiting = [];
+          due.forEach(function (item) { item.run(time); });
+        },
+        canvas: function () {
+          var emulator = window.EJS_emulator;
+          return (emulator && emulator.canvas) || null;
+        },
+        /** Width over height of the picture, 0 until the game says. */
+        aspect: function () {
+          var emulator = window.EJS_emulator;
+          var value = emulator && emulator.gameManager
+            ? Number(emulator.gameManager.getVideoDimensions('aspect')) : 0;
+          return isFinite(value) && value > 0 ? value : 0;
+        },
+        press: function (player, button, value) {
+          var emulator = window.EJS_emulator;
+          if (cabinet.state === 'running' && emulator) {
+            emulator.gameManager.simulateInput(player, button, value);
+          }
+        },
+        volume: function (value) {
+          var emulator = window.EJS_emulator;
+          if (emulator && emulator.setVolume) emulator.setVolume(value);
+        },
+        pause: function (paused) {
+          var emulator = window.EJS_emulator;
+          if (emulator && cabinet.state === 'running') emulator[paused ? 'pause' : 'play']();
+        },
+        /** Starts the sound, which a browser holds back until somebody clicks. */
+        wake: function () {
+          var emulator = window.EJS_emulator;
+          var sound = emulator && emulator.Module && emulator.Module.AL && emulator.Module.AL.currentCtx;
+          if (sound && sound.audioCtx && sound.audioCtx.state === 'suspended') sound.audioCtx.resume();
+        },
+        /** Keeps the place, for when the player walks away. */
+        leave: function () {
+          return cabinet.state === 'running' && window.odKeepPlace
+            ? window.odKeepPlace.keep() : Promise.resolve();
+        },
+      };
+    })();
+  </script>
+  <script src="/static/js/od_play_session.js"></script>
+  <script src="/static/js/od_keep_place.js"></script>
+  <script>
+    (function () {
+      var cabinet = window.odCabinet;
+      var params = new URLSearchParams(window.location.search);
+      var guid = params.get('guid') || '';
+      var wanted = params.get('core') || '';
+
+      function fail(text) {
+        cabinet.state = 'failed';
+        cabinet.message = text;
+      }
+
+      function started(core) {
+        var emulator = window.EJS_emulator;
+        cabinet.state = 'running';
+        window.odPlaySession.start({
+          gameUuid: guid,
+          client: 'emulatorjs',
+          pause: function (paused) {
+            emulator[paused ? 'pause' : 'play']();
+            cabinet.state = paused ? 'time-up' : 'running';
+          },
+        });
+        if (params.get('keep') === '0' || !emulator.gameManager.supportsStates()) return;
+        window.odKeepPlace.start({
+          gameUuid: guid,
+          // States open only in the engine that made them.
+          slot: 'cabinet-' + core.replace(/_/g, '-'),
+          resume: true,
+          save: async function () { return emulator.gameManager.getState(); },
+          load: async function (bytes) { emulator.gameManager.loadState(bytes); },
+          canvas: function () { return emulator.canvas; },
+          playing: function () { return !emulator.paused; },
+          say: function (text) { cabinet.message = text; },
+        });
+      }
+
+      function open(game) {
+        var core = game.cores.indexOf(wanted) < 0 ? game.core : wanted;
+        cabinet.core = core;
+        cabinet.cores = game.cores;
+        window.EJS_player = '#game';
+        window.EJS_core = core;
+        window.EJS_gameUrl = new URL(game.game_url, window.location.origin).href;
+        window.EJS_externalFiles = game.files;
+        window.EJS_CacheLimit = 0;
+        window.EJS_pathtodata = '/static/vendor/emulatorjs/data/';
+        window.EJS_startOnLoaded = true;
+        window.EJS_backgroundColor = '#000';
+        // Same limits as the play page: this server only, no threads.
+        window.EJS_disableDatabases = false;
+        window.EJS_threads = false;
+        window.EJS_gameName = game.platform + ' · ' + guid.slice(0, 8);
+        window.EJS_volume = Number(params.get('volume') || 0.5);
+        // As the bundle already does for MAME 2003: nobody can answer a notice here.
+        window.EJS_defaultOptions = {
+          'mame2003-plus_skip_disclaimer': 'enabled',
+          'mame2003-plus_skip_warnings': 'enabled',
+        };
+        window.EJS_onGameStart = function () { started(core); };
+        var loader = document.createElement('script');
+        loader.src = window.EJS_pathtodata + 'loader.js';
+        loader.onerror = function () { fail('EmulatorJS is not installed on this server.'); };
+        document.body.appendChild(loader);
+        watch();
+      }
+
+      // The player writes its errors on the page, where nobody sees them.
+      function watch() {
+        var timer = window.setInterval(function () {
+          if (cabinet.state !== 'loading') {
+            window.clearInterval(timer);
+            return;
+          }
+          var emulator = window.EJS_emulator;
+          var text = emulator && emulator.textElem ? emulator.textElem.innerText : '';
+          if (emulator && emulator.failedToStart) fail(text || 'This game did not start.');
+          else if (text) cabinet.message = text;
+        }, 250);
+      }
+
+      fetch('/api/arcade/games/' + encodeURIComponent(guid) + '/launch', {
+        credentials: 'same-origin', cache: 'no-store',
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok) throw new Error(body.error || 'This game could not be opened.');
+          open(body);
+        });
+      }).catch(function (err) { fail(err.message); });
+    })();
+  </script>
+</body>
+</html>

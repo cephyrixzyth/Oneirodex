@@ -12,6 +12,7 @@
  *     canvas: () => canvas,           // what the game draws on
  *     playing: () => boolean,         // optional; false while paused
  *     say: (text) => {},              // status line
+ *     resume: true,                   // optional; open the newest one unasked
  *   })
  *
  * Playing never depends on it. States are gzip-compressed, because the server
@@ -197,7 +198,8 @@
     if (options || typeof CompressionStream === 'undefined') return;
     options = given;
     readListing().then(function (row) {
-      if (row) offer(row);
+      if (row && options.resume) resume();
+      else if (row) offer(row);
       window.setInterval(function () {
         if (document.visibilityState !== 'hidden' && playing()) save();
       }, EVERY_MS);
@@ -207,13 +209,18 @@
     });
   }
 
-  /** Saves, then goes to `href`; a stuck save holds nobody for more than a few seconds. */
-  function leave(href) {
+  /** Saves now; a stuck save holds nobody for more than a few seconds. */
+  function keep() {
     var wait = new Promise(function (resolve) { window.setTimeout(resolve, 4000); });
     say('Keeping your place…');
     lastSave = 0;
-    Promise.race([options ? save() : null, wait]).then(function () { window.location.assign(href); });
+    return Promise.race([options ? save() : null, wait]);
   }
 
-  window.odKeepPlace = { start: start, leave: leave };
+  /** Saves, then goes to `href`. */
+  function leave(href) {
+    keep().then(function () { window.location.assign(href); });
+  }
+
+  window.odKeepPlace = { start: start, leave: leave, keep: keep };
 })();

@@ -75,6 +75,7 @@ export function getMoreLinks({
     { id: 'big-picture', to: '/big-picture', label: 'Big Picture' },
     { id: 'ways-to-play', to: '/ways-to-play', label: 'Ways to Play' },
     { id: 'servers', to: '/servers', label: 'Game servers' },
+    { id: 'arcade', to: '/arcade', label: 'Arcade' },
   ]
   if (enableActivity) {
     // Keep its original position in the list rather than appending.
@@ -161,6 +162,7 @@ export function getMoreGroups(options: LooseProps = {}) {
         'captures',
         'second-screen',
         'servers',
+        'arcade',
         'vr',
         'trailers',
       ],
@@ -249,6 +251,7 @@ const SECTION_HOME: Record<string, { to: string; label: string }> = {
   '/tokens': { to: '/tokens', label: 'API tokens' },
   '/big-picture': { to: '/big-picture', label: 'Big Picture' },
   '/vr': { to: '/vr', label: 'VR' },
+  '/arcade': { to: '/arcade', label: 'Arcade' },
   '/trailers': { to: '/trailers', label: 'Trailers' },
   '/help': { to: '/help', label: 'Help' },
 }
