@@ -9,6 +9,7 @@ export interface CabinetPage {
   pump(time: number): void
   canvas(): HTMLCanvasElement | null
   aspect(): number
+  sound(): MediaStreamTrack | null
   press(player: number, button: number, value: number): void
   aim(x: number, y: number, down: number): void
   volume(value: number): void
@@ -31,6 +32,10 @@ export interface CabinetPlayer {
   press(player: number, button: number, value: number): void
   /** How many light guns this machine follows; 0 without one. */
   guns: number
+  /** Set when it runs at a friend's; `as` is the place this member plays, or null for watching. */
+  friend?: { seat: number; name: string; readonly as: 0 | 1 | null }
+  /** The sound it makes, once more, for friends. */
+  sound?(): MediaStreamTrack | null
   /**
    * Where a gun points, from 0 to 1 over the picture (outside is beside the
    * screen), and what it presses: 0 nothing, 1 trigger, 2 second button, 3 start.
@@ -103,6 +108,7 @@ export function openCabinet(
       }
     },
     canvas: () => page()?.canvas() || null,
+    sound: () => page()?.sound() || null,
     press: (player: number, button: number, value: number) => page()?.press(player, button, value),
     // The engines know one gun, whoever holds it.
     guns: options.gun ? 1 : 0,

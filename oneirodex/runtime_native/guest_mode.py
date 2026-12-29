@@ -40,6 +40,8 @@ _READ = (
 )
 #: The member's own things about a game, under the paths above.
 _OWN = re.compile(r'/api/games/[^/]+/(notebook|history|copies|captures|achievements|play-log|guides|runs|private)(/|$)')
+#: Who the member's friends are, and what they keep.
+_ARCADE_OWN = re.compile(r'/api/arcade/parties(/|$)')
 _PAGES_REFUSED = (
     '/admin', '/setup', '/logout', '/user', '/settings_panel', '/settings_password', '/settings_profile_edit',
     '/settings_profile_view', '/chat', '/notifications', '/social-companion', '/download_zip', '/tokens', '/pair',
@@ -57,7 +59,7 @@ def allowed(method: str, path: str) -> bool:
     if (method or '').upper() not in _SAFE:
         return False
     if path.startswith('/api/'):
-        return _under(path, _READ) and not _OWN.match(path)
+        return _under(path, _READ) and not _OWN.match(path) and not _ARCADE_OWN.match(path)
     return not _under(path, _PAGES_REFUSED)
 
 

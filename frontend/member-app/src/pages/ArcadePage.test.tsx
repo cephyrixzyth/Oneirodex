@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { ShellConfigProvider } from '@oneirodex/ui'
+import { ShellConfigProvider, ViewerProvider } from '@oneirodex/ui'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -37,6 +37,7 @@ const view = (change: Partial<ArcadeView> = {}): ArcadeView => ({
   den: null,
   aiming: false,
   play: null,
+  friend: null,
   ...change,
 })
 const card = { id: 4, name: 'Den', floor: 0, position: 0, look: 'neon', flicker: false, fill: '' }
@@ -75,12 +76,14 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const open = (path = '/arcade') =>
+const open = (path = '/arcade', isGuest = false) =>
   render(
     <ShellConfigProvider value={{ enableNewChrome: false }}>
-      <MemoryRouter initialEntries={[path]}>
-        <ArcadePage />
-      </MemoryRouter>
+      <ViewerProvider value={{ role: 'user', isGuest }}>
+        <MemoryRouter initialEntries={[path]}>
+          <ArcadePage />
+        </MemoryRouter>
+      </ViewerProvider>
     </ShellConfigProvider>,
   )
 
@@ -167,4 +170,15 @@ it('says what the machine is doing', () => {
   )
   expect(machineLine(view({ machine: 'time-up' }))).toMatch(/play time is up/)
   expect(machineLine(view({ moving: true }))).toMatch(/new spot/)
+})
+
+it('shows a guest the games, and nothing of the member', async () => {
+  own = [{ spot: 0, games: [game] }]
+  open('/arcade?room=4', true)
+  await waitFor(() => expect(scene.arcade.setPlan).toHaveBeenCalled())
+  act(() => host().onView(view()))
+  expect(await screen.findByRole('button', { name: 'Insert coin' })).toBeInTheDocument()
+  expect(screen.queryByText('Friends')).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Build my arcade' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Keep a copy of this room' })).toBeNull()
 })

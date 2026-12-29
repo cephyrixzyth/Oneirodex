@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { ArcadeGame, ArcadeThing } from '../../api/arcade'
-import type { PlayerState } from '../cabinetPlayer'
+import type { CabinetPlayer, PlayerState } from '../cabinetPlayer'
 import { canvasTexture } from '../cabinetArt'
 import type { Block, Spot } from '../layout'
 import type { ArcadeSettings } from '../settings'
@@ -260,6 +260,8 @@ export function createDen(
     host.onFocus(id)
   }
   function power(id: string, on = !items.get(id)?.thing.on) {
+    // Who switched it on, switches it off.
+    if (machines.player(id)?.friend) return
     const item = items.get(id)
     if (!item || !plays(item.thing)) return
     if (!on) {
@@ -1049,6 +1051,20 @@ export function createDen(
       return focus
     },
     setFocus,
+    has: (id: string) => items.has(id),
+    lends: (id: string) => Boolean(machines.player(id)?.friend),
+    /** A console that a friend plays: their picture is on this TV too. Null when they stop. */
+    lend(id: string, player: CabinetPlayer | null) {
+      const item = items.get(id)
+      if (player && item) {
+        machines.lend(id, player)
+        item.thing.on = true
+      } else if (machines.player(id)?.friend) {
+        if (focus === id) setFocus(null)
+        machines.drop(id)
+        if (item) item.thing.on = undefined
+      }
+    },
     player: () => (focus ? machines.player(focus) : null),
     picture: () => (focus ? machines.picture(focus)?.canvas || null : null),
     wake: machines.wake,
@@ -1056,7 +1072,7 @@ export function createDen(
     /** Starts the console at hand again with another engine. */
     tryCore(core?: string) {
       const game = focus ? items.get(focus)?.thing.game : null
-      if (focus && game)
+      if (focus && game && !machines.player(focus)?.friend)
         machines.start(
           focus,
           game,

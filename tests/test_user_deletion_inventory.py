@@ -107,6 +107,8 @@ EXPECTED_USER_FKS = {
     'arcade_layouts.user_id': 'CASCADE',
     'arcade_scores.user_id': 'CASCADE',
     'arcade_badges.user_id': 'CASCADE',
+    'arcade_parties.host_id': 'CASCADE',
+    'arcade_seats.user_id': 'CASCADE',
     'user_game_status.user_id': None,
     'user_owned_titles.user_id': 'CASCADE',
     'chat_channel_members.user_id': 'CASCADE',
@@ -221,6 +223,7 @@ def _fixture_column_value(column, table_name, suffix):
 
 def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_path, monkeypatch):
     from oneirodex.models import (
+        ArcadeParty,
         ChatChannel,
         ChatMessage,
         ChatSpace,
@@ -329,9 +332,11 @@ def test_populated_manifest_relations_follow_owner_dispositions(db_session, tmp_
     parent_night = GameNight(host_id=survivor.id, title='Shared fixture night', starts_at=datetime.now(timezone.utc))
     parent_round = TogetherRound(started_by=survivor.id, member_ids=[], games=[])
     parent_along = PlayAlong(host_id=survivor.id, game_uuid=game.uuid, title='Shared fixture play-along', parts=['One'])
-    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round, parent_along])
+    parent_party = ArcadeParty(host_id=survivor.id)
+    db_session.add_all([parent_ticket, parent_guide, parent_night, parent_round, parent_along, parent_party])
     db_session.flush()
     parent_refs = {
+        'arcade_parties.id': parent_party.id,
         'game_nights.id': parent_night.id,
         'together_rounds.id': parent_round.id,
         'play_alongs.id': parent_along.id,
