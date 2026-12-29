@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createGlove, createSeenHand, fingersOn, type Deck } from './handModels'
 import { isFree, teleportArc, type Block } from './layout'
 import type { HandLike } from './pads'
 import type { ArcadeSettings } from './settings'
@@ -15,7 +16,14 @@ interface HandsHost {
   coin: () => void
   leave: () => void
   /** The trigger, pointed at something. */
-  point: (ray: THREE.Raycaster) => void
+  point: (ray: THREE.Raycaster, hand: number, pointer: THREE.Object3D) => void
+  /** The grip closes. False where hands take coins. */
+  grab: (hand: number, pointer: THREE.Object3D, ray: THREE.Raycaster) => boolean
+  /** Something lies close enough to that hand to be taken. */
+  near: (hand: number, pointer: THREE.Object3D) => boolean
+  release: (hand: number) => void
+  /** The cabinet that is played, for fingers on its buttons. */
+  deck: () => Deck | null
 }
 
 const SNAP_AT = 0.7
@@ -31,9 +39,8 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
     new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -4)]),
   )
   const beamMaterial = own(new THREE.LineBasicMaterial({ color: new THREE.Color('#7fdcff') }))
-  const gripGeometry = own(new THREE.CapsuleGeometry(0.018, 0.09, 4, 10))
-  const gripMaterial = own(
-    new THREE.MeshStandardMaterial({ color: new THREE.Color('#3b4058'), roughness: 0.4 }),
+  const gloveMaterial = own(
+    new THREE.MeshStandardMaterial({ color: new THREE.Color('#e9e4da'), roughness: 0.75 }),
   )
   const coinGeometry = own(new THREE.CylinderGeometry(0.02, 0.02, 0.004, 20))
   const coinMaterial = own(
@@ -68,49 +75,89 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
   const hands = [0, 1].map((index) => {
     const pointer = renderer.xr.getController(index)
     const beam = new THREE.Line(beamGeometry, beamMaterial)
-    const grip = new THREE.Mesh(gripGeometry, gripMaterial)
-    grip.rotation.x = -Math.PI / 2.6
-    grip.position.set(0, -0.02, 0.04)
     const coin = new THREE.Mesh(coinGeometry, coinMaterial)
     coin.rotation.x = Math.PI / 2
     coin.position.set(0, 0, -0.04)
     coin.visible = false
-    pointer.add(beam, grip, coin)
-    host.viewer.rig.add(pointer)
-    const hand = { pointer, beam, coin, source: null as XRInputSource | null }
+    pointer.add(beam, coin)
+    const space = renderer.xr.getHand(index)
+    host.viewer.rig.add(pointer, space)
+    const hand = {
+      pointer,
+      beam,
+      coin,
+      seen: createSeenHand(space, gloveMaterial),
+      glove: null as ReturnType<typeof createGlove> | null,
+      source: null as XRInputSource | null,
+      /** Took something with two fingers: opening them lets go. */
+      pinched: false,
+    }
+    const bare = () => {
+      hand.glove?.dispose()
+      hand.glove = null
+    }
     const connected = (event: { data: XRInputSource }) => {
       hand.source = event.data
+      bare()
+      if (event.data.hand) return
+      hand.glove = createGlove(gloveMaterial, event.data.handedness === 'left')
+      pointer.add(hand.glove.group)
     }
     const disconnected = () => {
       hand.source = null
       coin.visible = false
+      bare()
+      host.release(index)
+    }
+    const aimRay = () => {
+      pointer.updateWorldMatrix(true, false)
+      return ray.setFromXRController(pointer)
     }
     const take = () => {
+      aimRay()
+      if (host.grab(index, pointer, ray)) {
+        buzz(hand.source, 0.25, 25)
+        return
+      }
       coin.visible = true
       buzz(hand.source, 0.2, 20)
     }
     const drop = () => {
+      host.release(index)
       if (coin.visible) insert(hand, 0.18)
       coin.visible = false
     }
     const select = () => {
       if (host.playing()) return
-      pointer.updateWorldMatrix(true, false)
-      ray.setFromXRController(pointer)
-      host.point(ray)
+      aimRay()
+      // Bare hands have no grip: two fingers take what is between them.
+      if (hand.source?.hand && host.near(index, pointer)) {
+        hand.pinched = host.grab(index, pointer, ray)
+        return
+      }
+      host.point(ray, index, pointer)
+    }
+    const unselect = () => {
+      if (hand.pinched) host.release(index)
+      hand.pinched = false
     }
     pointer.addEventListener('connected', connected)
     pointer.addEventListener('disconnected', disconnected)
     pointer.addEventListener('squeezestart', take)
     pointer.addEventListener('squeezeend', drop)
     pointer.addEventListener('selectstart', select)
+    pointer.addEventListener('selectend', unselect)
     cleanups.push(() => {
       pointer.removeEventListener('connected', connected)
       pointer.removeEventListener('disconnected', disconnected)
       pointer.removeEventListener('squeezestart', take)
       pointer.removeEventListener('squeezeend', drop)
       pointer.removeEventListener('selectstart', select)
-      pointer.remove(beam, grip, coin)
+      pointer.removeEventListener('selectend', unselect)
+      bare()
+      hand.seen.dispose()
+      space.removeFromParent()
+      pointer.remove(beam, coin)
       pointer.removeFromParent()
     })
     return hand
@@ -149,11 +196,21 @@ export function createHands(renderer: THREE.WebGLRenderer, scene: THREE.Scene, h
   return {
     sources: (): HandLike[] =>
       hands.flatMap(({ source }) => (source ? [source as unknown as HandLike] : [])),
+    /** What bare fingers press on the cabinet that is played. */
+    fingers() {
+      const deck = host.deck()
+      return deck
+        ? hands.flatMap(({ source, seen }) => (source?.hand ? fingersOn(deck, seen) : []))
+        : []
+    },
     tick(seconds: number) {
       const settings = host.settings()
       const playing = host.playing()
       hands.forEach((hand) => {
-        hand.beam.visible = !playing
+        hand.beam.visible = !playing && Boolean(hand.source)
+        hand.seen.draw(Boolean(hand.source?.hand))
+        const pad = hand.source?.gamepad
+        hand.glove?.close(pad?.buttons[1]?.value || 0, pad?.buttons[0]?.value || 0, seconds)
         // Pushing the coin into the slot is enough; nobody has to let go of it.
         if (hand.coin.visible) insert(hand, 0.06)
       })

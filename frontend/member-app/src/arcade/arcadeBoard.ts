@@ -10,9 +10,11 @@ import {
 import type { ArcadeBoard, ArcadePlan, ArcadeView } from './arcadeScene'
 import { cabinetLook } from './cabinetLook'
 import { FINISH_LABELS, MARQUEE_LABELS, PICTURE_LABELS, SHAPE_LABELS, STYLE_LABELS } from './labels'
+import { denLine, thingName } from './den/names'
+import { isTv, plays, THINGS } from './den/things'
 import type { ArcadeSettings } from './settings'
 
-export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check'
+export type BoardPage = 'main' | 'rooms' | 'cabinet' | 'check' | 'thing'
 const ROOMS_PER_PAGE = 10
 
 interface BoardState {
@@ -126,21 +128,77 @@ export function boardFor(state: BoardState): ArcadeBoard {
       ],
     }
   }
+  if (state.page === 'thing' && view.den) {
+    const { den } = view
+    const thing = den.things.find(({ id }) => id === den.chosen)
+    const loose = thing && THINGS[thing.kind].mass > 0
+    return {
+      title: thing ? thingName(thing) : 'Nothing chosen',
+      lines: [den.note || (thing ? '' : 'Point at a thing in the room first, or take it.')],
+      buttons: [
+        back,
+        { label: 'Bring back from the bin', action: 'den undo', disabled: !den.canUndo },
+        ...(thing
+          ? [
+              ...(plays(thing)
+                ? [
+                    { label: 'Play', action: 'den use', disabled: !thing.game },
+                    { label: thing.on ? 'Switch off' : 'Switch on', action: 'den power' },
+                    { label: 'Take the game out', action: 'den eject', disabled: !thing.game },
+                  ]
+                : []),
+              ...(thing.kind === 'console'
+                ? [{ label: 'Plug into another TV', action: 'den cable' }]
+                : []),
+              ...(isTv(thing) || thing.kind === 'handheld'
+                ? [
+                    { label: 'Quieter', action: 'den quieter', disabled: thing.volume <= 0 },
+                    { label: 'Louder', action: 'den louder', disabled: thing.volume >= 1 },
+                  ]
+                : []),
+              ...(thing.pages > 1
+                ? [
+                    {
+                      label: `More games (${thing.page} of ${thing.pages})`,
+                      action: 'den shelf-on',
+                    },
+                  ]
+                : []),
+              ...(loose
+                ? [
+                    {
+                      label: thing.frozen ? 'Let it move' : 'Hold it in place',
+                      action: 'den freeze',
+                    },
+                  ]
+                : []),
+              { label: 'Move it', action: 'den move' },
+              { label: 'Turn it', action: 'den turn' },
+              { label: 'Throw it away', action: 'den bin' },
+            ]
+          : []),
+      ],
+    }
+  }
   const room = floors[floor]?.rooms[view.room]
   return {
     title: room ? room.name : 'Welcome to the arcade',
-    lines: view.inVr
-      ? [
-          'Squeeze the grip to take a coin. Drop it in the slot.',
-          'Left stick click starts, right stick click leaves.',
-        ]
-      : [
-          'Click a cabinet to walk up to it. Click again for a coin.',
-          'Arrows and Z, X, A, S play. 5 is a coin, 1 starts, Esc leaves.',
-        ],
+    lines: view.den
+      ? denLine(view.den, view.inVr)
+      : view.inVr
+        ? [
+            'Squeeze the grip to take a coin. Drop it in the slot.',
+            'Left stick click starts, right stick click leaves.',
+          ]
+        : [
+            'Click a cabinet to walk up to it. Click again for a coin.',
+            'Arrows and Z, X, A, S play. 5 is a coin, 1 starts, Esc leaves.',
+          ],
     buttons: [
       { label: 'Rooms and floors', action: 'rooms' },
-      { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
+      view.den
+        ? { label: 'What I chose', action: 'thing' }
+        : { label: 'This cabinet', action: 'cabinet', disabled: !view.game },
       { label: settings.move === 'walk' ? 'Moving: walk' : 'Moving: teleport', action: 'moving' },
       { label: settings.turn === 'snap' ? 'Turning: steps' : 'Turning: smooth', action: 'turn' },
       { label: settings.seated ? 'Sitting' : 'Standing', action: 'seated' },

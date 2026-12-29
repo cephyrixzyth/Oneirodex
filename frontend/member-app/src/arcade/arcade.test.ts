@@ -8,16 +8,16 @@ import {
   blocks,
   CABINETS_PER_HALL,
   cabinetSpots,
+  createRow,
+  DEN_DEPTH,
+  HALL,
   isFree,
   LOBBY_BOARD,
   nearestCabinet,
   playSpot,
-  roomAt,
-  roomOffset,
   slide,
   START,
   teleportArc,
-  walls,
 } from './layout'
 import {
   createPacer,
@@ -63,8 +63,8 @@ describe('the hall', () => {
   })
 
   it('stops at walls and cabinets, and slides along them', () => {
-    const wall = slide(0, 2, 0, 50, walls(1))
-    expect(isFree(wall.x, wall.z, walls(1))).toBe(true)
+    const wall = slide(0, 2, 0, 50, createRow([HALL.depth]).walls())
+    expect(isFree(wall.x, wall.z, createRow([HALL.depth]).walls())).toBe(true)
     // Straight at the middle row, in one long frame: it does not jump through.
     const row = slide(-2.7, 0, 5, 0.4, solid)
     expect(row.x).toBeLessThan(-1)
@@ -73,14 +73,16 @@ describe('the hall', () => {
 
   it('joins the lobby and the rooms with doors, and nothing else', () => {
     const lobby = blocks([], { board: LOBBY_BOARD })
-    const floor = [...walls(3), ...lobby]
-    const end = slide(0, 2.7, 0, -200, floor)
-    expect(roomAt(end.z, 3)).toBe(2)
+    // A living room between two halls.
+    const row = createRow([HALL.depth, DEN_DEPTH, HALL.depth])
+    const floor = [...row.walls(), ...lobby]
+    expect(row.at(slide(0, 2.7, 0, -200, floor).z)).toBe(2)
     // Beside the door is a wall.
-    expect(roomAt(slide(-3, 0, 0, -200, floor).z, 3)).toBe(-1)
+    expect(row.at(slide(-3, 0, 0, -200, floor).z)).toBe(-1)
     // Without rooms the lobby is closed.
-    expect(roomAt(slide(0, 2.7, 0, -200, walls(0)).z, 0)).toBe(-1)
-    for (const room of [-1, 0, 1, 2]) expect(roomAt(roomOffset(room), 3)).toBe(room)
+    const closed = createRow([])
+    expect(closed.at(slide(0, 2.7, 0, -200, closed.walls()).z)).toBe(-1)
+    for (const room of [-1, 0, 1, 2]) expect(row.at(row.middle(room))).toBe(room)
   })
 
   it('leaves a free spot open to walk over', () => {
@@ -253,6 +255,7 @@ describe('floors and cabinets', () => {
       cores: [],
       inVr: true,
       moving: false,
+      den: null,
     }
     const board = (change: Partial<Parameters<typeof boardFor>[0]> = {}) =>
       boardFor({
