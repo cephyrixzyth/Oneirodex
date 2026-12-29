@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **More rooms and more life in the arcade.** A cinema with tapes of your own clips and subtitles, a bar with a jukebox, and a VIP room. TVs have channels from your clips and captures and can show a window of your computer, boom boxes play cassettes with your music or a game's soundtrack, and a guitar and a drum machine can be played. Friends see and hear all of it too. Lobbies have windows with the real time of day and season, stairs between floors, decorations for holidays and small things to find; guests walk around and play. Take photos and hang them up, light up dark corners with a flashlight, and put up to four cabinets into your real room with a headset that can show it.
+- **Your own cabinets in 3D.** Use your own `.glb` model with a picture or color for each part, or open a cabinet pack (a ZIP with a `description.yaml`). Keep single cabinets, share cabinets and rooms with other members of the server, and copy theirs. Rooms can have rules, such as red lights when a coin drops. Admins can limit clips and storage with `ARCADE_CLIP_MAX_MB` and `ARCADE_FILES_MAX_GB`.
 - **Friends in the arcade.** Open your arcade and up to five others walk in, in a headset or on a screen. You see each other as figures with a color and a hat, hear voices from where people stand, watch each other's games on the machine itself, and play along as player two or take turns. The host can invite, lock the door, silence or remove somebody, call everybody and connect everybody again. Pictures and voices go straight from browser to browser. For friends outside your home, an admin can set `ARCADE_ICE_SERVERS`.
 - **Light guns in the arcade.** Plug a Zapper, Super Scope, Menacer, Justifier, Light Phaser or GunCon into the games made for them and aim with the mouse, a finger or a headset controller, with recoil, vibration, reloading beside the screen and an aim adjustment.
 - **A game room in the arcade.** Bowling, skeeball, basketball, darts, air hockey, whack a mole, a punching machine and two shooters of our own for one or two guns, on a screen or with your hands in a headset. Best scores and sixteen achievements are kept and hang on the wall.
@@ -82,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The 3D rooms and the arcade could stay empty on the page in a Quest browser before and after entering VR.
 - A game opens a second time in the EmulatorJS player instead of stopping with an error.
 - The main browser player no longer takes the keyboard back while you type a save name or use its buttons by keyboard.
 

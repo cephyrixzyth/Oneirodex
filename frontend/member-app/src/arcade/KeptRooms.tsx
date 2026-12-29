@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
 import { Button, confirmAction } from '@oneirodex/ui'
-import type { ArcadeLayout, ArcadeRoom } from '../api/arcade'
+import type { ArcadeRoom } from '../api/arcade'
 import type { ArcadeBuilder } from './useArcadeBuilder'
 
-/** Rooms as they were once: to go back to, or to build again. */
+/** Rooms and cabinets as they were once: to go back to, to build again, or to share. */
 export function KeptRooms({
   room,
   builder,
@@ -13,34 +12,19 @@ export function KeptRooms({
   builder: ArcadeBuilder
   onOpen: (id: number) => void
 }) {
-  const [layouts, setLayouts] = useState<ArcadeLayout[]>([])
-  const { loadLayouts } = builder
-  useEffect(() => {
-    let gone = false
-    loadLayouts().then(
-      (answer) => !gone && setLayouts(answer),
-      () => {},
-    )
-    return () => {
-      gone = true
-    }
-  }, [loadLayouts])
+  const { layouts } = builder
   if (!room && !layouts.length) return null
   return (
     <details>
-      <summary>Kept rooms ({layouts.length})</summary>
+      <summary>Kept rooms and cabinets ({layouts.length})</summary>
       <p>
         A kept room is a copy: change the room as you like, and go back to the copy when you want.
-        Keep it from inside the arcade to add a picture.
+        Keep it from inside the arcade to add a picture. A kept cabinet goes on any free spot.
+        Shared ones can be copied by everybody on this server, with their pictures and sounds, but
+        only with games they may see.
       </p>
       {room ? (
-        <Button
-          disabled={builder.saving}
-          onClick={async () => {
-            const kept = await builder.keepLayout(room)
-            if (kept) setLayouts((now) => [kept, ...now])
-          }}
-        >
+        <Button disabled={builder.saving} onClick={() => builder.keepLayout(room)}>
           Keep {room.name} as it is now
         </Button>
       ) : null}
@@ -49,6 +33,7 @@ export function KeptRooms({
           <li key={layout.id}>
             {layout.picture ? <img src={layout.picture} alt="" /> : null}
             <span>
+              {layout.kind === 'cabinet' ? 'Cabinet: ' : ''}
               {layout.name}, {new Date(layout.created_at).toLocaleString()}
             </span>
             {room && room.kind === layout.kind ? (
@@ -69,16 +54,27 @@ export function KeptRooms({
                 Put it here
               </Button>
             ) : null}
+            {layout.kind === 'cabinet' ? null : (
+              <Button
+                size="sm"
+                disabled={builder.saving}
+                aria-label={`Build ${layout.name} as a new room`}
+                onClick={async () => {
+                  const id = await builder.buildLayout(layout.id, false)
+                  if (id) onOpen(id)
+                }}
+              >
+                Build as a new room
+              </Button>
+            )}
             <Button
               size="sm"
               disabled={builder.saving}
-              aria-label={`Build ${layout.name} as a new room`}
-              onClick={async () => {
-                const id = await builder.buildLayout(layout.id, false)
-                if (id) onOpen(id)
-              }}
+              aria-pressed={layout.shared}
+              aria-label={`Share ${layout.name} with other members`}
+              onClick={() => builder.shareLayout(layout.id, !layout.shared)}
             >
-              Build as a new room
+              {layout.shared ? 'Shared' : 'Share'}
             </Button>
             <Button
               size="sm"
@@ -86,12 +82,11 @@ export function KeptRooms({
               onClick={async () => {
                 const sure = await confirmAction({
                   title: `Remove the copy ${layout.name}?`,
-                  body: 'Rooms you built from it stay.',
+                  body: 'What you built from it stays, and so do copies of other members.',
                   confirmLabel: 'Remove the copy',
                   tone: 'danger',
                 })
-                if (sure && (await builder.dropLayout(layout.id)))
-                  setLayouts((now) => now.filter(({ id }) => id !== layout.id))
+                if (sure) await builder.dropLayout(layout.id)
               }}
             >
               Remove

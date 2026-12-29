@@ -282,6 +282,24 @@ def arcade_systems(ctx: JsonContext):
         for key in sorted(console_platforms(), key=lambda key: (-counts.get(key, 0), LibraryPlatform[key].value))]}
 
 
+def arcade_channels(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    return {'channels': store.channels(ctx.user)}
+
+
+def arcade_shared(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    return {'layouts': store.shared_layouts(ctx.user)}
+
+
+def arcade_shared_copy(ctx: JsonContext):
+    from oneirodex.utils import arcade_rooms as store
+
+    return {'layout': _call(store.copy_shared, ctx.user, ctx.path_params['layout_id'])}, 201
+
+
 def arcade_layouts(ctx: JsonContext):
     from oneirodex.utils import arcade_rooms as store
 
@@ -301,6 +319,8 @@ def arcade_layout(ctx: JsonContext):
     if ctx.method == 'DELETE':
         _call(store.drop_layout, ctx.user, layout_id)
         return {'removed': True}
+    if ctx.method == 'PUT':
+        return {'layout': _call(store.share_layout, ctx.user, layout_id, body_dict(ctx).get('shared') is True)}
     return {'room': _change(store.use_layout, ctx.user, layout_id, body_dict(ctx))}
 
 
@@ -310,6 +330,22 @@ def arcade_files(ctx: JsonContext):
     if ctx.method == 'POST':
         return {'file': _call(store.add, ctx.user, str(ctx.query.get('name') or ''), ctx.body or b'')}, 201
     return {'files': store.mine(ctx.user)}
+
+
+def arcade_file_part(ctx: JsonContext):
+    """One piece of a large file. The last one says what it was: a file, or a cabinet pack."""
+    from oneirodex.utils import arcade_files as store
+
+    at = str(ctx.query.get('at') or '0')
+    if not at.isascii() or not at.isdigit() or len(at) > 12:
+        raise ApiFailure('at says how much of the file is there already', 'bad_request')
+    path = _call(store.add_part, ctx.user, str(ctx.query.get('upload') or ''), int(at), ctx.body or b'')
+    done = ctx.query.get('done')
+    if done == 'pack':
+        return {'pack': _call(store.open_pack, ctx.user, path)}, 201
+    if done == 'file':
+        return {'file': _call(store.finish, ctx.user, str(ctx.query.get('name') or ''), path)}, 201
+    return {'have': int(at) + len(ctx.body or b'')}
 
 
 def arcade_file(ctx: JsonContext):
@@ -336,7 +372,7 @@ def arcade_file_content(ctx: JsonContext):
 
 
 def register_arcade_routes(routes: JsonRoutes):
-    from oneirodex.utils.arcade_files import MAX_BYTES
+    from oneirodex.utils.arcade_files import MAX_BYTES, PART_BYTES
 
     routes.add('/api/arcade/games', ['GET'], arcade_games)
     routes.add('/api/arcade/games/{game_uuid}/launch', ['GET'], arcade_launch)
@@ -350,7 +386,11 @@ def register_arcade_routes(routes: JsonRoutes):
     routes.add('/api/arcade/rooms/{room_id:int}/move', ['POST'], arcade_room_move, max_body=64)
     routes.add('/api/arcade/systems', ['GET'], arcade_systems)
     routes.add('/api/arcade/layouts', ['GET', 'POST'], arcade_layouts, max_body=131_072)
-    routes.add('/api/arcade/layouts/{layout_id:int}', ['POST', 'DELETE'], arcade_layout, max_body=256)
+    routes.add('/api/arcade/layouts/{layout_id:int}', ['POST', 'PUT', 'DELETE'], arcade_layout, max_body=256)
+    routes.add('/api/arcade/shared', ['GET'], arcade_shared)
+    routes.add('/api/arcade/shared/{layout_id:int}', ['POST'], arcade_shared_copy, max_body=64)
+    routes.add('/api/arcade/channels', ['GET'], arcade_channels)
     routes.add('/api/arcade/files', ['GET', 'POST'], arcade_files, max_body=MAX_BYTES, raw_body=True)
+    routes.add('/api/arcade/files/parts', ['POST'], arcade_file_part, max_body=PART_BYTES, raw_body=True)
     routes.add('/api/arcade/files/{file_id:int}', ['PUT', 'DELETE'], arcade_file, max_body=1024)
     routes.add('/api/arcade/files/{file_id:int}/content', ['GET'], arcade_file_content)

@@ -4,7 +4,9 @@ import {
   arcadeFileUrl,
   type ArcadeAttract,
   type ArcadeCabinet,
+  type ArcadeChannel,
   type ArcadeGame,
+  type ArcadeRule,
   type ArcadeScores,
   type ArcadeThing,
   type Look,
@@ -15,7 +17,9 @@ import { createRoomPost, roomPixelRatio, type RoomQuality } from '../pages/roomP
 import { createAttract } from './attract'
 import { openCabinet, type CabinetPlayer, type PlayerState } from './cabinetPlayer'
 import { createCabinetRoom, type CabinetRoom, type Face } from './cabinetRoom'
-import { createDen, type Den, type DenAction, type DenView } from './den/den'
+import { createDen, type Den, type DenAction, type DenExtra, type DenView } from './den/den'
+import type { Song } from './den/musicPlayer'
+import { feastOf, seasonOf } from './festive'
 import { buildBoard, disposeTree, type BoardButton } from './hall'
 import { createGames, GAMES_BOARD, GAMES_DEPTH, SHOOTER_SPOTS, type Games } from './games/play'
 import { createTrophies, NO_SCORES } from './games/trophies'
@@ -39,6 +43,7 @@ import {
   PRACTICE_SPOT,
   START,
   type Block,
+  type Spot,
 } from './layout'
 import { ROOM_LOOKS } from './looks'
 import {
@@ -53,8 +58,12 @@ import {
 import { createFriendsRoom, type FriendsRoom } from './party/friendsRoom'
 import type { Along, Playing, Pose } from './party/messages'
 import type { Party } from './party/party'
+import { createRoomExtras, type RoomExtras } from './roomExtras'
 import { createRoomSound } from './roomSound'
+import { CALM_MOOD, createRules } from './ruleEngine'
 import type { ArcadeSettings } from './settings'
+import { createSky } from './sky'
+import { createTools } from './tools'
 import { createViewer } from './viewer'
 
 const ARCADE_PLATFORMS = ['ARCADE', 'NEOGEO']
@@ -93,6 +102,9 @@ export interface ArcadePlan {
   visit?: number
   name: string
   rooms: PlannedRoom[]
+  /** What the stairs in the lobby lead to; empty for none. */
+  up?: string
+  down?: string
 }
 
 export interface ArcadeView {
@@ -120,6 +132,13 @@ export interface ArcadeView {
   play: (Omit<GameView, 'power'> & { help: string }) | null
   /** The friend whose machine this is; `as` is the place played here, null for watching. */
   friend: { seat: number; name: string; as: Along | null } | null
+  /** Something to tell: from a rule of the room, or something found. */
+  said: string
+  /** A guest plays at this machine; true while somebody waits for their turn. */
+  guest: 'plays' | 'soon' | null
+  light: boolean
+  /** The cabinets stand in somebody's own room. */
+  real: boolean
 }
 
 export interface ArcadeBoard {
@@ -149,6 +168,11 @@ export interface ArcadeHost {
   shelfGames: (platform: string, page: number) => Promise<{ games: ArcadeGame[]; pages: number }>
   /** Friends in the same arcade. */
   party?: Party
+  loadRules: (key: string) => Promise<ArcadeRule[]>
+  channels: () => Promise<ArcadeChannel[]>
+  songs: () => Promise<Song[]>
+  soundtrack: (uuid: string) => Promise<Song[]>
+  onPhoto: (photo: Blob) => void
 }
 
 function canvas2d(width: number, height: number) {
@@ -197,6 +221,19 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   const post = createRoomPost(renderer, scene, viewer.camera)
   const calm = prefersLessMotion()
   const sound = createRoomSound(settings)
+  const tools = createTools(renderer, scene, viewer.camera)
+  const outside = createSky()
+  const view = new THREE.MeshBasicMaterial({ map: outside.texture })
+  /** What day it is, once for the whole visit. */
+  const today = new Date()
+  let said = ''
+  let saidUntil = 0
+  function tell(text: string) {
+    if (!text) return
+    said = text
+    saidUntil = performance.now() + 9000
+    report()
+  }
   const attract = createAttract(host.attract)
   let disposed = false
 
@@ -231,6 +268,16 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   let row = createRow([])
   const rooms = new Map<number, CabinetRoom>()
   const dens = new Map<number, Den>()
+  const extras = new Map<number, RoomExtras>()
+  let mood = CALM_MOOD
+  const rules = createRules({
+    sound: (file) => sound.play(arcadeFileUrl(file)),
+    music: (file) => sound.setMusic(arcadeFileUrl(file)),
+    say: tell,
+  })
+  /** Set while the cabinets stand in somebody's own room: how to get back. */
+  let real: { plan: ArcadePlan; here: number; spots: Spot[]; cabinets: ArcadeCabinet[] } | null =
+    null
   const seen = new Map<Den, Block[]>()
   let play: { index: number; games: Games; trophies: ReturnType<typeof createTrophies> } | null =
     null
@@ -241,6 +288,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   function gather() {
     solid.length = 0
+    if (real) return
     solid.push(...row.walls())
     for (const room of rooms.values()) solid.push(...room.solid)
     const add = (index: number, blocks: Block[]) => {
@@ -285,6 +333,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       },
     })
     rooms.set(index, room)
+    adorn(index)
     if (lobby) room.setCabinets([{ spot: 0, games: [PRACTICE], style: 'stars', marquee: 'bulbs' }])
     else if (home) furnish(index, room, planned.key)
     else if (sport) equip(index, room)
@@ -297,6 +346,35 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       )
     gather()
     lampsFor()
+  }
+  /** Doors, stairs, holiday lights and guests; anew when a setting changes. */
+  function adorn(index: number) {
+    const room = rooms.get(index)
+    if (!room || real) return
+    extras.get(index)?.dispose()
+    const planned = plan.rooms[index]
+    extras.set(
+      index,
+      createRoomExtras(room, {
+        look: ROOM_LOOKS[planned?.look || plan.rooms[0]?.look || 'neon'],
+        depth: row.depth(index),
+        hall: index >= 0 && (planned?.kind || 'hall') === 'hall',
+        rooms: plan.rooms.length,
+        settings,
+        view,
+        up: plan.up || '',
+        down: plan.down || '',
+        feast: settings.festive ? feastOf(today) : null,
+        date: today,
+        most: { low: 2, standard: 5, high: 7 }[quality],
+        onArrive: () => index === here && rules.happens('visitor', performance.now()),
+        onDoor: () => sound.noise('swish', 0.25),
+      }),
+    )
+  }
+  function strip(index: number) {
+    extras.get(index)?.dispose()
+    extras.delete(index)
   }
   function equip(index: number, room: CabinetRoom) {
     const games = createGames(room.group, {
@@ -340,6 +418,11 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
         onChange: (things) => host.onThings(key, things),
         onFocus: (id) => sitDown(den, room, id),
         thud: sound.thud,
+        channels: host.channels,
+        songs: host.songs,
+        soundtrack: host.soundtrack,
+        outside: view,
+        hands: () => (session ? hands.states() : null),
       },
     )
     dens.set(index, den)
@@ -400,6 +483,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     room.faces.forEach((face) => face && attract.drop(face))
     closeDen(index)
     closePlay(index)
+    strip(index)
     rooms.delete(index)
     room.dispose()
     friends?.clear()
@@ -407,6 +491,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   /** Opens what somebody can see or soon will, and clears away what lies far behind. */
   function lookAround() {
+    if (real) return
     const { z } = viewer.headAt()
     const count = plan.rooms.length
     const now = row.at(z)
@@ -435,6 +520,18 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (room) board.putAt(room.board, room.offset)
     lampsFor()
     sound.setMusic(plan.rooms[here]?.musicUrl || '')
+    const key = plan.rooms[here]?.key
+    rules.set([])
+    mood = CALM_MOOD
+    if (key && !real)
+      host.loadRules(key).then(
+        (found) => {
+          if (disposed || plan.rooms[here]?.key !== key) return
+          rules.set(found)
+          rules.happens('enter', performance.now())
+        },
+        () => {},
+      )
     report()
   }
   function lampsFor() {
@@ -443,10 +540,11 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     background.set(look.haze)
     sky.color.set(look.sky)
     sky.groundColor.set(look.ground)
-    sky.intensity = look.ambient * bright
+    const strength = bright * mood.strength
+    sky.intensity = look.ambient * strength
     lamps.forEach(({ light, x, along }, index) => {
-      light.color.set(look.neon[index === 0 || index === 3 ? 0 : 1])
-      light.intensity = look.lamps * bright
+      light.color.set(mood.color || look.neon[index === 0 || index === 3 ? 0 : 1])
+      light.intensity = look.lamps * strength
       light.position.set(x, 3, row.middle(here) + along * depth)
     })
   }
@@ -462,7 +560,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   function flicker(time: number) {
     const planned = plan.rooms[here]
     if (!planned?.flicker || calm) return
-    const full = ROOM_LOOKS[planned.look].lamps * bright
+    const full = ROOM_LOOKS[planned.look].lamps * bright * mood.strength
     lamps.forEach(({ light }, index) => {
       const beat = Math.sin(Math.floor(time / 420) * 12.9898 + index * 78.2) * 43758.5453
       light.intensity = beat - Math.floor(beat) < 0.12 ? full * 0.25 : full
@@ -471,6 +569,11 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
 
   /** Builds a floor. The same floor again changes nothing. */
   function setPlan(next: ArcadePlan, room = -1) {
+    if (real) {
+      // The arcade is built again when they come back to it.
+      real.plan = next
+      return
+    }
     const key = JSON.stringify(next)
     if (key !== planKey) {
       planKey = key
@@ -485,6 +588,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       attract.clear()
       for (const index of [...dens.keys()]) closeDen(index)
       if (play) closePlay(play.index)
+      for (const index of [...extras.keys()]) strip(index)
       for (const opened of rooms.values()) opened.dispose()
       rooms.clear()
       goRoom(Math.min(room, next.rooms.length - 1))
@@ -521,6 +625,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       if (state === 'time-up') return 'TIME IS UP'
       return 'STARTING…'
     }
+    if (guestAt(face)) return waiting === face ? 'YOU ARE NEXT' : 'PLEASE WAIT'
     if (friends?.busy(face)) return `${friends.at(face)?.name || 'SOMEBODY'} PLAYS`.toUpperCase()
     if (isHouse(face.game.uuid)) return 'FREE PLAY'
     return ARCADE_PLATFORMS.includes(face.game.platform) ? 'INSERT COIN' : 'COIN TO PLAY'
@@ -529,6 +634,14 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const face = room.faces[index]
     face?.redraw(idlePrompt(room, face), force)
   }
+
+  /** The machine somebody has asked for while a guest is still at it. */
+  let waiting: Face | null = null
+  const guests = () => extras.get(here)?.visitors
+  const guestAt = (face: Face) =>
+    Boolean(
+      settings.waitTurn && rooms.get(here)?.faces[face.index] === face && guests()?.at(face.index),
+    )
 
   // -- the machine that is on ------------------------------------------------
   let player: CabinetPlayer | null = null
@@ -579,6 +692,10 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       aiming: guns.on,
       play: null,
       friend: null,
+      said: now < saidUntil ? said : '',
+      guest: face && !machine && guestAt(face) ? (waiting === face ? 'soon' : 'plays') : null,
+      light: tools.on,
+      real: Boolean(real),
     }
     const with_ = machine?.friend
     if (with_) view.friend = { seat: with_.seat, name: with_.name, as: with_.as }
@@ -686,13 +803,20 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   /** What runs here and is not a friend's own. */
   function running(): { on: Playing; player: CabinetPlayer } | null {
-    const machine = active()
-    if (!machine || machine.friend || machine.state() === 'failed') return null
+    let machine = active()
+    let thing = player ? null : dens.get(here)?.focus || null
+    if (!machine) {
+      // A film or a jukebox that nobody holds is for everybody in the room.
+      const shown = dens.get(here)?.showing()
+      machine = shown?.player || null
+      thing = shown?.id || null
+    }
+    if (!machine || machine.friend || machine.state() === 'failed' || real) return null
     return {
       on: {
         key: keyOf(here),
         spot: player && at ? at.face.index : null,
-        thing: player ? null : dens.get(here)?.focus || null,
+        thing,
         game: machine.game,
       },
       player: machine,
@@ -776,6 +900,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!player || !at) return
     const old = player
     presses.release()
+    rules.happens('leave', performance.now(), at.face.index)
     player = null
     coins = 0
     wasRunning = false
@@ -810,7 +935,12 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   function stand(room: CabinetRoom | null, face: Face | null) {
     if ((at?.face || null) === face) return
     switchOff()
+    const before = at
+    waiting = null
     at = room && face ? { room, face } : null
+    if (before) drawFace(before.room, before.face.index)
+    if (at && !settings.waitTurn) guests()?.ask(at.face.index, performance.now(), true)
+    if (at) drawFace(at.room, at.face.index)
     report()
   }
   /** Where to stand and how to look, to play a machine. */
@@ -852,6 +982,15 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     if (!at || !game) return
     sound.wake()
     sound.coin()
+    if (guestAt(at.face)) {
+      waiting = at.face
+      guests()?.ask(at.face.index, performance.now(), false)
+      drawFace(at.room, at.face.index)
+      report()
+      return
+    }
+    guests()?.ask(at.face.index, performance.now(), true)
+    rules.happens('coin', performance.now(), at.face.index)
     if (!player || player.state() === 'failed') switchOn()
     else player.wake()
     // A friend's machine takes a coin only from who plays in it.
@@ -972,6 +1111,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const running = player.state() === 'running'
     if (running && !wasRunning) {
       player.wake()
+      rules.happens('play', time, at.face.index)
       // Boards check themselves first, and lose a coin that comes too early.
       for (; coins > 0; coins--) presses.tap(PAD.COIN, time, 2500)
     }
@@ -988,9 +1128,13 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   const markMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dffa0') })
   function startMove() {
     const room = rooms.get(here)
-    if (!at || !room || here < 0) return
+    if (!at || !room || (here < 0 && !real)) return
     switchOff()
     moving = true
+    if (real) {
+      report()
+      return
+    }
     marks.position.z = room.offset
     room.faces.forEach((face, index) => {
       if (face) return
@@ -1007,7 +1151,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const from = at?.face.index
     moving = false
     marks.clear()
-    if (to !== undefined && from !== undefined && to !== from) host.onMove(from, to)
+    if (to !== undefined && from !== undefined && to !== from && !real) host.onMove(from, to)
     report()
   }
 
@@ -1116,6 +1260,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     const home = rooms.get(here)
     // The targets are invisible, which a ray does not mind.
     const targets: THREE.Object3D[] = [board.face, ...marks.children]
+    for (const extra of extras.values()) targets.push(...extra.targets)
+    if (real) targets.push(ground)
     if (den) targets.push(...den.targets(hand))
     const games = sports()
     if (games) targets.push(...games.targets)
@@ -1127,7 +1273,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     const hit = from.intersectObjects(targets, false)[0]
     const { thing, plug } = hit?.object.userData || {}
-    if (den && home && hit?.object !== board.face) {
+    const special = hit?.object.userData.surprise || hit?.object.userData.stairs
+    if (den && home && hit?.object !== board.face && !special) {
       if (hand !== undefined && den.trigger(hand, Boolean(thing))) return
       if (hit) spotted.copy(hit.point)
       else {
@@ -1154,6 +1301,22 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       return
     }
     const { object } = hit
+    if (object.userData.stairs) {
+      host.onBoard(object.userData.stairs > 0 ? 'stairs up' : 'stairs down')
+      return
+    }
+    if (object.userData.surprise) {
+      const [found] = [...extras.values()]
+        .map((extra) => extra.touch(object.userData.surprise))
+        .filter(Boolean)
+      sound.noise(object.userData.surprise === 'coin' ? 'end' : 'good', 0.6)
+      tell(found || '')
+      return
+    }
+    if (object === ground) {
+      if (moving) standReal(hit.point.x, hit.point.z)
+      return
+    }
     if (games && object.userData.play) {
       startSport(object.userData.play as GameId)
       return
@@ -1216,6 +1379,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       // There is no slot for a coin in a living room.
       return true
     },
+    still: () => Boolean(real),
     near: (_hand, pointer) => dens.get(here)?.near(pointer) || sports()?.wants(pointer) || false,
     release: (hand) => dens.get(here)?.release(hand),
     deck: () =>
@@ -1232,6 +1396,173 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   let graphicsLost = false
   let looked = 0
   const step = { x: 0, z: 0 }
+  const REASON = { x: 0, z: 0 }
+  /** Everything that moves by itself, and the light that goes with it. */
+  function liveliness(seconds: number, now: number) {
+    const { x, z } = viewer.headAt()
+    const friendly = Boolean(host.party?.on && host.party.friends().length)
+    const taken = (face: Face) =>
+      Boolean(friends?.busy(face)) || Boolean(player && at?.face === face)
+    for (const [index, extra] of extras) {
+      REASON.x = x
+      REASON.z = z - row.middle(index)
+      extra.tick({
+        seconds,
+        now,
+        head: REASON,
+        here: index === here,
+        calm,
+        taken,
+        party: friendly,
+      })
+    }
+    const steps = here < 0 && !session ? extras.get(-1)?.ways?.at(x, z) : 0
+    if (steps && !viewer.gliding) {
+      // One step back, so that the way does not start again at once.
+      viewer.place(x, z + 0.6, viewer.headYaw())
+      host.onBoard(steps > 0 ? 'stairs up' : 'stairs down')
+    }
+    if (waiting && !guestAt(waiting)) {
+      const face = waiting
+      waiting = null
+      if (at?.face === face) coin()
+    }
+    const next = rules.tick(now, new Date(), calm)
+    if (next.color !== mood.color || next.strength !== mood.strength) {
+      mood = next
+      lampsFor()
+    }
+    const windows = here < 0 || (dens.get(here)?.windows ?? false)
+    outside.tick(
+      now,
+      {
+        hour: hourOutside(),
+        season: settings.season === 'off' ? null : seasonOf(today, settings.season === 'south'),
+        feast: settings.festive ? feastOf(today) : null,
+        wishes: settings.surprises,
+        calm,
+      },
+      windows,
+    )
+    const [hand] = session ? hands.states().filter(({ right }) => right) : []
+    tools.tick(hand?.pointer || null, at !== null && !session)
+  }
+  function hourOutside() {
+    const now = new Date()
+    return { clock: now.getHours() + now.getMinutes() / 60, day: 12, evening: 19, night: 23 }[
+      settings.outside
+    ]
+  }
+  function torch() {
+    tools.light()
+    sound.noise('click')
+    report()
+  }
+  /** Three, two, one: in a headset there is time to look at something nice. */
+  async function photo() {
+    sound.wake()
+    if (session)
+      for (let i = 0; i < 3; i++) {
+        sound.noise('click')
+        await new Promise((resolve) => window.setTimeout(resolve, 700))
+      }
+    if (disposed) return
+    const picture = await tools.photo().catch(() => null)
+    sound.noise('shot', 0.25)
+    if (picture) host.onPhoto(picture)
+    else tell('The photo did not work.')
+  }
+
+  // -- somebody's own room -------------------------------------------------------
+  /** The floor there: only something for a ray to meet. */
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial(),
+  )
+  ground.visible = false
+  root.add(ground)
+  function furnishReal() {
+    if (!real) return
+    const old = rooms.get(-1)
+    if (old) {
+      old.faces.forEach((face) => face && attract.drop(face))
+      old.dispose()
+    }
+    const room = createCabinetRoom(root, {
+      index: -1,
+      offset: 0,
+      spots: real.spots,
+      board: { x: 0, z: 1.6, yaw: Math.PI },
+      shell: null,
+      glass: quality !== 'low',
+    })
+    rooms.set(-1, room)
+    room.setCabinets(real.cabinets)
+    room.faces.forEach((_face, index) => drawFace(room, index, true))
+    board.putAt(room.board, 0)
+  }
+  function standReal(x: number, z: number) {
+    const index = at?.face.index
+    endMove()
+    if (!real || index === undefined) return
+    const head = viewer.headAt()
+    at = null
+    real.spots[index] = { x, z, yaw: Math.atan2(head.x - x, head.z - z) }
+    furnishReal()
+    report()
+  }
+  function clearFloor() {
+    leave()
+    attract.clear()
+    friends?.clear()
+    for (const index of [...dens.keys()]) closeDen(index)
+    if (play) closePlay(play.index)
+    for (const index of [...extras.keys()]) strip(index)
+    for (const room of rooms.values()) room.dispose()
+    rooms.clear()
+  }
+  /** Stands up to four cabinets on the real floor, for headsets that show the room around. */
+  async function enterAr(cabinets: ArcadeCabinet[]) {
+    if (!navigator.xr || disposed || session || !cabinets.length) return
+    const next = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['local-floor'],
+      optionalFeatures: ['hand-tracking'],
+    })
+    if (disposed) {
+      await next.end()
+      return
+    }
+    const back = { plan, here }
+    clearFloor()
+    const chosen = cabinets.slice(0, 4)
+    real = {
+      ...back,
+      cabinets: chosen.map((cabinet, spot) => ({ ...cabinet, spot })),
+      // Side by side, a step and a half ahead, all turned a little inwards.
+      spots: chosen.map((_cabinet, i) => {
+        const angle = (i - (chosen.length - 1) / 2) * 0.55
+        return { x: Math.sin(angle) * 1.9, z: -Math.cos(angle) * 1.9, yaw: -angle }
+      }),
+    }
+    here = -1
+    scene.background = null
+    gather()
+    furnishReal()
+    viewer.apply({ ...settings, scale: 1, height: 0, seated: false })
+    resume = { x: 0, z: 0, yaw: 0 }
+    await wear(next)
+  }
+  function leaveReal() {
+    if (!real) return
+    const { plan: old, here: room } = real
+    clearFloor()
+    real = null
+    scene.background = background
+    planKey = ''
+    viewer.apply(settings)
+    setPlan(old, room)
+  }
+
   function footsteps() {
     const { x, z } = viewer.headAt()
     const far = Math.hypot(x - step.x, z - step.z)
@@ -1310,6 +1641,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       footsteps()
     }
     for (const room of rooms.values()) room.tick(now)
+    liveliness(seconds, now)
     flicker(now)
     const most = { low: 1, standard: 2, high: 3 }[quality]
     for (const [index, den] of dens) den.tick(now, elapsed, index === here ? most : 0)
@@ -1358,10 +1690,14 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
   }
   function applySettings(next: ArcadeSettings) {
     const volume = settings.volume !== next.volume
+    const anew = (['doors', 'festive', 'surprises', 'visitors'] as const).some(
+      (key) => settings[key] !== next[key],
+    )
     if (settings.quality !== next.quality)
       quality = next.quality === 'auto' ? 'standard' : next.quality
     settings = next
-    viewer.apply(next)
+    if (anew) for (const index of rooms.keys()) adorn(index)
+    viewer.apply(real ? { ...next, scale: 1, height: 0, seated: false } : next)
     sound.apply(next)
     if (volume) player?.volume(next.volume)
     applyQuality()
@@ -1463,6 +1799,11 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       }
       return
     }
+    if (event.code === 'KeyF' && !machineOn()) {
+      event.preventDefault()
+      if (!event.repeat) torch()
+      return
+    }
     if (event.code === 'KeyN' && at && !machineOn() && at.face.cabinet.games.length > 1) {
       event.preventDefault()
       otherGame(1)
@@ -1522,6 +1863,11 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       await next.end()
       return
     }
+    const { x, z } = viewer.headAt()
+    resume = { x, z, yaw: viewer.headYaw() }
+    await wear(next)
+  }
+  async function wear(next: XRSession) {
     const end = () => {
       next.removeEventListener('visibilitychange', loop)
       session = null
@@ -1530,7 +1876,8 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       const { x, z } = viewer.headAt()
       const yaw = viewer.headYaw()
       viewer.flat()
-      if (at) approachAgain()
+      if (real) leaveReal()
+      else if (at) approachAgain()
       else viewer.place(x, z, yaw)
       loop()
       resize()
@@ -1538,8 +1885,6 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     }
     next.addEventListener('end', end, { once: true })
     next.addEventListener('visibilitychange', loop)
-    const { x, z } = viewer.headAt()
-    resume = { x, z, yaw: viewer.headYaw() }
     session = next
     try {
       await renderer.xr.setSession(next)
@@ -1615,7 +1960,7 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
     },
     setThings,
     /** What the buttons of the page do in a living room. */
-    den(action: DenAction, id?: string, extra?: ArcadeGame | string | number) {
+    den(action: DenAction, id?: string, extra?: DenExtra) {
       sound.wake()
       dens.get(here)?.command(action, id, extra)
       gather()
@@ -1658,6 +2003,14 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       } else touches.delete(button)
     },
     enterVr,
+    enterAr,
+    torch,
+    photo,
+    tell,
+    /** Hangs a picture on the wall somebody looks at, in a living room. */
+    hang(file: number) {
+      dens.get(here)?.hang(file)
+    },
     exitVr: () => session?.end(),
     dispose() {
       if (disposed) return
@@ -1673,6 +2026,10 @@ export function createArcade(canvas: HTMLCanvasElement, host: ArcadeHost) {
       request.material.dispose()
       hands.dispose()
       guns.dispose()
+      tools.dispose()
+      outside.dispose()
+      view.dispose()
+      for (const index of [...extras.keys()]) strip(index)
       if (play) closePlay(play.index)
       sound.dispose()
       attract.clear()

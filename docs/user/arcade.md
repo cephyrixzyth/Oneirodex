@@ -14,9 +14,9 @@ Oneirodex never supplies games or system files.
 
 ## Getting around
 
-You start in the lobby. The door leads to the first room, and every room has a door to the next. The **Room** list below the picture and **Rooms and floors** on the board in each room work like a lift: they take you anywhere at once. The machine in the lobby teaches the controls and then plays a small game.
+You start in the lobby. The door leads to the first room, and every room has a door to the next. The **Room** list below the picture and **Rooms and floors** on the board in each room work like a lift: they take you anywhere at once. If your arcade has several floors, the lobby also has stairs: click them, walk into them, or point at them in a headset. The machine in the lobby teaches the controls and then plays a small game.
 
-Machines nobody plays show the game's own clip or pictures. Switch that off, or let yourself hear the nearest one, under **Comfort, sound, light guns and graphics**.
+Machines nobody plays show the game's own clip or pictures. Switch that off, or let yourself hear the nearest one, under **Comfort, sound, guests, light guns and graphics**.
 
 ## Playing
 
@@ -34,7 +34,7 @@ Machines nobody plays show the game's own clip or pictures. Switch that off, or 
 
 On a phone, a stick and buttons appear under the room while you play. USB arcade sticks count as gamepads, including ones that report their lever as a hat.
 
-Oneirodex keeps your place when you leave a cabinet and opens it there next time, high scores included. Turn that off under **Comfort, sound, light guns and graphics**.
+Oneirodex keeps your place when you leave a cabinet and opens it there next time, high scores included. Turn that off under **Comfort, sound, guests, light guns and graphics**.
 
 Play-time limits count here too. When a child's time is up the game pauses and they can ask for more.
 
@@ -46,9 +46,11 @@ Choose **Build my arcade** below the room.
 - **Cabinets.** Choose one of the 24 spots on the floor plan, then a game. A cabinet holds up to twelve games; **Next game on this cabinet** switches between them. **Move it** puts it on another spot, and a taken spot swaps.
 - **Looks.** Five shapes: upright, upright with a tall screen, a table, a dome that curves around you and three screens side by side. Paint, finish, colors, glass, the lit sign, the kind of picture and a number are yours to choose. What you leave alone follows from the game.
 - **Controls.** Choose the panel, what each button presses, and a stick that only goes four ways for old maze games.
-- **Your own files.** Side art, sign art, a frame around the screen, a clip and a sound. Pictures, `.mp4` and `.webm` clips and common sound files up to 64 MB each. Only you can see them.
-
-- **Kept rooms.** **Keep** stores a copy of a room, and **Keep a copy of this room** in the arcade adds a picture of it. Put a copy back in place later, or build it as a new room.
+- **Your own files.** Side art, sign art, a frame around the screen, a clip and a sound. Pictures, common sound files, `.mp4` and `.webm` clips, subtitles (`.srt`, `.vtt`) and 3D models (`.glb`). A clip can be up to 2 GB and all your files together up to 4 GB, unless your admin chose other limits. Only you can see them, and friends while they are in your arcade.
+- **Own 3D model.** Choose a `.glb` file as **Own 3D model** and it stands in place of the drawn cabinet. The game runs on the part called `Screen`. Each named part can get a picture or a color of yours. One unit in the file is one metre.
+- **Cabinet packs.** On a free spot, **Open a pack** takes a ZIP with a `description.yaml`, a model and pictures, and builds the cabinet. If the game it is made for is in your libraries it is put on, otherwise you choose one. What could not be taken over is listed. Programs in a pack are not run.
+- **What happens in this room.** Rules such as *when a coin drops, the lights change color for 5 seconds* or *at 21:00, it gets dark*. A room can react to you coming in, a coin, a game that starts or ends, a guest and the time, with lights, a sound, other music or a few words.
+- **Kept rooms and cabinets.** **Keep a copy** beside a cabinet stores just that cabinet, to put on any free spot. **Keep** stores a copy of a room, and **Keep a copy of this room** in the arcade adds a picture of it. Put a copy back in place later, or build it as a new room. **Share** offers a copy to everybody on this server; they find it under **From other members** and get it with its pictures, sounds and models, but only with games they may see.
 
 In the arcade, the board's **This cabinet** page changes and moves cabinets too, so it also works in a headset. Your arcade belongs to your account and is the same on every device.
 
@@ -74,6 +76,31 @@ Everything stays where you left it. The buttons under the picture do all of this
 | Put a game in | Click the console | Hold it to the slot and let go |
 | Play | Click the TV | Point at the TV and pull the trigger |
 | Turn a page | Click the manual | Pull the trigger |
+
+## A cinema, a bar and a VIP room
+
+**Add a cinema**, **Add a bar** and **Add a VIP room** build living rooms with other things in them. All of these can stand in any living room: choose them under **Add a thing**.
+
+- **Tapes.** A tape holds one of your clips, with subtitles if you like. Put it into a **tape player** that is plugged into a TV or the cinema screen. Play, pause, go ahead and back on the page, or with the buttons of a gamepad.
+- **TV channels.** Switch on a TV without a console and it shows channels made of your clips and of what is in **Captures**. A channel goes on while you are away, like a real one.
+- **A window of this computer.** **Show a window of this computer** puts it on a TV. The browser asks which one, each time. Not every browser and no headset can do that.
+- **Music.** A **cassette** holds one of your sounds or the soundtrack of a game, for the **boom box**. The **jukebox** has all of your sounds and every soundtrack on the server.
+- **Guitar and drum machine.** Choose a chord and strum, or build a beat of 16 steps. In a headset, hold the guitar and move the other hand across the strings, or hit the pads.
+- **Neon signs** say what you write, and **windows** show what is outside.
+- **Own 3D model** puts a `.glb` file of yours into the room.
+
+Friends in your arcade see and hear films, channels and music where they stand.
+
+## Guests, holidays and tools
+
+- **Guests** walk through the halls and play. When you insert a coin at a machine where one plays, they make room. **Guests finish their game before I play** lets them finish first. There are none while friends are here, and **Other guests** switches them off.
+- **Windows** follow the clock and the season where you live. Choose always day, evening or night, and which half of the world you live on.
+- **Holidays** decorate the rooms for a few days. **Surprises** are small things to find; look into the corners, there is one coin a day.
+- **Flashlight:** the button below the picture, or `F`. In a headset it is under **Tools and guests** on the board.
+- **Take a photo** keeps a picture of what you see with your files. In one of your living rooms it hangs itself on the wall. In a headset it counts to three.
+- **Put cabinets in my real room** appears in headsets that can show the room around you, such as a Quest 3. The cabinet at hand and up to three after it stand in front of you. Point at the floor to move the one you stand at. Your own arcade is as it was when you leave.
+
+All of these can be switched off under **Comfort, sound, guests, light guns and graphics**.
 
 ## Light guns
 
@@ -150,7 +177,7 @@ Controllers show up as gloves that close with the grip and the trigger. If your 
 
 ## Comfort
 
-**Comfort, sound, light guns and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
+**Comfort, sound, guests, light guns and graphics** below the room has walking or teleporting, turning in steps or smoothly, walking speed, eye height, a seated mode, player size, sound and the graphics level. **Automatic** lowers the graphics by itself when the picture gets slow. The choices stay on that device, so a headset and a PC can differ. If the picture stutters in a headset, choose **Low, for a steady picture** first.
 
 ## When an arcade game does not start
 

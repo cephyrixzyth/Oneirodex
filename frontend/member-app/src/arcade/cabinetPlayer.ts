@@ -34,6 +34,12 @@ export interface CabinetPlayer {
   guns: number
   /** Set when it runs at a friend's; `as` is the place this member plays, or null for watching. */
   friend?: { seat: number; name: string; readonly as: 0 | 1 | null }
+  /** A film or music: costs little, and goes on while a console runs. */
+  light?: boolean
+  /** What plays right now, for things that play more than one. */
+  title?(): string
+  /** The next tape scene, channel or song. */
+  skip?(step: number): void
   /** The sound it makes, once more, for friends. */
   sound?(): MediaStreamTrack | null
   /**

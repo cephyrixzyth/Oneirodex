@@ -20,6 +20,7 @@ import {
   sideGeometry,
   type ShapeInfo,
 } from './cabinetShapes'
+import { wearModel } from './cabinetModel'
 import { buildLift, buildShell, disposeTree, type ShellPlan } from './hall'
 import { blocks, type Block, type Spot } from './layout'
 
@@ -68,6 +69,9 @@ export function loadPicture(url: string) {
   }
   return wanted
 }
+
+/** Own models that could not be opened: those cabinets are drawn as usual. */
+const broken = new Set<number>()
 
 const FINISH = {
   painted: { roughness: 0.36, metalness: 0.05 },
@@ -188,6 +192,21 @@ export function createCabinetRoom(
       const { matrix } = face.place
       const { shape, panel, glass } = face.look
       const { info } = face
+      if (cabinet.model && !broken.has(cabinet.model)) {
+        const { model } = cabinet
+        void wearModel(face, cabinet, () => !disposed && mine === revision).then(
+          (worn) => {
+            if (!worn) return
+            measure()
+            face.redraw(face.prompt, true)
+          },
+          () => {
+            broken.add(model)
+            if (!disposed && mine === revision) setCabinets(cabinets)
+          },
+        )
+        continue
+      }
       instance(`body ${shape}`, () => bodyGeometry(shape), shared.body, matrix)
       instance(
         `panel ${panel}`,
@@ -247,6 +266,8 @@ export function createCabinetRoom(
     const look = cabinetLook(cabinet)
     const info = SHAPE_INFO[look.shape]
     const shapes = geometry(look.shape)
+    // Somebody's own model brings its sides and its sign along.
+    const drawn = !cabinet.model || broken.has(cabinet.model)
     const place = new THREE.Group()
     place.position.set(spot.x, 0, spot.z)
     place.rotation.y = spot.yaw
@@ -267,7 +288,7 @@ export function createCabinetRoom(
     setPicture(material, look.picture)
     const { screen: at } = info
     const screen = hang(new THREE.Mesh(shapes.screen, material), at.y, at.z, at.tilt)
-    if (bezel && info.bezel) {
+    if (bezel && info.bezel && drawn) {
       const flat = look.shape === 'cocktail'
       hang(
         new THREE.Mesh(
@@ -286,13 +307,14 @@ export function createCabinetRoom(
       info.marquee.y,
       info.marquee.z,
       info.marquee.tilt,
-    )
-    place.add(
-      new THREE.Mesh(
-        shapes.side,
-        new THREE.MeshStandardMaterial({ map: side.texture, ...FINISH[look.finish] }),
-      ),
-    )
+    ).visible = drawn
+    if (drawn)
+      place.add(
+        new THREE.Mesh(
+          shapes.side,
+          new THREE.MeshStandardMaterial({ map: side.texture, ...FINISH[look.finish] }),
+        ),
+      )
     // Something easy to point at: the whole cabinet.
     const target = new THREE.Mesh(
       new THREE.BoxGeometry(info.width, look.shape === 'cocktail' ? 0.9 : 2, 0.92),
@@ -343,6 +365,7 @@ export function createCabinetRoom(
         material.uniforms.lines.value = 240
       },
       show(texture, aspect, lines) {
+        const { info } = face
         material.uniforms.map.value = texture
         material.uniforms.lines.value = Math.min(480, Math.max(144, lines))
         const shape = info.screen.width / info.screen.height

@@ -26,7 +26,7 @@ beforeEach(() => {
       const url = String(input)
       const body = typeof init.body === 'string' ? JSON.parse(init.body) : null
       if (url.includes('/games?')) return jsonResponse({ games: [1, 2, 3].map(game), total: 3 })
-      if (url.includes('/layouts')) return jsonResponse({ layouts: [] })
+      if (url.includes('/layouts') || url.includes('/shared')) return jsonResponse({ layouts: [] })
       if (url.includes('/systems'))
         return jsonResponse({
           systems: [{ platform: 'NES', name: 'Nintendo', games: 3, handheld: false }],
@@ -46,6 +46,7 @@ beforeEach(() => {
           kind: 'hall',
           paper: {},
           things: [],
+          rules: [],
           cabinets: [],
           ...body,
         } as ArcadeRoom
@@ -148,4 +149,28 @@ it('furnishes a living room', async () => {
   await waitFor(() => expect(rooms[0].things[1].turn[1]).toBeCloseTo(1))
   await user.click(screen.getByRole('button', { name: 'Take it out of the room' }))
   await waitFor(() => expect(rooms[0].things.map(({ id }) => id)).toEqual([tv.id]))
+})
+
+it('adds a rule, and a tape only with its clip', async () => {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/arcade/build']}>
+      <ArcadeBuildPage />
+    </MemoryRouter>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Add a cinema' }))
+  await user.click(await screen.findByText('What happens in this room (0)'))
+  await user.selectOptions(screen.getByLabelText('Then'), 'the arcade says something')
+  const add = screen.getByRole('button', { name: 'Add this rule' })
+  expect(add).toBeDisabled()
+  await user.type(screen.getByLabelText('Words'), 'The film begins')
+  await user.click(add)
+  await waitFor(() =>
+    expect(puts.at(-1)?.rules).toEqual([{ when: 'enter', do: 'say', text: 'The film begins' }]),
+  )
+  await user.selectOptions(screen.getByLabelText('What'), 'Tape')
+  expect(screen.getByRole('button', { name: 'Put it in the room' })).toBeDisabled()
+  await user.selectOptions(screen.getByLabelText('What'), 'Jukebox')
+  await user.click(screen.getByRole('button', { name: 'Put it in the room' }))
+  await waitFor(() => expect(puts.at(-1)?.things[0].kind).toBe('jukebox'))
 })
