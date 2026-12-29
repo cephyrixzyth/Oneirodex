@@ -176,13 +176,110 @@
   height: 0.5rem;
 }
 
+/* Scanning boxes. */
+.od-scan__bar,
+.od-swap__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--od-space-2);
+}
+
+.od-scan__bar label:not(.od-cbtn),
+.od-swap__ask label {
+  display: grid;
+  gap: var(--od-space-1);
+  font-size: var(--od-font-sm);
+}
+
+.od-swap__ask {
+  width: 100%;
+}
+
+.od-scan__camera video {
+  display: block;
+  width: min(100%, 32rem);
+  border-radius: var(--od-radius-md);
+  background: var(--od-surface-2);
+}
+
+.od-scan__pile {
+  margin: var(--od-space-4) 0;
+  padding: var(--od-space-3) var(--od-space-4);
+  border: 1px solid color-mix(in srgb, var(--od-border) 80%, transparent);
+  border-radius: var(--od-radius-md);
+}
+
+.od-scan__pile legend {
+  font-size: var(--od-font-md);
+}
+
+.od-scan__actions,
+.od-scan__found {
+  margin-top: var(--od-space-3);
+}
+
+.od-scan__found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+/* The shelf as cards. On paper they keep their size, to cut out. */
+.od-shelf-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--od-space-3);
+  margin: 0 0 var(--od-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.od-shelf-cards li {
+  display: flex;
+  gap: var(--od-space-3);
+  align-items: center;
+  min-height: 7rem;
+  padding: var(--od-space-3);
+  border: 1px solid var(--od-border);
+  border-radius: var(--od-radius-md);
+  break-inside: avoid;
+}
+
+.od-shelf-cards li > div {
+  display: grid;
+  flex: 1;
+  gap: var(--od-space-1);
+  min-width: 0;
+  font-size: var(--od-font-sm);
+  overflow-wrap: anywhere;
+}
+
+.od-shelf-cards__cover {
+  width: 4rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--od-radius-sm);
+}
+
+.od-shelf-cards__code {
+  width: 5rem;
+  height: 5rem;
+}
+
 /* On paper: only the list, in black on white. */
 @media print {
-  body:has(.od-myshelf-report) :is(.od-rail, .od-topbar, .od-skip-link, .od-myshelf__bar),
-  body:has(.od-myshelf-report) .od-more-page__lede {
+  body:has(.od-myshelf-report)
+    :is(.od-rail, .od-topbar, .od-skip-link, .od-myshelf__bar, .od-myshelf__screen, .od-btn),
+  body:has(.od-myshelf-report) .od-more-page__lede,
+  body:has(.od-myshelf-report) [class^='od-era-'],
+  body:has(.od-myshelf-report)::after {
     display: none;
   }
 
+  html:has(.od-myshelf-report),
   body:has(.od-myshelf-report),
   body:has(.od-myshelf-report) * {
     background: none;

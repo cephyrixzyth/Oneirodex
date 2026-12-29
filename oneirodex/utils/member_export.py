@@ -89,7 +89,7 @@ def build(user) -> dict:
              | {row.game_uuid for row in ratings} | {row.game_uuid for row in progress}
              | {row.game_uuid for row in sessions} | {row.game_uuid for row in items}
              | {row.matched_game_uuid for row in owned if row.matched_game_uuid}
-             | {row.game_uuid for row in copies})
+             | {row.game_uuid for row in copies if row.game_uuid})
     names: dict[str, tuple[str, str]] = {}
     if uuids:
         for uuid, name, platform in db.session.execute(
@@ -144,7 +144,8 @@ def build(user) -> dict:
         'game_requests': [{'title': row.title, 'notes': row.notes, 'status': row.status,
                            'created_at': _iso(row.created_at), 'resolved_at': _iso(row.resolved_at),
                            'library_game_id': row.linked_game_uuid} for row in requests],
-        'copies': [{**game(row.game_uuid), **row.to_dict()} for row in copies],
+        'copies': [{**row.to_dict(), **(game(row.game_uuid) if row.game_uuid else {'game': row.title})}
+                   for row in copies],
     }
 
 

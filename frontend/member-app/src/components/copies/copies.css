@@ -1,0 +1,140 @@
+/* One copy: its photos, its value line, its own fields and its code. */
+.od-copy-row__words {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.od-copy-row__name {
+  display: block;
+  color: var(--od-text);
+  font-size: var(--od-font-md);
+}
+
+.od-copy-row__more {
+  display: grid;
+  gap: var(--od-space-3);
+  width: 100%;
+}
+
+.od-copy-row__more p {
+  margin: 0;
+}
+
+.od-copy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-1) var(--od-space-3);
+}
+
+.od-copy-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.od-copy-photos li {
+  display: grid;
+  gap: var(--od-space-1);
+  justify-items: center;
+}
+
+.od-copy-photos img {
+  display: block;
+  width: 7rem;
+  height: 7rem;
+  object-fit: cover;
+  border-radius: var(--od-radius-md);
+}
+
+/* The file field covers its own label, so the button is the field. */
+.od-copy-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.od-copy-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.od-copy-file:focus-within {
+  outline: 2px solid var(--od-focus-ring);
+  outline-offset: 2px;
+}
+
+.od-thing-form .od-copy-check,
+.od-copy-check {
+  display: flex;
+  flex-direction: row;
+  gap: var(--od-space-2);
+  align-items: center;
+  font-size: var(--od-font-sm);
+}
+
+.od-copy-more summary,
+.od-tap summary {
+  cursor: pointer;
+}
+
+.od-copy-own {
+  display: grid;
+  gap: var(--od-space-2);
+  justify-items: start;
+}
+
+.od-copy-own__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-2);
+}
+
+.od-value-line {
+  margin: 0;
+}
+
+.od-value-line svg {
+  display: block;
+  width: min(100%, 24rem);
+  height: 3rem;
+}
+
+.od-value-line polyline {
+  fill: none;
+  stroke: var(--od-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.od-value-line figcaption {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-tap {
+  margin-top: var(--od-space-4);
+}
+
+.od-tap__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-4);
+  align-items: flex-start;
+  margin-top: var(--od-space-3);
+}
+
+.od-tap__body > div {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: var(--od-space-2);
+}
+
+.od-tap__body p {
+  margin: 0;
+}

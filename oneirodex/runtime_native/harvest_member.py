@@ -19,30 +19,31 @@ def _copy_id(ctx: JsonContext) -> int:
 # -- INSP-18 physical copies --------------------------------------------------
 
 def game_copies(ctx: JsonContext):
-    from oneirodex.utils.game_copies import CopyError, add_copy, list_copies
+    from oneirodex.utils.game_copies import add_copy, list_copies
 
     game = require_game(ctx)
     if ctx.method == 'POST':
         try:
-            return {'copy': add_copy(ctx.user.id, game.uuid, body_dict(ctx))}, 201
-        except CopyError as exc:
+            return {'copy': add_copy(ctx.user.id, game, body_dict(ctx))}, 201
+        except ValueError as exc:
             raise ApiFailure(str(exc), 'bad_request') from None
     return {'copies': list_copies(ctx.user.id, game.uuid)}
 
 
 def game_copy(ctx: JsonContext):
-    from oneirodex.utils.game_copies import CopyError, delete_copy, update_copy
+    from oneirodex.utils.game_copies import delete_copy, own_copy, update_copy
 
     game = require_game(ctx)
     copy_id = _copy_id(ctx)
     try:
+        row = own_copy(ctx.user.id, copy_id, game.uuid)
         if ctx.method == 'DELETE':
-            delete_copy(ctx.user.id, game.uuid, copy_id)
+            delete_copy(row)
             return {'deleted': copy_id}
-        return {'copy': update_copy(ctx.user.id, game.uuid, copy_id, body_dict(ctx))}
+        return {'copy': update_copy(row, body_dict(ctx))}
     except LookupError:
         raise ApiFailure('Copy not found', 'not_found') from None
-    except CopyError as exc:
+    except ValueError as exc:
         raise ApiFailure(str(exc), 'bad_request') from None
 
 
@@ -863,10 +864,12 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     from .household_member import register_household_routes
     from .library_care import register_library_care_routes
     from .playing import register_playing_routes
+    from .copies_member import register_copy_routes
 
     register_household_routes(routes)
     register_library_care_routes(routes)
     register_playing_routes(routes)
+    register_copy_routes(routes)
     return routes
 
 

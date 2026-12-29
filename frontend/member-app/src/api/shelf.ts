@@ -30,6 +30,7 @@ export type HardwareFields = Partial<Omit<Hardware, 'id' | 'receipts'>>
 export interface ShelfCopy extends GameCopy {
   game_name: string
   system: string | null
+  cover_url?: string | null
   /** Only on the "missing parts" report. */
   missing?: string
 }
@@ -58,6 +59,8 @@ export interface Shelf {
     unvalued: number
     totals: { currency: string | null; amount: string }[]
   }
+  /** One line per currency: what the copies were worth together. */
+  worth_over_time: { currency: string | null; points: { on: string; value: string }[] }[]
 }
 
 export interface SpareKey {

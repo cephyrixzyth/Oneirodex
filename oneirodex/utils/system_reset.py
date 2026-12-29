@@ -192,6 +192,8 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'keep_votes',
         # Notes for a game and play goals.
         'game_notebooks', 'play_goals',
+        # What belongs to a copy, and the barcodes the household worked out.
+        'copy_photos', 'copy_values', 'known_barcodes',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

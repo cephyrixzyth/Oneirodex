@@ -73,6 +73,7 @@ def member_shell_route(path: str) -> bool:
         or re.fullmatch(r'/game_details/[^/]+', path) is not None
         or re.fullmatch(r'/discover/(?:zone/[^/]+|hub/genre/.+|[^/]+)', path) is not None
         or re.fullmatch(r'/collections/[^/]+', path) is not None
+        or re.fullmatch(r'/tap/[^/]+', path) is not None
         or re.fullmatch(r'/shelf/series/[0-9]+', path) is not None
         or re.fullmatch(r'/(?:game-nights|together)/[0-9]+', path) is not None
         or re.fullmatch(r'/members/[0-9]+', path) is not None

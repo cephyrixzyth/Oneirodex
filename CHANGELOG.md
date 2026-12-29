@@ -30,6 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Goals**: finish games, play a number of hours or finish one game by a date. They fill in as you play.
 - A picture of your month or year to save and share.
 - Achievements show which ones can be missed for good, and what friends who share their activity have earned.
+- **Scan boxes** (Shelf): add boxed games by barcode, with a scanner, the camera or a photo. Barcodes are remembered for the household. Asking a public barcode list is possible with `ENABLE_BARCODE_LOOKUP`, off by default.
+- Copies can have photos, separate grades for game, box and manual, a grading company and certificate, and fields of your own. Games that are not in the library can be on the shelf too.
+- What a copy was worth is kept over time and drawn as a line, with links to a price guide and to finished eBay sales.
+- **Swap list** (Shelf): show others which copies you would swap, and ask for theirs.
+- Print the shelf as cards, with a code on each that opens the game.
+- Tap or scan to play: a code or NFC tag for a box or card opens or starts the game.
+
+### Changed
+
+- Your copies of a game stay on the shelf when the game leaves the library.
 
 ### Fixed
 
