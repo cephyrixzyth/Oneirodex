@@ -18,6 +18,9 @@ from urllib.parse import parse_qs, quote
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
+from oneirodex.runtime_native.form_compat import first_form_upload, first_form_values
+from oneirodex.runtime_native.query_compat import first_query_value
+
 BASE = '/api/handheld-apps'
 _OPEN = frozenset({'/api/heartbeat', '/api/token'})
 _NAMES = frozenset({'config', 'users', 'platforms', 'roms', 'collections', 'saves', 'states', 'firmware', 'devices',
@@ -108,12 +111,12 @@ def _heartbeat() -> dict:
 def _token(flask_app, request, body: bytes) -> JSONResponse:
     from oneirodex.utils.handheld_apps import SCOPES, password_from, token_for
 
-    form = {key: values[0] for key, values in parse_qs(body.decode('utf-8', 'replace')).items()}
-    kind = form.get('grant_type') or 'password'
+    fields = first_form_values(parse_qs(body.decode('utf-8', 'replace')))
+    kind = fields.get('grant_type') or 'password'
     if kind == 'refresh_token':
-        password = password_from(form.get('refresh_token') or '')
+        password = password_from(fields.get('refresh_token') or '')
     elif kind == 'password':
-        password = form.get('password') or ''
+        password = fields.get('password') or ''
     else:
         return _no(400, 'Only grant_type password and refresh_token work here')
     user, _row = _member(flask_app, request, password or 'x')
@@ -122,7 +125,7 @@ def _token(flask_app, request, body: bytes) -> JSONResponse:
     if len(plain) != 20:
         return _no(400, 'Use a device password here')
     token = token_for(plain)
-    asked = (form.get('scope') or '').split()
+    asked = (fields.get('scope') or '').split()
     return JSONResponse({
         'access_token': token, 'refresh_token': token, 'token_type': 'bearer', 'expires': 86400,
         'expires_in': 86400, 'refresh_expires': 86400 * 30, 'scope': ' '.join(s for s in SCOPES if not asked or s in asked),
@@ -171,7 +174,7 @@ def _send_game(request, game, scope, user) -> Response:
     from oneirodex.utils.event_logging import log_system_event
 
     files = apps.files_of(game)
-    chosen = [value for value in (request.query_params.get('file_ids') or '').split(',') if value]
+    chosen = [value for value in (first_query_value(request.query_params, 'file_ids') or '').split(',') if value]
     if chosen:
         files = [item for place, item in enumerate(files) if str(apps.file_id(game, place)) in chosen]
     if not files:
@@ -337,8 +340,8 @@ async def _read_upload(request: Request):
     except Exception:  # noqa: BLE001 - a broken form comes in several shapes
         raise _Refused(400, 'Send the save as saveFile') from None
     try:
-        part = form.get('saveFile')
-        if part is None or isinstance(part, str):
+        part = first_form_upload(form, 'saveFile')
+        if part is None:
             return None
         return part.filename or 'save.srm', await part.read(MAX_SAVE_BYTES + 1)
     finally:
