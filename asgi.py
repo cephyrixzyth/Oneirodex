@@ -2535,6 +2535,17 @@ class LazyASGIApp:
                 await send_refusal(send)
                 return
 
+            if not path.startswith('/static/'):
+                from oneirodex.runtime_native import guest_mode
+
+                if not guest_mode.allowed(scope.get('method', ''), path):
+                    if self._flask_app is None:
+                        await self._ensure_native_database()
+                    config = self._runtime_config if self._flask_app is None else self._flask_app.config
+                    if guest_mode.lock_of(scope.get('headers') or (), config):
+                        await guest_mode.refuse(send, path)
+                        return
+
             if (
                 path in ('/manifest.webmanifest', '/offline', '/sw.js', '/vr/sw.js')
                 and scope.get('method') == 'OPTIONS'

@@ -10,6 +10,7 @@ test('viewerFromConfig derives the predicates from role and flags', () => {
     isAdmin: true,
     isLibrarian: false,
     isChild: false,
+    isGuest: false,
   })
   expect(viewerFromConfig({ isLibrarian: true, role: 'user' })).toMatchObject({
     isAdmin: false,
@@ -25,6 +26,7 @@ test('viewerFromConfig fills identity defaults', () => {
     isAdmin: false,
     isLibrarian: false,
     isChild: false,
+    isGuest: false,
     locale: 'en',
   })
 })
@@ -41,6 +43,7 @@ test('useViewer returns the normalised viewer from the provider', () => {
     isAdmin: true,
     isLibrarian: false,
     isChild: false,
+    isGuest: false,
     locale: 'fr',
   })
 })

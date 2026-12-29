@@ -33,6 +33,7 @@ class SocialReadData:
         from oneirodex.models import Game, User, UserGameProgress
         from oneirodex.utils.avatar import DEFAULT_AVATAR
         from oneirodex.utils.presence import accepted_friend_ids, presence_for_user
+        from oneirodex.utils.private_games import not_private
 
         target = db.session.get(User, user_id)
         if not target or not target.state:
@@ -46,6 +47,8 @@ class SocialReadData:
         ).join(UserGameProgress, UserGameProgress.game_uuid == Game.uuid).where(
             UserGameProgress.user_id == target.id, Game.library_uuid != '',
         )
+        if target.id != viewer.id:
+            visible = visible.where(not_private(UserGameProgress.user_id, UserGameProgress.game_uuid))
         rows = db.session.execute(apply_game_access_filters(visible, viewer).order_by(
             UserGameProgress.last_played_at.desc().nullslast(), Game.id,
         ).limit(12)).all()
@@ -90,6 +93,7 @@ class SocialReadData:
             return 'Not found', 404
         from sqlalchemy.orm import aliased
         from oneirodex.utils.library_acl import apply_game_access_filters
+        from oneirodex.utils.private_games import not_private
 
         left_progress, right_progress = aliased(UserGameProgress), aliased(UserGameProgress)
         common = select(
@@ -101,6 +105,9 @@ class SocialReadData:
             left_progress.user_id == user_id, right_progress.user_id == other_id,
             Game.library_uuid != '',
         )
+        # My own private games stay on my side of the table; theirs do not appear at all.
+        theirs = right_progress if viewer.id == user_id else left_progress
+        common = common.where(not_private(theirs.user_id, theirs.game_uuid))
         rows = db.session.execute(apply_game_access_filters(common, viewer).order_by(
             (left_progress.total_seconds + right_progress.total_seconds).desc(), Game.id,
         ).limit(40))

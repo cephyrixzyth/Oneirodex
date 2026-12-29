@@ -23,6 +23,7 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     enableVr = false,
     enableActivity = true,
     role = '',
+    isGuest = false,
   } = shellConfig
   const showFamily = isAdmin || role === 'child'
 
@@ -35,7 +36,7 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     commands.push(cmd)
   }
 
-  for (const link of getPrimaryLinks()) {
+  for (const link of getPrimaryLinks({ isGuest })) {
     push({
       id: link.id,
       label: link.label,
@@ -62,6 +63,7 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
     enableVr,
     enableActivity,
     showFamily,
+    isGuest,
   })) {
     push({
       id: link.id,
@@ -73,6 +75,8 @@ export function buildPaletteCommands(shellConfig: LooseProps = {}) {
       group: 'More',
     })
   }
+
+  if (isGuest) return commands
 
   push({
     id: 'preferences',

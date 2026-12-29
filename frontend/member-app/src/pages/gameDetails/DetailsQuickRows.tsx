@@ -2,7 +2,8 @@ import { supportsWebRetroSaves } from '../../api/saves'
 import type { DetailsGame } from './detailsTypes'
 import { AddToCollection } from '../../components/AddToCollection'
 import { ExternalStoreLinks } from '../../components/ExternalStoreLinks'
-import { Button } from '@oneirodex/ui'
+import { MyListButtons } from '../../components/MyListButtons'
+import { Button, useViewer } from '@oneirodex/ui'
 import { VrWayToPlayLine } from '../../components/VrWayToPlay'
 import { VrProfileEditor } from '../../components/VrProfileEditor'
 import { InstalledOnLine } from '../../components/InstalledOnLine'
@@ -30,6 +31,7 @@ export function DetailsQuickRows({
   freshnessBusy: boolean
   handleFreshnessCheck: () => Promise<void>
 }) {
+  const { isGuest } = useViewer()
   const launcherLinks = (game.launcher_links || []).flatMap((link) => {
     const url = safeLauncherUrl(link.url)
     return url ? [{ ...link, url }] : []
@@ -89,8 +91,11 @@ export function DetailsQuickRows({
         ) : null}
         {/* Same control as the tile menu's, at the other place the "where
           does this go" decision gets made. */}
-        <AddToCollection gameUuid={game.uuid} gameName={game.name} variant="inline" />
+        {isGuest ? null : (
+          <AddToCollection gameUuid={game.uuid} gameName={game.name} variant="inline" />
+        )}
       </div>
+      {isGuest ? null : <MyListButtons gameUuid={game.uuid} />}
 
       {/* Rider R3: how this plays in VR, when known; INSP-40: the record behind it. */}
       <VrWayToPlayLine vrCompat={game.vr_compat} profiles={game.vr_profiles} />
@@ -127,20 +132,22 @@ export function DetailsQuickRows({
         ))}
       </div>
 
-      <div className="od-details-page__quick-row od-details-page__quick-row--seg">
-        <Button
-          type="button"
-          disabled={freshnessBusy}
-          title="Re-read the store listing for a newer version, updates, or DLC"
-          onClick={() => {
-            void handleFreshnessCheck()
-          }}
-        >
-          {/* "Check stores" read like a store-availability lookup; it
+      {isGuest ? null : (
+        <div className="od-details-page__quick-row od-details-page__quick-row--seg">
+          <Button
+            type="button"
+            disabled={freshnessBusy}
+            title="Re-read the store listing for a newer version, updates, or DLC"
+            onClick={() => {
+              void handleFreshnessCheck()
+            }}
+          >
+            {/* "Check stores" read like a store-availability lookup; it
               actually re-reads the listing for updates/DLC. */}
-          {freshnessBusy ? 'Checking…' : 'Check updates & DLC'}
-        </Button>
-      </div>
+            {freshnessBusy ? 'Checking…' : 'Check updates & DLC'}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

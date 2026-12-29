@@ -11,6 +11,7 @@ import { ContinueStrip } from './components/ContinueStrip'
 import { PlayNext } from './components/PlayNext'
 import { ALL_ZONES, rememberDiscoverZones, useDiscoverZoneViews } from './components/discoverZones'
 import { PageStatus } from './components/PageStatus'
+import { UpNextStrip } from './components/UpNextStrip'
 
 /**
  * Apply pin order and hidden rows on the client so Pin / Hide take effect
@@ -45,7 +46,7 @@ export function DiscoverApp() {
   const shelfRootRef = useRef(null)
   useShelfGridNavigation(shelfRootRef)
 
-  const { isAdmin } = useViewer()
+  const { isAdmin, isGuest } = useViewer()
   const shellConfig = useShellConfig()
   const [sections, setSections] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -100,10 +101,12 @@ export function DiscoverApp() {
   }, [])
 
   useEffect(() => {
+    // A guest cannot rearrange the member's page.
+    if (isGuest) return undefined
     const controller = new AbortController()
     loadArrangement(controller.signal)
     return () => controller.abort()
-  }, [loadArrangement])
+  }, [isGuest, loadArrangement])
 
   /**
    * Push an arrangement change and roll back if the server refuses it.
@@ -259,7 +262,7 @@ export function DiscoverApp() {
       }
       actions={
         <>
-          <PlayNext />
+          {isGuest ? null : <PlayNext />}
           <DiscoverSurprise />
         </>
       }
@@ -278,7 +281,12 @@ export function DiscoverApp() {
   return (
     <div ref={shelfRootRef}>
       {bar}
-      <ContinueStrip />
+      {isGuest ? null : (
+        <>
+          <ContinueStrip />
+          <UpNextStrip />
+        </>
+      )}
       {visible.map((section: any) => {
         const identifier = String(section.identifier || section.title || 'section')
         return (
@@ -291,7 +299,7 @@ export function DiscoverApp() {
             pinned={pins.includes(identifier)}
             canPin={pins.length < maxPins}
             onTogglePin={maxPins ? togglePin : undefined}
-            onHide={toggleHidden}
+            onHide={isGuest ? undefined : toggleHidden}
           />
         )
       })}

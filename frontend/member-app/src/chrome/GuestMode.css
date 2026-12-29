@@ -1,0 +1,13 @@
+.od-guest {
+  padding: var(--od-space-4);
+}
+
+.od-guest__title {
+  margin: 0 0 var(--od-space-2);
+  font-size: var(--od-font-lg);
+}
+
+.od-guest__quiet {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}

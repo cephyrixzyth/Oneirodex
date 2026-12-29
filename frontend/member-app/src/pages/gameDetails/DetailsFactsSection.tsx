@@ -137,13 +137,17 @@ export function DetailsFactsSection({
             </dd>
           </>
         ) : null}
-        <dt>Playtime</dt>
-        <dd>
-          {formatPlaytime(game.playtime?.total_seconds)}
-          {game.playtime?.session_count
-            ? ` · ${game.playtime.session_count} session${game.playtime.session_count === 1 ? '' : 's'}`
-            : ''}
-        </dd>
+        {game.playtime ? (
+          <>
+            <dt>Playtime</dt>
+            <dd>
+              {formatPlaytime(game.playtime?.total_seconds)}
+              {game.playtime?.session_count
+                ? ` · ${game.playtime.session_count} session${game.playtime.session_count === 1 ? '' : 's'}`
+                : ''}
+            </dd>
+          </>
+        ) : null}
         {game.times_downloaded != null ? (
           <>
             <dt>Downloads</dt>

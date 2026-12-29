@@ -3,8 +3,6 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
 import { CanRunPanel } from '../components/CanRunPanel'
-import { GuidesPanel } from '../components/GuidesPanel'
-import { NotebookPanel } from '../components/NotebookPanel'
 import { SoundtrackPanel } from '../components/SoundtrackPanel'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
 import { DetailsStoreSpecs } from '../components/DetailsStoreSpecs'
@@ -42,14 +40,12 @@ import { TaxonomyChip } from './gameDetails/detailsHelpers'
 import { DetailsCoverColumn } from './gameDetails/DetailsCoverColumn'
 import { useFreshnessCheck, useGameDetails, useVersionActions } from './gameDetails/useGameDetails'
 import { DetailsExtrasSection } from './gameDetails/DetailsExtrasSection'
-import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { coverUrl } from '../utils/coverUrl'
 import { useCoverTint } from '../utils/coverTint'
 import { useGameMusic } from '../utils/gameMusic'
 import { browserPlayHref } from './gameDetails/browserPlayHref'
 import { DetailsCheatsSection } from './gameDetails/DetailsCheatsSection'
 import { DetailsSavesSection } from './gameDetails/DetailsSavesSection'
-import { DetailsHistorySection } from './gameDetails/DetailsHistorySection'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
 import { DetailsQuickRows } from './gameDetails/DetailsQuickRows'
 import { DetailsStatusChips } from './gameDetails/DetailsStatusChips'
@@ -58,17 +54,18 @@ import { osSupportText } from '../utils/osSupport'
 import { DetailsSummarySection } from './gameDetails/DetailsSummarySection'
 import { DetailsTranslationsSection } from './gameDetails/DetailsTranslationsSection'
 import { DetailsVersionsSection } from './gameDetails/DetailsVersionsSection'
-import { CapturesPanel } from '../components/CapturesPanel'
 import { DetailsTabs } from './gameDetails/DetailsTabs'
+import { myTabs, tabsFor } from './gameDetails/myTabs'
 import { ControllerProfilePanel } from '../components/ControllerProfilePanel'
 import { deviceCoreForGame } from '../utils/deviceCores'
-import { useShellConfig } from '@oneirodex/ui'
+import { useShellConfig, useViewer } from '@oneirodex/ui'
 import './GameDetailsPage.css'
 
 export function GameDetailsPage() {
   const shellConfig = useShellConfig()
   const canDownload = String(shellConfig.role || '').toLowerCase() !== 'child'
   const { gameUuid } = useParams()
+  const { isGuest } = useViewer()
   const { state: returnState } = useLocation()
   const { game, setGame, versions, setVersions, versionsLoading, error, retry, setRetryCount } =
     useGameDetails(gameUuid)
@@ -321,16 +318,18 @@ export function GameDetailsPage() {
                 </span>
               ) : null}
             </div>
-            <RatingStars gameUuid={game.uuid} value={game.my_rating} />
-            <GameActionBar
-              gameUuid={game.uuid}
-              gameName={game.name}
-              lifecycleState={game.lifecycle_state || 'not_downloaded'}
-              clientConnected={Boolean(game.client_connected)}
-              variant="full"
-              showPresence={false}
-              canDownload={canDownload}
-            />
+            {isGuest ? null : <RatingStars gameUuid={game.uuid} value={game.my_rating} />}
+            {isGuest ? null : (
+              <GameActionBar
+                gameUuid={game.uuid}
+                gameName={game.name}
+                lifecycleState={game.lifecycle_state || 'not_downloaded'}
+                clientConnected={Boolean(game.client_connected)}
+                variant="full"
+                showPresence={false}
+                canDownload={canDownload}
+              />
+            )}
             {/* Three rows, one per question, instead of one flex-wrap blob.
                 As a single wrapping row the break points moved with the content:
                 a title with four store links put "Check updates & DLC" alone on
@@ -415,140 +414,117 @@ export function GameDetailsPage() {
         {/* Library tools share one tabbed panel — see DetailsTabs. Each panel
             still self-gates; a tab only shows once its panel renders. */}
         <DetailsTabs
-          tabs={[
-            {
-              id: 'versions',
-              label: 'Versions',
-              content:
-                baseAndUpdates.length > 0 ? (
-                  <DetailsVersionsSection
+          tabs={tabsFor(
+            [
+              {
+                id: 'versions',
+                label: 'Versions',
+                content:
+                  baseAndUpdates.length > 0 ? (
+                    <DetailsVersionsSection
+                      game={game}
+                      baseAndUpdates={baseAndUpdates}
+                      hasMissingVersions={hasMissingVersions}
+                      busyVersionKey={busyVersionKey}
+                      setBusyVersionKey={setBusyVersionKey}
+                      versionActionStatus={versionActionStatus}
+                      setVersionActionStatus={setVersionActionStatus}
+                      cleanupBusy={cleanupBusy}
+                      handleCleanupOrphans={handleCleanupOrphans}
+                      handleVersionDownload={handleVersionDownload}
+                      canDownload={canDownload}
+                    />
+                  ) : null,
+              },
+              {
+                id: 'translations',
+                label: 'Translations',
+                content: game.show_translations_block ? (
+                  <DetailsTranslationsSection
                     game={game}
-                    baseAndUpdates={baseAndUpdates}
-                    hasMissingVersions={hasMissingVersions}
                     busyVersionKey={busyVersionKey}
                     setBusyVersionKey={setBusyVersionKey}
-                    versionActionStatus={versionActionStatus}
                     setVersionActionStatus={setVersionActionStatus}
-                    cleanupBusy={cleanupBusy}
-                    handleCleanupOrphans={handleCleanupOrphans}
+                    setRetryCount={setRetryCount}
+                    canDownload={canDownload}
+                    playHref={playHref}
+                  />
+                ) : null,
+              },
+              {
+                id: 'extras',
+                label: 'Extras & DLC',
+                content: (
+                  <DetailsExtrasSection
+                    game={game}
+                    extrasModel={extrasModel}
+                    busyVersionKey={busyVersionKey}
+                    setBusyVersionKey={setBusyVersionKey}
+                    setVersionActionStatus={setVersionActionStatus}
                     handleVersionDownload={handleVersionDownload}
                     canDownload={canDownload}
                   />
+                ),
+              },
+              {
+                // Phase 4 save-state layer: this member's states, each a Resume
+                // into the room (which asks before loading). Self-gates on playHref.
+                id: 'saves',
+                label: 'Saved states',
+                content: (
+                  <DetailsSavesSection
+                    gameUuid={game.uuid}
+                    playHref={playHref}
+                    platform={game.library_platform ?? undefined}
+                  />
+                ),
+              },
+              {
+                // R1/R2: only renders for a matched set that carries achievements.
+                id: 'achievements',
+                label: 'Achievements',
+                content: <AchievementsPanel gameUuid={game.uuid} />,
+              },
+              {
+                // RetroArch cheats, or FEAT-D2's PC counterpart. The PC panel
+                // self-gates on cheat_surface, so the two never both render.
+                id: 'cheats',
+                label: 'Cheats',
+                content: <DetailsCheatsSection game={game} playHref={playHref} />,
+              },
+              {
+                // MOD-3 list + INSP-36 loader + INSP-22 browse. Self-gates.
+                id: 'mods',
+                label: 'Mods',
+                content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
+              },
+              ...myTabs(game, playHref),
+              {
+                // INSP-25: gamepad-to-keyboard layout for PC games.
+                id: 'controller',
+                label: 'Controller',
+                content: isPcLibraryPlatform(game.library_platform) ? (
+                  <ControllerProfilePanel gameUuid={game.uuid} />
                 ) : null,
-            },
-            {
-              id: 'translations',
-              label: 'Translations',
-              content: game.show_translations_block ? (
-                <DetailsTranslationsSection
-                  game={game}
-                  busyVersionKey={busyVersionKey}
-                  setBusyVersionKey={setBusyVersionKey}
-                  setVersionActionStatus={setVersionActionStatus}
-                  setRetryCount={setRetryCount}
-                  canDownload={canDownload}
-                  playHref={playHref}
-                />
-              ) : null,
-            },
-            {
-              id: 'extras',
-              label: 'Extras & DLC',
-              content: (
-                <DetailsExtrasSection
-                  game={game}
-                  extrasModel={extrasModel}
-                  busyVersionKey={busyVersionKey}
-                  setBusyVersionKey={setBusyVersionKey}
-                  setVersionActionStatus={setVersionActionStatus}
-                  handleVersionDownload={handleVersionDownload}
-                  canDownload={canDownload}
-                />
-              ),
-            },
-            {
-              // Phase 4 save-state layer: this member's states, each a Resume
-              // into the room (which asks before loading). Self-gates on playHref.
-              id: 'saves',
-              label: 'Saved states',
-              content: (
-                <DetailsSavesSection
-                  gameUuid={game.uuid}
-                  playHref={playHref}
-                  platform={game.library_platform ?? undefined}
-                />
-              ),
-            },
-            {
-              // R1/R2: only renders for a matched set that carries achievements.
-              id: 'achievements',
-              label: 'Achievements',
-              content: <AchievementsPanel gameUuid={game.uuid} />,
-            },
-            {
-              // RetroArch cheats, or FEAT-D2's PC counterpart. The PC panel
-              // self-gates on cheat_surface, so the two never both render.
-              id: 'cheats',
-              label: 'Cheats',
-              content: <DetailsCheatsSection game={game} playHref={playHref} />,
-            },
-            {
-              // MOD-3 list + INSP-36 loader + INSP-22 browse. Self-gates.
-              id: 'mods',
-              label: 'Mods',
-              content: <ModsPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
-            },
-            {
-              // INSP-18: this member's own copies. Private to them.
-              id: 'copies',
-              label: 'My copies',
-              content: <MyCopiesPanel game={game} canStart={Boolean(playHref)} />,
-            },
-            {
-              // INSP-25: gamepad-to-keyboard layout for PC games.
-              id: 'controller',
-              label: 'Controller',
-              content: isPcLibraryPlatform(game.library_platform) ? (
-                <ControllerProfilePanel gameUuid={game.uuid} />
-              ) : null,
-            },
-            {
-              id: 'captures',
-              label: 'Captures',
-              content: <CapturesPanel gameUuid={game.uuid} />,
-            },
-            {
-              id: 'notes',
-              label: 'Notes',
-              content: <NotebookPanel gameUuid={game.uuid} />,
-            },
-            {
-              id: 'walkthroughs',
-              label: 'Walkthroughs',
-              content: <GuidesPanel gameUuid={game.uuid} canEdit={Boolean(game.can_edit)} />,
-            },
-            {
-              id: 'soundtrack',
-              label: 'Soundtrack',
-              content: <SoundtrackPanel gameUuid={game.uuid} />,
-            },
-            {
-              // The game's timeline plus this member's own activity with it.
-              id: 'history',
-              label: 'History',
-              content: <DetailsHistorySection game={game} />,
-            },
-            {
-              id: 'specs',
-              label: 'Specs',
-              content: (
-                <>
-                  <CanRunPanel gameUuid={game.uuid} />
-                  <DetailsStoreSpecs storeSpecs={game.store_specs} />
-                </>
-              ),
-            },
-          ]}
+              },
+              {
+                id: 'soundtrack',
+                label: 'Soundtrack',
+                content: <SoundtrackPanel gameUuid={game.uuid} />,
+              },
+              {
+                id: 'specs',
+                label: 'Specs',
+                content: (
+                  <>
+                    <CanRunPanel gameUuid={game.uuid} />
+                    <DetailsStoreSpecs storeSpecs={game.store_specs} />
+                  </>
+                ),
+              },
+            ],
+            isGuest,
+          )}
         />
 
         {/* Related media and "more from" are already horizontal strips; they

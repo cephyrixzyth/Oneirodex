@@ -52,12 +52,15 @@ def list_recent_activity(
     # Members who turned off "let friends see what I am playing" only show
     # up in their own feed.
     hidden = activity_hidden_user_ids(user_ids, viewer=viewer)
+    from oneirodex.utils.private_games import pairs
+
+    private = pairs(user_ids - ({viewer.id} if viewer is not None else set()))
     access: dict[str, bool] = {}
     out: list[dict[str, Any]] = []
     for session in rows:
         if friend_ids is not None and session.user_id not in friend_ids:
             continue
-        if session.user_id in hidden:
+        if session.user_id in hidden or (session.user_id, session.game_uuid) in private:
             continue
         game = games.get(session.game_uuid)
         if viewer is not None:

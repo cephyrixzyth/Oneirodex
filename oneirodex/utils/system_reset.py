@@ -192,6 +192,9 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         'keep_votes',
         # Notes for a game and play goals.
         'game_notebooks', 'play_goals',
+        # Tournaments, scores, challenge runs, play-alongs and each member's own short lists.
+        'tournaments', 'game_scores', 'challenge_runs', 'play_alongs', 'play_along_members',
+        'play_along_comments', 'private_games', 'up_next_games', 'guest_locks', 'subscription_games',
         # What belongs to a copy, and the barcodes the household worked out.
         'copy_photos', 'copy_values', 'known_barcodes',
         'emulator_saves',

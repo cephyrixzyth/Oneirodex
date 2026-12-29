@@ -1,5 +1,6 @@
 import { fetchBrowseGames } from '../../api/browse'
 import { fetchDiscoverSections } from '../../api/discover'
+import { fetchUpNext } from '../../api/evenings'
 import { fetchGameDetails } from '../../api/gameDetails'
 import { fetchRecentSessions } from '../../api/playtime'
 import { fetchLibraryPlatforms } from '../../api/systems'
@@ -60,17 +61,24 @@ export async function loadContinueRow(signal: AbortSignal): Promise<BpRow | null
   }
 }
 
-/** Home: continue playing, recently added (paged), then the top Discover shelves. */
+/** The member's own list of what to play next. */
+async function loadUpNextRow(signal: AbortSignal): Promise<BpRow | null> {
+  const games = await fetchUpNext({ signal })
+  return games.length ? { id: 'up-next', title: 'Up next', kind: 'tall', games } : null
+}
+
+/** Home: continue playing, recently added (paged), Up next, then the top Discover shelves. */
 export async function loadHomeExtras(signal: AbortSignal): Promise<BpRow[]> {
-  const [continueRow, discover] = await Promise.all([
+  const [continueRow, upNext, discover] = await Promise.all([
     loadContinueRow(signal).catch(() => null),
+    loadUpNextRow(signal).catch(() => null),
     loadDiscoverRows(signal).catch(() => [] as BpRow[]),
   ])
   // Discover can carry its own "Continue Playing"; one of them is enough here.
   const extra = continueRow
     ? discover.filter((row) => row.title.toLowerCase() !== continueRow.title.toLowerCase())
     : discover
-  return [continueRow, ...extra.slice(0, DISCOVER_ON_HOME)].filter(Boolean) as BpRow[]
+  return [continueRow, upNext, ...extra.slice(0, DISCOVER_ON_HOME)].filter(Boolean) as BpRow[]
 }
 
 export async function loadRecentPage(

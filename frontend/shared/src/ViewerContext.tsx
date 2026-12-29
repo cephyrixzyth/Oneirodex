@@ -24,6 +24,8 @@ export interface ViewerConfig {
   role?: string
   isAdmin?: boolean
   isLibrarian?: boolean
+  /** Somebody else holds this browser: look around and play, nothing more. */
+  isGuest?: boolean
   locale?: string
 }
 
@@ -34,6 +36,7 @@ export interface Viewer {
   isAdmin: boolean
   isLibrarian: boolean
   isChild: boolean
+  isGuest: boolean
   locale: string
 }
 
@@ -59,6 +62,7 @@ export function viewerFromConfig(config: ViewerConfig = {}): Viewer {
     isAdmin: Boolean(config.isAdmin) || role === 'admin',
     isLibrarian: Boolean(config.isLibrarian) || role === 'librarian',
     isChild: role === 'child',
+    isGuest: Boolean(config.isGuest),
     locale: config.locale || 'en',
   }
 }

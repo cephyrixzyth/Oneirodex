@@ -140,6 +140,7 @@ export function parseShellConfig(rootElement: HTMLElement): MemberShellConfig {
     isAdmin: rootElement.dataset.isAdmin === 'true',
     isLibrarian: rootElement.dataset.isLibrarian === 'true',
     role: rootElement.dataset.role || 'user',
+    isGuest: rootElement.dataset.guest === 'true',
     userId: rootElement.dataset.userId ? Number(rootElement.dataset.userId) : null,
     showTrailers: rootElement.dataset.showTrailers === 'true',
     railLogoUrl: rootElement.dataset.railLogoUrl,

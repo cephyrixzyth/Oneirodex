@@ -9,14 +9,27 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { initiateGameDownload } from '../../api/downloads'
 import { honestyApiErrorMessage } from '../../utils/playHonesty'
 import { showToast } from '../../utils/toast'
+import { useViewer } from '@oneirodex/ui'
 import type { VersionActions } from './detailsTypes'
 
 /* Data and action hooks pulled out of GameDetailsPage (v11 cycle, H-D.2). The
  * bodies are the page's own effect and handlers, unchanged; only the state
  * they close over moved with them. */
 
+/** The page as a guest sees it: without the member's powers over it, or how they play it. */
+const asGuest = (details: object) => ({
+  ...details,
+  is_admin: false,
+  can_edit: false,
+  status_label: null,
+  store_activity: [],
+  playtime: null,
+  is_favorite: false,
+})
+
 /** Loads the game and its versions; `retry` re-runs the load. */
 export function useGameDetails(gameUuid: string | undefined) {
+  const { isGuest } = useViewer()
   const [game, setGame] = useState<any>(null)
   const [versions, setVersions] = useState<any[]>([])
   const [error, setError] = useState<any>(null)
@@ -42,7 +55,7 @@ export function useGameDetails(gameUuid: string | undefined) {
         if (!active) {
           return
         }
-        setGame(details)
+        setGame(isGuest ? asGuest(details) : details)
         setVersions(Array.isArray(versionData.versions) ? versionData.versions : [])
         setVersionsLoading(false)
       })
@@ -57,7 +70,7 @@ export function useGameDetails(gameUuid: string | undefined) {
       active = false
       controller.abort()
     }
-  }, [gameUuid, retryCount])
+  }, [gameUuid, isGuest, retryCount])
 
   return {
     game,

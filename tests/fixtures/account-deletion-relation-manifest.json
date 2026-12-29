@@ -627,6 +627,69 @@
       "disposition": "retain_shared_row_clear_user_reference",
       "policy": "Retain shared, historical, or household content and clear the departing account attribution reference.",
       "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "tournaments.host_id",
+      "on_delete": "SET NULL",
+      "disposition": "retain_shared_row_clear_user_reference",
+      "policy": "Retain shared, historical, or household content and clear the departing account attribution reference.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "game_scores.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "challenge_runs.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "play_alongs.host_id",
+      "on_delete": "SET NULL",
+      "disposition": "retain_shared_row_clear_user_reference",
+      "policy": "Retain shared, historical, or household content and clear the departing account attribution reference.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "play_along_members.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "play_along_comments.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "private_games.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "up_next_games.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
+    },
+    {
+      "foreign_key": "guest_locks.user_id",
+      "on_delete": "CASCADE",
+      "disposition": "delete_account_linked_row",
+      "policy": "Delete the departing account private row; retain shared parent records and rows owned by other accounts.",
+      "synthetic_fixture": "covered"
     }
   ],
   "managed_files": [

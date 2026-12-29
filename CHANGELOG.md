@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrange my room**: place figures of finished games, covers and furniture in the 3D library room, and visit a friend's room when they open it to you.
 - Walkthroughs can be EPUB books and CBZ comics or scanned manuals. The reader has bookmarks, letter sizes and page turning with keys or a controller.
 - Saved filters can ask for your favorites, your play status, how many can play, and games that play in the browser.
+- **Tournaments**: knockouts, double knockouts and leagues between the people here, also with players who have no account.
+- **Scores and runs** on a game's page: household boards for points, times and fewest, a timer with splits, and challenge runs with rules of your own.
+- **Play-alongs**: play one game at the same time. What people write about a part stays hidden until you have finished it too.
+- **Up next**: your own ordered list of games to play, also on Discover and in Big Picture.
+- **Name that game**: describe a game you half remember and see which ones in the library fit, and why.
+- **Private games**: keep a game out of what other people see of you.
+- **Guest mode**: lend your browser with a PIN. A guest can look around and play, and nothing else.
+- The wishlist can say what Game Pass or EA Play already includes, and what is about to leave. Off until `ENABLE_SUBSCRIPTION_CHECK=true` is set; `SUBSCRIPTION_MARKET` chooses the country.
 
 ### Changed
 

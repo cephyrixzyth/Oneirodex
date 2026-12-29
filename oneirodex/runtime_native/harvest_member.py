@@ -607,6 +607,7 @@ def my_year_review(ctx: JsonContext):
 def my_year_review_svg(ctx: JsonContext):
     from starlette.responses import Response
 
+    from oneirodex.utils.private_games import pairs
     from oneirodex.utils.year_review import build, share_svg
 
     month = ctx.query.get('month')
@@ -614,6 +615,9 @@ def my_year_review_svg(ctx: JsonContext):
         raise ApiFailure('Pick a month from 1 to 12.', 'bad_request')
     review = build(ctx.user, _review_year(ctx), month=int(month) if month else None,
                    offset_minutes=ctx.query.get('offset'))
+    # A picture to pass on names no game its member keeps private.
+    private = {uuid for _, uuid in pairs({ctx.user.id})}
+    review['top_games'] = [game for game in review['top_games'] if game['uuid'] not in private]
     return Response(share_svg(review, ctx.user.name), media_type='image/svg+xml',
                     headers={'Cache-Control': 'private, max-age=300'})
 
@@ -861,6 +865,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_collecting_routes(routes)
     register_capture_routes(routes)
     register_gog_copy_routes(routes)
+    from .evenings import register_evening_routes
+    from .guest_mode import register_guest_mode_routes
     from .household_member import register_household_routes
     from .library_care import register_library_care_routes
     from .playing import register_playing_routes
@@ -870,6 +876,8 @@ def build_harvest_member_routes(flask_app, **kwargs) -> JsonRoutes:
     register_household_routes(routes)
     register_library_care_routes(routes)
     register_playing_routes(routes)
+    register_evening_routes(routes)
+    register_guest_mode_routes(routes)
     register_copy_routes(routes)
     register_room_routes(routes)
     return routes

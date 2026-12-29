@@ -13,12 +13,14 @@ MAX_FRIENDS = 8
 def friends(viewer, game) -> dict:
     from oneirodex.utils.library_acl import user_can_access_game
     from oneirodex.utils.presence import accepted_friend_ids, activity_hidden_user_ids
+    from oneirodex.utils.private_games import pairs
     from oneirodex.utils.retroachievements import configured, fetch_member_progress, supports_achievements
 
     if not supports_achievements(game) or not configured():
         return {'friends': []}
     ids = accepted_friend_ids(viewer.id)
     ids -= activity_hidden_user_ids(ids, viewer=viewer)
+    ids -= {user_id for user_id, uuid in pairs(ids) if uuid == game.uuid}
     rows = db.session.execute(
         select(User, UserPreference.ra_username)
         .join(UserPreference, UserPreference.user_id == User.id)

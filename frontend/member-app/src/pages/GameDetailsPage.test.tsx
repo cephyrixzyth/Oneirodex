@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { GameDetailsPage } from './GameDetailsPage'
 import { stubFetch } from '../testJsonResponse'
 import { showToast } from '../utils/toast'
-import { ShellConfigProvider } from '@oneirodex/ui'
+import { ShellConfigProvider, ViewerProvider } from '@oneirodex/ui'
 
 vi.mock('../utils/toast', () => ({
   showToast: vi.fn(),
@@ -86,20 +86,31 @@ beforeEach(() => {
   })
 })
 
-function renderDetails(uuid = detailsPayload.uuid, role = 'user') {
+function renderDetails(uuid = detailsPayload.uuid, role = 'user', isGuest = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ShellConfigProvider value={{ role }}>
-        <MemoryRouter initialEntries={[`/game_details/${uuid}`]}>
-          <Routes>
-            <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
-            <Route path="/library" element={<div>Library</div>} />
-          </Routes>
-        </MemoryRouter>
+        <ViewerProvider value={{ role, isGuest }}>
+          <MemoryRouter initialEntries={[`/game_details/${uuid}`]}>
+            <Routes>
+              <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
+              <Route path="/library" element={<div>Library</div>} />
+            </Routes>
+          </MemoryRouter>
+        </ViewerProvider>
       </ShellConfigProvider>
     </QueryClientProvider>,
   )
 }
+
+test('a guest sees the game, not what the member does with it', async () => {
+  renderDetails(detailsPayload.uuid, 'user', true)
+
+  expect(await screen.findByRole('heading', { name: 'Celeste' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Install$/i })).toBeNull()
+  expect(screen.queryByText('Playtime')).toBeNull()
+  expect(screen.queryByRole('tab', { name: 'Notes' })).toBeNull()
+})
 
 test('loads game details into SPA page with action bar', async () => {
   renderDetails()

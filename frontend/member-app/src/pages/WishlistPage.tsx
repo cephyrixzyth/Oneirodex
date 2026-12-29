@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { fetchWishedSubscriptions } from '../api/evenings'
 import { deleteRequest, fetchRequests, resolveRequest } from '../api/wishlist'
 import { ContextBar, Popover } from '../chrome/ContextBar'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
@@ -34,6 +35,12 @@ export function WishlistPage() {
     fetchRequests({ all, signal }).then((data) =>
       Array.isArray(data.requests) ? data.requests : [],
     ),
+  )
+
+  // Only the member's own wishes are looked up, and only where an admin turned it on.
+  const { data: included } = useResource(
+    [...WISHLIST_QUERY_KEY, 'subscriptions'],
+    fetchWishedSubscriptions,
   )
 
   // Each write refetches the list — `invalidateQueries(['wishlist'])` matches
@@ -182,6 +189,12 @@ export function WishlistPage() {
                         <time dateTime={item.created_at}>{formatLocaleDate(item.created_at)}</time>
                       ) : null}
                     </div>
+                    {included?.[item.id]?.map((subscription) => (
+                      <span key={subscription.service} className="od-wishlist__included">
+                        Included with {subscription.name}
+                        {subscription.leaving ? ', leaving soon' : ''}
+                      </span>
+                    ))}
                     {item.notes ? <p className="od-wishlist__notes">{item.notes}</p> : null}
                     {item.linked_game_uuid ? (
                       <a href={`/game_details/${item.linked_game_uuid}`}>Open game</a>

@@ -104,9 +104,13 @@ def presence_for_user(
     game_uuid = None
     game_name = None
     if session is not None:
+        from oneirodex.utils.private_games import is_private
+
         game_uuid = session.game_uuid
         game = db.session.execute(select(Game).filter_by(uuid=game_uuid)).scalars().first()
-        if viewer is not None and game is not None and not user_can_access_game(viewer, game):
+        if viewer is not None and game is not None and (
+                not user_can_access_game(viewer, game)
+                or (viewer.id != user_id and is_private(user_id, game_uuid))):
             game_uuid = None
             game_name = None
             session = None

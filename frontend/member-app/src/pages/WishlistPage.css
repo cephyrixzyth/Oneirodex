@@ -192,3 +192,12 @@
   color: var(--od-text-muted);
   font-size: var(--od-font-sm);
 }
+
+.od-wishlist__included {
+  display: inline-block;
+  margin: 0 var(--od-space-2) var(--od-space-1) 0;
+  padding: 0 var(--od-space-2);
+  border: 1px solid color-mix(in srgb, var(--od-success) 60%, transparent);
+  border-radius: var(--od-radius-md);
+  font-size: var(--od-font-sm);
+}
