@@ -461,6 +461,16 @@ body.od-play-shell {
   gap: 8px;
 }
 
+.od-resume-bar__picture,
+.od-saves-row__picture {
+  width: 96px;
+  border-radius: var(--od-play-radius, 4px);
+}
+
+.od-resume-bar__picture[hidden] {
+  display: none;
+}
+
 .od-saves-row__name {
   font-weight: 600;
 }

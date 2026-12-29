@@ -63,9 +63,7 @@ test('shows the year totals, top games and share card', async () => {
   expect(screen.getByText('2.0 h · 2 sessions')).toBeTruthy()
   expect(screen.getByText(/Busiest month: March/)).toBeTruthy()
   expect(screen.getByText('4.5 out of 5 stars')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Download share card' }).getAttribute('href')).toContain(
-    '/api/me/year-review/2026.svg',
-  )
+  expect(screen.getByRole('button', { name: 'Save as picture' })).toBeEnabled()
   expect(screen.getByRole('combobox')).toBeTruthy()
 })
 

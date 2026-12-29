@@ -4,12 +4,11 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { DetailsMediaStage } from '../components/DetailsMediaStage'
 import { CanRunPanel } from '../components/CanRunPanel'
 import { GuidesPanel } from '../components/GuidesPanel'
+import { NotebookPanel } from '../components/NotebookPanel'
 import { SoundtrackPanel } from '../components/SoundtrackPanel'
 import { DetailsMoreFrom } from '../components/DetailsMoreFrom'
 import { DetailsStoreSpecs } from '../components/DetailsStoreSpecs'
-import { CheatsPanel } from '../components/CheatsPanel'
 import { AchievementsPanel } from '../components/AchievementsPanel'
-import { PcCheatsPanel } from '../components/PcCheatsPanel'
 import { ModsPanel } from '../components/ModsPanel'
 import { RelatedMediaStrip } from '../components/RelatedMediaStrip'
 import { GameActionBar } from '../components/GameActionBar'
@@ -21,7 +20,6 @@ import {
   detailsDiscChips,
   extrasPanelModel,
   isVersionPathMissing,
-  showsRetroarchCheats,
   trailerEmbedUrls,
   youtubeDemoLink,
 } from '../utils/detailsMedia'
@@ -48,6 +46,7 @@ import { MyCopiesPanel } from '../components/MyCopiesPanel'
 import { coverUrl } from '../utils/coverUrl'
 import { useCoverTint } from '../utils/coverTint'
 import { browserPlayHref } from './gameDetails/browserPlayHref'
+import { DetailsCheatsSection } from './gameDetails/DetailsCheatsSection'
 import { DetailsSavesSection } from './gameDetails/DetailsSavesSection'
 import { DetailsHistorySection } from './gameDetails/DetailsHistorySection'
 import { DetailsFactsSection } from './gameDetails/DetailsFactsSection'
@@ -489,22 +488,7 @@ export function GameDetailsPage() {
               // self-gates on cheat_surface, so the two never both render.
               id: 'cheats',
               label: 'Cheats',
-              content: (
-                <>
-                  {showsRetroarchCheats(game) ? (
-                    <CheatsPanel
-                      gameUuid={game.uuid}
-                      playHref={playHref}
-                      cheatSurface={game.cheat_surface}
-                    />
-                  ) : null}
-                  <PcCheatsPanel
-                    gameUuid={game.uuid}
-                    cheatSurface={game.cheat_surface}
-                    canEdit={Boolean(game.can_edit)}
-                  />
-                </>
-              ),
+              content: <DetailsCheatsSection game={game} playHref={playHref} />,
             },
             {
               // MOD-3 list + INSP-36 loader + INSP-22 browse. Self-gates.
@@ -530,6 +514,11 @@ export function GameDetailsPage() {
               id: 'captures',
               label: 'Captures',
               content: <CapturesPanel gameUuid={game.uuid} />,
+            },
+            {
+              id: 'notes',
+              label: 'Notes',
+              content: <NotebookPanel gameUuid={game.uuid} />,
             },
             {
               id: 'walkthroughs',

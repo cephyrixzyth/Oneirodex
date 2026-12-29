@@ -5,6 +5,7 @@ import { fetchYearReview, yearReviewCardUrl, type ReviewGame } from '../api/year
 import { ContextBar } from '../chrome/ContextBar'
 import { EmptyNote } from '../components/EmptyNote'
 import { PageStatus } from '../components/PageStatus'
+import { SaveCardButton } from '../components/SaveCardButton'
 import { formatLocaleDate } from '../utils/formatLocaleDate'
 import './YearReviewPage.css'
 
@@ -86,13 +87,10 @@ export function YearReviewPage() {
                 </label>
               ) : null}
               {data.total_seconds ? (
-                <a
-                  className="od-btn"
-                  href={yearReviewCardUrl(data.year)}
-                  download={`oneirodex-${data.year}.svg`}
-                >
-                  Download share card
-                </a>
+                <SaveCardButton
+                  url={yearReviewCardUrl(data.year)}
+                  name={`oneirodex-${data.year}`}
+                />
               ) : null}
             </div>
 

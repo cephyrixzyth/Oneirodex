@@ -81,6 +81,7 @@ export { createPlaytimeApi } from './playtime.js'
 export { createAchievementsApi } from './achievements.js'
 export type {
   Achievement,
+  AchievementFriend,
   AchievementProgress,
   AchievementsApi,
   GameAchievementsResponse,

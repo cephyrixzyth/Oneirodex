@@ -17,7 +17,7 @@
 </head>
 <body>
   <div id="bar">
-    <a href="/library">← Game Catalog</a>
+    <a href="/library" id="back">← Game Catalog</a>
     <strong>Nostalgist NES pilot</strong>
     <span id="status">Starting…</span>
   </div>
@@ -27,6 +27,7 @@
   </div>
   <script src="./nostalgist.umd.js"></script>
   <script src="/static/js/od_play_session.js"></script>
+  <script src="/static/js/od_keep_place.js"></script>
   <script>
     (function () {
       var params = new URLSearchParams(window.location.search);
@@ -79,11 +80,32 @@
           return file;
         },
       }).then(function (player) {
+        // These cores keep states in one folder, while Nostalgist looks in one
+        // named after the core and would wait for a file that never appears.
+        var emulator = player.getEmulator();
+        Object.defineProperty(emulator, 'stateFileDirectory', {
+          value: '/home/web_user/retroarch/userdata/states',
+        });
         statusEl.textContent = 'Playing · ' + core;
         window.odPlaySession.start({
           gameUuid: guid,
           client: 'nostalgist',
           pause: function (paused) { player[paused ? 'pause' : 'resume'](); },
+        });
+        window.odKeepPlace.start({
+          gameUuid: guid,
+          slot: 'auto-nostalgist',
+          save: async function () {
+            return new Uint8Array(await (await player.saveState()).state.arrayBuffer());
+          },
+          load: function (bytes) { return player.loadState(new Blob([bytes])); },
+          canvas: function () { return canvas; },
+          playing: function () { return player.getStatus() === 'running'; },
+          say: function (text) { statusEl.textContent = text; },
+        });
+        document.getElementById('back').addEventListener('click', function (event) {
+          event.preventDefault();
+          window.odKeepPlace.leave(this.href);
         });
       }).catch(function (err) {
         fail((err && err.message) ? err.message : String(err));

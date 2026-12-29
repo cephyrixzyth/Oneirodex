@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Filter the catalog by what a game contains and by its accessibility options, such as subtitles, text size or adjustable difficulty. Games already in the library fetch theirs under Library tools, Accessibility options and Age ratings.
 - Show a saved filter in your own menu, under My views.
 - Lock a game's details so scans leave them alone, see who or what changed them, and put an old one back (game page, History, for librarians).
+- Browser games keep your place every 2 minutes in all three players, with a small picture of the screen. Discover shows them under Continue in the browser.
+- Notes and a checklist for each game, private unless you share them with the household.
+- **Goals**: finish games, play a number of hours or finish one game by a date. They fill in as you play.
+- A picture of your month or year to save and share.
+- Achievements show which ones can be missed for good, and what friends who share their activity have earned.
+
+### Fixed
+
+- A game opens a second time in the EmulatorJS player instead of stopping with an error.
 
 ## [1.9.0] - 2026-12-28
 

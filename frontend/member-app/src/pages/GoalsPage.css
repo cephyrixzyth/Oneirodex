@@ -1,0 +1,27 @@
+.od-goals__goal {
+  display: grid;
+  flex: 1;
+  gap: var(--od-space-1);
+  min-width: 12rem;
+}
+
+.od-goals__bar {
+  width: min(100%, 24rem);
+  accent-color: var(--od-accent);
+}
+
+.od-goals__list > [data-reached] {
+  border-color: var(--od-success);
+}
+
+.od-goals__list {
+  margin-top: var(--od-space-3);
+}
+
+.od-goals__picture {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  margin-top: var(--od-space-3);
+  border-radius: var(--od-radius-md);
+}

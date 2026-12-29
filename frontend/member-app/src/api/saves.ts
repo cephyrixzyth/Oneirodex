@@ -8,7 +8,7 @@ import {
   type SaveTimelineEntry,
 } from '@oneirodex/api-client'
 
-import { memberResource, send, withMemberError } from './client'
+import { getJson, memberResource, send, withMemberError } from './client'
 
 export type {
   GameSave,
@@ -26,8 +26,46 @@ export const AUTO_STATE_SLOT = 'auto'
 export const CLOUD_STATE_SLOT = 'cloud-state'
 export const QUICK_SAVE_PREFIX = 'qs-'
 
+/** A state opens only in the player that made it; these two keep their own. */
+const PLAYER_SLOTS: Record<string, string> = {
+  'auto-emulatorjs': 'emulatorjs',
+  'auto-nostalgist': 'nostalgist',
+}
+const PLAYER_PAGE = /^\/static\/vendor\/(webretro|emulatorjs|nostalgist)\/(webretro|play)\.html$/
+
+/** Which browser player an address opens. */
+export function browserPlayerOf(href?: string | null): string | null {
+  if (!href) return null
+  try {
+    const url = new URL(href, window.location.origin)
+    if (url.origin !== window.location.origin) return null
+    return PLAYER_PAGE.exec(url.pathname)?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Whether this state opens in the player behind `playHref`. */
+export const opensIn = (slot: string, playHref?: string | null) =>
+  (PLAYER_SLOTS[slot] ?? 'webretro') === browserPlayerOf(playHref)
+
+/** What the screen showed when the state was saved. */
+export const savePictureUrl = (gameUuid: string, slot: string, version: string | number | null) =>
+  `/api/games/${encodeURIComponent(gameUuid)}/saves/${encodeURIComponent(slot)}/picture?v=${encodeURIComponent(version ?? '')}`
+
+export interface ContinueGame {
+  uuid: string
+  name: string
+  play_url: string
+  state: { slot_name: string; updated_at: string | null; has_picture: boolean }
+}
+
+export const fetchContinueGames = ({ signal }: { signal?: AbortSignal } = {}): Promise<{
+  games: ContinueGame[]
+}> => getJson('/api/me/continue', { signal, label: 'Games to continue' })
+
 export function slotLabel(slot: string): string {
-  if (slot === AUTO_STATE_SLOT) return 'Where you left off'
+  if (slot === AUTO_STATE_SLOT || slot in PLAYER_SLOTS) return 'Where you left off'
   if (slot === CLOUD_STATE_SLOT || slot === 'cloud1') return 'Synced state'
   if (slot === 'cloud-sram') return 'Battery save'
   if (slot.startsWith(QUICK_SAVE_PREFIX))

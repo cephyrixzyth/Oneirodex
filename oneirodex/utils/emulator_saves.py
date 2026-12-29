@@ -6,7 +6,7 @@ import os
 import tempfile
 import stat
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from oneirodex.utils.runtime_config import get_runtime_config
@@ -149,6 +149,14 @@ AUTO_STATE_SLOT = 'auto'
 CLOUD_STATE_SLOT = 'cloud-state'
 CLOUD_SRAM_SLOT = 'cloud-sram'
 QUICK_SAVE_PREFIX = 'qs-'
+# A state only opens in the player that made it, so the other two browser
+# players keep "where you left off" in slots of their own (gzip-compressed).
+ENGINE_STATE_SLOTS = {'auto-emulatorjs': 'emulatorjs', 'auto-nostalgist': 'nostalgist'}
+# An automatic save replaces the one from a few minutes before it without
+# keeping that as an earlier version; a longer gap means another play session.
+CHECKPOINT_WINDOW = timedelta(minutes=30)
+PICTURE_WIDTH = 320
+MAX_PICTURE_BYTES = 48 * 1024
 # Saves of a playthrough that is not the active one (utils/save_playthroughs.py).
 # They are kept out of every list and out of the slot limit.
 PARKED_PREFIX = 'pt-'
@@ -161,11 +169,40 @@ def is_state_slot(row: EmulatorSave) -> bool:
     slot = str(row.slot_name or '')
     if slot == CLOUD_SRAM_SLOT:
         return False
-    if slot in (AUTO_STATE_SLOT, CLOUD_STATE_SLOT) or slot in LEGACY_STATE_SLOTS:
+    if slot in (AUTO_STATE_SLOT, CLOUD_STATE_SLOT, *ENGINE_STATE_SLOTS) or slot in LEGACY_STATE_SLOTS:
         return True
     if slot.startswith(QUICK_SAVE_PREFIX):
         return True
     return str(row.filename or '').lower().endswith('.state')
+
+
+def state_engine(slot_name) -> str:
+    """The browser player that can open the state in this slot."""
+    return ENGINE_STATE_SLOTS.get(str(slot_name or ''), 'webretro')
+
+
+def small_picture(raw: bytes | None) -> bytes | None:
+    """A small WebP of the game's screen, or None when the bytes are no picture."""
+    if not raw or len(raw) > MAX_PICTURE_BYTES:
+        return None
+    from io import BytesIO
+
+    from PIL import Image
+
+    try:
+        with Image.open(BytesIO(raw), formats=('PNG', 'JPEG', 'WEBP')) as picture:
+            small = picture.convert('RGB')
+            small.thumbnail((PICTURE_WIDTH, PICTURE_WIDTH))
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+    out = BytesIO()
+    small.save(out, 'WEBP', quality=75)
+    return out.getvalue()
+
+
+def picture_of(user_id: int, game_uuid: str, slot_name: str) -> bytes | None:
+    return db.session.execute(select(EmulatorSave.picture).filter_by(
+        user_id=user_id, game_uuid=game_uuid, slot_name=slot_name)).scalar()
 
 
 def resume_summary(row: EmulatorSave) -> dict:
@@ -173,11 +210,12 @@ def resume_summary(row: EmulatorSave) -> dict:
     return {
         'slot_name': row.slot_name,
         'updated_at': row.updated_at.isoformat() if row.updated_at else None,
+        'has_picture': bool(row.has_picture),
     }
 
 
-def latest_state_by_game(user_id: int, game_uuids) -> dict[str, dict]:
-    """Newest resumable state per game for one member, one query.
+def latest_states_by_engine(user_id: int, game_uuids) -> dict[str, dict[str, dict]]:
+    """Newest resumable state per game and browser player for one member, one query.
 
     Used by the browse payload so a tile can read "Resume" instead of "Play"
     without a request per tile. Games with only SRAM (or nothing) are absent.
@@ -191,12 +229,19 @@ def latest_state_by_game(user_id: int, game_uuids) -> dict[str, dict]:
                ~EmulatorSave.slot_name.startswith(PARKED_PREFIX, autoescape=True))
         .order_by(EmulatorSave.updated_at.desc()),
     ).scalars().all()
-    latest: dict[str, dict] = {}
+    latest: dict[str, dict[str, dict]] = {}
     for row in rows:
-        if row.game_uuid in latest or not is_state_slot(row):
-            continue
-        latest[row.game_uuid] = resume_summary(row)
+        engines = latest.setdefault(row.game_uuid, {})
+        engine = state_engine(row.slot_name)
+        if engine not in engines and is_state_slot(row):
+            engines[engine] = resume_summary(row)
     return latest
+
+
+def latest_state_by_game(user_id: int, game_uuids) -> dict[str, dict]:
+    """The same for the default player alone."""
+    return {uuid: engines['webretro']
+            for uuid, engines in latest_states_by_engine(user_id, game_uuids).items() if 'webretro' in engines}
 
 
 def save_sync_enabled() -> bool:
@@ -310,6 +355,8 @@ def store_save(
     file_storage,
     expected_revision: int | None = None,
     device_name: str | None = None,
+    picture: bytes | None = None,
+    checkpoint: bool = False,
 ) -> EmulatorSave:
     if not save_sync_enabled():
         raise RuntimeError('Emulator save sync is disabled')
@@ -343,14 +390,21 @@ def store_save(
     # free quota. History is capped per slot: the generations this write pushes
     # past the cap are dropped with it and stop counting.
     expired = []
-    if current is not None:
+    replaced = None
+    if current is not None and checkpoint and _just_saved(current, device):
+        replaced = current.storage_path
+        freed = int(current.size_bytes or 0)
+    elif current is not None:
         expired = list(db.session.execute(
             select(EmulatorSaveGeneration)
             .where(EmulatorSaveGeneration.save_id == current.id)
             .order_by(EmulatorSaveGeneration.id.desc())
             .offset(MAX_GENERATIONS_PER_SLOT - 1),
         ).scalars())
-    require_room(user_id, len(raw), freed=sum(int(item.size_bytes or 0) for item in expired))
+        freed = sum(int(item.size_bytes or 0) for item in expired)
+    else:
+        freed = 0
+    require_room(user_id, len(raw), freed=freed)
 
     original = secure_filename(getattr(file_storage, 'filename', None) or 'save.state')
     if not original:
@@ -397,15 +451,16 @@ def store_save(
         )
         db.session.add(current)
     else:
-        db.session.add(EmulatorSaveGeneration(
-            save_id=current.id,
-            filename=current.filename,
-            size_bytes=current.size_bytes,
-            storage_path=current.storage_path,
-            encrypted=current.encrypted,
-            device_name=current.device_name,
-            saved_at=current.updated_at,
-        ))
+        if replaced is None:
+            db.session.add(EmulatorSaveGeneration(
+                save_id=current.id,
+                filename=current.filename,
+                size_bytes=current.size_bytes,
+                storage_path=current.storage_path,
+                encrypted=current.encrypted,
+                device_name=current.device_name,
+                saved_at=current.updated_at,
+            ))
         for item in expired:
             db.session.delete(item)
         current.filename = original
@@ -415,6 +470,7 @@ def store_save(
         current.device_name = device
         current.updated_at = datetime.now(timezone.utc)
         current.revision = current_revision + 1
+    current.picture = small_picture(picture)
     try:
         db.session.commit()
     except Exception:
@@ -423,8 +479,18 @@ def store_save(
         # server commits. Preserve the unique unreferenced blob for a later,
         # reference-aware recovery/cleanup pass; never risk deleting a live row.
         raise
-    _remove_unreferenced_blobs({item.storage_path for item in expired})
+    _remove_unreferenced_blobs({replaced, *(item.storage_path for item in expired)})
+    db.session.refresh(current, ['has_picture'])
     return current
+
+
+def _just_saved(row: EmulatorSave, device: str | None) -> bool:
+    saved = row.updated_at
+    if saved is None or row.device_name != device:
+        return False
+    if saved.tzinfo is None:
+        saved = saved.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - saved < CHECKPOINT_WINDOW
 
 
 def _remove_unreferenced_blobs(paths) -> None:

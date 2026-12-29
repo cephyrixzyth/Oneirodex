@@ -64,6 +64,7 @@ def serialize_browse_row(game, result: BrowseQueryResult) -> dict:
     steam_url = getattr(game, "steam_url", None) or None
     if steam_app_id and not steam_url:
         steam_url = f"https://store.steampowered.com/app/{int(steam_app_id)}"
+    play = browse_play_fields(game)
 
     return {
         "id": game.id,
@@ -78,10 +79,10 @@ def serialize_browse_row(game, result: BrowseQueryResult) -> dict:
         "library_platform": library_platform_key,
         "library_platform_label": library_platform_label,
         "is_favorite": game.uuid in result.favorite_uuids,
-        # This member's newest save state, or None. The tile says "Resume"
-        # and hands the slot to the play shell, which then asks rather than
-        # silently loading it.
-        "resume_state": result.resume_by_uuid.get(game.uuid),
+        # This member's newest save state for the player the tile opens, or
+        # None. The tile says "Resume" and hands the slot to the play shell,
+        # which then asks rather than silently loading it.
+        "resume_state": result.resume_by_uuid.get(game.uuid, {}).get(play.get("browser_player") or "webretro"),
         "date_identified": game.date_identified.isoformat()
         if game.date_identified
         else None,
@@ -103,7 +104,7 @@ def serialize_browse_row(game, result: BrowseQueryResult) -> dict:
         # count is systems-for-the-title, not systems-besides-this-one.
         "edition_platforms": edition_platforms,
         "edition_count": len(edition_platforms),
-        **browse_play_fields(game),
+        **play,
         **browse_trailer_fields(game),
         **game_card_flags(game),
         **rom_browse_flags(

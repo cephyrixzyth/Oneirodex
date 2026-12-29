@@ -4,6 +4,7 @@ import { memberResource, withMemberError } from './client'
 
 export type {
   Achievement,
+  AchievementFriend,
   AchievementProgress,
   GameAchievementsResponse,
 } from '@oneirodex/api-client'
@@ -15,6 +16,13 @@ export async function fetchGameAchievements(
   { signal }: { signal?: AbortSignal } = {},
 ): Promise<GameAchievementsResponse> {
   return withMemberError(achievements.forGame(gameUuid, signal), 'achievements')
+}
+
+export async function fetchAchievementFriends(
+  gameUuid: string,
+  { signal }: { signal?: AbortSignal } = {},
+) {
+  return withMemberError(achievements.friends(gameUuid, signal), 'achievements of friends')
 }
 
 export async function fetchMyRetroAchievements({ signal }: { signal?: AbortSignal } = {}) {

@@ -3,7 +3,9 @@ import { Button } from '@oneirodex/ui'
 import {
   deleteSavedState,
   fetchSavedStates,
+  opensIn,
   resumeHref,
+  savePictureUrl,
   slotLabel,
   type GameSave,
 } from '../api/saves'
@@ -13,6 +15,9 @@ import { GiveSaveDialog } from './GiveSaveDialog'
 import { PageStatus } from './PageStatus'
 import { SaveHistoryDialog } from './SaveHistoryDialog'
 import './SavedStatesPanel.css'
+
+/** Only this player's states can be given to a friend. */
+const WEBRETRO = '/static/vendor/webretro/webretro.html'
 
 /**
  * Game details — this member's save states for the title. Each row resumes
@@ -50,7 +55,7 @@ export function SavedStatesPanel({
     fetchSavedStates(gameUuid, { signal: controller.signal })
       .then((data) => {
         if (!active) return
-        setStates(data.states)
+        setStates(data.states.filter((row) => opensIn(row.slot_name, playHref)))
         setEnabled(data.enabled)
         setBatterySaves(data.batterySaves ?? [])
         setCanDelete(data.canDelete)
@@ -131,6 +136,14 @@ export function SavedStatesPanel({
             const href = resumeHref(playHref, row.slot_name)
             return (
               <li key={row.slot_name} className="od-saved-states__row" data-slot={row.slot_name}>
+                {row.has_picture ? (
+                  <img
+                    className="od-saved-states__picture"
+                    src={savePictureUrl(gameUuid, row.slot_name, row.revision)}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : null}
                 <span className="od-saved-states__meta">
                   <strong className="od-saved-states__name">{label}</strong>
                   <span className="od-saved-states__when">
@@ -148,7 +161,7 @@ export function SavedStatesPanel({
                     </a>
                   ) : null}
                   {historyButton(row, label)}
-                  {canWrite ? (
+                  {canWrite && opensIn(row.slot_name, WEBRETRO) ? (
                     <Button
                       type="button"
                       variant="ghost"

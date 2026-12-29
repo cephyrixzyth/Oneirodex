@@ -83,3 +83,35 @@
   font-size: var(--od-font-sm);
   flex-basis: 100%;
 }
+
+.od-achievements__row[data-pinned] {
+  border-color: var(--od-accent);
+}
+
+.od-achievements__tools,
+.od-achievements__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-1) var(--od-space-4);
+  align-items: center;
+}
+
+.od-achievements__tools {
+  margin-top: var(--od-space-3);
+  font-size: var(--od-font-sm);
+}
+
+.od-achievements__facts {
+  color: var(--od-text-muted);
+  font-size: var(--od-font-sm);
+}
+
+.od-achievements__missable {
+  color: var(--od-warning);
+}
+
+.od-achievements__warning {
+  margin: var(--od-space-2) 0;
+  padding-left: var(--od-space-3);
+  border-left: 3px solid var(--od-warning);
+}

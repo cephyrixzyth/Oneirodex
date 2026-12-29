@@ -54,6 +54,7 @@
             <input id="od-saves-name" type="text" maxlength="24" autocomplete="off" placeholder="Name this save" aria-label="Name this save">
             <button type="submit" id="od-saves-save">Save as</button>
             <button type="button" id="od-saves-sync" title="Push the current state and SRAM to the server now">Sync now</button>
+            <label class="od-saves-hint"><input type="checkbox" id="od-keep-place" checked> Keep my place every 2 minutes</label>
             <span class="od-saves-hint">States also save on Back / Power.</span>
         </form>
         <ul id="od-local-saves" class="od-saves-list" aria-label="Locally pending saves"></ul>
@@ -65,6 +66,7 @@
         <ul id="od-ach-list" class="od-saves-list" aria-label="Achievements"></ul>
     </div>
     <div id="od-resume-bar" class="od-resume-bar" role="dialog" aria-live="polite" aria-label="Resume where you left off?" hidden>
+        <img id="od-resume-picture" class="od-resume-bar__picture" alt="" hidden>
         <span id="od-resume-text"></span>
         <button type="button" id="od-resume-yes">Resume</button>
         <button type="button" id="od-resume-no">Start fresh</button>
@@ -607,6 +609,8 @@
                     body.append('slot', row.slot);
                     body.append('expected_revision', String(row.revision));
                     body.append('expected_member', row.member);
+                    if (row.picture) body.append('picture', row.picture, 'screen.jpg');
+                    if (row.checkpoint) body.append('checkpoint', '1');
                     const response = await fetch('/api/games/' + encodeURIComponent(guid) + '/saves', {
                         method: 'POST', credentials: 'same-origin', body, signal: saveRequestTimeout(),
                         headers: { 'X-CSRFToken': await withCsrf() },
@@ -726,6 +730,8 @@
             var AUTO_SLOT = 'auto';
             var SYNC_SLOT = 'cloud-state';
             var QS_PREFIX = 'qs-';
+            // Kept by the other two browser players; this one cannot open them.
+            var OTHER_PLAYERS = ['auto-emulatorjs', 'auto-nostalgist'];
             var savesPanel = document.getElementById('od-saves-panel');
             var savesToggle = document.getElementById('od-sync-save');
             var savesList = document.getElementById('od-saves-list');
@@ -733,6 +739,7 @@
             var savesName = document.getElementById('od-saves-name');
             var resumeBar = document.getElementById('od-resume-bar');
             var resumeText = document.getElementById('od-resume-text');
+            var resumePicture = document.getElementById('od-resume-picture');
             var lastAutoSaveAt = 0;
 
             function slotLabel(slot) {
@@ -741,6 +748,11 @@
                 if (slot === SRAM_SLOT) return 'Battery save';
                 if (slot.indexOf(QS_PREFIX) === 0) return slot.slice(QS_PREFIX.length).replace(/-/g, ' ');
                 return slot;
+            }
+
+            function pictureUrl(row) {
+                return '/api/games/' + encodeURIComponent(guid) + '/saves/' + encodeURIComponent(row.slot_name) +
+                    '/picture?v=' + row.revision;
             }
 
             function whenLabel(iso) {
@@ -790,7 +802,7 @@
                     body.saves.forEach(row => revisions.set(row.slot_name, row.revision));
                     sawManifest = true;
                 }
-                return body.saves;
+                return body.saves.filter(row => OTHER_PLAYERS.indexOf(row.slot_name) < 0);
             }
 
             function deleteSlot(slot, revision) {
@@ -806,10 +818,21 @@
                 });
             }
 
+            // The last picture stands in when the tab is hidden and draws nothing.
+            let lastPicture = null;
+            async function takePicture() {
+                const reply = await callEmu('od-screen', {}, 2000).catch(() => null);
+                if (reply && reply.screen) {
+                    lastPicture = { at: Date.now(), blob: b64ToBlob(reply.screen.split(',')[1]) };
+                }
+                return lastPicture && Date.now() - lastPicture.at < 5 * 60000 ? lastPicture.blob : null;
+            }
+
             async function captureSave(slot, opts) {
                 if (!sawManifest) await listSaves();
                 if (!saveEnabled) throw new Error('Save sync is unavailable for this member');
                 await waitUntilReady(opts.attempts ?? 20, true);
+                const picture = await takePicture();
                 const exported = await callEmu('od-export-saves', {}, 130000);
                 if (!exported.stateB64 && slot.startsWith(QS_PREFIX)) {
                     throw new Error(exported.statePending ? 'The emulator did not finish its state. Try saving again.' : 'This core has no state available to name.');
@@ -817,7 +840,8 @@
                 const rows = [];
                 function add(name, bytes, filename) {
                     if (bytes) rows.push({ member: memberId, game: guid, slot: name, filename,
-                        revision: revisions.get(name) || 0, blob: b64ToBlob(bytes), createdAt: Date.now() });
+                        revision: revisions.get(name) || 0, blob: b64ToBlob(bytes), createdAt: Date.now(),
+                        picture: name === SRAM_SLOT ? null : picture, checkpoint: Boolean(opts.checkpoint) });
                 }
                 add(slot, exported.stateB64, 'cloud.state');
                 add(SRAM_SLOT, exported.sramB64, 'cloud.srm');
@@ -844,11 +868,14 @@
             }
 
             let autoPending;
+            // The first automatic save of a sitting keeps what it replaces as an
+            // earlier version; the ones after it only replace each other.
+            let autoSavedHere = false;
             function autoSaveState(opts) {
                 if (autoPending && !opts?.explicitExit) return autoPending;
                 if (!opts?.explicitExit && Date.now() - lastAutoSaveAt < 15000) return Promise.resolve(null);
-                autoPending = exportAndUpload(AUTO_SLOT, { attempts: 1, ...opts })
-                    .then(result => { lastAutoSaveAt = Date.now(); return result; })
+                autoPending = exportAndUpload(AUTO_SLOT, { attempts: 1, checkpoint: autoSavedHere, ...opts })
+                    .then(result => { lastAutoSaveAt = Date.now(); autoSavedHere = true; return result; })
                     .finally(() => { autoPending = null; });
                 return autoPending;
             }
@@ -859,6 +886,8 @@
 
             function offerResume(row) {
                 if (!resumeBar || !row) return;
+                resumePicture.hidden = !row.has_picture;
+                if (row.has_picture) resumePicture.src = pictureUrl(row);
                 resumeText.textContent = slotLabel(row.slot_name) + ' · ' + whenLabel(row.updated_at) + ' — resume?';
                 resumeBar.hidden = false;
                 var yes = document.getElementById('od-resume-yes');
@@ -958,6 +987,13 @@
                             setStatus(err.message || 'Delete failed');
                         });
                     });
+                    if (row.has_picture) {
+                        const picture = document.createElement('img');
+                        picture.className = 'od-saves-row__picture';
+                        picture.src = pictureUrl(row);
+                        picture.alt = '';
+                        li.appendChild(picture);
+                    }
                     li.appendChild(name);
                     li.appendChild(when);
                     li.appendChild(load);
@@ -1044,6 +1080,31 @@
                     setStatus(err.message || 'Sync failed');
                 });
             });
+
+            /* A closed tab or a crash runs no code of ours, so the place is
+               also kept every few minutes while the game runs. Cores too heavy
+               to rewind stutter while they write a state: off there unless the
+               member turns it on. */
+            const keepPlaceBox = document.getElementById('od-keep-place');
+            const keepPlaceKey = 'od-keep-place:' + (core || 'default');
+            let keepPlaceChosen = null;
+            try { keepPlaceChosen = localStorage.getItem(keepPlaceKey); } catch (err) { /* private window */ }
+            if (keepPlaceChosen !== null) keepPlaceBox.checked = keepPlaceChosen === '1';
+            keepPlaceBox.addEventListener('change', () => {
+                keepPlaceChosen = keepPlaceBox.checked ? '1' : '0';
+                try { localStorage.setItem(keepPlaceKey, keepPlaceChosen); } catch (err) { /* private window */ }
+            });
+            async function keepPlace() {
+                if (!keepPlaceBox.checked || !saveEnabled || leaving || chromePaused) return;
+                if (document.visibilityState === 'hidden' || !resumeBar.hidden) return;
+                if (Date.now() - lastAutoSaveAt < 90000) return;
+                if (keepPlaceChosen === null && (await callEmu('od-ping', {}, 2000)).rewindEnabled === false) {
+                    keepPlaceBox.checked = false;
+                    return;
+                }
+                await autoSaveState({});
+            }
+            window.setInterval(() => keepPlace().catch(() => undefined), 120000);
 
             /* Hidden tab: take a state too. Alt-tabbing to the browser's
                close button is the common way a play session ends. */
@@ -1173,7 +1234,7 @@
                     '&od_profile=' + encodeURIComponent(queries.profile) +
                     '&od_game=' + encodeURIComponent(queries.guid) +
                     '&nobundle=1' +
-                    '&_gt=save-states-6';
+                    '&_gt=save-states-7';
                 node.appendChild(frame);
                 return frame;
             }

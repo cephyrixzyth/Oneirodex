@@ -204,7 +204,6 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M6 14.2l2 2 3.2-4" />
     </>
   ),
-  // A grown-up and a child under one roof.
   // Books on a shelf with a check mark over them.
   'library-care': (
     <>
@@ -214,6 +213,7 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M13.5 13l2.5 2.5L21 10" />
     </>
   ),
+  // A grown-up and a child under one roof.
   family: (
     <>
       <path d="M2.5 11L12 3l9.5 8" />
@@ -241,6 +241,14 @@ export const railIconPaths: Record<string, React.ReactNode> = {
     </>
   ),
   // A calendar page with a rising bar chart on it.
+  // A flag on a hill.
+  goals: (
+    <>
+      <path d="M3 21l6-7 4 3 8-3" />
+      <path d="M9 14V3" />
+      <path d="M9 3l8 3-8 3" />
+    </>
+  ),
   'year-review': (
     <>
       <rect x="3.5" y="5" width="17" height="15" rx="2" />

@@ -7,7 +7,7 @@ import { setGameStatus, toggleFavorite } from '../api/userActions'
 import { coverUrl, DEFAULT_COVER_URL } from '../utils/coverUrl'
 import { CoverFallback } from './CoverFallback'
 import { safeHttpUrl } from '../utils/safeUrl'
-import { supportsWebRetroSaves, resumeHref } from '../api/saves'
+import { opensIn, resumeHref } from '../api/saves'
 import { editionChipLabels } from '../utils/platformAbbrev'
 import { trailerEmbedUrls, prefersReducedMotion } from '../utils/detailsMedia'
 import { BadgeStack } from './BadgeStack'
@@ -105,7 +105,9 @@ export function GameCard({
   // that slot first and still asks before loading it. `demo_url` rows never
   // carry a state, so they keep reading Play.
   const resumeState =
-    game.resume_state && supportsWebRetroSaves(game.play_url) ? game.resume_state : null
+    game.resume_state && opensIn(game.resume_state.slot_name, game.play_url)
+      ? game.resume_state
+      : null
   const playHref =
     resumeState && basePlayHref ? resumeHref(basePlayHref, resumeState.slot_name) : basePlayHref
   const archiveBlocked = game.play_blocker === 'unsupported_archive'

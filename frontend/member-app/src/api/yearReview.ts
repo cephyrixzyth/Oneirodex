@@ -44,6 +44,8 @@ export async function fetchYearReview(
   return getJson(`/api/me/year-review?${params}`, { signal })
 }
 
-export function yearReviewCardUrl(year: number): string {
-  return `/api/me/year-review/${year}.svg?offset=${utcOffsetMinutes()}`
+/** The picture of a year, or of one month (1 to 12) of it. */
+export function yearReviewCardUrl(year: number, month?: number): string {
+  const only = month ? `&month=${month}` : ''
+  return `/api/me/year-review/${year}.svg?offset=${utcOffsetMinutes()}${only}`
 }

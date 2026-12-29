@@ -7,6 +7,7 @@ nothing else would notice.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +53,13 @@ def test_bridge_handles_playback_messages():
         'ShiftRight',
     ):
         assert token in src, token
+
+
+def test_every_bridge_message_has_one_handler():
+    """A second handler for the same type would never run."""
+    src = (WEBRETRO / 'od-bridge.js').read_text(encoding='utf-8')
+    types = re.findall(r"if \(type === '([^']+)'\)", src)
+    assert len(types) == len(set(types)), types
 
 
 def test_rewind_and_fast_forward_are_wired_in_retroarch_cfg():

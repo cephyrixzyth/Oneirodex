@@ -20,7 +20,7 @@ from oneirodex.utils import emulator_saves as saves
 MAX_PLAYTHROUGHS = 6
 FIRST_NAME = 'First playthrough'
 #: What "where you are in the game" consists of.
-MOVED_SLOTS = (saves.CLOUD_SRAM_SLOT, saves.AUTO_STATE_SLOT, saves.CLOUD_STATE_SLOT)
+MOVED_SLOTS = (saves.CLOUD_SRAM_SLOT, saves.AUTO_STATE_SLOT, saves.CLOUD_STATE_SLOT, *saves.ENGINE_STATE_SLOTS)
 
 
 class PlaythroughError(ValueError):
@@ -62,6 +62,7 @@ def _copy(user_id: int, game_uuid: str, source, slot: str, current) -> None:
     saves.store_save(
         user_id=user_id, game_uuid=game_uuid, slot_name=slot, device_name=source.device_name,
         file_storage=FileStorage(stream=io.BytesIO(data), filename=source.filename),
+        picture=source.picture,
     )
 
 
