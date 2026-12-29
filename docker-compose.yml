@@ -29,10 +29,10 @@
 # P3b (ADR 0003): new installs default to oneirodex-* names. Live Unraid stacks
 # that still run oneirodex-app / oneirodex-db should pin those names in .env
 # until the scan FIFO is idle, then drop the pins so Compose recreates:
-#   APP_IMAGE=oneirodex:1.9.0
+#   APP_IMAGE=oneirodex:1.10.0
 #   APP_CONTAINER_NAME=oneirodex-app
 #   DB_CONTAINER_NAME=oneirodex-db
-# Preferred Hub image: cephyrixzyth/oneirodex:1.9.0. Postgres *database* name stays
+# Preferred Hub image: cephyrixzyth/oneirodex:1.10.0. Postgres *database* name stays
 # POSTGRES_DB (default oneirodex) so existing volumes keep their catalog.
 # Sidecar profile container names (livekit / clamav / …) are unchanged.
 # ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ services:
       args:
         ONEIRODEX_BUILD_SHA: ${ONEIRODEX_BUILD_SHA:-}
         ONEIRODEX_BUILT_AT: ${ONEIRODEX_BUILT_AT:-}
-    image: ${APP_IMAGE:-oneirodex:1.9.0}
+    image: ${APP_IMAGE:-oneirodex:1.10.0}
     container_name: ${APP_CONTAINER_NAME:-oneirodex-app}
     restart: unless-stopped
     ports:
@@ -154,6 +154,27 @@ services:
       - CHALLENGE_SOLVER_PROVIDER=${CHALLENGE_SOLVER_PROVIDER:-flaresolverr_compat}
       - CHALLENGE_SOLVER_TIMEOUT_MS=${CHALLENGE_SOLVER_TIMEOUT_MS:-60000}
       - CHALLENGE_SOLVER_MAX_TIER=${CHALLENGE_SOLVER_MAX_TIER:-5}
+      # Added in 1.10.0, all optional. A name without a value is handed over only
+      # when .env sets it; .env.example says what each one does.
+      - ENABLE_HANDHELD_APPS
+      - ENABLE_PLAY_LINKS
+      - WEBRTC_ICE_SERVERS
+      - ENABLE_WEB_GAMES
+      - ENABLE_PLUGIN_HOOKS
+      - ENABLE_PLUGIN_INSTALL
+      - ENABLE_GOG_COPIES
+      - GOG_COPIES_DIR
+      - ENABLE_BARCODE_LOOKUP
+      - ENABLE_SUBSCRIPTION_CHECK
+      - SUBSCRIPTION_MARKET
+      - ENABLE_SPEEDRUN_RECORDS
+      - GAME_SERVER_PANEL_URL
+      - GAME_SERVER_PANEL_KEY
+      - ARCADE_ICE_SERVERS
+      - ARCADE_CLIP_MAX_MB
+      - ARCADE_FILES_MAX_GB
+      - CAPTURES_DIR
+      - MEDIA_SHELF_DIR
       # Default 1 — SSE/schedulers single-process; override UVICORN_WORKERS=2 OK
       - UVICORN_WORKERS=${UVICORN_WORKERS:-1}
       # Optional private BIOS mount (container path). Default matches static library bios
@@ -179,6 +200,11 @@ services:
       # - "${LIBRARY_ROOT_2_HOST_PATH}:/storage2:ro"
       # - "${LIBRARY_ROOT_3_HOST_PATH}:/storage3:ro"
       # - "${LIBRARY_ROOT_4_HOST_PATH}:/storage4:ro"
+      # Optional folders: screenshots and clips (:rw lets members keep clips from the
+      # browser player), GOG installer copies, and a shelf for Jellyfin, Emby or Kodi.
+      # - "${CAPTURES_HOST_PATH}:/captures:ro"
+      # - "${GOG_COPIES_HOST_PATH}:/gog-copies"
+      # - "${MEDIA_SHELF_HOST_PATH}:/media-shelf"
       # Optional WebRetro cores bind-mount (PCE/VICE/DOS). Host dir must include
       # the shipped 24 cores OR run scripts/fetch-webretro-cores.sh --defaults first —
       # an empty mount hides image cores. See docs/runbooks/webretro-cores.md
