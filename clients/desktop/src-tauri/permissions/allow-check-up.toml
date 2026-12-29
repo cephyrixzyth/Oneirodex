@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-check-up"
+description = "Allows looking at an installed game's folder for the reason it does not start, listing files in the app's own folders that no game uses, and removing the ones the user ticked."
+commands.allow = ["check_install", "list_leftovers", "clear_leftovers"]

@@ -66,6 +66,15 @@ def capture_thumb(ctx: JsonContext):
     return _send(_call(store.thumb_of, _one(ctx)), 'image/jpeg')
 
 
+def capture_keep(ctx: JsonContext):
+    """A clip or picture from the browser player; GET says whether there is a place for it."""
+    from oneirodex.utils import captures as store
+
+    if ctx.method != 'POST':
+        return {'can_keep': store.can_keep(ctx.user), 'max_bytes': store.MAX_KEPT_BYTES}
+    return {'capture': _call(store.keep, ctx.user, require_game(ctx), ctx.body or b'')}, 201
+
+
 def captures_admin(ctx: JsonContext):
     """What the folder holds; a POST looks through it now."""
     from oneirodex.utils import captures as store
@@ -81,6 +90,10 @@ def captures_admin(ctx: JsonContext):
 
 
 def register_capture_routes(routes: JsonRoutes) -> None:
+    from oneirodex.utils.captures import MAX_KEPT_BYTES
+
+    routes.add('/api/games/{game_uuid}/captures', ['GET', 'POST'], capture_keep, write_scope='write:saves',
+               max_body=MAX_KEPT_BYTES, raw_body=True, body_after_checks=True)
     routes.add('/api/captures', ['GET'], captures)
     routes.add('/api/captures/{capture_id:int}', ['PUT'], capture, max_body=1024)
     routes.add('/api/captures/{capture_id:int}/file', ['GET'], capture_file)

@@ -11,11 +11,13 @@ export type SoundSet = (typeof SOUND_SETS)[number]
 export interface SoundSettings {
   menu: 'off' | SoundSet
   gameMusic: boolean
+  /** Say the names of games and menu entries aloud in Big Picture. */
+  speak: boolean
   /** 0 to 1, for both. */
   volume: number
 }
 
-const QUIET: SoundSettings = { menu: 'off', gameMusic: false, volume: 0.4 }
+const QUIET: SoundSettings = { menu: 'off', gameMusic: false, speak: false, volume: 0.4 }
 const listeners = new Set<() => void>()
 let kept: { raw: string | null; settings: SoundSettings } | null = null
 
@@ -35,6 +37,7 @@ export function soundSettings(): SoundSettings {
     settings = {
       menu: SOUND_SETS.includes(found.menu) ? found.menu : 'off',
       gameMusic: found.gameMusic === true,
+      speak: found.speak === true,
       volume: found.volume != null && volume >= 0 && volume <= 1 ? volume : QUIET.volume,
     }
   } catch {

@@ -147,6 +147,9 @@ const TournamentsPage = lazy(() =>
 const PlayAlongsPage = lazy(() =>
   import('./pages/PlayAlongsPage').then((m) => ({ default: m.PlayAlongsPage })),
 )
+const SecondScreenPage = lazy(() =>
+  import('./pages/SecondScreenPage').then((m) => ({ default: m.SecondScreenPage })),
+)
 const UpNextPage = lazy(() => import('./pages/UpNextPage').then((m) => ({ default: m.UpNextPage })))
 const RememberPage = lazy(() =>
   import('./pages/RememberPage').then((m) => ({ default: m.RememberPage })),
@@ -205,6 +208,7 @@ const LAZY_ROUTES: Array<[string, ComponentType]> = [
   ['/play-alongs', PlayAlongsPage],
   ['/play-alongs/:alongId', PlayAlongsPage],
   ['/up-next', UpNextPage],
+  ['/second-screen', SecondScreenPage],
   ['/remember', RememberPage],
   ['/welcome', WelcomePage],
   ['/tokens', TokensPage],

@@ -17,6 +17,7 @@ use url::{Host, Url};
 use zip::ZipArchive;
 #[cfg(any(target_os = "macos", test))]
 mod app_bundle;
+mod check_up;
 mod gamepad_mapper;
 mod install_recovery;
 mod launch_links;
@@ -2738,6 +2739,9 @@ pub fn run() {
             pc_saves::pc_save_restore,
             redist::redist_scan,
             redist::redist_run,
+            check_up::check_install,
+            check_up::list_leftovers,
+            check_up::clear_leftovers,
             gamepad_mapper::gamepad_profile_apply,
             steam_shortcuts::steam_users,
             steam_shortcuts::steam_sync_shortcuts,

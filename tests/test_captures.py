@@ -200,3 +200,35 @@ def test_the_admin_looks_through_the_folder(world, monkeypatch):
     assert (looked['captures'], looked['admins_only'], looked['looked']['added']) == (1, 1, 1)
     monkeypatch.setenv('CAPTURES_DIR', str(root / 'nowhere'))
     assert client.request('POST', url, as_user='admin', json={}).status_code == 400
+
+
+WEBM = b'\x1a\x45\xdf\xa3' + b'\0' * 200
+
+
+def test_a_clip_from_the_browser_player_is_kept(world, db_session):
+    client, users, games, root, _tag = world
+    url = f'/api/games/{games[0].uuid}/captures'
+    assert client.request('GET', url, as_user='owner').json()['can_keep'] is True
+    first = client.request('POST', url, as_user='owner', content=WEBM)
+    again = client.request('POST', url, as_user='owner', content=WEBM)
+    assert (first.status_code, again.status_code) == (201, 201)
+    made = first.json()['capture']
+    assert (made['kind'], made['game']['uuid'], made['shared']) == ('clip', games[0].uuid, False)
+    files = sorted(path.name for path in (root / users['owner'].name).iterdir())
+    assert len(files) == 2 and all(':' not in name for name in files)
+    # The next look through the folder finds the same two, not two more.
+    assert captures.refresh()['added'] == 0
+    assert client.request('GET', '/api/captures', as_user='other').json()['captures'] == []
+
+
+def test_only_clips_go_into_a_folder_that_can_be_written(world, monkeypatch):
+    client, _users, games, root, _tag = world
+    url = f'/api/games/{games[1].uuid}/captures'
+    assert client.request('POST', url, as_user='owner', content=b'<html>').status_code == 400
+    assert client.request('POST', f'/api/games/{uuid4()}/captures', as_user='owner', content=WEBM).status_code == 404
+    monkeypatch.setattr(captures, 'KEEP_FREE_BYTES', 10 ** 18)
+    assert 'full' in client.request('POST', url, as_user='owner', content=WEBM).json()['error']
+    monkeypatch.setenv('CAPTURES_DIR', str(root / 'nowhere'))
+    assert client.request('GET', url, as_user='owner').json()['can_keep'] is False
+    assert client.request('POST', url, as_user='owner', content=WEBM).status_code == 400
+    assert not list(root.iterdir())

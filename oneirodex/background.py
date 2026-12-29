@@ -202,6 +202,12 @@ def start_background_workers(app):
             except Exception as exc:
                 logger.warning(f"[CAPTURES] Could not start: {exc}")
             try:
+                # The library as a shelf in a media server: idle until an admin turns it on.
+                from oneirodex.utils.media_shelf import start_media_shelf
+                _record_handle(start_media_shelf(app))
+            except Exception as exc:
+                logger.warning(f"[MEDIA SHELF] Could not start: {exc}")
+            try:
                 # Copies of an admin's own GOG installers: off unless ENABLE_GOG_COPIES is set.
                 from oneirodex.utils.gog_copies import start_gog_copies
                 _record_handle(start_gog_copies(app))

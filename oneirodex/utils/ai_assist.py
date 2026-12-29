@@ -127,6 +127,8 @@ def ollama_status(*, config=None) -> dict[str, Any]:
 
 
 def get_ai_config(*, config=None) -> dict[str, Any]:
+    from oneirodex.utils import screen_text
+
     settings = db.session.execute(
         select(GlobalSettings).order_by(GlobalSettings.id).limit(1),
     ).scalars().first()
@@ -141,10 +143,13 @@ def get_ai_config(*, config=None) -> dict[str, Any]:
         'ollama_base_url': base,
         'ollama_model': model,
         'auto_apply_enabled': ai_auto_apply_enabled(config=app_config),
+        'picture_model': screen_text.model(),
     }
 
 
 def save_ai_config(payload: dict[str, Any], *, config=None) -> dict[str, Any]:
+    from oneirodex.utils import screen_text
+
     settings = db.session.execute(
         select(GlobalSettings).order_by(GlobalSettings.id).limit(1),
     ).scalars().first()
@@ -168,6 +173,8 @@ def save_ai_config(payload: dict[str, Any], *, config=None) -> dict[str, Any]:
     if 'ollama_model' in payload and payload['ollama_model'] is not None:
         model = str(payload['ollama_model']).strip()
         settings.ollama_model = model or None
+    if payload.get('picture_model') is not None:
+        screen_text.set_model(settings, payload['picture_model'])
     db.session.commit()
     return get_ai_config(config=config)
 

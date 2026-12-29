@@ -1,0 +1,30 @@
+.od-second__game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-3);
+}
+
+.od-second__game > img {
+  width: 3.5rem;
+  border-radius: var(--od-radius-sm);
+}
+
+.od-second__game > div {
+  flex: 1 1 12rem;
+}
+
+.od-second__tabs {
+  position: sticky;
+  top: var(--od-topbar-h, 3.25rem);
+  z-index: 1;
+  display: flex;
+  gap: var(--od-space-2);
+  overflow-x: auto;
+  padding-block: var(--od-space-2);
+}
+
+.od-second__tabs > * {
+  flex: none;
+  min-height: 44px;
+}

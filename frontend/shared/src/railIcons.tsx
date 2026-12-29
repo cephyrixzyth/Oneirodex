@@ -221,6 +221,15 @@ export const railIconPaths: Record<string, React.ReactNode> = {
       <path d="M12 4a3 3 0 1 1-3 4.5L7 9l.6-2" />
     </>
   ),
+  // A TV with a phone in front of it.
+  'second-screen': (
+    <>
+      <path d="M13 16H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v3" />
+      <path d="M7 20h6" />
+      <rect x="15" y="11" width="6" height="10" rx="1" />
+      <path d="M18 18.5v.1" />
+    </>
+  ),
   // A list with an arrow at its first line.
   'up-next': (
     <>

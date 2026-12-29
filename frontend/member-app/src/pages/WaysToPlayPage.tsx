@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom'
 import './MorePage.css'
+import './HouseholdPages.css'
+import '../components/ThingFields.css'
 import './WaysToPlayPage.css'
 import { isThinSeat } from '../utils/seatMode'
 import { useShellConfig } from '@oneirodex/ui'
+import { WakeButtons } from '../components/WakeButtons'
 import { VR_COMPAT_COPY } from '../components/VrWayToPlay'
 
 const PLAY_PATHS = [
@@ -66,6 +69,8 @@ export function WaysToPlayPage() {
           ))}
         </div>
       </section>
+
+      <WakeButtons />
 
       <section className="od-systems-group">
         <h2 className="od-systems-group__title">Hubs</h2>

@@ -11,6 +11,7 @@ import { DetailsVersionsSection } from '../pages/gameDetails/DetailsVersionsSect
 import { DetailsTranslationsSection } from '../pages/gameDetails/DetailsTranslationsSection'
 import { OpenPathModal } from './OpenPathModal'
 import { WaysToPlayPage } from '../pages/WaysToPlayPage'
+import { ShellHarness } from '../testShell'
 import { queueClientCommand } from '../api/clientCommands'
 
 vi.mock('../api/clientCommands', () => ({ queueClientCommand: vi.fn(async () => ({})) }))
@@ -176,9 +177,9 @@ test('Open path: a thin seat copies the path and never queues open_path', async 
 test('Ways to play: the companion card says the launch is elsewhere on a thin seat', () => {
   seat('thin')
   render(
-    <MemoryRouter>
+    <ShellHarness router viewer={{ userId: 1 }}>
       <WaysToPlayPage />
-    </MemoryRouter>,
+    </ShellHarness>,
   )
   const card = screen.getByRole('link', { name: /Companion/ })
   expect(card).toHaveAttribute('data-seat', 'thin')

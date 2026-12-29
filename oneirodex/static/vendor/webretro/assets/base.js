@@ -2031,15 +2031,30 @@ function initFromData(data) {
 			
 			// fix for iframe bug
 			if (window.self != window.top) {
+				// Someone typing, choosing in a dialog or using the keyboard on the play bar keeps the focus.
+				var pageNeedsFocus = function() {
+					try {
+						var node = window.parent.document.activeElement;
+						return Boolean(node && node !== window.frameElement && node !== window.parent.document.body &&
+							(node.matches(":focus-visible") || node.closest("dialog, [role=dialog]")));
+					} catch (err) {
+						return false;
+					}
+				};
 				canvas.addEventListener("mousedown", function() {
 					window.focus();
 				}, false);
 				if (!queries.hasOwnProperty("noautorefocus")) {
-					window.addEventListener("blur", function(e) {
+					var takeFocusBack = function() {
 						window.setTimeout(function() {
-							window.focus();
+							if (!pageNeedsFocus()) window.focus();
 						}, 0);
-					}, false);
+					};
+					window.addEventListener("blur", takeFocusBack, false);
+					// Once the page has had the focus, the next click there gives it back.
+					try {
+						window.parent.document.addEventListener("click", takeFocusBack);
+					} catch (err) {}
 				}
 			}
 			

@@ -152,6 +152,14 @@ yourself.
 
 Browser WebRetro still applies cheats via the in-page Emscripten FS bridge when `cheat_surface=retroarch`; use the companion path for heavy/native RetroArch systems when the browser FS cannot write. Author or upload `.cht` files on game details → **Cheats** (same library the play bar lists). PC / native (`PCWIN`/`PCDOS`/`MAC`/`OTHER`): notes or BYO trainer only — companion never stages `.cht`.
 
+## When a game will not start
+
+If a start fails, the companion looks for the cause and says it on the game's card. **Will not start?** does the same look at any time and changes nothing. It checks that the folder and the program are still there, that the program fits this system and processor, that the drive is not full, and on Windows that the runtime files the program asks for at its start are present (Visual C++, DirectX and similar). A game that starts and then closes with its own error is outside what it can see.
+
+## Clear leftover files
+
+**Clear leftover files…** under the game list shows what the companion's own folders hold that you may not need, by kind and with sizes. Only cut-off installs and downloads no game uses are ticked when it opens. The rest is there for you to choose: half-finished downloads, downloads of games that are installed, the version before the last update, folders the companion does not know, and saves it kept from games you uninstalled. Games you added from your own folders are never listed.
+
 ## Games you installed yourself
 
 If a game is already installed on this PC, from a store, a disc or an old backup, press **Add installed folder…** on its card and choose its folder in the system's folder dialog. The companion records that folder for that one game, finds its likely executable, and shows **Play** and **Show in Explorer** as it would for a game it installed itself.

@@ -56,7 +56,7 @@ import {
   shapeInvalidConnectionResult,
   validateConnection,
 } from './connect.js'
-import { loadStoredConfig, saveStoredConfig } from './config-store.js'
+import { isTauriRuntime, loadStoredConfig, saveStoredConfig } from './config-store.js'
 import { openFullLibraryWindow } from './library-window.js'
 import { openSocialCompanionWindow } from './social-window.js'
 import { keychainAdapter } from './keychain.js'
@@ -76,6 +76,14 @@ import {
 import { checkServerUrl } from './transport-policy.js'
 import { applyPadLayout, fetchPadMapping } from './gamepad-profile.js'
 import { bindServersPanel, listServers, removeServer } from './servers.js'
+import {
+  checkGame,
+  clearLeftovers,
+  describeFindings,
+  explainFailedStart,
+  listLeftovers,
+} from './check-up.js'
+import { showCheckResult, showCleanUp } from './check-up-dialog.js'
 import {
   describeRedistReport,
   forgetRedists,
@@ -335,6 +343,9 @@ function renderLibrary(): void {
         redistCount > 0 && currentPortOs() === 'windows'
           ? `<button type="button" class="action-btn secondary" data-action="redist_install" data-uuid="${escapeHtml(uuid)}" title="This game ships runtimes it needs (Visual C++, DirectX and similar). Each asks Windows for permission." ${isBusy ? 'disabled' : ''}>Install runtimes (${redistCount})</button>`
           : ''
+      const checkButton = canLaunchGame(state)
+        ? `<button type="button" class="action-btn secondary" data-action="check_up" data-uuid="${escapeHtml(uuid)}" title="Looks for the reason a game does not start. Nothing is changed." ${isBusy ? 'disabled' : ''}>Will not start?</button>`
+        : ''
       const saveConflict = saveConflicts.get(uuid)
       const saveSyncButton =
         connectionMode === 'online' && canLaunchGame(state)
@@ -349,7 +360,7 @@ function renderLibrary(): void {
           <p class="uuid">${escapeHtml(uuid)}</p>
           <p class="state">State: <strong>${escapeHtml(state)}</strong></p>
           ${activityHtml}${portHtml}
-          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${redistButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
+          <div class="actions">${playButton}${revealButton}${modButton}${cancelInstallButton}${redistButton}${checkButton}${saveSyncButton}${actionButtons}${sideloadButton}${!actionButtons && !playButton && !modButton && !revealButton && !cancelInstallButton && !sideloadButton ? '<span class="muted">No actions</span>' : ''}</div>
         </article>
       `
     })
@@ -927,6 +938,27 @@ async function offerRedists(uuid: string): Promise<void> {
   }
 }
 
+/** Whether the game brought runtime installers this computer can run. */
+function hasRuntimes(uuid: string): boolean {
+  return currentPortOs() === 'windows' && pendingRedists(uuid).length > 0
+}
+
+/** Look for the reason a game does not start, and say it in plain words. */
+async function runCheckUp(uuid: string): Promise<void> {
+  const install = (await loadInstallsFromDisk())[uuid]
+  if (!install) throw new Error('This game has no folder on this computer.')
+  setStatus('Looking at the game’s files…')
+  const canInstall = hasRuntimes(uuid)
+  const lines = describeFindings(await checkGame(uuid, install), canInstall)
+  setStatus('')
+  const name = libraryGames.find((game) => game.uuid === uuid)?.name
+  showCheckResult(
+    typeof name === 'string' && name ? name : 'this game',
+    lines,
+    canInstall ? () => void runRedistInstall(uuid) : undefined,
+  )
+}
+
 async function runRedistInstall(uuid: string): Promise<void> {
   if (busyGames.has(uuid)) return
   busyGames.add(uuid)
@@ -1392,12 +1424,22 @@ function handleLibraryClick(event: Event): void {
       try {
         await runPlayAction(uuid)
       } catch (error) {
-        const message = formatDesktopApiError(error)
-        setGameActivity(uuid, `Error: ${message}`)
+        const install = (await loadInstallsFromDisk().catch(() => null))?.[uuid]
+        const message = await explainFailedStart(
+          uuid,
+          install,
+          formatDesktopApiError(error),
+          hasRuntimes(uuid),
+        )
+        setGameActivity(uuid, `Did not start. ${message}`)
         renderLibrary()
         setStatus(message, 'error')
       }
     })()
+    return
+  }
+  if (action === 'check_up') {
+    void runCheckUp(uuid).catch((error) => setStatus(formatDesktopApiError(error), 'error'))
     return
   }
   if (action === 'port_install' || action === 'port_play' || action === 'port_remove') {
@@ -1637,6 +1679,8 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       <section class="panel">
         <h2>Installed games · Library preview</h2>
         <div id="library"></div>
+        <p class="muted">Downloads and cut-off installs that no game needs can be cleared. You choose what goes; saves are never ticked for you.</p>
+        <button id="clean-up-btn" type="button" class="secondary">Clear leftover files…</button>
       </section>
       <section class="panel">
         <h2>Lifecycle registry</h2>
@@ -1710,6 +1754,13 @@ export async function mountApp(root: HTMLElement): Promise<void> {
         console.error('[library]', message, error)
         setStatus(message, 'error')
       })
+  })
+  root.querySelector('#clean-up-btn')!.addEventListener('click', () => {
+    if (!isTauriRuntime()) {
+      setStatus('Clearing files works only in the desktop app.', 'error')
+      return
+    }
+    void showCleanUp({ games: libraryGames, list: listLeftovers, clear: clearLeftovers })
   })
   bindTrustedShares(root)
   bindServersPanel(root, {

@@ -45,6 +45,7 @@ STATIC_MEMBER_TITLES = {
     '/play-alongs': 'Play-alongs',
     '/remember': 'Name that game',
     '/up-next': 'Up next',
+    '/second-screen': 'Second screen',
     '/servers': 'Game servers',
     '/pair': 'Pair a device',
     '/activity': 'Activity',

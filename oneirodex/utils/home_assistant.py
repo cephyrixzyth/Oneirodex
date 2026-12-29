@@ -183,6 +183,14 @@ def _send(config, settings: dict, messages) -> None:
             tls=settings['tls'], username=settings['username'] or None, password=password)
 
 
+def send_message(config, topic: str, message: str) -> None:
+    """One message to the saved broker, for a Home Assistant automation to act on."""
+    settings = _stored()
+    if not settings.get('host'):
+        raise MqttError('No broker is set up under Home Assistant')
+    _send(config, {**DEFAULTS, **settings}, [(topic, message, False)])
+
+
 def publish_once(config) -> None:
     """One round. A new error, or the end of one, is noted for the settings page."""
     settings = _stored()

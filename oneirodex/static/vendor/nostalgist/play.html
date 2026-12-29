@@ -9,6 +9,9 @@
     html, body { margin: 0; height: 100%; background: #0b0f14; color: #e8edf5; font: 14px/1.4 system-ui, sans-serif; }
     #bar { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
     #bar a { color: #9ecbff; text-decoration: none; }
+    #status { margin-right: auto; }
+    #clip, #translate { padding: 4px 12px; border: 1px solid #9ecbff; border-radius: 6px; background: none; color: #9ecbff; font: inherit; cursor: pointer; }
+    #clip[aria-pressed='true'] { border-color: #ff8080; color: #ff8080; }
     #status { color: #9aa7b8; }
     #stage { position: absolute; inset: 48px 0 0 0; display: grid; place-items: center; }
     #canvas { width: min(96vw, 960px); height: auto; image-rendering: pixelated; background: #000; }
@@ -20,11 +23,15 @@
     <a href="/library" id="back">← Game Catalog</a>
     <strong>Nostalgist NES pilot</strong>
     <span id="status">Starting…</span>
+    <button type="button" id="translate" hidden>Translate</button>
+    <button type="button" id="clip" aria-pressed="false" hidden>Clip</button>
   </div>
   <div id="stage">
     <canvas id="canvas"></canvas>
     <div id="err" hidden></div>
   </div>
+  <script src="/static/js/od_clip.js"></script>
+  <script src="/static/js/od_translate.js"></script>
   <script src="./nostalgist.umd.js"></script>
   <script src="/static/js/od_play_session.js"></script>
   <script src="/static/js/od_keep_place.js"></script>
@@ -91,6 +98,17 @@
           gameUuid: guid,
           client: 'nostalgist',
           pause: function (paused) { player[paused ? 'pause' : 'resume'](); },
+        });
+        window.odTranslate.button(document.getElementById('translate'), {
+          gameUuid: guid,
+          canvas: function () { return canvas; },
+          pause: function (on) { player[on ? 'pause' : 'resume'](); },
+          say: function (text) { statusEl.textContent = text; },
+        });
+        window.odClip.button(document.getElementById('clip'), {
+          gameUuid: guid,
+          canvas: function () { return canvas; },
+          say: function (text) { statusEl.textContent = text || 'Playing · ' + core; },
         });
         window.odKeepPlace.start({
           gameUuid: guid,
