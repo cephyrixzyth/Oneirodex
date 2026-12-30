@@ -1,3 +1,4 @@
+import { t } from '@oneirodex/ui'
 import type { OpsRow } from './opsWidgets'
 
 /* Formatting, tone and normalisation helpers moved out of opsWidgets (v11 cycle, H-D.2) — unchanged. */
@@ -51,7 +52,7 @@ export function na(value: unknown, suffix = '') {
  */
 export function severityLabel(severity: unknown) {
   if (severity === 'bad') return 'Needs attention'
-  if (severity === 'warn') return 'Degraded'
+  if (severity === 'warn') return t('Degraded')
   return 'All systems healthy'
 }
 

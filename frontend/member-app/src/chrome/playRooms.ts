@@ -40,7 +40,7 @@ export const ROOMS: Record<string, any> = {
     ambience: 'cool',
   },
   media_center_00s: {
-    label: '2000s media centre',
+    label: '2000s media center',
     blurb: 'Silver-black stand, tray-loading boxes, evening window.',
     backdrop: '#0b1220',
     glow: '#3f9bff',

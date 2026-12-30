@@ -1,6 +1,6 @@
 import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useEffect, useState } from 'react'
-import { Button, PageStatus, DataTable } from '@oneirodex/ui'
+import { Button, PageStatus, DataTable, tServer } from '@oneirodex/ui'
 import { Page } from '../components/Page'
 import { getJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
@@ -84,14 +84,14 @@ export function FeaturesPage() {
                 label: 'Module',
                 render: (row) => (
                   <>
-                    {row.label}
+                    {tServer(row.label)}
                     {row.opt_in ? ' (opt-in)' : ''}
-                    {row.help ? <p className="od-admin-hint">{row.help}</p> : null}
+                    {row.help ? <p className="od-admin-hint">{tServer(row.help)}</p> : null}
                   </>
                 ),
               },
               { key: 'key', label: 'Process flag', render: (row) => <code>{row.key}</code> },
-              { key: 'on', label: 'State', render: (row) => (row.on ? 'On' : 'Off') },
+              { key: 'on', label: 'State', render: (row) => tServer(row.on ? 'On' : 'Off') },
             ]}
           />
         </CollapsibleAdminCard>

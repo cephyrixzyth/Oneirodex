@@ -53,7 +53,7 @@ ROOMS: dict[str, dict] = {
         'surface': 'carpet',
     },
     'media_center_00s': {
-        'label': '2000s media centre',
+        'label': '2000s media center',
         'blurb': 'Silver-black stand, tray-loading boxes, evening window.',
         'ambience': 'cool',
         'backdrop': '#0b1220',
@@ -141,7 +141,7 @@ PLATFORM_ROOMS: dict[str, str] = {
     'CD_I': 'carpet_den_late_90s',
     'AMIGA_CD32': 'carpet_den_late_90s',
 
-    # 2000s media centre (disc boxes + later handhelds)
+    # 2000s media center (disc boxes + later handhelds)
     'PS2': 'media_center_00s',
     'PS3': 'media_center_00s',
     'NGC': 'media_center_00s',

@@ -24,6 +24,8 @@
  * re-exports this as `adminError`.
  */
 
+import { t, tServer } from './i18n.js'
+
 /** Parsed error body — the GT-B1 envelope, a legacy shape, or anything JSON. */
 export type EnvelopeErrorBody = Record<string, unknown> | null | undefined
 
@@ -60,7 +62,7 @@ export function errorFromBody(
   const raw = typeof data?.error === 'string' ? data.error : data?.message
   const sentence = typeof raw === 'string' ? raw.trim() : ''
 
-  const error: EnvelopeError = new Error(sentence || `${fallback} ${status}`)
+  const error: EnvelopeError = new Error(sentence ? tServer(sentence) : `${t(fallback)} ${status}`)
   error.status = status
   if (typeof data?.error_code === 'string' && data.error_code) {
     error.error_code = data.error_code

@@ -1,4 +1,20 @@
+import { tServer } from '@oneirodex/ui'
 import { getJson } from './client'
+
+interface NamedRow {
+  title?: string
+  lede?: string
+  feed_token?: string
+  [field: string]: unknown
+}
+
+/** Built-in rows and zones carry the server's English names. */
+function named(rows: unknown): NamedRow[] {
+  if (!Array.isArray(rows)) return []
+  return rows.map((row: NamedRow) =>
+    row?.title ? { ...row, title: tServer(row.title), lede: tServer(row.lede ?? '') } : row,
+  )
+}
 
 function requireJson(data: any, label: string) {
   if (data === undefined) {
@@ -12,7 +28,7 @@ export async function fetchDiscoverSections({ signal }: LooseProps = {}) {
     await getJson('/api/discover/sections', { signal, label: 'discover sections' }),
     'discover sections',
   )
-  const sections = Array.isArray(data.sections) ? data.sections : []
+  const sections = named(data.sections)
   // The token names this feed's dedupe record. Rows hand it back when they page
   // so their later tiles skip what the rows above already showed.
   const feedToken = data.feed_token || ''
@@ -23,7 +39,7 @@ export async function fetchDiscoverSections({ signal }: LooseProps = {}) {
   }
   // The zone strip rides along with the feed. It is derived server-side from
   // these very sections, so it can never offer a zone the page did not render.
-  return { sections, zones: Array.isArray(data.zones) ? data.zones : [] }
+  return { sections, zones: named(data.zones) }
 }
 
 /**
@@ -52,7 +68,7 @@ export async function fetchDiscoverRow(
   )
   return {
     identifier: data.identifier || identifier,
-    title: data.title || '',
+    title: tServer(data.title || ''),
     itemKind: data.item_kind || 'games',
     offset: Number(data.offset) || 0,
     limit: Number(data.limit) || 0,
@@ -81,7 +97,7 @@ export async function fetchDiscoverZone(slug: any, { signal }: LooseProps = {}) 
     }),
     'discover zone',
   )
-  const sections = Array.isArray(data.sections) ? data.sections : []
+  const sections = named(data.sections)
   // Same dedupe contract as the main feed: rows page against the token this
   // assembly produced, not the one the main feed produced.
   const feedToken = data.feed_token || ''
@@ -92,8 +108,8 @@ export async function fetchDiscoverZone(slug: any, { signal }: LooseProps = {}) 
   }
   return {
     slug: data.slug || slug,
-    title: data.title || 'Discover',
-    lede: data.lede || '',
+    title: tServer(data.title || 'Discover'),
+    lede: tServer(data.lede || ''),
     sections,
   }
 }

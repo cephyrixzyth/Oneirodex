@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Choose your language.** Oneirodex comes in twelve languages: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Russian, Japanese, Korean and Chinese. Regional versions sit on top: American and British English, Spanish for Spain and Mexico, French for France and Canada, German for Germany and Switzerland, Portuguese for Brazil and Portugal, and Simplified and Traditional Chinese. Pick yours under **Preferences > Language**, or on the sign-in page before you sign in. Dates and numbers follow.
+- Admins set the language new people start with under **Server > Default language**, or let it match each visitor's browser. American English is the default. Longer texts are machine translated, and anything without a good translation stays in English.
+
 ### Changed
 
 - Voice and screen sharing work without LiveKit. Members join a voice channel, a game party or the household lobby and talk from browser to browser; a bar on every page mutes, shares the screen and leaves. No container, keys or extra ports are needed: remove the `livekit` service, its ports and the `LIVEKIT_*` variables. `ENABLE_VOICE` replaces `ENABLE_LIVEKIT`; if your `.env` still says `ENABLE_LIVEKIT=false`, voice stays off until you set `ENABLE_VOICE=true`. The microphone needs an HTTPS address, and members outside your home network need `WEBRTC_ICE_SERVERS`.

@@ -10,6 +10,12 @@ From the member SPA **Account** menu → **Preferences**, or Ctrl/Cmd+K → Pref
 
 Preferences is organized into **Library**, **Look & density**, **Play in browser** (when enabled), **Game language**, and **Install this library** (when supported). Sections remember which ones you folded. Theme and icon choices preview in the current shell; closing without saving restores the previous look.
 
+## Language
+
+**Preferences → Language** changes the wording, dates and numbers on every page. Pick a language, then a regional version where there is one, such as Mexican or European Spanish, or American or British English. Until you pick one, you get the default your admin set. Before you sign in, the sign-in page has the same choice.
+
+Text that has no translation yet is shown in English. Game titles and descriptions stay in the language they came in. **Game language** is a separate setting: it says which language you like your games in.
+
 ## Color theme presets
 
 In **Look → Themes**, compact cards show each theme's preview, name and description.

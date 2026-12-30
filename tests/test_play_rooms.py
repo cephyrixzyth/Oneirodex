@@ -17,7 +17,7 @@ class TestRoomMapping:
 
     def test_nineties_handhelds_share_the_teen_bedroom(self, app):
         """Cart-era pockets sat on the same bedroom floor as a SNES — not a
-        generic daylight void, and not a 2000s media centre."""
+        generic daylight void, and not a 2000s media center."""
         with app.app_context():
             for key in ('GB', 'LYNX', 'NGP', 'WS'):
                 assert room_id_for_platform(key) == 'teen_bedroom_90s'

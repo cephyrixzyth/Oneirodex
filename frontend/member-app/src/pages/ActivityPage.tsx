@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, useShellConfig } from '@oneirodex/ui'
+import { Button, useShellConfig, t } from '@oneirodex/ui'
 import {
   acceptFriend as apiAcceptFriend,
   fetchActivity,
@@ -18,7 +18,7 @@ import { VoiceLobby } from '../components/VoiceLobby'
 function presenceLabel(status: any) {
   if (status === 'in-game') return 'In game'
   if (status === 'online') return 'Online'
-  if (status === 'away') return 'Away'
+  if (status === 'away') return t('Away')
   return 'Offline'
 }
 

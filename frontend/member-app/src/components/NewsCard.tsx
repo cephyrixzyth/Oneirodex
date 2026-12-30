@@ -1,3 +1,4 @@
+import { t } from '@oneirodex/ui'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './NewsCard.css'
@@ -23,7 +24,7 @@ function whenLabel(value: any) {
 
 function badgeFor(item: any) {
   if (item.kind === 'deal') {
-    const store = STORE_LABELS[item.store] || 'Deal'
+    const store = STORE_LABELS[item.store] || t('Deal')
     const savings = Number(item.savings)
     if (Number.isFinite(savings) && savings > 0) {
       return `${store} -${Math.round(savings)}%`
@@ -31,7 +32,7 @@ function badgeFor(item: any) {
     return store
   }
   if (item.kind === 'free_game') {
-    return STORE_LABELS[item.store] || 'Free'
+    return STORE_LABELS[item.store] || t('Free')
   }
   if (item.kind === 'upcoming') {
     // The date itself is the badge — `whenLabel(published_at)` already renders

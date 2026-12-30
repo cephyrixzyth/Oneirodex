@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { LanguagePicker, MyDataLinks } from './AccountPanels'
+import { LanguagePicker } from '../LanguagePicker'
+import { MyDataLinks } from './AccountPanels'
 
 test('offers JSON and CSV downloads of your data', () => {
   render(<MyDataLinks />)
@@ -28,6 +29,6 @@ test('language picker saves the choice and reloads', async () => {
   fireEvent.change(select, { target: { value: 'de' } })
   await waitFor(() => expect(reload).toHaveBeenCalled())
   expect(calls[1][0]).toBe('/api/locale')
-  expect(JSON.parse(String(calls[1][1]?.body))).toEqual({ locale: 'de' })
+  expect(JSON.parse(String(calls[1][1]?.body))).toEqual({ locale: 'de-DE' })
   vi.unstubAllGlobals()
 })

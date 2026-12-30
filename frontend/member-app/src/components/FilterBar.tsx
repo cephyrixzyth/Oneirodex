@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilterChipGroup } from '@oneirodex/ui'
+import { FilterChipGroup, t as translate } from '@oneirodex/ui'
 import { fetchFilterOptions } from '../api/filters'
 import { PageStatus } from './PageStatus'
 import { BADGE_FILTER_CHIPS } from './BadgeFilterChips'
@@ -114,7 +114,7 @@ export function LibraryFiltersCollapseToggle({
   collapsed,
   onToggle,
   controlsId,
-  t = (key: any) => key,
+  t = translate,
 }: LooseProps) {
   return (
     <button
@@ -136,7 +136,7 @@ export function FilterBar({
   onApply,
   onClear,
   onLiveSearch,
-  t = (key: any) => key,
+  t = translate,
   // UIR-2: the two-bar chrome promotes Kind to a segmented control in the
   // context bar. Rendering it here as well would give one filter two controls,
   // so the panel yields ownership rather than duplicating it.

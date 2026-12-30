@@ -1,6 +1,6 @@
 import { CollapsibleAdminCard } from '../components/CollapsibleAdminCard'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, PageStatus, confirmAction, openPreferencesModal } from '@oneirodex/ui'
+import { Button, PageStatus, confirmAction, openPreferencesModal, tServer } from '@oneirodex/ui'
 import { LOADING_MOTIF_IDS, LoadingMotif } from '@oneirodex/ui/loadingMotifs'
 import { deleteJson, getJson, postForm, postJson, putJson } from '../api/adminApi'
 import { Page } from '../components/Page'
@@ -249,7 +249,7 @@ export function ThemesPage() {
                     </optgroup>
                   ))}
                 </select>
-                {selectedMotif ? <p>{selectedMotif.description}</p> : null}
+                {selectedMotif ? <p>{tServer(selectedMotif.description || '')}</p> : null}
               </div>
             ) : null}
             <div
@@ -338,7 +338,7 @@ export function ThemesPage() {
                           <span className="od-badge">Active</span>
                         ) : null}
                       </h3>
-                      <p>{theme.description || 'No description available'}</p>
+                      <p>{tServer(theme.description || '') || 'No description available'}</p>
                       <small>
                         By {theme.author || 'Unknown'} ·{' '}
                         {theme.release_date || 'Unknown release date'}

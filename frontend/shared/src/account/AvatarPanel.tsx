@@ -93,7 +93,7 @@ export function AvatarPanel({ summary, onUpdated }: AvatarPanelProps): ReactNode
             Choose image
           </label>
           <p className="od-acct__hint">
-            PNG, JPEG, GIF or WebP, up to 5MB. Square crops best — anything else is centred and
+            PNG, JPEG, GIF or WebP, up to 5MB. Square crops best — anything else is centered and
             cropped for you.
           </p>
           {file ? <p className="od-acct__hint">{file.name}</p> : null}

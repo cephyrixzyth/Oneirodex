@@ -1,3 +1,4 @@
+import { t as translate } from '@oneirodex/ui'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchSavedFilters, filterHref, type SavedFilter } from '../api/savedFilters'
@@ -15,7 +16,7 @@ import { fetchSavedFilters, filterHref, type SavedFilter } from '../api/savedFil
  * collections" heading over blank space is chrome explaining a feature nobody
  * asked for yet.
  */
-export function SmartCollections({ t = (key: string) => key }: { t?: (key: string) => string }) {
+export function SmartCollections({ t = translate }: { t?: (key: string) => string }) {
   const [rows, setRows] = useState<SavedFilter[]>([])
 
   useEffect(() => {

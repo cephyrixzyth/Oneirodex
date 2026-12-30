@@ -1904,7 +1904,10 @@ def test_native_locale_read_preserves_supported_values_and_envelope_headers(monk
     response = _run(runtime, '/api/locale', cookie=_signed_session())
 
     assert response.status_code == 200
-    assert response.json() == {'locale': 'es', 'supported': ['en', 'es', 'fr', 'de', 'it', 'pt']}
+    payload = response.json()
+    assert payload['locale'] == 'es'
+    assert {'en-US', 'en-GB', 'es-MX', 'es-ES'} <= set(payload['supported'])
+    assert [row['code'] for row in payload['languages']][:2] == ['en', 'es']
     assert response.headers['x-content-type-options'] == 'nosniff'
 
 
@@ -1937,10 +1940,10 @@ def test_native_locale_write_preserves_csrf_session_and_preference_cookie(monkey
     response = asyncio.run(save())
 
     assert response.status_code == 200
-    assert response.json() == {'locale': 'es', 'supported': ['en', 'es', 'fr', 'de', 'it', 'pt']}
-    assert response.cookies.get('gt_locale') == 'es'
+    assert response.json()['locale'] == 'es-MX'
+    assert response.cookies.get('gt_locale') == 'es-MX'
     assert response.cookies.get('session')
-    assert runtime._fake_locale.calls == [(7, 'es')]
+    assert runtime._fake_locale.calls == [(7, 'es-MX')]
 
 
 def test_native_locale_write_rejects_missing_csrf_without_mutation(monkeypatch):
@@ -2002,8 +2005,36 @@ def test_native_locale_write_ignores_small_file_parts_like_flask(monkeypatch):
     response = asyncio.run(save())
 
     assert response.status_code == 200
-    assert response.json()['locale'] == 'es'
-    assert runtime._fake_locale.calls == [(7, 'es')]
+    assert response.json()['locale'] == 'es-ES'
+    assert runtime._fake_locale.calls == [(7, 'es-ES')]
+
+
+def test_page_language_script_works_signed_in_and_signed_out(monkeypatch):
+    from oneirodex.runtime_native import i18n_script
+
+    _flask_app, runtime = _runtime(monkeypatch)
+    monkeypatch.setattr(i18n_script, 'server_default_locale', lambda: 'fr-CA')
+
+    async def load():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runtime), base_url='http://testserver'
+        ) as client:
+            visitor = await client.get('/api/i18n.js')
+            again = await client.get('/api/i18n.js', headers={'If-None-Match': visitor.headers['etag']})
+            client.cookies.set('gt_locale', 'pl-PL')
+            picked = await client.get('/api/i18n.js?app=admin')
+            head = await client.head('/api/i18n.js')
+            return visitor, again, picked, head
+
+    visitor, again, picked, head = asyncio.run(load())
+
+    assert visitor.status_code == 200
+    assert visitor.headers['content-type'].startswith('text/javascript')
+    assert visitor.headers['cache-control'] == 'private, no-cache'
+    assert 'lang="fr-CA"' in visitor.text
+    assert again.status_code == 304
+    assert 'lang="pl-PL"' in picked.text
+    assert head.status_code == 200 and head.content == b''
 
 
 @pytest.mark.parametrize('overflow', ['fields', 'files'])

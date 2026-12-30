@@ -104,6 +104,7 @@ def _shell_settings(row) -> dict:
     values = values if isinstance(values, dict) else {}
     return {
         'rail_logo_url': rail_logo_url(values),
+        'default_language': values.get('defaultLanguage'),
         'show_trailers': values.get('showTrailers', True),
         'show_help_button': values.get('showHelpButton', True),
         'show_play_status': values.get('showPlayStatus', True),
@@ -193,14 +194,14 @@ def _asset_markup(theme: str, icon_pack: str, static_url_path: str, package_root
     return ''.join(parts)
 
 
-def _shell_locale(prefs, accept_language) -> str:
-    """The member's saved language, else the browser's, else English."""
-    from oneirodex.utils.locale_core import best_from_accept_language, normalize_locale
+def _shell_locale(prefs, accept_language, server_default=None) -> str:
+    """The member's saved language, else the server's."""
+    from oneirodex.utils.locale_core import resolve_locale
 
-    saved = getattr(prefs, 'locale', None) if prefs else None
-    if saved:
-        return normalize_locale(saved)
-    return best_from_accept_language(accept_language) or 'en'
+    return resolve_locale(
+        getattr(prefs, 'locale', None) if prefs else None,
+        server_default=server_default, accept_language=accept_language,
+    )
 
 
 def _member_root(user, settings: dict, app_config, extra: dict, static_url_path: str, package_root: str) -> str:
@@ -245,7 +246,9 @@ def _member_root(user, settings: dict, app_config, extra: dict, static_url_path:
         'app-version': _app_version(package_root),
         'username': getattr(user, 'name', None) or '',
         'avatar': avatar,
-        'locale': _shell_locale(prefs, extra.get('accept_language')),
+        'locale': _shell_locale(
+            prefs, extra.get('accept_language'), settings.get('default_language'),
+        ),
         'per-page': configured_or_preference('user_per_page', 'items_per_page', 50),
         'default-sort': configured_or_preference('user_default_sort', 'default_sort', 'name'),
         'default-sort-order': configured_or_preference('user_default_sort_order', 'default_sort_order', 'asc'),
@@ -294,6 +297,7 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     apple = static('icons/apple-touch-icon.png')
     manifest = '/manifest.webmanifest'
     from oneirodex.utils.asset_urls import dist_asset_url
+    from oneirodex.utils.translations import translate
 
     bundle = _e(dist_asset_url(
         'member-app/member-app.js', static_url_path=static_url_path,
@@ -304,10 +308,13 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
     # script marks the document itself.
     chrome_attr = ' data-chrome="v2"' if app_config.config.get('ENABLE_NEW_CHROME', True) else ''
 
+    locale = _shell_locale(prefs, extra.get('accept_language'), settings.get('default_language'))
+    say = lambda text: _e(translate(locale, text))
+
     look = ''.join(f' {name}="{_e(value)}"' for name, value in look_attributes(prefs).items())
 
     html = f'''<!DOCTYPE html>
-<html lang="en" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}" data-theme-saved="{_e(saved_theme)}" data-theme-owner="{_e(getattr(user, 'id', None) or '')}"{chrome_attr}{look}>
+<html lang="{_e(locale)}" data-theme="{_e(theme)}" data-era="{_e(era_for_theme(theme))}" data-icon-pack="{_e(icon_pack)}" data-theme-saved="{_e(saved_theme)}" data-theme-owner="{_e(getattr(user, 'id', None) or '')}"{chrome_attr}{look}>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="utf-8">
@@ -332,8 +339,9 @@ def render_member_shell(user, app_config, settings, session_data, csrf_token, *,
 <body>
 <div id="od-era-atmosphere" aria-hidden="true"><div class="od-era-wall"></div><div class="od-era-scene"></div><div class="od-era-window"></div><div class="od-era-posters"></div><div class="od-era-furnish"></div><div class="od-era-stand"></div><div class="od-era-floor"></div><div class="od-era-lamp"></div><div class="od-era-vignette"></div><div class="od-era-grain"></div></div>
 <div id="content" class="member-spa-content">{flash_html}{root_html}</div>
-<div id="deleteGameModal" class="modal delete-game-modal" style="display:none; z-index: 15;"><div class="modal-content"><span class="close-button">&times;</span><h2>Warning!</h2><p>This action will DELETE THE GAME FROM DISK! This action cannot be undone.</p><form action="/delete_full_game" method="post" id="deleteGameForm"><input type="hidden" name="csrf_token" value="{csrf}"><input type="hidden" name="game_uuid" id="deleteGameUuid"><button type="submit" class="delete-confirm btn btn-danger">Delete Game</button><button type="button" class="delete-cancel btn btn-success">Cancel</button></form></div></div>
+<div id="deleteGameModal" class="modal delete-game-modal" style="display:none; z-index: 15;"><div class="modal-content"><span class="close-button">&times;</span><h2>{say('Warning!')}</h2><p>{say('This action will delete the game from disk. This action cannot be undone.')}</p><form action="/delete_full_game" method="post" id="deleteGameForm"><input type="hidden" name="csrf_token" value="{csrf}"><input type="hidden" name="game_uuid" id="deleteGameUuid"><button type="submit" class="delete-confirm btn btn-danger">{say('Delete game')}</button><button type="button" class="delete-cancel btn btn-success">{say('Cancel')}</button></form></div></div>
 <div id="preferencesModalContainer"></div>
+<script src="/api/i18n.js"></script>
 <script type="module" src="{bundle}"></script>
 </body>
 </html>'''

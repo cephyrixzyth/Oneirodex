@@ -47,7 +47,7 @@ const state = {
 }
 
 test('server controls have named labels and backend bounds', async () => {
-  expect(fields).toHaveLength(29)
+  expect(fields).toHaveLength(30)
   vi.mocked(getJson).mockResolvedValue(state)
   render(<ServerSettingsPanel groups={ALL} title="Server settings" />)
   await screen.findByLabelText('Updates folder name')

@@ -80,3 +80,10 @@ export {
   type WidgetMins,
   type WidgetMinsFn,
 } from './board/panelLayout.js'
+export {
+  LANGUAGES,
+  LanguageFields,
+  LanguagePicker,
+  VisitorLanguagePicker,
+} from './LanguagePicker.js'
+export { pageLocale, t, tServer } from './i18n.js'

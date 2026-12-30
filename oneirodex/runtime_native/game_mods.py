@@ -333,7 +333,7 @@ async def _catalog(request, app, data, auth, *, game_uuid, **_):
     sources = await run_blocking(data.catalog_sources)
     source = (first_query_value(request.query_params, 'source') or '').strip().lower()
     if source not in sources:
-        return _error(400, 'bad_request', 'Unknown catalogue source', sources=sources)
+        return _error(400, 'bad_request', 'Unknown catalog source', sources=sources)
     try:
         pack = await run_blocking(data.load_mods, app, game_uuid)
         try:

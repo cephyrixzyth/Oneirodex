@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { translateText } from '../shared/i18n/transform.mjs'
 import path from 'node:path'
 
 const nativeDistRoot = process.env.ONEIRODEX_NATIVE_DIST_ROOT
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [translateText(), react()],
   base: '/static/dist/member-auth/',
   build: {
     outDir: nativeDistRoot

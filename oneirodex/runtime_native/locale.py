@@ -13,7 +13,7 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
-from oneirodex.utils.locale_core import SUPPORTED_LOCALES, normalize_locale
+from oneirodex.utils.locale_core import SUPPORTED_LOCALES, language_choices, resolve_locale, normalize_locale
 
 from .acquire_status import _login_redirect
 from .csrf_compat import csrf_error_response
@@ -37,7 +37,10 @@ class LocaleData:
 
     def get(self, user) -> str:
         preferences = getattr(user, 'preferences', None)
-        return normalize_locale(getattr(preferences, 'locale', None))
+        from oneirodex.runtime_native.i18n_script import server_default_locale
+
+        saved = getattr(preferences, 'locale', None)
+        return resolve_locale(saved or 'en', server_default=server_default_locale())
 
     def set(self, user, locale: str) -> None:
         from sqlalchemy import select
@@ -221,4 +224,7 @@ async def _locale_from_bounded_multipart(request: Request, raw: bytes):
 
 
 def _payload(locale: str) -> dict[str, Any]:
-    return {'locale': locale, 'supported': list(SUPPORTED_LOCALES)}
+    return {
+        'locale': locale, 'supported': list(SUPPORTED_LOCALES),
+        'languages': language_choices(),
+    }

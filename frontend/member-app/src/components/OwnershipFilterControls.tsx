@@ -10,7 +10,7 @@
  * "Not recorded" is worded with care: it means no linked store or imported
  * list mentions the game, which is not proof the member does not own it.
  */
-import { FilterChipGroup } from '@oneirodex/ui'
+import { FilterChipGroup, t as translate } from '@oneirodex/ui'
 
 type Option = { id: string; name: string }
 type Props = {
@@ -46,13 +46,7 @@ export function ownershipFilters(
   return next
 }
 
-export function OwnershipFilterControls({
-  filters,
-  stores,
-  onApply,
-  clean,
-  t = (key) => key,
-}: Props) {
+export function OwnershipFilterControls({ filters, stores, onApply, clean, t = translate }: Props) {
   const selected = parseStores(filters.store)
   const ownership: Ownership =
     filters.ownership === 'owned' || filters.ownership === 'unrecorded'

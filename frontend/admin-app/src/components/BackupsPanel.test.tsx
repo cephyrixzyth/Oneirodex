@@ -99,7 +99,7 @@ test('a restore is confirmed, then waits for a restart and can be cancelled', as
   expect(postJson).toHaveBeenCalledWith('/api/admin/backup-restore', { name: row.name })
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel restore' }))
   expect(deleteJson).toHaveBeenCalledWith('/api/admin/backup-restore')
-  expect(await screen.findByText('Restore cancelled.')).toBeTruthy()
+  expect(await screen.findByText('Restore canceled.')).toBeTruthy()
 })
 
 test('shows a failed backup', async () => {

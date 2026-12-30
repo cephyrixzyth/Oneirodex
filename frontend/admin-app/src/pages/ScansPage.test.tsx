@@ -177,12 +177,12 @@ describe('ScansPage queued jobs', () => {
     )
 
     await user.click(await screen.findByRole('button', { name: 'Cancel queue' }))
-    expect(await screen.findByText(/Queued scan job queued-job-1 cancelled/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Queued scan job queued-job-1 canceled/i)).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       '/cancel_scan_job/queued-job-1',
       expect.objectContaining({ method: 'POST' }),
     )
-    expect(await screen.findByText('Cancelled')).toBeInTheDocument()
+    expect(await screen.findByText('Canceled')).toBeInTheDocument()
   })
 
   test('labels a cancelled running job as stopping while it waits for its worker', async () => {
@@ -549,7 +549,7 @@ describe('ScansPage queued jobs', () => {
     expect(screen.queryByText('Cancelled history')).not.toBeInTheDocument()
     expect(
       screen.getByText(
-        'Cleared 3 completed/failed/cancelled scan jobs (Running/Stopping/Queued/Scheduled kept).',
+        'Cleared 3 completed/failed/canceled scan jobs (Running/Stopping/Queued/Scheduled kept).',
       ),
     ).toBeInTheDocument()
   })

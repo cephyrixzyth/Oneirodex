@@ -1,3 +1,4 @@
+import { tServer } from '@oneirodex/ui'
 import { Link } from 'react-router-dom'
 
 /** What the game contains, with this member's own warnings first, and its accessibility options. */
@@ -18,11 +19,11 @@ export function CareFacts({
           <dd>
             {warned.map((topic) => (
               <span key={topic.id} className="od-details-page__compat" data-tier="bronze">
-                Warning: {topic.label}
+                Warning: {tServer(topic.label)}
               </span>
             ))}{' '}
             <span className="od-details-page__anticheat-note">
-              {others.map((topic) => topic.label).join(' · ')}
+              {others.map((topic) => tServer(topic.label)).join(' · ')}
             </span>{' '}
             <Link to="/library-care">Choose warnings</Link>
           </dd>
@@ -31,7 +32,7 @@ export function CareFacts({
       {features?.length ? (
         <>
           <dt>Accessibility</dt>
-          <dd>{features.join(' · ')}</dd>
+          <dd>{features.map(tServer).join(' · ')}</dd>
         </>
       ) : null}
     </>

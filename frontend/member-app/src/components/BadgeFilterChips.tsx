@@ -1,6 +1,6 @@
 /** Badge chip toggles for library browse (maps to /browse_games badge params). */
 
-import { FilterChipGroup } from '@oneirodex/ui'
+import { FilterChipGroup, t as translate } from '@oneirodex/ui'
 
 /** Chips shown in the Library LHN panel. VR is tile badge-only — not a filter chip. */
 export const BADGE_FILTER_CHIPS = [
@@ -60,12 +60,7 @@ export function toggleBadgeFilter(filters: any, param: any, onApply: any, cleanF
   onApply(cleanFilters(next))
 }
 
-export function BadgeFilterChips({
-  filters,
-  onApply,
-  cleanFilters,
-  t = (key: any) => key,
-}: LooseProps) {
+export function BadgeFilterChips({ filters, onApply, cleanFilters, t = translate }: LooseProps) {
   const value = BADGE_FILTER_CHIPS.filter((chip) => filters[chip.param] === '1').map(
     (chip) => chip.param,
   )

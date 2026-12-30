@@ -34,7 +34,7 @@ _READ = (
     '/api/filters/fields', '/api/filters/preview', '/api/game_images', '/api/game_modes', '/api/game_screenshots',
     '/api/games', '/api/genres', '/api/get_cover_thumbnail', '/api/get_game_status', '/api/get_libraries',
     '/api/hltb/stats', '/api/icon-packs', '/api/layouts/detail', '/api/library', '/api/library_platforms',
-    '/api/loading-icon', '/api/locale', '/api/music', '/api/news', '/api/onei/world', '/api/palette/suggest',
+    '/api/i18n.js', '/api/loading-icon', '/api/locale', '/api/music', '/api/news', '/api/onei/world', '/api/palette/suggest',
     '/api/player_perspectives', '/api/remember', '/api/room-games', '/api/search', '/api/series',
     '/api/set-completion', '/api/theme', '/api/themes', '/api/trailers', '/api/vr', '/api/web-games', '/api/me/guest',
 )

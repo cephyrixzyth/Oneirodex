@@ -44,10 +44,10 @@ def _login(client, app, user):
 
 
 def test_normalize_locale():
-    assert normalize_locale('es') == 'es'
-    assert normalize_locale('es-MX') == 'es'
-    assert normalize_locale('fr') == 'fr'
-    assert normalize_locale('ja') == 'en'
+    assert normalize_locale('es') == 'es-ES'
+    assert normalize_locale('es-MX') == 'es-MX'
+    assert normalize_locale('fr') == 'fr-FR'
+    assert normalize_locale('sv') == 'en-US'
 
 
 def test_resolve_zip_rom(tmp_path):

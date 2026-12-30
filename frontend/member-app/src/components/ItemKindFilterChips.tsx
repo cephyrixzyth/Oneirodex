@@ -1,7 +1,7 @@
 /** Kind chip toggles for library browse (maps to /browse_games item_kind). */
 
 import { ITEM_KINDS, ITEM_KIND_LABEL, ITEM_KIND_LABEL_PLURAL } from '../utils/itemKind'
-import { FilterChipGroup } from '@oneirodex/ui'
+import { FilterChipGroup, t as translate } from '@oneirodex/ui'
 
 /** Chips shown in the Library Kind filter row. */
 export const ITEM_KIND_FILTER_CHIPS = ITEM_KINDS.map((kind) => ({
@@ -113,12 +113,7 @@ export function toggleItemKindFilter(filters: any, kind: any, onApply: any, clea
   onApply(cleanFilters(next))
 }
 
-export function ItemKindFilterChips({
-  filters,
-  onApply,
-  cleanFilters,
-  t = (key: any) => key,
-}: LooseProps) {
+export function ItemKindFilterChips({ filters, onApply, cleanFilters, t = translate }: LooseProps) {
   const selected = parseItemKindFilter(filters.item_kind)
   const applySelection = (values: string[]) => {
     const next = { ...filters }

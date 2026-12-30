@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Command } from 'cmdk'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { requestRail, useShellConfig, useViewer } from '@oneirodex/ui'
+import { requestRail, tServer, useShellConfig, useViewer } from '@oneirodex/ui'
 import { searchGames } from '../api/collections'
 import { fetchPaletteSuggest } from '../api/palette'
 import { openPreferencesModal } from '../api/preferences'
@@ -432,7 +432,7 @@ export function CommandPalette({ open: openProp, onOpenChange, defaultOpen = fal
         ) : null}
 
         {groups.map(([heading, items]) => (
-          <Command.Group key={heading} heading={heading} className="od-cmdk__group">
+          <Command.Group key={heading} heading={tServer(heading)} className="od-cmdk__group">
             {items.map((cmd: any) => (
               <Command.Item
                 key={cmd.id}

@@ -1,3 +1,4 @@
+import { tServer } from '@oneirodex/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { createRoom, RoomGame, RoomView, Station } from './roomScene'
 import { createMoonfallSession } from './pinball/session'
@@ -387,7 +388,9 @@ export function LibraryRoom({
                     onChange={(e) => chooseComfort(e.target.value as ComfortMode)}
                   >
                     {comfortModes.map((mode) => (
-                      <option key={mode}>{mode}</option>
+                      <option key={mode} value={mode}>
+                        {tServer(mode)}
+                      </option>
                     ))}
                   </select>
                 </label>

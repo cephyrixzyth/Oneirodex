@@ -1,3 +1,4 @@
+import { tServer } from '@oneirodex/ui'
 import { ADMIN_NAV, HUB_LINKS, findHubLink } from './navConfig'
 import { SERVER_SETTING_GROUPS, SERVER_SETTING_HOMES } from './ServerSettingsPanel'
 import { FEATURE_PREFERENCES, FEATURE_PREFERENCE_HOMES } from './FeaturePreferencesPanel'
@@ -134,7 +135,7 @@ function sectionFor(href: string): string {
   const hit = findHubLink(path, query ? `?${query}` : '')
   if (!hit) return 'Admin'
   const section = ADMIN_NAV.find((item) => item.id === hit.sectionId)
-  return `${section?.label || 'Admin'} · ${hit.link.label}`
+  return `${tServer(section?.label || 'Admin')} · ${tServer(hit.link.label)}`
 }
 
 /** Normalise a href for dedupe: same page, different anchor, is one entry. */
@@ -174,16 +175,20 @@ export function buildAdminCommands(): AdminCommand[] {
   }
 
   for (const section of ADMIN_NAV) {
-    push({ href: section.path, label: section.label, section: 'Sections' })
+    push({ href: section.path, label: tServer(section.label), section: 'Sections' })
   }
 
   // Every rail page, then every panel stacked inside one — so a former page
   // ("Whitelist", "SMTP") is still one search away, and lands on its panel.
   for (const section of ADMIN_NAV) {
     for (const page of HUB_LINKS[section.id]) {
-      push({ href: page.href, label: page.label, section: section.label })
+      push({ href: page.href, label: tServer(page.label), section: tServer(section.label) })
       for (const panel of page.panels || []) {
-        push({ href: panel.href, label: panel.label, section: `${section.label} · ${page.label}` })
+        push({
+          href: panel.href,
+          label: tServer(panel.label),
+          section: `${tServer(section.label)} · ${tServer(page.label)}`,
+        })
       }
     }
   }

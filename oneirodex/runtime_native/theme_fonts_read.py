@@ -48,7 +48,7 @@ def create_theme_fonts_read_router(flask_app, *, data_access=None, **wiring) -> 
             from oneirodex.utils.api_contract import api_error_payload
 
             payload, status = api_error_payload(
-                'Could not retrieve the theme font catalogue', code='internal',
+                'Could not retrieve the theme font catalog', code='internal',
             )
             return JSONResponse(payload, status_code=status)
 

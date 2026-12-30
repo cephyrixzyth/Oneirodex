@@ -27,7 +27,7 @@ def test_native_server_settings_projects_safe_values_without_route_import(monkey
 
     assert state['settings']['showHelpButton'] is False
     assert state['settings']['siteUrl'] == 'https://example.test'
-    assert len(state['settings']) == 29
+    assert len(state['settings']) == 30
     assert state['settings']['railLogoUrl'] == '/discover'
     assert state['bounds']['turboDownloadThreads']['max'] == 20
 

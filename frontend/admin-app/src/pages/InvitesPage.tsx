@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, t } from '@oneirodex/ui'
 import { getJson, postJson } from '../api/adminApi'
 import { errorText } from '../utils/errorText'
 import { DataTable, type DataTableColumn } from '../components/DataTable'
@@ -23,7 +23,7 @@ const COLUMNS: DataTableColumn[] = [
     key: 'invite_quota',
     label: 'Quota',
     align: 'right',
-    value: (u) => (u.role === 'admin' ? 'Unlimited' : u.invite_quota),
+    value: (u) => (u.role === 'admin' ? t('Unlimited') : u.invite_quota),
   },
   { key: 'unused_invites', label: 'Unused tokens', align: 'right' },
 ]

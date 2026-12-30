@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, PageStatus } from '@oneirodex/ui'
+import { Button, PageStatus, tServer } from '@oneirodex/ui'
 import { getJson } from '../api/adminApi'
 import { AdminLink, isAdminAppPath } from './AdminLink'
 import { integrationsHome } from '../pages/IntegrationsPage'
@@ -130,7 +130,7 @@ export function ProviderInventoryPanel() {
                         {row.status || (row.configured ? 'configured' : 'available')}
                       </span>
                       {row.notes ? (
-                        <span className="od-admin-inventory__notes"> · {row.notes}</span>
+                        <span className="od-admin-inventory__notes"> · {tServer(row.notes)}</span>
                       ) : null}
                     </li>
                   )

@@ -36,7 +36,7 @@ export function libraryStatus(lib: LibraryRow): { tone: LibraryStatusTone; label
       ? { tone: 'ok', label: 'Up to date' }
       : { tone: 'idle', label: 'Not scanned yet' }
   }
-  if (scan.status === 'Cancelled') return { tone: 'idle', label: 'Last scan cancelled' }
+  if (scan.status === 'Cancelled') return { tone: 'idle', label: 'Last scan canceled' }
   return { tone: 'ok', label: 'Up to date' }
 }
 
