@@ -10,7 +10,7 @@ See [container-wont-start.md](../runbooks/container-wont-start.md) for SECRET_KE
 |---|---|
 | App unhealthy | `curl -f http://localhost:5006/awake` · `docker compose logs app` · DB healthy? Compose probes **`/awake`** (not `/`) |
 | Liveness only | `curl -f http://localhost:5006/pulse` — process up; does not prove DB |
-| Sidecars / queues look wrong | **Admin → Ops** (or Dashboard) observability console — status + two-fold `issues.items` (**Action required** = path/DB/awake; **Warning** = soft problem signals; **Info** = disk capacity even ≥95% — never Warning/Action) · silent ~15s poll + manual Refresh · load/RSS/db_ping/awake · LiveKit · malware · library watch (`ONEIRODEX_LIBRARY_WATCH`, default off) · companions by kind · queues · game servers; then `/awake` — field map: [ops-summary.md](ops-summary.md) |
+| Sidecars / queues look wrong | **Admin → Ops** (or Dashboard) observability console — status + two-fold `issues.items` (**Action required** = path/DB/awake; **Warning** = soft problem signals; **Info** = disk capacity even ≥95% — never Warning/Action) · silent ~15s poll + manual Refresh · load/RSS/db_ping/awake · voice · malware · library watch (`ONEIRODEX_LIBRARY_WATCH`, default off) · companions by kind · queues · game servers; then `/awake` — field map: [ops-summary.md](ops-summary.md) |
 | Need server logs URL | **Admin → Ops** → **Full log** (or `/admin/ops?open=full-log`; old `/admin/server_logs` redirects) — [ops-summary.md](ops-summary.md) |
 | First-admin account save fails during setup | Check `docker compose logs app`. Account creation and setup-step advancement commit together, so a failed save leaves no partial admin account and setup can be retried at step 1 after the database recovers. |
 | Ops tiles show **n/a** for load / RSS / db_ping | Expected when OS denies load averages (Windows), psutil unavailable, or DB unreachable — not a broken UI |
@@ -70,7 +70,7 @@ Product toggles live under **Admin → Features** (and setup → Features). Env 
 | Malware scan never runs | `ENABLE_MALWARE_SCAN` off — check Admin → Features |
 | Library scan skips suspicious names | Expected when `MALWARE_SCAN_BLOCK_ON_HIT=true` (heuristic or ClamAV match) |
 | ClamAV unreachable | Start `docker compose --profile clamav up -d` or set `CLAMAV_SOCKET` for host clamd — heuristics still apply when scan module is on |
-| LiveKit “on” but no voice | Flag alone is not enough — need `LIVEKIT_*` + compose `--profile livekit` |
+| Voice does not work | See [Voice](#voice) below |
 | OIDC button missing | `OIDC_ENABLED` stays **off** until env + Integrations toggle |
 | Help / Trailers missing on Systems (or Chat / Collections) after a full reload | Older build: `member_bp` never injected Server Settings into the SPA shell, so the member shell lacked the flags. Current tree bakes `showHelpButton` / `showTrailers` into every `render_member_spa()` page. Restart the app after the Python hotfix. |
 
@@ -111,7 +111,7 @@ sent and need no configuration. CSP **enforces** by default (`CSP_ENFORCE=true`)
 | Plugins or Integration inventory is missing a built-in connector | Rebuild and restart from the current image so its native runtime modules are present. The registry reports local capability/configuration; it does not call providers to verify credentials. |
 | Community chat | BYO Stoat/Matrix URL only |
 | Discord | **Removed** — use Support inbox + in-app admin alerts |
-| LiveKit | [livekit-unraid.md](../runbooks/livekit-unraid.md) · Plugins → `rtc.livekit` |
+| Voice | [voice.md](../runbooks/voice.md) |
 | SMTP help (?) unclickable after open | Same stacking trap as library delete — help modal is hoisted to `document.body` + inline z-index on Integrations. Hard-refresh; optional **Reset Themes**. |
 
 ## Support tickets not on GitHub
@@ -122,9 +122,10 @@ Expected when the member leaves GitHub sync unchecked (`github_sync=local_only`)
 
 | Symptom | Fix |
 |---|---|
-| Status disabled | `ENABLE_LIVEKIT=true` + URL/key/secret on **app** |
-| Browser can’t connect | `LIVEKIT_URL` must be reachable from the **browser** (not only Docker DNS) |
-| Child screenshare 403 | By design |
+| “Voice is turned off” | Remove `ENABLE_VOICE=false` (or the older `ENABLE_LIVEKIT=false`) and recreate the **app** |
+| No microphone | The address must be HTTPS; then allow the microphone in the browser |
+| Stays on “connecting…” for someone outside the home | Set `WEBRTC_ICE_SERVERS` — [voice.md](../runbooks/voice.md) |
+| A child cannot share or see a screen | By design |
 
 ## Libraries / admin UI
 

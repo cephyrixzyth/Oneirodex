@@ -48,7 +48,6 @@ def make_client(*, role='admin', authenticated=True, adapters=None):
             'clamav': {'available': False, 'reachable': False},
             'settings': {'clamav_host': 'clamav'}, 'note': 'Local status only',
         }),
-        'rtc': FakeStatusData({'enabled': True, 'url': 'wss://rtc.example.test'}),
     }
     router = create_status_reads_router(
         flask_app,
@@ -59,7 +58,6 @@ def make_client(*, role='admin', authenticated=True, adapters=None):
         login_manager=manager,
         storage_data=payloads['storage'],
         malware_data=payloads['malware'],
-        rtc_data=payloads['rtc'],
     )
     app = FastAPI()
     app.include_router(router)
@@ -86,15 +84,6 @@ def test_storage_and_malware_admin_status_return_exact_bare_payloads():
         assert response.json() == data[name].payload
         assert 'ok' not in response.json()
         assert data[name].calls == 1
-
-
-def test_rtc_status_is_available_to_any_authenticated_member():
-    client, data = make_client(role='user')
-    response = client.get('/api/rtc/status')
-    assert response.status_code == 200
-    assert response.headers['X-Content-Type-Options'] == 'nosniff'
-    assert response.json() == data['rtc'].payload
-    assert data['rtc'].calls == 1
 
 
 def test_admin_status_routes_redirect_non_admin_with_danger_flash():
@@ -140,7 +129,6 @@ def test_anonymous_status_reads_redirect_with_login_flash_and_next():
     for path, name in (
         ('/api/storage/status', 'storage'),
         ('/api/admin/malware-scan/status', 'malware'),
-        ('/api/rtc/status', 'rtc'),
     ):
         response = client.get(path + '?from=member', follow_redirects=False)
         assert response.status_code == 302
@@ -152,12 +140,11 @@ def test_anonymous_status_reads_redirect_with_login_flash_and_next():
         assert data[name].calls == 0
 
 
-def test_head_supports_all_three_status_routes():
+def test_head_supports_both_status_routes():
     client, data = make_client()
     for path, name in (
         ('/api/storage/status', 'storage'),
         ('/api/admin/malware-scan/status', 'malware'),
-        ('/api/rtc/status', 'rtc'),
     ):
         get_response = client.get(path)
         head_response = client.head(path)

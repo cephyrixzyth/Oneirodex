@@ -332,8 +332,9 @@ class Config(object):
     ENABLE_RUFFLE = _env_bool('ENABLE_RUFFLE', True)
     ENABLE_ACTIVITY_FEED = _env_bool('ENABLE_ACTIVITY_FEED', True)
 
-    # Household voice (LiveKit) — flag on; UI degrades until LIVEKIT_* configured
-    ENABLE_LIVEKIT = _env_bool('ENABLE_LIVEKIT', True)
+    # Household voice and shared screens, browser to browser. ENABLE_LIVEKIT is
+    # the old name: an install that turned it off keeps voice off.
+    ENABLE_VOICE = _env_bool('ENABLE_VOICE', _env_bool('ENABLE_LIVEKIT', True))
 
     # BYO Sunshine / Wolf remote play (Moonlight) — off by default; operator-owned GPU host
     ENABLE_REMOTE_PLAY = _env_bool('ENABLE_REMOTE_PLAY', False)

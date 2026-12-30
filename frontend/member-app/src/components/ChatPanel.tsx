@@ -421,7 +421,7 @@ export function ChatPanel({
             <div className="od-chat-voice od-chat-voice--header" aria-label="Voice and screenshare">
               <div className="od-chat-voice__bar">
                 <span className="od-chat-voice__label">
-                  {preferScreenshare ? 'Screenshare entry' : 'Voice entry'}
+                  {preferScreenshare ? 'Share your screen' : 'Voice'}
                 </span>
                 <button
                   type="button"
@@ -436,13 +436,7 @@ export function ChatPanel({
                 compact
                 room={voiceChannel?.room || ''}
                 defaultScreenshare={preferScreenshare}
-                roomLabel={
-                  voiceChannel
-                    ? `${voiceChannel.name}${preferScreenshare ? ' · Screenshare' : ''}`
-                    : preferScreenshare
-                      ? 'Household lobby · Screenshare'
-                      : 'Household lobby'
-                }
+                roomLabel={voiceChannel?.name || 'Household lobby'}
               />
               {!voiceChannel ? (
                 <p className="od-chat-voice__hint">

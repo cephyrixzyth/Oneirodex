@@ -9,7 +9,6 @@
 - Healthcheck fails forever
 - App unhealthy / restarting while **db is healthy**, logs show `no pg_hba.conf entry … no encryption` (see §3b)
 - App restarting after `.env` was edited, logs show `password authentication failed for user` (see §3c)
-- `livekit` container exits with `one of key-file or keys must be provided` (see §10)
 - GPU service never gets created, `nvml error: driver not loaded` (see 7)
 - Container serves fine but sits **unhealthy** forever (see 8)
 
@@ -159,12 +158,6 @@ sidecar's healthcheck uses `wget`.
 **Cause:** the SPA tsconfigs `extends` repo-root `tsconfig.base.json`. The `frontend-build` stage must `COPY tsconfig.base.json` before the workspace builds.
 
 **Fix:** pull a tree whose Dockerfile stages that file, then `docker compose … up -d --build` again. Local `npm run build` can still pass when the file exists on the host — only the image stage was blind.
-
-### 10. `livekit` exits: `one of key-file or keys must be provided`
-
-**Cause:** the SFU no longer runs in `--dev` mode with a built-in `devkey` / `secret`. It reads `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` from `.env`, and refuses to start when either is empty (or is a number-only secret that LiveKit's YAML parser drops). Only the optional `livekit` profile is affected; the app, db and other profiles start normally.
-
-**Fix:** generate a pair and recreate the SFU and the app — [livekit-unraid.md](livekit-unraid.md#compose-profile). `Could not parse keys` means the value holds a colon, `$`, `#` or a quote. Voice that connects but carries no audio means a hand-copied `livekit` service lost `--udp-port 7882` (see the upgrade section of that runbook).
 
 ## Collect for support
 

@@ -23,7 +23,7 @@
 #     Uncomment the bind below when the host folder has legally obtained files.
 #
 # Unraid path examples: .env.unraid.example
-# Profiles (opt-in): livekit | clamav | challenge
+# Profiles (opt-in): clamav | challenge
 # Observability: commented stub only — see docs/runbooks/observability-profile.md
 #
 # P3b (ADR 0003): new installs default to oneirodex-* names. Live Unraid stacks
@@ -34,7 +34,7 @@
 #   DB_CONTAINER_NAME=oneirodex-db
 # Preferred Hub image: cephyrixzyth/oneirodex:1.10.0. Postgres *database* name stays
 # POSTGRES_DB (default oneirodex) so existing volumes keep their catalog.
-# Sidecar profile container names (livekit / clamav / …) are unchanged.
+# Sidecar profile container names (clamav / …) are unchanged.
 # ---------------------------------------------------------------------------
 
 services:
@@ -130,10 +130,9 @@ services:
       - ONEIRODEX_TLS_KEY_FILE=${ONEIRODEX_TLS_KEY_FILE:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-0}
       - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
-      - ENABLE_LIVEKIT=${ENABLE_LIVEKIT:-true}
-      - LIVEKIT_URL=${LIVEKIT_URL:-}
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-}
+      # Voice between browsers, on unless false. ENABLE_LIVEKIT is the older name.
+      - ENABLE_VOICE
+      - ENABLE_LIVEKIT
       - ENABLE_MALWARE_SCAN=${ENABLE_MALWARE_SCAN:-true}
       - MALWARE_SCAN_BLOCK_ON_HIT=${MALWARE_SCAN_BLOCK_ON_HIT:-true}
       - CLAMAV_HOST=${CLAMAV_HOST:-clamav}
@@ -284,36 +283,6 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-
-  # Optional LiveKit SFU — start with: docker compose --profile livekit up -d
-  #
-  # Not in --dev mode. Dev mode ships the public key pair devkey/secret, so
-  # anyone who can reach :7880 could mint room tokens. The pair now comes from
-  # LIVEKIT_API_KEY / LIVEKIT_API_SECRET in .env, the same two values the app
-  # reads to mint tokens, so there is one source of truth. Generate them
-  # (.env.*.example say how) — with either empty LiveKit refuses to start
-  # ("one of key-file or keys must be provided") rather than running open.
-  # Keep the key and secret alphanumeric (no $ : # or quotes) and the secret at
-  # least 32 characters. If you still carry devkey/secret from an older
-  # template it starts, but logs "secret is too short" — rotate both.
-  #
-  # --udp-port 7882 is load-bearing once --dev is gone: dev mode quietly pinned
-  # WebRTC media to the single UDP port 7882; without it LiveKit uses UDP
-  # 50000-60000, which this file does not publish, and audio would never flow.
-  livekit:
-    profiles: ['livekit']
-    image: livekit/livekit-server:v1.8.4
-    container_name: oneirodex-livekit
-    restart: unless-stopped
-    command: --bind 0.0.0.0 --port 7880 --udp-port 7882
-    environment:
-      # Must read exactly "key: secret", colon and space included, so the whole
-      # entry is quoted for YAML.
-      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
-    ports:
-      - "${LIVEKIT_HOST_PORT:-7880}:7880"
-      - "${LIVEKIT_RTC_PORT:-7881}:7881"
-      - "${LIVEKIT_UDP_PORT:-7882}:7882/udp"
 
   # Optional ClamAV (clamd) — start with: docker compose --profile clamav up -d
   # App uses CLAMAV_HOST=clamav:3310 by default. On Unraid you can instead bind-mount

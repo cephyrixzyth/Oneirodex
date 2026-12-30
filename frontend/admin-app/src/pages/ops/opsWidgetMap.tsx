@@ -28,14 +28,7 @@ import {
   RECENT_ERROR_COLUMNS,
   SCAN_JOB_COLUMNS,
 } from './opsColumns'
-import {
-  livekitLabel,
-  livekitTone,
-  malwareLabel,
-  malwareTone,
-  type OpsSummary,
-  type OpsSystemDetail,
-} from '../OpsPage'
+import { malwareLabel, malwareTone, type OpsSummary, type OpsSystemDetail } from '../OpsPage'
 
 function ServiceStatus({
   value,
@@ -322,14 +315,14 @@ export function buildOpsWidgets({
                     <td>{readinessChecks(services.awake?.checks)}</td>
                   </tr>
                   <tr>
-                    <td>LiveKit</td>
+                    <td>Household voice</td>
                     <td>
                       <ServiceStatus
-                        value={livekitLabel(services.livekit)}
-                        tone={livekitTone(services.livekit)}
+                        value={services.voice ? (services.voice.enabled ? 'on' : 'off') : 'n/a'}
+                        tone={services.voice?.enabled ? 'good' : 'na'}
                       />
                     </td>
-                    <td>{services.livekit?.error || '—'}</td>
+                    <td>—</td>
                   </tr>
                   <tr>
                     <td>Malware</td>

@@ -32,29 +32,6 @@ export { formatScanJobCounters }
 export type OpsSummary = any
 export type OpsSystemDetail = any
 
-export function livekitLabel(livekit: OpsSummary) {
-  if (!livekit) return 'n/a'
-  if (livekit.configured === true) {
-    if (livekit.reachable === true) return 'reachable'
-    if (livekit.reachable === false) return 'unreachable'
-    return 'reachability unavailable'
-  }
-  if (livekit.enabled === true) return 'enabled · incomplete configuration'
-  if (livekit.enabled === false) return 'off'
-  return 'unavailable'
-}
-
-export function livekitTone(livekit: OpsSummary): 'good' | 'warn' | 'bad' | 'na' {
-  if (!livekit) return 'na'
-  if (livekit.configured === true) {
-    if (livekit.reachable === true) return 'good'
-    if (livekit.reachable === false) return 'bad'
-    return 'na'
-  }
-  if (livekit.enabled === true && livekit.configured === false) return 'warn'
-  return 'na'
-}
-
 export function malwareLabel(malware: OpsSummary) {
   if (!malware || typeof malware.enabled !== 'boolean') return 'unavailable'
   if (!malware.enabled) return 'off'

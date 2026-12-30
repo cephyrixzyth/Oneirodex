@@ -7,7 +7,7 @@ FEATURE_ENV_TOGGLES = (
     ('enable_game_assists', 'ENABLE_GAME_ASSISTS', 'Game assists', 'Single-player assist packs', False),
     ('enable_vr_browse', 'ENABLE_VR_BROWSE', 'VR browse', '/vr PWA catalog', False),
     ('enable_ai_assist', 'ENABLE_AI_ASSIST', 'AI assist', 'Ollama suggestions (rename apply stays gated)', False),
-    ('enable_livekit', 'ENABLE_LIVEKIT', 'LiveKit voice', 'Household voice rooms (needs LIVEKIT_* secrets)', False),
+    ('enable_voice', 'ENABLE_VOICE', 'Household voice', 'Voice rooms and shared screens, browser to browser', False),
     ('enable_pcdos_browser', 'ENABLE_PCDOS_BROWSER', 'PC DOS browser play', 'Needs vendored dosbox WASM', False),
     ('enable_rom_patch_apply', 'ENABLE_ROM_PATCH_APPLY', 'ROM patch apply', 'Companion Flips apply', False),
     ('enable_patch_catalog', 'ENABLE_PATCH_CATALOG', 'Patch catalog', 'Operator YAML/JSON guides', False),

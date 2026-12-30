@@ -30,10 +30,7 @@ so it does not mean every source has a defined unavailable state or that
 missing readings have been resolved. The examples above describe documented
 behavior and do not certify a current live capture.
 
-Optional LiveKit status remains unknown when the source does not establish an
-enabled state. An explicitly enabled but incomplete configuration, or an
-explicitly configured but unreachable service, contributes a warning to
-`issues`; disabled and unknown states do not invent a service problem.
+Voice runs between browsers, so Ops shows only whether it is on or off.
 Malware `enabled`, `block_on_hit`, and ClamAV reachability preserve unknown
 values when the source fields are absent. Explicit false values remain false.
 The current UI presents unavailable values neutrally; populated rendering of
@@ -121,7 +118,7 @@ Built by `oneirodex.utils.ops_summary._services_snapshot`. Brief field map:
 
 | Field | Meaning |
 |---|---|
-| `livekit` | Flag + config presence + best-effort TCP reachability (`enabled`, `configured`, `url_set`, `keys_set`, `reachable`, `error`, `note`) |
+| `voice` | Whether household voice is on (`enabled`) |
 | `malware` | Module on/off, block-on-hit, ClamAV reachability/version/error, heuristics bag |
 | `companions` | Heartbeat pulse — `online` / `registered` within `window_minutes` (default 3) |
 | `companions.by_kind` | Per-`device_kind` `{registered, online}` map |

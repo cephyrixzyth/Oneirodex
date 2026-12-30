@@ -108,7 +108,7 @@ paths are the thing to look at.
 |---|---|---|
 | Friends pill missing | Old frontend build | Admin rebuild `member-app`; use **More → Friends** |
 | Chat empty | No channels yet | Admin/librarian may need to create `#general` |
-| Voice token fails | LiveKit off / misconfigured | Admin: `ENABLE_LIVEKIT` + [livekit-unraid.md](../runbooks/livekit-unraid.md) |
+| Voice: no microphone, or stuck on “connecting…” | No HTTPS, or someone outside the home network | [voice.md](../runbooks/voice.md) |
 | Screenshare denied | Child account | Expected — camera/screenshare blocked for children |
 | Looking for Discord webhooks | Not supported | Use chat / notifications / Report issue — [faq.md](faq.md) |
 

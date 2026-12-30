@@ -166,13 +166,13 @@ Use the **Friends** pill (bottom-right), **More → Friends**, or Big Picture **
 The rail beside chat. **Household** is everyone on the box; **invite-only** spaces stay invisible until you redeem a code. Each space has its own text and voice channels. See [social-and-voice.md](social-and-voice.md).
 
 **Voice doesn’t appear.**  
-LiveKit is optional. If off, Activity shows “LiveKit is off.” Admins enable `ENABLE_LIVEKIT` + compose profile — [social-and-voice.md](social-and-voice.md).
+If Activity says voice is turned off, an admin set `ENABLE_VOICE=false`. If the microphone is refused, open the library on its HTTPS address — [social-and-voice.md](social-and-voice.md).
 
 **Play via Moonlight on game details?**  
 Optional. When the admin enables remote play and registers a BYO Sunshine or Wolf host, game details show **Play via Moonlight** — it copies the host and app/PIN hints for your Moonlight client. Oneirodex does not stream in the browser.
 
 **Can I use Discord webhooks?**  
-No. Oneirodex does not integrate Discord (bots or webhooks). Use in-app notifications, chat, optional email for mentions/DMs, or optional LiveKit / BYO community link.
+No. Oneirodex does not integrate Discord (bots or webhooks). Use in-app notifications, chat, optional email for mentions/DMs, voice, or a BYO community link.
 
 ## Updates & calendar
 

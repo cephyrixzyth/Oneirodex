@@ -1,127 +1,107 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@oneirodex/ui'
+import { HOUSEHOLD_LOBBY, partyRoom } from '../api/voice'
+import { useVoiceDoor } from '../voice/useVoiceDoor'
+import { useVoiceCall, voiceCall, type VoicePerson } from '../voice/voiceCall'
 import { PageStatus } from './PageStatus'
-import { fetchRtcStatus, mintRtcToken } from '../api/rtc'
+import './VoiceLobby.css'
 
-function partyRoomForGame(gameUuid: any) {
-  const id = (gameUuid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  return id ? `household:party:${id}` : 'household:lobby'
+function names(people: string[]) {
+  if (people.length < 2) return people[0] || ''
+  return `${people.slice(0, -1).join(', ')} and ${people[people.length - 1]}`
+}
+
+function doing(person: VoicePerson) {
+  if (person.line !== 'on') return person.line === 'lost' ? 'connecting again…' : 'connecting…'
+  if (person.sharing) return 'sharing a screen'
+  if (person.listens) return 'listening'
+  return person.muted ? 'muted' : 'can talk'
 }
 
 /**
- * Voice lobby — mints LiveKit JWT when ENABLE_LIVEKIT is on.
+ * The way into a voice room, and who is in it.
  *
- * The room is **always** derived from context (a voice channel, a game party,
- * or the household lobby) — never typed by the user. The server resolves every
- * room name to real membership and denies anything it does not recognise, so a
- * free-text box would only ever produce 403s and invite room-guessing.
+ * The room always follows from where this stands (a voice channel, a game
+ * party or the household lobby) and is never typed: the server refuses any
+ * room it cannot match to real membership.
  */
 export function VoiceLobby({
-  defaultRoom = 'household:lobby',
   gameUuid = '',
   room: fixedRoom = '',
   compact = false,
   defaultScreenshare = false,
   roomLabel = '',
-}: LooseProps) {
-  const initialRoom = fixedRoom || (gameUuid ? partyRoomForGame(gameUuid) : defaultRoom)
-  const [status, setStatus] = useState<any>(null)
-  const [room, setRoom] = useState(initialRoom)
-  const [screenshare, setScreenshare] = useState(Boolean(defaultScreenshare))
-  const [spectator, setSpectator] = useState(false)
-  const [tokenInfo, setTokenInfo] = useState<any>(null)
-  const [error, setError] = useState<any>(null)
-  const [busy, setBusy] = useState(false)
+}: {
+  gameUuid?: string
+  room?: string
+  compact?: boolean
+  defaultScreenshare?: boolean
+  roomLabel?: string
+}) {
+  const room = fixedRoom || partyRoom(gameUuid)
+  const label = roomLabel || (room === HOUSEHOLD_LOBBY ? 'Household lobby' : 'Party voice')
+  const door = useVoiceDoor(room)
+  const call = useVoiceCall()
+  const [listening, setListening] = useState(false)
+  const here = call.status !== 'out' && call.room === room
+  const elsewhere = call.status !== 'out' && !here
 
-  useEffect(() => {
-    setRoom(fixedRoom || (gameUuid ? partyRoomForGame(gameUuid) : defaultRoom))
-  }, [fixedRoom, gameUuid, defaultRoom])
-
-  useEffect(() => {
-    setScreenshare(Boolean(defaultScreenshare))
-  }, [defaultScreenshare])
-
-  useEffect(() => {
-    void fetchRtcStatus().then(setStatus)
-  }, [])
-
-  async function joinLobby() {
-    setBusy(true)
-    setError(null)
-    setTokenInfo(null)
-    try {
-      const data = await mintRtcToken({
-        room,
-        screenshare: screenshare || undefined,
-        spectator: spectator || undefined,
-      })
-      setTokenInfo(data)
-    } catch (err: any) {
-      setError(err.message || 'Join failed')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!status) return null
-  if (!status.enabled) {
+  if (!door) return null
+  if (!door.enabled || !door.room) {
     if (compact) return null
     return (
       <section>
         <h2>Voice lobby</h2>
         <p className="od-more-page__lede">
-          Voice is on by default. If tokens fail, set LIVEKIT_URL / API key/secret and run the
-          compose `livekit` profile. Chat and friends work without it.
+          {door.enabled
+            ? 'This voice room is not open to your account.'
+            : 'Voice is turned off on this server. Chat and friends work without it.'}
         </p>
       </section>
     )
   }
 
+  async function join() {
+    await voiceCall.join(room, label, listening)
+    if (defaultScreenshare && !listening) await voiceCall.toggleScreen()
+  }
+
   return (
-    <section className={compact ? 'od-voice-lobby od-voice-lobby--compact' : 'od-voice-lobby'}>
-      {!compact ? <h2>Voice lobby</h2> : <h3>{roomLabel || 'Party voice'}</h3>}
-      {!compact ? (
-        <p className="od-more-page__lede">
-          Household voice via LiveKit SFU. Room ids stay opaque (no game titles in the SFU).
-        </p>
+    <section className={`od-voice-lobby${compact ? ' od-voice-lobby--compact' : ''}`}>
+      {compact ? <h3>{label}</h3> : <h2>Voice lobby</h2>}
+      {here ? (
+        <>
+          <ul className="od-voice-lobby__people">
+            {call.people.map((person) => (
+              <li key={person.seat}>
+                <strong>{person.me ? `${person.name} (you)` : person.name}</strong>{' '}
+                <span>{doing(person)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="od-voice-lobby__hint">
+            The bar at the bottom mutes, shares your screen and leaves. You stay in while you use
+            the rest of the library.
+          </p>
+        </>
       ) : (
-        <p className="od-voice-lobby__hint">
-          Voice &amp; screenshare use LiveKit. Child accounts: audio OK; camera/screenshare may be
-          blocked by the server.
-        </p>
+        <>
+          <p className="od-voice-lobby__hint">
+            {door.people.length ? `In here now: ${names(door.people)}.` : 'Nobody is in here yet.'}
+            {elsewhere ? ` You are in ${call.label}; joining here leaves it.` : ''}
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={listening}
+              onChange={(event) => setListening(event.target.checked)}
+            />{' '}
+            Listen only
+          </label>
+          <Button onClick={() => void join()}>Join voice</Button>
+          {call.status === 'out' && call.problem ? <PageStatus error={call.problem} /> : null}
+        </>
       )}
-      <p className="od-voice-lobby__room">
-        Room: <code>{roomLabel || room}</code>
-      </p>
-      <label>
-        <input
-          type="checkbox"
-          checked={screenshare}
-          onChange={(e) => setScreenshare(e.target.checked)}
-        />{' '}
-        Request screenshare (blocked for child accounts)
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={spectator}
-          onChange={(e) => {
-            setSpectator(e.target.checked)
-            if (e.target.checked) setScreenshare(false)
-          }}
-        />{' '}
-        Spectator (listen only — no mic/camera publish)
-      </label>
-      <Button disabled={busy} onClick={() => void joinLobby()}>
-        {busy ? 'Connecting…' : screenshare ? 'Get voice + screenshare token' : 'Get voice token'}
-      </Button>
-      {error ? <PageStatus error={error} /> : null}
-      {tokenInfo ? (
-        <p>
-          Token ready for room <code>{tokenInfo.room}</code> at <code>{tokenInfo.url}</code>.
-          Connect with a LiveKit client using this short-lived JWT (not shown).
-        </p>
-      ) : null}
     </section>
   )
 }

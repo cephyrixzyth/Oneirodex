@@ -41,7 +41,6 @@ Compose publishes only what the app needs on the LAN. After a `git pull` and `do
 | Service | Default | Opt in to wider access | Details |
 |---|---|---|---|
 | Postgres (`db`) | `127.0.0.1:5432`, private source ranges only in `pg_hba.conf` | `POSTGRES_HOST_BIND=<LAN IP>` | [docker-compose-deploy.md](docs/runbooks/docker-compose-deploy.md#postgres-exposure-and-password) |
-| LiveKit (`--profile livekit`) | Production mode, keys from `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`, no built-in `devkey` | n/a (ports 7880/tcp, 7881/tcp, 7882/udp stay published for browsers) | [livekit-unraid.md](docs/runbooks/livekit-unraid.md) |
 | SD.Next (`--profile artwork`, `docker-compose.artwork-local.yml`) | `127.0.0.1:7860` (it has no login) | `SDNEXT_HOST_BIND=<LAN IP>` | [artwork-gpu-workstation.md](docs/runbooks/artwork-gpu-workstation.md) |
 
 Set a strong `POSTGRES_PASSWORD` in `.env` (the templates show how). Changing it on a stack that already has a `db_data` volume does not change the database: rotate it as described in the Postgres link above, or the app cannot log in.

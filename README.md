@@ -45,7 +45,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 
 <table>
 <tr><td>🏷️ <b>Release</b></td><td><a href="CHANGELOG.md">1.10.0</a> · <a href="VERSION"><code>VERSION</code></a></td><td>🌐 <b>Default URL</b></td><td><code>http://localhost:5006</code></td></tr>
-<tr><td>🐳 <b>Containers</b></td><td><code>oneirodex-app</code> · <code>oneirodex-db</code> · optional <code>oneirodex-livekit</code></td><td>🖼️ <b>Image</b></td><td>local Compose build <code>oneirodex:1.10.0</code></td></tr>
+<tr><td>🐳 <b>Containers</b></td><td><code>oneirodex-app</code> · <code>oneirodex-db</code></td><td>🖼️ <b>Image</b></td><td>local Compose build <code>oneirodex:1.10.0</code></td></tr>
 <tr><td>📦 <b>Package</b></td><td><code>oneirodex/</code> — FastAPI under uvicorn</td><td>🧩 <b>Front ends</b></td><td>member · admin · ops-glance SPAs, Tauri desktop, Quest PWA</td></tr>
 </table>
 
@@ -63,7 +63,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 <td><img src="docs/assets/readme/card-play.svg" alt="Play & companion: browser play via WebRetro, desktop companion, Big Picture, honest Play buttons" width="380" /></td>
 </tr>
 <tr>
-<td><img src="docs/assets/readme/card-social.svg" alt="Social & support: rooms, spaces, threads, friends dock, optional LiveKit voice, Report issue" width="380" /></td>
+<td><img src="docs/assets/readme/card-social.svg" alt="Social & support: rooms, spaces, threads, friends dock, voice and screen sharing, Report issue" width="380" /></td>
 <td><img src="docs/assets/readme/card-admin.svg" alt="Admin & ops: libraries and scans, ops board, users and invites, art studio" width="380" /></td>
 <td><img src="docs/assets/readme/card-modules.svg" alt="Optional modules: arr pipeline, Ollama, OIDC off by default, generated art on your own endpoint, malware heuristics" width="380" /></td>
 </tr>
@@ -118,7 +118,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 **Social & support**
 - **Spaces** — servers with their own text *and* voice channels, household-wide or invite-only; presence, profiles, DMs, @mentions, reactions, threads — [social-and-voice.md](docs/user/social-and-voice.md)
 - **Friends dock** (rail · pinned · pop-out · Big Picture **Y** · desktop always-on-top)
-- Optional **LiveKit** voice and screenshare (`docker compose --profile livekit`) — [livekit-unraid.md](docs/runbooks/livekit-unraid.md)
+- **Voice** and screen sharing from browser to browser, with no other service — [voice.md](docs/runbooks/voice.md)
 - In-app **Report issue** → admin **Support inbox** → optional GitHub Issues sync after member opt-in — [support-inbox.md](docs/admin/support-inbox.md)
 
 **Admin & ops**
@@ -159,7 +159,7 @@ Screenshots show **real Oneirodex UI** with synthetic catalog and chat data. The
 </tr>
 <tr>
 <td><img src="docs/assets/readme/screenshot-systems.png" alt="Systems — console families with counts, browser play badges and catalog links" /><br/><sub><b>Systems</b> — by console family, with the licensed catalog and ES-DE / Pegasus export packs.</sub></td>
-<td><img src="docs/assets/readme/screenshot-chat.png" alt="Chat — household rooms with reactions, voice and screenshare buttons" /><br/><sub><b>Chat</b> — rooms, spaces, threads, reactions; Voice and Screenshare when LiveKit is on.</sub></td>
+<td><img src="docs/assets/readme/screenshot-chat.png" alt="Chat — household rooms with reactions, voice and screenshare buttons" /><br/><sub><b>Chat</b> — rooms, spaces, threads, reactions; Voice and Screenshare.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/assets/readme/screenshot-big-picture.png" alt="Big Picture — ten-foot view with a focused title and key hints" /><br/><sub><b>Big Picture</b> — the TV view: arrows browse, Enter opens, D downloads, Y friends, B attract mode.</sub></td>
@@ -253,9 +253,6 @@ cp .env.docker.example .env
 # Required: SECRET_KEY, DATA_FOLDER_GAMES (host games path), LIBRARY_HOST_PATH
 # Do NOT use DATABASE_URL=@localhost — Compose talks to service "db"
 docker compose up -d --build
-
-# Optional household voice:
-# ENABLE_LIVEKIT=true LIVEKIT_URL=ws://<lan-host>:7880 docker compose --profile livekit up -d
 
 # Optional ClamAV daemon (heuristics run without it when ENABLE_MALWARE_SCAN=true):
 # CLAMAV_HOST=clamav CLAMAV_PORT=3310 docker compose --profile clamav up -d
@@ -363,7 +360,7 @@ Each location then shows up as a **Scan location** in Admin → Libraries & scan
 | `ONEIRODEX_LIBRARY_ROOTS` | Extra scan locations — NAS shares, second disks. Pipe-separated, optional `Label=` prefix. Docker: the *container* path — [remote-scan-locations.md](docs/runbooks/remote-scan-locations.md) |
 | `UPLOAD_FOLDER` | Covers / themes (Compose: `/app/oneirodex/static/library`) |
 | `LIBRARY_HOST_PATH` | Host path mounted to `UPLOAD_FOLDER` in Docker |
-| `ENABLE_LIVEKIT` / `LIVEKIT_*` | Household voice (on by default; needs secrets + profile) |
+| `ENABLE_VOICE` | Household voice and screen sharing (on by default; browsers need HTTPS for it) |
 | `ENABLE_MALWARE_SCAN` / `MALWARE_SCAN_BLOCK_ON_HIT` / `CLAMAV_*` | Malware scanner — heuristics on by default; blocks / skips adds on hit; optional `--profile clamav` |
 | `SUPPORT_GITHUB_TOKEN` / `SUPPORT_GITHUB_REPO` | Optional GitHub Issues sync for support tickets |
 | `ENABLE_ARR_MODULE` · `ARR_REMOTE_PATH_MAP` | *arr search / qBittorrent (on); rewrite download-client paths when it runs in another container — `"/downloads=>/storage/downloads"` |
@@ -398,9 +395,9 @@ Full lists: [`.env.example`](.env.example) · [`.env.docker.example`](.env.docke
               │  FastAPI / ASGI │  ← oneirodex/  :5006
               │  APIs · auth    │
               └───────┬─────────┘
-          ┌───────────┼────────────┐
-          ▼           ▼            ▼
-     PostgreSQL   Games volume   Optional LiveKit
+          ┌───────────┤
+          ▼           ▼
+     PostgreSQL   Games volume
 ```
 
 | Layer | Location |
@@ -436,7 +433,6 @@ The Flask route layer has been removed; tests drive the served ASGI app. A small
 
 | Service | Purpose | Port(s) |
 |---|---|---|
-| LiveKit | Voice in channels | 7880, 7881, 7882/udp |
 | ClamAV | Malware scan daemon (heuristics run without it) | 3310 |
 | Redis (`challenge` profile) | Backing store for the Trawl challenge solver only | internal |
 | Trawl | FlareSolverr-compatible challenge-solver sidecar (`ENABLE_CHALLENGE_SOLVER`) | 8191 (Docker network only) |
@@ -478,7 +474,7 @@ docker compose build --no-cache && docker compose up -d
 | "Too many login attempts" | Wait a few minutes (rate limit) |
 | Browser play won't start | System may be companion-only · missing BIOS |
 | Chat empty | Ask an admin or librarian to create `#general` |
-| Voice missing | LiveKit off, or `LIVEKIT_URL` not reachable from the **browser** |
+| Voice missing | `ENABLE_VOICE=false`, or the address is not HTTPS so the browser refuses the microphone |
 
 **🛠️ Admins**
 
@@ -507,7 +503,7 @@ Still stuck? **More → Report issue** (members) or open a GitHub issue with dep
 | 🎨 Look & feel | [Preferences & themes](docs/user/preferences-themes.md) · [Fonts & image uploads](docs/admin/theme-fonts-and-images.md) |
 | 🎬 Videos | [How-to index with transcripts](docs/media/video/howto/README.md) |
 | 🛡️ Admins | [Libraries & scans](docs/admin/libraries-and-scans.md) · [Discover sections](docs/admin/discover-sections.md) · [Support inbox](docs/admin/support-inbox.md) · [Settings modules](docs/admin/settings-modules.md) · [Ops summary](docs/admin/ops-summary.md) |
-| 🚢 Operators | [Native install](docs/runbooks/install-native.md) · [Scan locations](docs/runbooks/remote-scan-locations.md) · [Unraid](docs/runbooks/unraid-deploy.md) · [Compose](docs/runbooks/docker-compose-deploy.md) · [LiveKit](docs/runbooks/livekit-unraid.md) · [OIDC](docs/runbooks/oidc-sso.md) · [WebRetro cores](docs/runbooks/webretro-cores.md) · [Emulator BIOS](docs/runbooks/emulator-bios.md) · [Reference sets](docs/runbooks/reference-sets.md) · [Building installers](docs/runbooks/local-installers.md) |
+| 🚢 Operators | [Native install](docs/runbooks/install-native.md) · [Scan locations](docs/runbooks/remote-scan-locations.md) · [Unraid](docs/runbooks/unraid-deploy.md) · [Compose](docs/runbooks/docker-compose-deploy.md) · [Voice](docs/runbooks/voice.md) · [OIDC](docs/runbooks/oidc-sso.md) · [WebRetro cores](docs/runbooks/webretro-cores.md) · [Emulator BIOS](docs/runbooks/emulator-bios.md) · [Reference sets](docs/runbooks/reference-sets.md) · [Building installers](docs/runbooks/local-installers.md) |
 | 🗺️ Changelog | [CHANGELOG.md](CHANGELOG.md) · [Docs index](docs/README.md) |
 | 🔌 API | [openapi.json](docs/openapi/openapi.json) |
 

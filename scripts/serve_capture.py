@@ -89,7 +89,6 @@ def write_env() -> None:
         "ENABLE_AI_ARTWORK=false",
         "SCAN_CHECK_FRESHNESS=false",
         "FETCH_WEBRETRO_CORES_ON_BOOT=false",
-        "ENABLE_LIVEKIT=false",
         "ENABLE_LOGIN_RATE_LIMIT=false",
         # Stop all pollers so screenshots cannot trigger outbound requests or
         # populate the developer checkout with downloaded cache data.

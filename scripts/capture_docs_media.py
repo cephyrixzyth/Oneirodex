@@ -120,7 +120,7 @@ def prep_tile_menu(page) -> None:
 
 def prep_ops(page) -> None:
     try:
-        page.wait_for_selector("text=LiveKit", timeout=15_000)
+        page.wait_for_selector("text=Voice", timeout=15_000)
         page.wait_for_timeout(600)
     except Exception as exc:  # noqa: BLE001
         print("    ops wait:", type(exc).__name__)
