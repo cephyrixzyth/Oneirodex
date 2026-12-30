@@ -141,7 +141,7 @@ def main() -> int:
         done = _read(language)
         missing = sum(1 for text in source if text not in done)
         old = sum(1 for text in done if text not in source)
-        print(f'{language}: {len(source) - missing} of {len(source)} translated, {old} no longer used')
+        sys.stdout.write(f'{language}: {len(source) - missing} of {len(source)} translated, {old} no longer used\n')
     return 0
 
 

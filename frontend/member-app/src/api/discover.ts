@@ -1,11 +1,18 @@
 import { tServer } from '@oneirodex/ui'
 import { getJson } from './client'
 
+interface NamedRow {
+  title?: string
+  lede?: string
+  feed_token?: string
+  [field: string]: unknown
+}
+
 /** Built-in rows and zones carry the server's English names. */
-function named(rows: any) {
+function named(rows: unknown): NamedRow[] {
   if (!Array.isArray(rows)) return []
-  return rows.map((row) =>
-    row?.title ? { ...row, title: tServer(row.title), lede: tServer(row.lede) } : row,
+  return rows.map((row: NamedRow) =>
+    row?.title ? { ...row, title: tServer(row.title), lede: tServer(row.lede ?? '') } : row,
   )
 }
 
