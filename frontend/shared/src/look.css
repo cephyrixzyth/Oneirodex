@@ -1,3 +1,5 @@
+@import './rail.css';
+
 /* What a member chose under Preferences > Look & density, over any theme.
  *
  * The attributes sit on <html>: the server writes them into the page, so the
@@ -83,13 +85,13 @@
   :root[data-spacing='compact'] [data-density='comfortable'] {
     --od-control-h: 2rem;
     --od-btn-h-base: 1.7rem;
-    --od-rail-item-h: 1.7rem;
+    --od-rail-item-h: 1.8rem;
   }
   :root[data-spacing='roomy'],
   :root[data-spacing='roomy'] [data-density='comfortable'] {
     --od-control-h: 2.6rem;
     --od-btn-h-base: 2.2rem;
-    --od-rail-item-h: 2.2rem;
+    --od-rail-item-h: 2.45rem;
   }
 }
 @media (max-width: 900px) {
@@ -102,27 +104,27 @@
 /* Menu size, after spacing so that it decides the menu's own rows. */
 :root[data-menu-size='small'],
 :root[data-menu-size='small'] [data-density='comfortable'] {
-  --od-rail-w: 12rem;
-  --od-rail-w-collapsed: 2.9rem;
+  --od-rail-w: 11rem;
+  --od-rail-w-collapsed: 3.25rem;
   --od-rail-icon-w: 1rem;
-  --od-rail-inset: 0.75rem;
-  --od-rail-gutter: 0.35rem;
+  --od-rail-icon-gap: 0.5rem;
+  --od-rail-font: 0.75rem;
+  --od-rail-inset: 0.9rem;
+  --od-rail-gutter: 0.4rem;
   --od-rail-mark-expanded: 4.25rem;
 }
 :root[data-menu-size='large'],
 :root[data-menu-size='large'] [data-density='comfortable'] {
-  --od-rail-w: 17rem;
-  --od-rail-w-collapsed: 4rem;
+  --od-rail-w: 16rem;
+  --od-rail-w-collapsed: 4.5rem;
   --od-rail-icon-w: 1.5rem;
   --od-rail-item-h: 2.75rem;
-}
-:root[data-menu-size='large'] .od-rail :is(.od-rail__link, .od-rail__section) {
-  font-size: var(--od-font-base);
+  --od-rail-font: 1rem;
 }
 @media (min-width: 901px) {
   :root[data-menu-size='small'],
   :root[data-menu-size='small'] [data-density='comfortable'] {
-    --od-rail-item-h: 1.6rem;
+    --od-rail-item-h: 1.75rem;
   }
 }
 

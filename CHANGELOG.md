@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The side menu is wider and easier to read: 212 px with larger names and even rows, 62 px as icons only, and full-size rows in the phone drawer. Small and Large in Preferences still change it.
 - Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.
 - Wording matches across pages: button names and headings use one style, spelling is American throughout, and the Collections page says collection where it said shelf.
 - Admin pages carry the name of the menu entry that opens them, such as **People**, **Activity** and **Stores**. **Find tools** still finds them by their old names.

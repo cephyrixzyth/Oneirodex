@@ -1,0 +1,133 @@
+/* The side menu's size: 212px open, 62px as icons, 34px rows in 13.5px text. Its colours, corners, mascot and active edge
+ * stay Oneirodex's own.
+ *
+ * This ships in the SPA bundles because the theme's stylesheets only reach an
+ * install after Reset Themes. Everything is in rem, so it follows Text size.
+ */
+:root,
+:root [data-density='comfortable'] {
+  --od-rail-w: 13.25rem;
+  --od-rail-w-collapsed: 3.875rem;
+  --od-rail-item-h: 2.125rem;
+  /* Where a glyph starts: the menu's own edge plus the row's padding. */
+  --od-rail-gutter: 0.75rem;
+  --od-rail-inset: 1.4375rem;
+  --od-rail-icon-w: 1.125rem;
+  --od-rail-icon-gap: 0.75rem;
+  --od-rail-font: 0.84375rem;
+}
+
+/* Always that wide, rather than as wide as the longest name in it. */
+@media (min-width: 901px) {
+  :is(.od-shell, body.od-shell-host):not([data-rail='collapsed'], [data-rail='hidden']) {
+    grid-template-columns: var(--od-rail-w) minmax(0, 1fr);
+  }
+}
+
+.od-rail .od-rail__link {
+  font-size: var(--od-rail-font);
+  font-weight: 500;
+  margin-block-end: 2px;
+}
+.od-rail .od-rail__link--sub {
+  min-height: var(--od-rail-item-h);
+}
+.od-rail .od-rail__group:not(:first-child) {
+  margin-block-start: 0.625rem;
+}
+/* Written as typed, like the headings that fold. */
+.od-shell-host .od-rail .od-rail__group-label,
+.od-shell .od-rail .od-rail__group-label {
+  padding-block: 0;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.625rem;
+  text-transform: none;
+}
+.od-rail .od-rail__group-toggle {
+  min-height: 1.625rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+:is(.od-shell, body.od-shell-host):not([data-rail='collapsed']) .od-rail {
+  .od-rail__link {
+    gap: var(--od-rail-icon-gap);
+    padding-inline: calc(var(--od-rail-inset) - var(--od-rail-gutter));
+  }
+  .od-rail__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* In a small window the open menu leaves too little room for a page's controls
+   beside the search and the account button, so they take a row of their own. */
+@media (min-width: 901px) and (max-width: 1080px) {
+  .od-shell:not([data-rail='collapsed'], [data-rail='hidden']) {
+    .od-topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'start actions'
+        'page page';
+    }
+    .od-topbar__start {
+      grid-area: start;
+    }
+    .od-topbar__actions {
+      grid-area: actions;
+    }
+    .od-topbar__page {
+      grid-area: page;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .od-topbar__page:not(:empty) {
+      padding-block-end: var(--od-space-2);
+    }
+  }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  :root[data-text-size='large'] .od-shell:not([data-rail='collapsed'], [data-rail='hidden']) {
+    .od-topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'start actions'
+        'page page';
+    }
+    .od-topbar__start {
+      grid-area: start;
+    }
+    .od-topbar__actions {
+      grid-area: actions;
+    }
+    .od-topbar__page {
+      grid-area: page;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .od-topbar__page:not(:empty) {
+      padding-block-end: var(--od-space-2);
+    }
+  }
+}
+
+/* The drawer: a fixed width, and rows a finger can hit. */
+@media (max-width: 900px) {
+  :root,
+  :root [data-density='comfortable'] {
+    --od-rail-item-h: 2.75rem;
+  }
+  .od-shell .od-rail,
+  body.od-shell-host .od-rail {
+    width: min(17.5rem, 84vw);
+  }
+  .od-rail .od-rail__group-toggle {
+    min-height: 2.75rem;
+  }
+}

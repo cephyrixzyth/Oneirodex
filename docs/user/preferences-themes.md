@@ -87,7 +87,7 @@ Under **Look & density**, these sit on top of whichever theme you use. They stay
 - **Text size**: Standard, Large, Larger or Largest. Buttons and icons grow with the text.
 - **Spacing**: Standard, Compact or Roomy.
 - **Motion**: follow the device's own setting, or always use less motion.
-- **Side menu size**: Standard, Small or Large. **Side menu on this device** picks icons and names or icons only, and stays in this browser.
+- **Side menu size**: Standard (212 px wide), Small or Large. **Side menu on this device** picks icons and names or icons only, and stays in this browser.
 - **Panel titles**: shown, shown when you point at a panel, or hidden. Screen readers always read them.
 
 ## Tile size
