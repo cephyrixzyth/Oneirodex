@@ -2,7 +2,7 @@
 
 The interesting assertions here are the *negative* ones. Permissions-Policy is
 the header most likely to be "hardened" into breaking shipped features, so the
-LiveKit and controller entries are pinned. CSP enforces by default: inline
+voice and controller entries are pinned. CSP enforces by default: inline
 ``<script>`` and ``onclick=`` are gone from Jinja, and WebRetro is a static
 document that never receives this Flask policy.
 
@@ -104,7 +104,7 @@ def test_existing_header_is_not_overwritten():
 # --- permissions policy ---------------------------------------------------
 
 @pytest.mark.parametrize('feature', ['microphone', 'camera', 'display-capture'])
-def test_livekit_features_stay_allowed(feature):
+def test_voice_features_stay_allowed(feature):
     """Voice lobby and screenshare. Denying these breaks a shipped feature."""
     assert f'{feature}=(self)' in _headers()['Permissions-Policy']
 
@@ -158,7 +158,7 @@ def test_csp_carries_the_cheap_wins(directive):
 
 
 def test_csp_allows_what_the_app_actually_loads():
-    """Provider art and the LiveKit socket. No eval, no off-box script CDN."""
+    """Provider art and sockets. No eval, no off-box script CDN."""
     csp = build_csp()
     assert "'unsafe-inline'" not in csp.split('script-src', 1)[-1].split(';', 1)[0]
     assert "'unsafe-eval'" not in csp

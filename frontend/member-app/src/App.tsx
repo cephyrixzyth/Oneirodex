@@ -17,6 +17,7 @@ import { OneiErrorSlide } from './components/OneiErrorSlide'
 import { LazyPage, RoutePane } from './chrome/routeFrames'
 import { ChatSlideOut } from './components/ChatSlideOut'
 import { SocialCompanionDock } from './components/SocialCompanionDock'
+import { VoiceBar } from './components/VoiceBar'
 import { isPopoutWindow, requestOpenChatPanel } from './hooks/chatPanelApi'
 import { requestOpenSocialCompanion } from './hooks/socialCompanionApi'
 import { useLibraryScanToasts } from './hooks/useLibraryScanToasts'
@@ -383,60 +384,63 @@ export function App() {
   }, [tileSize, showTileTitles])
 
   return (
-    <Routes>
-      <Route
-        path="/big-picture"
-        element={
-          <LazyPage>
-            <BigPicturePage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path="/social-companion"
-        element={
-          <LazyPage>
-            <SocialCompanionPage />
-          </LazyPage>
-        }
-      />
-      <Route element={<Layout tileSize={tileSize} onTileSizeChange={setTileSize} />}>
-        <Route path="/discover" element={<DiscoverApp />} />
-        {/* v1.1.8 served the member shell at this retired playback test URL.
-            Keep its navigation and compatibility notice while reusing the
-            current Discover surface. */}
-        <Route path="/playromtest" element={<DiscoverApp />} />
+    <>
+      <Routes>
         <Route
-          path="/library"
-          element={<LibraryApp initialConfig={libraryInitialConfig(shellConfig)} />}
-        />
-        <Route path="/systems" element={<SystemsPage />} />
-        <Route
-          path="/favorites"
+          path="/big-picture"
           element={
-            <FavoritesApp
-              initialConfig={{
-                isAdmin: Boolean(shellConfig.isAdmin),
-                showPlayStatus: Boolean(shellConfig.showPlayStatus),
-                perPage: Number(shellConfig.perPage) || 50,
-              }}
-            />
+            <LazyPage>
+              <BigPicturePage />
+            </LazyPage>
           }
         />
-        {LAZY_ROUTES.map(([path, Page]) => (
+        <Route
+          path="/social-companion"
+          element={
+            <LazyPage>
+              <SocialCompanionPage />
+            </LazyPage>
+          }
+        />
+        <Route element={<Layout tileSize={tileSize} onTileSizeChange={setTileSize} />}>
+          <Route path="/discover" element={<DiscoverApp />} />
+          {/* v1.1.8 served the member shell at this retired playback test URL.
+            Keep its navigation and compatibility notice while reusing the
+            current Discover surface. */}
+          <Route path="/playromtest" element={<DiscoverApp />} />
           <Route
-            key={path}
-            path={path}
+            path="/library"
+            element={<LibraryApp initialConfig={libraryInitialConfig(shellConfig)} />}
+          />
+          <Route path="/systems" element={<SystemsPage />} />
+          <Route
+            path="/favorites"
             element={
-              <LazyPage>
-                <Page />
-              </LazyPage>
+              <FavoritesApp
+                initialConfig={{
+                  isAdmin: Boolean(shellConfig.isAdmin),
+                  showPlayStatus: Boolean(shellConfig.showPlayStatus),
+                  perPage: Number(shellConfig.perPage) || 50,
+                }}
+              />
             }
           />
-        ))}
-        <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
-        <Route path="*" element={<OneiErrorSlide kind="not-found" />} />
-      </Route>
-    </Routes>
+          {LAZY_ROUTES.map(([path, Page]) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <LazyPage>
+                  <Page />
+                </LazyPage>
+              }
+            />
+          ))}
+          <Route path="/game_details/:gameUuid" element={<GameDetailsPage />} />
+          <Route path="*" element={<OneiErrorSlide kind="not-found" />} />
+        </Route>
+      </Routes>
+      <VoiceBar />
+    </>
   )
 }

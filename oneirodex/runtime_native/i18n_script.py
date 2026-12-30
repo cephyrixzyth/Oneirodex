@@ -10,6 +10,7 @@ from functools import lru_cache
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import Response
 
+from .query_compat import first_query_value
 from .request_auth import request_auth_context
 
 _logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ def create_i18n_script_router(
             saved, server_default=server_default,
             accept_language=request.headers.get('accept-language'),
         ))
-        app = 'admin' if request.query_params.get('app') == 'admin' else 'member'
+        app = 'admin' if first_query_value(request.query_params, 'app') == 'admin' else 'member'
         body, packed, etag = _built(locale, app)
         headers = {
             'Cache-Control': 'private, no-cache',

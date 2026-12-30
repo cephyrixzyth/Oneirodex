@@ -115,6 +115,7 @@ EXPECTED_USER_FKS = {
     'arcade_badges.user_id': 'CASCADE',
     'arcade_parties.host_id': 'CASCADE',
     'arcade_seats.user_id': 'CASCADE',
+    'voice_seats.user_id': 'CASCADE',
     'user_game_status.user_id': None,
     'user_owned_titles.user_id': 'CASCADE',
     'chat_channel_members.user_id': 'CASCADE',

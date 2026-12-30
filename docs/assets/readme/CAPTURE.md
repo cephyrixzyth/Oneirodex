@@ -158,7 +158,7 @@ hits a store, an AI endpoint or the core CDN.
 | `screenshot-friends.png` | Friends dock | |
 | `screenshot-big-picture.png` | `/big-picture` | |
 | `screenshot-preferences.png` | account menu → Preferences (modal) | `/settings_panel` is a fragment, not a page |
-| `screenshot-admin-ops.png` · `screenshot-admin-libraries.png` · `screenshot-art-studio.png` | admin surfaces | Ops waits for the LiveKit tile; every other admin page is in `docs/media/screenshots/` |
+| `screenshot-admin-ops.png` · `screenshot-admin-libraries.png` · `screenshot-art-studio.png` | admin surfaces | Ops waits for the Voice line; every other admin page is in `docs/media/screenshots/` |
 | `admin-smtp-settings.png` · `admin-smtp-setup-help.png` · `admin-igdb-settings.png` | SMTP and IGDB settings forms, with SMTP setup help expanded | Credentials are synthetic in the capture fixture; provider calls are disabled |
 | `command-palette.png` | Ctrl-K on `/library` | |
 | `poster-*.png` | the clip's poster frame + play badge + title strip | one per how-to |
@@ -182,7 +182,7 @@ previews from before capture existed. Do not restore them.
 
 ## Known gaps in the sample data
 
-Five ROMs, no store keys, cores not fetched, LiveKit off. So: no related
+Five ROMs, no store keys, cores not fetched. So: no related
 media, screenshots or trailers on any title; browser play is shown but not
 pressed; Voice / Screenshare are shown but no session joins; the release
 calendar and news are what a keyless install shows. Listed in

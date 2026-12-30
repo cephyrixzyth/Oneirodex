@@ -461,7 +461,7 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         notes='In-app Report → admin inbox + GitHub Issues',
     )
 
-    # --- Social / RTC ---
+    # --- Social ---
     chat_url = bool(settings and getattr(settings, 'community_chat_url', None))
     add(
         id='community_chat',
@@ -470,26 +470,6 @@ def build_integrations_inventory() -> list[dict[str, Any]]:
         admin_href='/admin/integrations#community',
         configured=chat_url,
         notes='BYO Stoat/Matrix deep-link',
-    )
-
-    try:
-        from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
-
-        lk_cfg = livekit_config()
-        lk_on = livekit_enabled()
-        lk_ready = bool(lk_on and lk_cfg.get('url') and lk_cfg.get('api_key') and lk_cfg.get('api_secret'))
-    except Exception:
-        lk_on = False
-        lk_ready = False
-    add(
-        id='livekit',
-        name='LiveKit voice',
-        category='rtc',
-        admin_href='/admin/features',
-        settings_href='/admin/ops',
-        configured=lk_ready,
-        enabled=lk_on,
-        notes='Household voice SFU — ENABLE_LIVEKIT + LIVEKIT_* secrets',
     )
 
     # --- Acquire (admin-facing indexers / hubs) ---

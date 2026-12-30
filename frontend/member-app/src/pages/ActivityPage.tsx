@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, useShellConfig, t } from '@oneirodex/ui'
 import {
   acceptFriend as apiAcceptFriend,
@@ -42,6 +42,8 @@ const ACTIVITY_VIEWS = [
 
 export function ActivityPage() {
   const shellConfig = useShellConfig()
+  // A voice link from a friend names its room.
+  const [params] = useSearchParams()
   const useNewChrome = Boolean(shellConfig.enableNewChrome)
   const [data, setData] = useState<any>(null)
   const [social, setSocial] = useState<any>(null)
@@ -357,7 +359,7 @@ export function ActivityPage() {
                 </ul>
               </section>
             ),
-            voice: <VoiceLobby />,
+            voice: <VoiceLobby room={params.get('room') || ''} />,
           }}
         />
       </div>

@@ -13,7 +13,7 @@ Near-realtime operator visibility ships **in-app**:
 |---|---|
 | `GET /pulse` | Liveness (process up) |
 | `GET /awake` | Readiness (DB + startup init) — Compose / Unraid healthcheck |
-| Admin → Ops (`/admin/ops`) | Polls `/admin/api/ops/summary` (~15s) including **Services** (LiveKit · malware/ClamAV · companions · queues · game_servers) — [ops-summary.md](../admin/ops-summary.md) |
+| Admin → Ops (`/admin/ops`) | Polls `/admin/api/ops/summary` (~15s) including **Services** (voice · malware/ClamAV · companions · queues · game_servers) — [ops-summary.md](../admin/ops-summary.md) |
 
 Do **not** block upgrades or smoke sign-off on Prometheus/Grafana.
 
@@ -50,7 +50,7 @@ Typical operator steps when you opt in:
 
 1. Uncomment (or copy) the stub services under the observability note in `docker-compose.yml`.
 2. Point Prometheus at Oneirodex only after a scrape endpoint exists (future `/metrics` — admin or token-gated; never open library paths on an unauthenticated scrape).
-3. Start with: `docker compose --profile observability up -d` (same pattern as `livekit` / `clamav`).
+3. Start with: `docker compose --profile observability up -d` (same pattern as `clamav`).
 4. Keep Admin → Ops as the primary glance; treat Grafana as optional dashboards on top.
 
 Until `/metrics` ships, scrape configs that assume it will fail — prefer health curls + Ops Services.

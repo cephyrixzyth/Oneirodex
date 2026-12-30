@@ -43,7 +43,7 @@ BASELINE_HEADERS: dict[str, str] = {
 # long enough that repeating it on every tile image is real bytes.
 #
 # Allowlisted rather than blanket-denied: `microphone`/`camera`/`display-capture`
-# are the LiveKit voice lobby and screenshare, `gamepad` is controller input, and
+# are household voice and shared screens, `gamepad` is controller input, and
 # `fullscreen` is Big Picture. Denying those would break shipped features, which
 # is the usual way this header gets reverted.
 PERMISSIONS_POLICY = ', '.join([
@@ -78,7 +78,7 @@ def _csp_directives() -> dict[str, str]:
         'img-src': "'self' data: blob: https:",
         'font-src': "'self' data:",
         'media-src': "'self' data: blob: https:",
-        # wss: is the LiveKit voice lobby and the SSE/WebSocket surfaces.
+        # wss: is the SSE/WebSocket surfaces.
         'connect-src': "'self' https: wss:",
         'worker-src': "'self' blob:",
         'frame-src': "'self' https:",

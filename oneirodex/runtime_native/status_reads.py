@@ -1,4 +1,4 @@
-"""Native FastAPI read-only status endpoints for Storage, malware scan, and RTC."""
+"""Native FastAPI read-only status endpoints for Storage and malware scan."""
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -7,7 +7,6 @@ from typing import Any, Callable
 from fastapi import APIRouter, FastAPI, Request
 from starlette.responses import Response
 
-from .json_routes import JsonRoutes, refuse_missing_scope_detail
 from .oidc_status import _login_redirect
 from .request_auth import request_auth_context
 
@@ -33,43 +32,6 @@ class MalwareScanStatusData:
         return module_status(config=config)
 
 
-class RtcStatusData:
-    def status(self, *, config=None) -> dict:
-        from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
-
-        rtc_config = livekit_config()
-        enabled = livekit_enabled(config=config or {})
-        return {
-            'enabled': enabled and bool(
-                rtc_config['url'] and rtc_config['api_key'] and rtc_config['api_secret']
-            ),
-            'url': rtc_config['url'] if enabled else None,
-        }
-
-    def token_config(self):
-        from oneirodex.utils.livekit_rtc import livekit_config
-
-        return livekit_config()
-
-    def may_join(self, user, room: str) -> bool:
-        from oneirodex.utils.livekit_rtc import user_may_join_room
-
-        return user_may_join_room(user, room)
-
-    def normalize_room(self, room: str) -> str:
-        from oneirodex.utils.livekit_rtc import normalize_room_name
-
-        return normalize_room_name(room)
-
-    def mint(self, *, identity, name, room, ttl_seconds, can_publish, can_subscribe):
-        from oneirodex.utils.livekit_rtc import mint_livekit_token
-
-        return mint_livekit_token(
-            identity=identity, name=name, room=room, ttl_seconds=ttl_seconds,
-            can_publish=can_publish, can_subscribe=can_subscribe,
-        )
-
-
 def create_status_reads_router(
     flask_app,
     *,
@@ -80,14 +42,12 @@ def create_status_reads_router(
     login_manager: Any | None = None,
     storage_data=None,
     malware_data=None,
-    rtc_data=None,
     database_scope: Callable[[Any], Any] | None = None,
 ) -> APIRouter:
-    """Build three native status reads with their existing auth boundaries."""
+    """Build two native status reads with their existing auth boundaries."""
     router = APIRouter()
     storage = storage_data or StorageStatusData()
     malware = malware_data or MalwareScanStatusData()
-    rtc = rtc_data or RtcStatusData()
 
     def auth_context(request: Request):
         return request_auth_context(
@@ -161,22 +121,6 @@ def create_status_reads_router(
     def malware_scan_status(request: Request):
         return response_for(request, malware, admin_only=True)
 
-    @router.api_route('/api/rtc/status', methods=['GET', 'HEAD'])
-    def rtc_status(request: Request):
-        return response_for(request, rtc, admin_only=False)
-
-    routes = JsonRoutes(
-        flask_app, find_user=find_user, find_token=find_token,
-        commit_token_touch=commit_token_touch, load_user_id=load_user_id,
-        login_manager=login_manager, database_scope=database_scope,
-    )
-    routes.add(
-        '/api/rtc/token', ['POST'], lambda ctx: _rtc_token_request(ctx, flask_app, rtc),
-        write_scope='read:social', missing_scope=refuse_missing_scope_detail,
-        raw_body=True, oversize='handler', max_body=8 * 1024,
-        no_store=False, errors='propagate',
-    )
-    router.include_router(routes.router)
     return router
 
 
@@ -187,75 +131,3 @@ def mount_status_reads_routes(app: FastAPI, flask_app, **kwargs):
 
 def _flag(value) -> bool:
     return str(value or '').lower() in {'1', 'true', 'yes', 'on'}
-
-
-def _rtc_token_request(ctx, flask_app, data):
-    import json
-
-    from oneirodex.utils.api_contract import api_error_payload
-    from oneirodex.utils.role_catalog import normalize_role
-    from oneirodex.utils.livekit_rtc import livekit_enabled
-    from .bounded_request_body import BODY_TOO_LARGE
-    from starlette.responses import JSONResponse
-
-    user, auth = ctx.user, ctx.auth
-    if not livekit_enabled(config=flask_app.config):
-        return _status_error('LiveKit is disabled', 'forbidden', 403)
-    config = data.token_config()
-    if not (config['url'] and config['api_key'] and config['api_secret']):
-        return _status_error('LiveKit is not configured', 'unavailable', 503)
-    raw_body = ctx.body
-    if raw_body is BODY_TOO_LARGE:
-        payload, status = api_error_payload(
-            'Request body is too large.', code='payload_too_large',
-        )
-        return JSONResponse(payload, status_code=status)
-    try:
-        body = json.loads(raw_body or b'{}')
-    except (TypeError, ValueError):
-        body = {}
-    if not isinstance(body, dict):
-        payload, status = api_error_payload('Expected a JSON object', code='bad_request')
-        return JSONResponse(payload, status_code=status)
-    room = data.normalize_room(body.get('room') or 'household:lobby')
-    if not data.may_join(user, room):
-        return _status_error('Forbidden for this room', 'forbidden', 403)
-    role = normalize_role(getattr(user, 'role', None))
-    spectator = bool(body.get('spectator'))
-    if (
-        auth.token is not None and not spectator
-        and not auth.has_scope('write:social')
-    ):
-        return _status_error(
-            'Missing scope: write:social', 'forbidden', 403,
-            detail={'required_scope': 'write:social'},
-        )
-    if role == 'child' and bool(body.get('video') or body.get('screenshare')):
-        return _status_error('Camera/screenshare disabled for child accounts', 'forbidden', 403)
-    try:
-        token = data.mint(
-            identity=f'user-{user.id}',
-            name=getattr(user, 'name', None) or f'user-{user.id}',
-            room=room,
-            ttl_seconds=int(body.get('ttl') or 3600),
-            can_publish=not spectator,
-            can_subscribe=True,
-        )
-    except RuntimeError:
-        return _status_error('LiveKit is not configured', 'unavailable', 503)
-    except (TypeError, ValueError):
-        payload, status = api_error_payload('Invalid token lifetime', code='bad_request')
-        return JSONResponse(payload, status_code=status)
-    return JSONResponse({
-        'token': token, 'url': config['url'], 'room': room,
-        'identity': f'user-{user.id}', 'spectator': spectator,
-        'can_publish': not spectator,
-    })
-
-
-def _status_error(message: str, code: str, status: int, *, detail=None):
-    from oneirodex.utils.api_contract import api_error_payload
-    from starlette.responses import JSONResponse
-
-    payload, _ = api_error_payload(message, code=code, status=status, detail=detail)
-    return JSONResponse(payload, status_code=status)

@@ -157,7 +157,7 @@ def test_children_keep_to_their_own_games_and_the_voice_rule(world, monkeypatch)
     # The halls look the same for everybody; a game that is not for them stays dark.
     path = f'/{party}/games?kind=all&q={world["tag"]}'
     assert [game and game['uuid'] for game in call('GET', path, user='kid').json()['games']] == [None, games['open'].uuid]
-    monkeypatch.setattr('oneirodex.utils.livekit_rtc.children_allowed_in_lobby', lambda: True)
+    monkeypatch.setattr('oneirodex.utils.voice_rooms.children_allowed_in_lobby', lambda: True)
     assert rows('open')[kid['seat']]['voice'] is True
 
 

@@ -59,9 +59,10 @@ preview now use the same native request boundary. The claim keeps ownership
 work behind the scoped data adapter; the image preview transforms the uploaded
 base64 image in memory and does not write an asset.
 
-LiveKit token issuance also has a native FastAPI handler. It keeps the room
-membership check, feature/configuration gates, child video restrictions, and
-the existing signed-user identity; route tests use a fake mint adapter.
+Voice runs from browser to browser (`frontend/member-app/src/voice`). The server
+(`utils/voice_rooms.py`, `/api/voice`) checks who may be in a room, keeps one seat
+per member, and passes on the notes two browsers need to find each other; browsers
+poll for them. Sound and pictures never reach the server.
 
 Native write handlers apply CSRF to browser-session requests and retain the
 existing API-token authentication path. The ASGI preflight checks FastAPI route
@@ -386,7 +387,7 @@ The member licensed-catalog report, admin cache-status read, and admin IGDB
 refresh action also dispatch through FastAPI with the existing member/admin
 scopes and cached data contract. Refresh retains CSRF, input validation, audit,
 and sanitized upstream errors.
-Storage and malware status are native admin reads, and `/api/rtc/status` is a
+Storage and malware status are native admin reads, and `/api/voice` is a
 native member read. Challenge-solver and ambient-lighting status, config and
 test actions are native admin routes; optional probes retain their legacy
 behavior behind adapters. The admin AI status, config, triage, doctor-notes,

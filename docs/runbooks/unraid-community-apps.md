@@ -189,5 +189,5 @@ not prove that the overview update succeeded.
 - The Community Apps template starts only Oneirodex. Optional sidecars are separate
   services: ClamAV and TRAWL can join a private Docker network; TRAWL/J4125 setup is in
   [challenge-solver-unraid.md](challenge-solver-unraid.md). Keep the solver disabled until
-  an admin opts into private-LAN URL access. LiveKit remains an independently configured
-  Compose service and requires real credentials plus media-port planning.
+  an admin opts into private-LAN URL access. Voice needs no sidecar, only an HTTPS
+  address — [voice.md](voice.md).

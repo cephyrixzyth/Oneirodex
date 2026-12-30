@@ -6,7 +6,8 @@ from sqlalchemy import Date
 from oneirodex.models.orm import db
 
 __all__ = ['PlayLimit', 'PlayTimeRequest', 'GameNight', 'GameNightGuest', 'GameNightGame', 'GameNightVote',
-           'TogetherRound', 'TogetherSwipe', 'GamePlayerCount', 'PushSubscription']
+           'TogetherRound', 'TogetherSwipe', 'GamePlayerCount', 'PushSubscription',
+           'VoiceSeat', 'VoiceSignal']
 
 
 def _now():
@@ -142,3 +143,34 @@ class PushSubscription(db.Model):
     device = db.Column(db.String(80), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
     last_ok_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class VoiceSeat(db.Model):
+    """One member's device in a voice room, right now."""
+
+    __tablename__ = 'voice_seats'
+
+    id = db.Column(db.Integer, primary_key=True)
+    #: ``household:lobby``, ``household:party:<game>`` or ``voice:<channel>``.
+    room = db.Column(db.String(96), nullable=False, index=True)
+    user_id = _member(nullable=False, index=True)
+    #: Came to listen only: no voice and no screen.
+    listening = db.Column(db.Boolean, nullable=False, default=False)
+    muted = db.Column(db.Boolean, nullable=False, default=True)
+    sharing = db.Column(db.Boolean, nullable=False, default=False)
+    seen_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
+
+
+def _voice_seat():
+    return db.Column(db.Integer, db.ForeignKey('voice_seats.id', ondelete='CASCADE'), nullable=False, index=True)
+
+
+class VoiceSignal(db.Model):
+    """A note two browsers need to find each other. Read once, then gone."""
+
+    __tablename__ = 'voice_signals'
+
+    id = db.Column(db.Integer, primary_key=True)
+    from_seat = _voice_seat()
+    to_seat = _voice_seat()
+    body = db.Column(db.JSON, nullable=False)

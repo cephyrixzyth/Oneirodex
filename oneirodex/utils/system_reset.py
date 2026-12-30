@@ -203,6 +203,7 @@ RESET_SCOPES: dict[str, tuple[str, ...]] = {
         # A member's own arcade and what they put in it.
         'arcade_rooms', 'arcade_layouts', 'arcade_files', 'arcade_scores', 'arcade_badges',
         'arcade_signals', 'arcade_seats', 'arcade_parties',
+        'voice_signals', 'voice_seats',
         'emulator_saves',
         'emulator_save_generations',
         'store_accounts',

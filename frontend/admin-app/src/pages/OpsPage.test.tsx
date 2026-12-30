@@ -1,14 +1,7 @@
 import { vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  formatScanJobCounters,
-  livekitLabel,
-  livekitTone,
-  malwareLabel,
-  malwareTone,
-  OpsPage,
-} from './OpsPage'
+import { formatScanJobCounters, malwareLabel, malwareTone, OpsPage } from './OpsPage'
 import { DetailPanel, formatDetailValue } from './ops/opsColumns'
 
 beforeEach(() => {
@@ -186,7 +179,7 @@ function mockOpsSummary(overrides = {}) {
     },
     library: { libraries: 1, games: 2, unmatched_folders: 0, download_requests_open: 0 },
     services: {
-      livekit: { configured: false, enabled: false },
+      voice: { enabled: false },
       malware: { enabled: false },
       library_watch: {
         enabled: false,
@@ -303,7 +296,7 @@ test('OpsPage presents known service state and keeps missing service fields neut
           ...base,
           services: {
             ...base.services,
-            livekit: { enabled: true, configured: false },
+            voice: { enabled: true },
             malware: {},
           },
         }),
@@ -317,21 +310,13 @@ test('OpsPage presents known service state and keeps missing service fields neut
   render(<OpsPage />)
 
   expect(await screen.findByRole('heading', { name: 'Services' })).toBeInTheDocument()
-  const livekit = screen.getByText('enabled · incomplete configuration')
-  expect(livekit).toHaveClass('od-ops-service-status--warn')
+  const voice = screen.getByRole('cell', { name: 'Household voice' }).closest('tr')!
+  expect(voice.querySelector('.od-ops-service-status--good')).toHaveTextContent('on')
   const malware = screen.getByText('unavailable')
   expect(malware).toHaveClass('od-ops-service-status--na')
 })
 
 test('service state labels distinguish explicit disabled, unavailable, and negative observations', () => {
-  expect(livekitLabel({ enabled: false })).toBe('off')
-  expect(livekitTone({ enabled: false })).toBe('na')
-  expect(livekitLabel({ enabled: true, configured: false })).toContain('incomplete configuration')
-  expect(livekitTone({ enabled: true, configured: false })).toBe('warn')
-  expect(livekitLabel({ enabled: true, configured: true, reachable: null })).toBe(
-    'reachability unavailable',
-  )
-  expect(livekitTone({ enabled: true, configured: true, reachable: null })).toBe('na')
   expect(malwareLabel({})).toBe('unavailable')
   expect(malwareTone({})).toBe('na')
   expect(malwareLabel({ enabled: false })).toBe('off')

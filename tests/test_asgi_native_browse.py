@@ -1755,10 +1755,6 @@ def _runtime(monkeypatch, *, admin=False):
         lambda: FakeSimpleStatusData({'enabled': False, 'block_on_hit': False}),
     )
     monkeypatch.setattr(
-        status_reads, 'RtcStatusData',
-        lambda: FakeSimpleStatusData({'enabled': False, 'url': None}),
-    )
-    monkeypatch.setattr(
         device_status, 'ChallengeSolverStatusData',
         lambda: FakeProbeStatusData({'enabled': True, 'provider': 'local'}),
     )
@@ -5050,7 +5046,6 @@ def test_lazy_asgi_dispatches_native_read_only_status_routes_without_flask_reque
     cases = (
         ('/api/storage/status', {'helpers_enabled': False, 'allow_apply': False}),
         ('/api/admin/malware-scan/status', {'enabled': False, 'block_on_hit': False}),
-        ('/api/rtc/status', {'enabled': False, 'url': None}),
     )
     for path, payload in cases:
         response = _run(runtime, path, cookie=_signed_session())
@@ -9322,164 +9317,6 @@ def test_lazy_asgi_dispatches_cropped_library_image_preview_with_admin_csrf(monk
     assert options.headers['content-type'] == 'text/html; charset=utf-8'
     assert options.content == b''
     assert fake.images == ['data:image/jpeg;base64,original']
-
-
-def test_lazy_asgi_dispatches_rtc_token_with_acl_child_rules_and_csrf(monkeypatch):
-    class FakeRtcData:
-        def __init__(self):
-            self.calls = []
-
-        def token_config(self):
-            return {'url': 'wss://rtc.example.test', 'api_key': 'key', 'api_secret': 'secret'}
-
-        def normalize_room(self, room):
-            self.calls.append(('normalize', room))
-            return room
-
-        def may_join(self, user, room):
-            self.calls.append(('authorize', user.id, room))
-            return room == 'household:lobby'
-
-        def mint(self, **kwargs):
-            self.calls.append(('mint', kwargs))
-            return 'fake-token'
-
-    fake = FakeRtcData()
-    _flask_app, runtime = _runtime(monkeypatch)
-    monkeypatch.setattr(status_reads, 'RtcStatusData', lambda: fake)
-    anonymous = _run(
-        runtime, '/api/rtc/token', method='POST', json_body={'room': 'household:lobby'},
-    )
-    assert anonymous.status_code == 400
-    assert 'CSRF token is missing' in anonymous.json()['error']
-    assert fake.calls == []
-
-    cookie, csrf = _signed_session_with_csrf()
-    headers = {'X-CSRFToken': csrf}
-    minted = _run(
-        runtime, '/api/rtc/token', cookie=cookie, method='POST',
-        headers=headers, json_body={'spectator': True},
-    )
-    denied = _run(
-        runtime, '/api/rtc/token', cookie=cookie, method='POST',
-        headers=headers, json_body={'room': 'unrecognized-room'},
-    )
-    no_csrf = _run(
-        runtime, '/api/rtc/token', cookie=cookie, method='POST',
-        json_body={},
-    )
-    malformed_body = _run(
-        runtime, '/api/rtc/token', cookie=cookie, method='POST',
-        headers=headers, json_body=['household:lobby'],
-    )
-
-    assert minted.status_code == 200
-    assert minted.json() == {
-        'token': 'fake-token', 'url': 'wss://rtc.example.test',
-        'room': 'household:lobby', 'identity': 'user-7',
-        'spectator': True, 'can_publish': False,
-    }
-    assert denied.status_code == 403
-    assert no_csrf.status_code == 400
-    assert malformed_body.status_code == 400
-    assert malformed_body.json()['error_code'] == 'bad_request'
-    assert len([call for call in fake.calls if call[0] == 'mint']) == 1
-
-    _flask_app._fake_user.role = 'child'
-    child_denied = _run(
-        runtime, '/api/rtc/token', cookie=cookie, method='POST',
-        headers=headers, json_body={'video': True},
-    )
-    assert child_denied.status_code == 403
-    assert len([call for call in fake.calls if call[0] == 'mint']) == 1
-
-
-def test_native_rtc_token_enforces_social_scopes_and_publish_scope(monkeypatch):
-    class FakeRtcData:
-        def __init__(self):
-            self.calls = []
-
-        def token_config(self):
-            return {'url': 'wss://rtc.example.test', 'api_key': 'key', 'api_secret': 'secret'}
-
-        def normalize_room(self, room):
-            return room
-
-        def may_join(self, _user, room):
-            self.calls.append(('authorize', room))
-            return room == 'household:lobby'
-
-        def mint(self, **kwargs):
-            self.calls.append(('mint', kwargs))
-            return 'fake-token'
-
-    fake = FakeRtcData()
-
-    def bearer_runtime(scopes):
-        runtime, authorization = _bearer_runtime(monkeypatch, scopes)
-        monkeypatch.setattr(status_reads, 'RtcStatusData', lambda: fake)
-        return runtime, authorization
-
-    runtime, read_library = bearer_runtime(['read:library'])
-    no_social_scope = _run(
-        runtime, '/api/rtc/token', method='POST', json_body={},
-        headers={'Authorization': read_library},
-    )
-    assert no_social_scope.status_code == 403
-    assert no_social_scope.json()['detail'] == {'required_scope': 'read:social'}
-    assert fake.calls == []
-
-    runtime, read_social = bearer_runtime(['read:social'])
-    spectator = _run(
-        runtime, '/api/rtc/token', method='POST', json_body={'spectator': True},
-        headers={'Authorization': read_social},
-    )
-    publish_denied = _run(
-        runtime, '/api/rtc/token', method='POST', json_body={},
-        headers={'Authorization': read_social},
-    )
-    assert spectator.status_code == 200
-    assert spectator.json()['can_publish'] is False
-    assert publish_denied.status_code == 403
-    assert publish_denied.json()['detail'] == {'required_scope': 'write:social'}
-    assert len([call for call in fake.calls if call[0] == 'mint']) == 1
-
-    runtime, write_social = bearer_runtime(['read:social', 'write:social'])
-    publisher = _run(
-        runtime, '/api/rtc/token', method='POST', json_body={},
-        headers={'Authorization': write_social},
-    )
-    assert publisher.status_code == 200
-    assert publisher.json()['can_publish'] is True
-    assert len([call for call in fake.calls if call[0] == 'mint']) == 2
-
-
-def test_native_rtc_token_rejects_chunked_oversize_before_room_authorization(monkeypatch):
-    class FakeRtcData:
-        def __init__(self):
-            self.calls = []
-
-        def token_config(self):
-            return {'url': 'wss://rtc.example.test', 'api_key': 'key', 'api_secret': 'secret'}
-
-        def may_join(self, _user, room):
-            self.calls.append(('authorize', room))
-            return True
-
-    fake = FakeRtcData()
-    runtime, authorization = _bearer_runtime(
-        monkeypatch, ['read:social', 'write:social'],
-    )
-    monkeypatch.setattr(status_reads, 'RtcStatusData', lambda: fake)
-    response = _run_chunked(
-        runtime, '/api/rtc/token', cookie=_signed_session(), method='POST',
-        body=b'{"padding":"' + b'x' * (8 * 1024) + b'"}',
-        headers={'Authorization': authorization, 'Content-Type': 'application/json'},
-    )
-
-    assert response.status_code == 413
-    assert response.json()['error_code'] == 'payload_too_large'
-    assert fake.calls == []
 
 
 def test_lazy_asgi_dispatches_email_confirmation_without_flask_api_route(monkeypatch):

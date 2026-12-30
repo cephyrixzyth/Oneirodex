@@ -11,7 +11,6 @@ const INVENTORY_CATEGORY_ORDER = [
   'auth',
   'support',
   'social',
-  'rtc',
   'acquire',
   'ownership',
 ]
@@ -23,7 +22,6 @@ const INVENTORY_CATEGORY_LABELS: Record<string, string> = {
   auth: 'Auth / SSO',
   support: 'Support',
   social: 'Social',
-  rtc: 'Voice / RTC',
   acquire: 'Acquire',
   ownership: 'Ownership',
 }

@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 from time import perf_counter
-from urllib.parse import urlparse
 
 from sqlalchemy import func, or_, select, text
 
@@ -19,7 +18,7 @@ from oneirodex.models import (
 from oneirodex.utils.build_identity import build_identity
 from oneirodex.utils.game_servers import probe_server_health
 from oneirodex.utils.health_probes import build_readiness
-from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
+from oneirodex.utils.voice_rooms import voice_enabled
 from oneirodex.utils.malware_scan import malware_scan_enabled, module_status
 from oneirodex.utils.ops_issues import derive_issues
 from oneirodex.utils.ops_network import get_network_stats
@@ -276,43 +275,9 @@ def _section(section_name, getter):
         return None, f'{section_name.replace("_", " ").title()} data unavailable'
 
 
-def _livekit_pulse():
-    """Flag + config presence + best-effort TCP reachability (no Discord)."""
-    import socket
-
-    enabled = livekit_enabled()
-    cfg = livekit_config()
-    url = cfg.get('url') or ''
-    keys_set = bool(cfg.get('api_key') and cfg.get('api_secret'))
-    host = None
-    port = None
-    reachable = None
-    error = None
-    if url:
-        parsed = urlparse(url if '://' in url else f'ws://{url}')
-        host = parsed.hostname
-        port = parsed.port or (7880 if parsed.scheme in ('ws', 'http', '') else 443)
-        if host:
-            try:
-                with socket.create_connection((host, int(port)), timeout=1.5):
-                    reachable = True
-            except OSError as exc:
-                reachable = False
-                error = str(exc)
-    configured = bool(enabled and url and keys_set)
-    return {
-        'enabled': enabled,
-        'configured': configured,
-        'url_set': bool(url),
-        'keys_set': keys_set,
-        'reachable': reachable,
-        'error': error,
-        'note': (
-            None
-            if configured
-            else 'Enable LiveKit + set LIVEKIT_URL/API_KEY/SECRET; use compose --profile livekit'
-        ),
-    }
+def _voice_pulse():
+    """Is household voice on? It runs between browsers, so nothing else can be down."""
+    return {'enabled': voice_enabled()}
 
 
 def _malware_pulse():
@@ -526,7 +491,7 @@ def _library_watch_pulse():
 def _services_snapshot(*, config=None):
     """Sidecar / companion / queue pulse for Admin Ops."""
     return {
-        'livekit': _livekit_pulse(),
+        'voice': _voice_pulse(),
         'malware': _malware_pulse(),
         'companions': _companion_pulse(),
         'queues': _queue_pulse(),
@@ -594,9 +559,7 @@ def build_ops_summary(app_start_time, *, app=None, config=None, database_scope=N
         db_reachable = host.get('db_ping_ms') is not None
     awake_ok = None
     companions_stale = None
-    livekit = None
     if services:
-        livekit = services.get('livekit')
         awake = services.get('awake')
         if awake is None:
             awake_ok = False
@@ -623,7 +586,6 @@ def build_ops_summary(app_start_time, *, app=None, config=None, database_scope=N
             db_reachable=db_reachable,
             awake_ok=awake_ok,
             companions_stale=companions_stale,
-            livekit=livekit,
         ),
         'scans': {
             'active_count': scans['active_count'],

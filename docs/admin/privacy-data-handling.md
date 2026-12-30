@@ -59,7 +59,7 @@ Confirmed sign-out and sign-in through the current web UI notify other open memb
 | Store ownership sync | Member saves a Steam ID or a store token (or the operator sets a household token) | Store account ids and owned-title lists come back. Tokens stay on this host. Unofficial launcher APIs for GOG, Epic, Amazon, Xbox and PlayStation. **Household tokens:** a member who links a store *without* their own token syncs the household account, and that library is recorded in *their* register; the member's store card and the admin **Store connections** page say which sign-in each link uses. A member's own token, even an incomplete one, is never mixed with the household one. Replacing a household env token supersedes the copies refreshed into member rows. Copies stored by versions before LIB-04 were not marked, so on a server with a household token for GOG, Amazon or Xbox a pre-upgrade sign-in is reported as *unknown* (not as the member's own) until the member reconnects |
 | News feeds | `ONEIRODEX_NEWS_FEEDS` (http/https only) | The **server** fetches public destinations and checks each redirect under the same policy. Private-network feeds and responses above 512,000 decoded bytes are skipped; members can hide individual sources |
 | OIDC | `OIDC_ENABLED` | Username / email / groups from *your* IdP (Authentik, etc.); the configured issuer must use HTTPS |
-| LiveKit | Voice profile | Room tokens for household voice; media goes to the LiveKit you deployed |
+| STUN/TURN server | `WEBRTC_ICE_SERVERS` | Network addresses of members in voice; a TURN server also passes on the encrypted sound and picture. Without one, voice goes straight between browsers |
 | GitHub support | `SUPPORT_GITHUB_*` and the member's per-report opt-in | Mandatory redacted preview identifies the destination and included report/context/logs, reporter ID and role. Visibility is unknown; treat it as potentially public. Local-only is available. Definite-rejection retries need fresh approval; uncertain delivery can be checked by exact-match read only. Account-owned attempt metadata and lookup budgets follow account deletion. See [Support inbox](support-inbox.md). |
 | WebRetro cores | First boot fetch | WASM cores from the operator-provisioned install path — [webretro-cores.md](../runbooks/webretro-cores.md) |
 
@@ -85,9 +85,8 @@ listing and downloads require `read:library`; uploads and deletion require
 `write:library`. RetroArch cheat files follow the same boundary: list/download
 requires `read:library`, while upload/delete requires `write:library`. PC cheat
 notes are readable with `read:library`; authoring/deletion stays librarian-only.
-LiveKit token requests require `read:social`; bearer tokens need `write:social` to
-mint a publish-enabled token, while read-only social tokens can request spectator
-access.
+Seeing who is in a voice room requires `read:social`; joining one, also to listen,
+requires `write:social`.
 Favorite and play-status changes, Discover pins and saved filters, wishlist
 requests, wanted-update entries, member preferences and detail layouts,
 personal collections, playtime sessions, and on-demand freshness checks also

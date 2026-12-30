@@ -47,7 +47,7 @@ def _host_patches(**overrides):
         },
         '_recent_errors': ([], 0),
         '_services_snapshot': {
-            'livekit': {'enabled': False, 'configured': False, 'reachable': None},
+            'voice': {'enabled': False},
             'malware': {'enabled': True, 'clamav_reachable': False},
             'companions': {
                 'online': 0,

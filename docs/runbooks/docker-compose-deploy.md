@@ -377,25 +377,9 @@ Then Reset Default Themes if the library volume still has stale CSS.
 
 ## Other optional profiles
 
-### LiveKit voice
+### Voice
 
-```bash
-# 1. Generate your own pair once (the app and the SFU read the same two values)
-python -c "import secrets; print('LIVEKIT_API_KEY=odx' + secrets.token_hex(6)); print('LIVEKIT_API_SECRET=' + secrets.token_hex(32))"
-# 2. In .env: paste those two lines, plus
-#      ENABLE_LIVEKIT=true
-#      LIVEKIT_URL=ws://<lan-host>:7880      # a name real browsers can reach
-# 3. Start it
-docker compose --profile livekit up -d
-```
-
-LiveKit no longer runs in `--dev` mode, so there is no built-in `devkey` / `secret`
-pair for anyone on the LAN to mint room tokens with. With the key or secret empty
-the `livekit` container refuses to start rather than run open. Stacks that still
-carry `devkey` / `secret` start, but LiveKit logs `secret is too short`: rotate both
-values (upgrade steps in [livekit-unraid.md](livekit-unraid.md#upgrading-a-stack-that-used---dev)).
-
-Full notes: [livekit-unraid.md](livekit-unraid.md).
+Needs no profile or container — [voice.md](voice.md).
 
 ### ClamAV malware scan
 
@@ -470,7 +454,7 @@ Feedback loop for local/Unraid tests — use Ops glance + scan progress + logs (
 |---|---|---|
 | Readiness | `curl -f http://localhost:5006/awake` | HTTP 200 (DB + init); Compose `healthcheck` uses this |
 | Liveness | `curl -f http://localhost:5006/pulse` | HTTP 200 |
-| Ops glance | Admin → Ops (`/admin/ops`) → `/admin/api/ops/summary` ~15s | `host` / `library` OK; games RO not a path issue; **Services** (LiveKit · malware · companions · queues · game_servers) |
+| Ops glance | Admin → Ops (`/admin/ops`) → `/admin/api/ops/summary` ~15s | `host` / `library` OK; games RO not a path issue; **Services** (voice · malware · companions · queues · game_servers) |
 | Scan progress | Admin scan jobs **or** Ops `scans.jobs[]` | `folders_success` / `folders_failed` / `total_folders` (+ `current_processing`); aliases `progress` / `errors` OK |
 | Container logs | `docker compose logs -f app` (+ `db` / profile sidecars) | No crash loops |
 
@@ -480,11 +464,11 @@ Feedback loop for local/Unraid tests — use Ops glance + scan progress + logs (
 - View Source on Discover/Library: `member-app.css` + `member-app.js` present
 - Accent green `#2fd67b`; Systems hub (`/systems`) loads
 - Admin uses top bar only (no member LHN)
-- Optional: Activity voice lobby when LiveKit enabled
+- Optional: Activity voice lobby
 
 ### Observability (optional — not required for 1.0)
 
-Prometheus/Grafana are **not** bundled. Near-realtime ops for operators = Admin → Ops (`/admin/ops`, polls `/admin/api/ops/summary` including **Services**: LiveKit, malware/ClamAV, companions, queues, game_servers) + the probes above. Compose keeps a commented `# profile: observability` stub — see [observability-profile.md](observability-profile.md). Do not block upgrades on scrape.
+Prometheus/Grafana are **not** bundled. Near-realtime ops for operators = Admin → Ops (`/admin/ops`, polls `/admin/api/ops/summary` including **Services**: voice, malware/ClamAV, companions, queues, game_servers) + the probes above. Compose keeps a commented `# profile: observability` stub — see [observability-profile.md](observability-profile.md). Do not block upgrades on scrape.
 
 ### Workers
 

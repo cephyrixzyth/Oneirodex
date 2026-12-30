@@ -1,6 +1,6 @@
 import { t } from '@oneirodex/ui'
 import { createChatDmOrThrow } from '../api/chat'
-import { mintRtcToken } from '../api/rtc'
+import { partyRoom } from '../api/voice'
 
 export { fetchSocialStatus } from '../api/social'
 export { fetchFriends as fetchFriendsList } from '../api/social'
@@ -58,19 +58,8 @@ export async function openDirectMessage({ userId, username }: LooseProps = {}) {
   return createChatDmOrThrow(body)
 }
 
-export async function mintPartyToken({ gameUuid, spectator = false }: LooseProps = {}) {
-  const id = (gameUuid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  const room = id ? `household:party:${id}` : 'household:lobby'
-  const data = await mintRtcToken(
-    { room, spectator: spectator || undefined },
-    { label: 'Voice party unavailable' },
-  )
-  return { ...data, room }
-}
-
 export function partyInvitePath(gameUuid: any) {
-  const id = (gameUuid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  const qs = new URLSearchParams({ room: id ? `household:party:${id}` : 'household:lobby' })
+  const qs = new URLSearchParams({ room: partyRoom(gameUuid) })
   if (gameUuid) qs.set('game', gameUuid)
   return `/activity?${qs.toString()}`
 }

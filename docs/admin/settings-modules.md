@@ -4,11 +4,11 @@
 
 Admin settings use **grouped rows** at `/admin/settings` (one sheet, section headings, whole row → destination; `?section=` redirects). In the rail, Settings unfolds into four icon sub-sections whose pages are buttons in the top bar — see [navigation.md](navigation.md). Chrome is the React admin top bar (`frontend/admin-app`); settings pages use the shared React shell and guarded APIs. Live React bodies include Dashboard, Libraries/Scans hubs, Themes, Plugins, Announcements, **Support inbox**, and the **Integrations hub** (the same grouped rows as Settings: Metadata & art · Stores & ownership · Messaging & identity · Acquisition, with deep links into service settings). The `/admin/integrations` route serves the React overview; FastAPI serves the route, session and compatibility APIs.
 
-**Integrations inventory API:** `GET /api/admin/integrations/inventory` (admin) returns `{integrations[{id,name,category,status,configured,enabled,admin_href,settings_href,notes}], count, hub_href}` covering IGDB, SteamGridDB, Giant Bomb, HLTB, RetroAchievements, Meta/Quest, SMTP, OIDC, Support, community chat, LiveKit, Arr connectors, and ownership register links — so the hub is not IGDB-only. The React Integrations page renders a **Provider inventory** grouped by category (with status + notes) under the grouped rows. RetroAchievements connects under **Integrations → Metadata & art → Artwork & secondary**; the inventory deep-link uses the supported `#artwork` tab. The React overview preserves the owned `#artwork`, `#meta_quest`, `#community`, and `#indexers` fragment destinations; React fragment links route to the matching integration panel, including provider inventory, ownership, community, email and IGDB settings.
+**Integrations inventory API:** `GET /api/admin/integrations/inventory` (admin) returns `{integrations[{id,name,category,status,configured,enabled,admin_href,settings_href,notes}], count, hub_href}` covering IGDB, SteamGridDB, Giant Bomb, HLTB, RetroAchievements, Meta/Quest, SMTP, OIDC, Support, community chat, voice, Arr connectors, and ownership register links — so the hub is not IGDB-only. The React Integrations page renders a **Provider inventory** grouped by category (with status + notes) under the grouped rows. RetroAchievements connects under **Integrations → Metadata & art → Artwork & secondary**; the inventory deep-link uses the supported `#artwork` tab. The React overview preserves the owned `#artwork`, `#meta_quest`, `#community`, and `#indexers` fragment destinations; React fragment links route to the matching integration panel, including provider inventory, ownership, community, email and IGDB settings.
 
 **Community chat:** The legacy community settings form accepts text fields only and caps the complete form body at 16 KiB; file parts are rejected. Oversized forms receive HTTP 413.
 
-**Fresh-install setup:** The progress indicator highlights the current step of the six-step wizard. The wizard creates the admin, optionally configures SMTP and feature preferences, optionally collects IGDB plus Steam Web API, SteamGridDB, Giant Bomb, MobyGames, and TheGamesDB credentials, and can save OIDC issuer/client details without enabling SSO. It then offers to create a first library and queue its initial scan. Provider credentials are saved only when that provider's configure checkbox is selected and a nonblank key is entered; unchecked values are ignored, blank values preserve existing credentials, and secrets are never rendered back into the form. HowLongToBeat can be toggled without a key. OIDC remains disabled during setup so the new admin can verify its issuer and callback before enabling an authentication provider. Keyless catalogue sources continue to work without setup. Integrations that require container environment values (for example LiveKit and *arr endpoints) remain visible in the Integrations inventory and require deployment configuration. Every step can be skipped; setup can finish without a library.
+**Fresh-install setup:** The progress indicator highlights the current step of the six-step wizard. The wizard creates the admin, optionally configures SMTP and feature preferences, optionally collects IGDB plus Steam Web API, SteamGridDB, Giant Bomb, MobyGames, and TheGamesDB credentials, and can save OIDC issuer/client details without enabling SSO. It then offers to create a first library and queue its initial scan. Provider credentials are saved only when that provider's configure checkbox is selected and a nonblank key is entered; unchecked values are ignored, blank values preserve existing credentials, and secrets are never rendered back into the form. HowLongToBeat can be toggled without a key. OIDC remains disabled during setup so the new admin can verify its issuer and callback before enabling an authentication provider. Keyless catalogue sources continue to work without setup. Integrations that require container environment values (for example *arr endpoints) remain visible in the Integrations inventory and require deployment configuration. Every step can be skipped; setup can finish without a library.
 
 If a non-admin session is active while first-run setup is unfinished, the app signs that session out and returns to the admin sign-in page. This avoids sending the member back through setup and login in a redirect loop. If a setup form was opened before another request advanced the wizard, submitting it returns to the active step; routes with a legacy stale-step warning retain that guidance. If two first-admin submissions race, the app creates one admin account and sends the losing submission to sign-in with a setup-completed notice.
 
@@ -67,7 +67,7 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 | `ENABLE_MALWARE_SCAN` | on | ClamAV when reachable + heuristics; blocks/skips on match; Admin → Features |
 | `MALWARE_SCAN_BLOCK_ON_HIT` | on | Skip library adds on heuristic warn or ClamAV hit |
 | `CLAMAV_*` | host `127.0.0.1:3310` (native) / `clamav:3310` (Compose profile) | Optional `docker compose --profile clamav up -d` |
-| `ENABLE_LIVEKIT` | on | Needs `LIVEKIT_*` + compose profile for actual SFU |
+| `ENABLE_VOICE` | on | Voice and screen sharing; browsers need HTTPS for the microphone |
 | `ENABLE_VR_BROWSE` | on | `/vr` catalogue |
 | `ENABLE_PCDOS_BROWSER` | on | Needs vendored dosbox WASM |
 | `ENABLE_FREE_GAMES` | on | News free-games poller + API |
@@ -127,11 +127,10 @@ Product modules default **on**. Disable during **setup → Features**, under **A
 
 Optional bridge to a Noctiflux file-processing server: compress disc images to CHD or RVZ, repack 7z/rar as zip, and unpack finished downloads into a library. Page: **Connections → Downloads → Noctiflux** (`/admin/noctiflux`). Setup, checks and API: [noctiflux.md](noctiflux.md).
 
-## LiveKit voice
+## Voice
 
-- Env: `ENABLE_LIVEKIT`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
-- Compose: `docker compose --profile livekit up -d` — [livekit-unraid.md](../runbooks/livekit-unraid.md).
-- Plugin registry: `rtc.livekit` (configured when env is complete).
+- Env: `ENABLE_VOICE` (on by default), `WEBRTC_ICE_SERVERS` for members outside the home network.
+- Nothing else to run — [voice.md](../runbooks/voice.md).
 
 ## Remote play (Moonlight / BYO host)
 

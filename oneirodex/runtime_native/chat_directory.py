@@ -9,7 +9,7 @@ class ChatDirectory:
 
     def spaces(self, user):
         from oneirodex.utils.chat_spaces import channels_for_space, spaces_for_user
-        from oneirodex.utils.livekit_rtc import voice_room_name
+        from oneirodex.utils.voice_rooms import voice_room_name
 
         payload = []
         for space in spaces_for_user(user):

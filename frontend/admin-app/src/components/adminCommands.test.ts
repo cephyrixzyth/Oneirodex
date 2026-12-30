@@ -145,7 +145,7 @@ describe('findability after the regroup', () => {
   it.each([
     ['challenge solver', '/admin/arr#challenge-solver'],
     ['flaresolverr', '/admin/arr'],
-    ['livekit', '/admin/chat_emoji#community'],
+    ['household voice', '/admin/chat_emoji#community'],
     ['meta quest', '/admin/igdb_settings#artwork'],
     ['show version', '/admin/themes'],
     ['play status', '/admin/detail_layout'],

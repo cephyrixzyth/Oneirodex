@@ -4,7 +4,7 @@
 
 > 🎬 Watch (narrated): [chat, rooms & spaces](../media/video/howto/howto-chat-spaces.mp4) · [friends & presence](../media/video/howto/howto-friends.mp4) — [all how-to videos, with transcripts](../media/video/howto/README.md)
 
-Household social is first-party (no third-party chat webhooks). Optional voice uses LiveKit.
+Household social is first-party (no third-party chat webhooks). Voice and screen sharing go from browser to browser.
 
 ## What members get
 
@@ -15,7 +15,7 @@ Household social is first-party (no third-party chat webhooks). Optional voice u
 | Profiles | `/members/<id>` | From friends / activity |
 | Notifications | **More → Notifications** | Dense inbox with unread filter; alert prefs folded under **Alert preferences**; optional email for mentions/DMs |
 | Chat (DMs + channels) | Left slide-out · **More → Chat** · Chat pill · `/chat` deep-link | Full room: channel rail · thread · composer (emoji · attach) · reactions · search · reply · mute · **Archive** / **Leave** · **Voice** / **Screenshare** header entry · **Expand** for a wider panel |
-| Voice lobby | Activity (+ Big Picture party) | LiveKit; **spectator** = listen-only token |
+| Voice lobby | Activity (+ Big Picture party) | Talk, listen only, or share a screen |
 | Community link | Preferences / More | BYO Stoat or Matrix URL if admin set it |
 | Report issue | **More → Report issue** | Title required; symptom/logs optional · Context/Logs collapsed · ticket → admin inbox (+ GitHub when configured) |
 
@@ -38,7 +38,7 @@ Household social is first-party (no third-party chat webhooks). Optional voice u
 - Library UI shows a **Chat** pill (bottom-left). **More → Chat** and Ctrl/Cmd+K → Chat open the same **left slide-out** — TopNav and the page underneath stay available.
 - Layout reads as a **full household room**: denser channel rail (Channels + Direct) · active thread · composer. Use **More** in the room list for search and open-DM. **Add** creates a household room. **Expand** / **Compact** widens the panel without leaving the library.
 - Composer: **emoji** picker (household fixed + admin custom set) · **Attach** (upload then send with `attachment_ids`). Soft-disables with a hint if the upload route is missing or the account is a **child**. Message bubbles render `attachments` (image thumb + download link).
-- Thread header: **Voice** and **Screenshare** open the LiveKit entry panel (child accounts: audio OK; camera/screenshare may be rejected by the server). Also **Mute** / **Leave** / **Archive**.
+- Thread header: **Voice** and **Screenshare** join the room's voice (child accounts can talk, not share or see screens). Also **Mute** / **Leave** / **Archive**.
 - Dismiss with ×, the dimmed scrim, or Esc; reopen from the pill or More anytime. Open preference is remembered in localStorage.
 - `/chat` deep-links open the slide-out and replace to Library (no orphan full-page chat shell).
 - Friends dock **Chat** / DM actions open this panel in place (standalone `/social-companion` still uses `/chat` deep-link).
@@ -100,7 +100,7 @@ outside it cannot list its channels, read its messages, or join its voice.
   again as a current member is idempotent and does not use another slot; a use is
   counted only when a new member joins.
 - Voice channels get a room of their own — joining one requires membership of
-  that space, checked server-side every time a token is minted.
+  that space, checked by the server the whole time you are in it.
 
 ### API
 
@@ -113,7 +113,7 @@ outside it cannot list its channels, read its messages, or join its voice.
 | `GET` / `POST` | `/api/chat/spaces/<id>/invites` | List · mint an invite code |
 | `POST` | `/api/chat/spaces/invites/<id>/revoke` | Revoke a code |
 | `POST` | `/api/chat/spaces/join` | Redeem a code |
-| `GET` | `/api/chat/spaces/<id>/voice/<channel_id>/room` | Voice token for that channel |
+| `GET` | `/api/chat/spaces/<id>/voice/<channel_id>/room` | Voice room of that channel |
 
 ## Chat reactions & search
 
@@ -123,24 +123,25 @@ outside it cannot list its channels, read its messages, or join its voice.
 
 ## Chat attachments (images & small files)
 
-- Members (`user` / librarian / admin) can attach images and small files in household rooms and DMs. **Child accounts cannot upload** (same policy as camera/screenshare).
+- Members (`user` / librarian / admin) can attach images and small files in household rooms and DMs. **Child accounts cannot upload** (same policy as sharing a screen).
 - Flow: upload first (`POST /api/chat/channels/<id>/attachments` multipart field `file`), then send with `attachment_ids` on `POST …/messages`. Body may be empty when attachments are present.
 - Limits: **5 MB** per file · **5** attachments per message · **1 GiB and 10,000 files total** across this Oneirodex installation by default · types: `png` / `jpg` / `webp` / `gif` / `txt` / `csv` / `pdf`. The server operator can raise the storage and file-count limits with `CHAT_ATTACHMENT_STORAGE_MAX_BYTES` and `CHAT_ATTACHMENT_STORAGE_MAX_FILES`.
 - Message payloads include `attachments: [{id, url, mime, name, size}]` (URL under `/api/chat/attachments/…`). The server checks channel access when serving each file, and browsers are told not to cache the private attachment response.
 
-## Voice (LiveKit)
+## Voice and screen sharing
 
-1. Admin enables LiveKit (`ENABLE_LIVEKIT`, API key/secret, `LIVEKIT_URL`) and optionally `docker compose --profile livekit up -d`.
-2. Open **Activity** → Voice lobby → **Get voice token** (or Big Picture party voice on a focused game).
-3. Room ids are opaque (`household:lobby`, `household:party:<game-uuid>`, `voice:<channel-id>`) — game titles are not sent to the SFU.
-4. Child accounts: audio OK; camera/screenshare requests are rejected.
+1. Join from **Activity → Voice lobby**, a voice channel or room in **Chat**, or a game's party in Big Picture. Tick **Listen only** to come in without a microphone.
+2. A bar at the bottom of every page mutes, shares your screen and leaves. You stay in while you browse the library; closing the tab leaves.
+3. When somebody shares a screen it shows in the bar, with **Full screen**. The sound of a shared tab or screen comes along when the browser offers it.
 
-Every room is authorised against a real access check before a token is issued —
-space voice needs membership of that space, a party room needs access to that
-game, and the household lobby is closed to child accounts. An unrecognised room
-name is **denied**, not allowed through.
+- Up to 8 people in a room, one device each: joining on a second device leaves on the first.
+- Your browser only gives out the microphone and the screen on an **HTTPS** address. Without it you can still listen.
+- Phones can talk, listen and watch. Most phone browsers cannot share their screen.
+- Children can talk, but cannot share a screen or see one. They come into the household lobby only when an admin allows it.
+- You only get into rooms that are yours: a voice channel needs membership of its space, a party needs access to that game.
+- Sound and pictures go straight from browser to browser, encrypted, and are never recorded or sent through the server.
 
-Ops detail: [livekit-unraid.md](../runbooks/livekit-unraid.md).
+For members outside the home network an admin has one thing to set up: [voice.md](../runbooks/voice.md).
 
 ## What we don’t do
 

@@ -60,7 +60,6 @@ _BUILTIN: list[PluginInfo] = [
     PluginInfo('social.community_chat', 'Community chat link', 'social', 'BYO Stoat/Matrix deep-link'),
     PluginInfo('notify.apprise', 'Apprise API push', 'notify', 'BYO Apprise API server: admin alerts, opt-in social kinds (INSP-6)'),
     PluginInfo('notify.ntfy', 'ntfy push', 'notify', 'BYO ntfy topic: admin alerts, opt-in social kinds (INSP-6)'),
-    PluginInfo('rtc.livekit', 'LiveKit voice', 'rtc', 'Optional household voice SFU (Wave 16)'),
     PluginInfo('remote_play.moonlight', 'Remote play', 'streaming', 'BYO Sunshine/Wolf Moonlight host'),
 ]
 
@@ -131,17 +130,6 @@ def _runtime_status_map() -> dict[str, str]:
         status['provider.screenscraper'] = 'configured' if _ss_configured() else 'available'
     except Exception:
         status['provider.screenscraper'] = 'available'
-    try:
-        from oneirodex.utils.livekit_rtc import livekit_config, livekit_enabled
-        cfg = livekit_config()
-        if livekit_enabled() and cfg['url'] and cfg['api_key'] and cfg['api_secret']:
-            status['rtc.livekit'] = 'configured'
-        elif livekit_enabled():
-            status['rtc.livekit'] = 'available'
-        else:
-            status['rtc.livekit'] = 'disabled'
-    except Exception:
-        status['rtc.livekit'] = 'available'
     try:
         from oneirodex.utils.remote_play import get_remote_play_config, remote_play_enabled
         if remote_play_enabled() and get_remote_play_config().get('configured'):

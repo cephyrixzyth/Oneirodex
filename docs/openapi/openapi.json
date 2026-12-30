@@ -2246,9 +2246,9 @@
         }
       }
     },
-    "/api/rtc/status": {
+    "/api/voice": {
       "get": {
-        "summary": "LiveKit voice enabled + URL",
+        "summary": "Who is in a voice room",
         "security": [
           {
             "cookieAuth": []
@@ -2259,14 +2259,47 @@
         ],
         "responses": {
           "200": {
-            "description": "RTC status"
+            "description": "OK"
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/voice/join": {
+      "post": {
+        "summary": "Take a seat in a voice room",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Voice is turned off, or the room is full"
+          },
+          "404": {
+            "description": "The room is not open to this member"
           }
         }
       }
     },
-    "/api/rtc/token": {
+    "/api/voice/beat": {
       "post": {
-        "summary": "Mint short-lived LiveKit JWT for a room",
+        "summary": "Stay in, say what changed and collect notes from the others",
         "security": [
           {
             "cookieAuth": []
@@ -2277,10 +2310,31 @@
         ],
         "responses": {
           "200": {
-            "description": "Token + room"
+            "description": "OK"
           },
           "403": {
-            "description": "Disabled or child policy"
+            "description": "Voice is turned off, or the room is full"
+          },
+          "404": {
+            "description": "The room is not open to this member"
+          }
+        }
+      }
+    },
+    "/api/voice/leave": {
+      "post": {
+        "summary": "Give the seat back",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
