@@ -6,7 +6,9 @@
  */
 import type { OneiMark, OneiPlace } from '../story'
 import type { OneiWeather } from '../oneiClock'
+import { Cat } from './cat'
 import { clamp, easeInOut, lerp, seeded, Spring } from './motion'
+import { armPose, bodyPoint, CLAW } from './rig'
 import { SETTINGS, type Setting } from './settings'
 
 export const WORLD_W = 480
@@ -22,7 +24,9 @@ export type Script = Generator<number, void, void>
 export type Side = 'l' | 'r'
 export type Eyes = 'open' | 'happy' | 'closed' | 'wide'
 export type Mouth = 'grin' | 'smile' | 'o' | 'flat' | 'frown' | 'chew'
-export type Held = 'spark' | 'rod' | 'book' | 'cup' | 'note' | 'fruit' | null
+export type Held = 'spark' | 'rod' | null
+/** What a thing hangs on: a claw, the shell, or the end of the fishing line. */
+export type Grip = Side | 'shell' | 'hook'
 
 export type ItemKind =
   | 'fish'
@@ -36,13 +40,12 @@ export type ItemKind =
   | 'boat'
   | 'paperboat'
   | 'gull'
-  | 'cat'
   | 'crablet'
   | 'fruit'
-  | 'snowball'
   | 'snowcrab'
   | 'leviathan'
   | 'shootingstar'
+  | 'rocket'
   | 'text'
 
 export interface Item {
@@ -58,10 +61,29 @@ export interface Item {
   text: string
   /** Drawn behind Onei when true. */
   behind: boolean
+  /** Raised left and right claw of a small crab, 0 to 1. */
+  left: number
+  right: number
+  /** Held by something: it then follows the grip instead of standing at x, y. */
+  grip: Grip | null
+  gripX: number
+  gripY: number
+  /** How far the grip has taken hold, so a thing glides into a claw. */
+  held: number
 }
 
 export type ParticleKind =
-  'spark' | 'drop' | 'dust' | 'zzz' | 'music' | 'heart' | 'puff' | 'ripple' | 'firework' | 'flake'
+  | 'spark'
+  | 'ember'
+  | 'drop'
+  | 'dust'
+  | 'zzz'
+  | 'music'
+  | 'heart'
+  | 'puff'
+  | 'ripple'
+  | 'firework'
+  | 'flake'
 
 export interface Particle {
   kind: ParticleKind
@@ -86,8 +108,92 @@ export interface Lamp {
   dark: boolean
 }
 
+/** One arm: where its claw is going, how open it is and which way it points. */
+export class Hand {
+  x: Spring
+  y = new Spring(REST_Y, 55, 11)
+  open = new Spring(0.25)
+  /** 1 moves with the body, 0 stays on its mark in the world. */
+  ride = new Spring(1, 60, 14)
+  /** The direction the claw is told to point in, and how much it listens. */
+  aim = new Spring(-Math.PI / 2, 60, 12)
+  aimed = new Spring(0, 60, 14)
+  held: Held = null
+
+  constructor(side: Side) {
+    this.x = new Spring(side === 'l' ? -REST_X : REST_X, 55, 11)
+  }
+
+  step(dt: number): void {
+    for (const spring of [this.x, this.y, this.open, this.ride, this.aim, this.aimed]) {
+      spring.step(dt)
+    }
+  }
+}
+
+const EYES: Record<Eyes, { open: number; arc: number; size: number; brow: number }> = {
+  open: { open: 1, arc: 0, size: 1, brow: 0 },
+  wide: { open: 1, arc: 0, size: 1.24, brow: 1 },
+  closed: { open: 0, arc: 1, size: 1, brow: 0 },
+  happy: { open: 0, arc: -1, size: 1, brow: 0.5 },
+}
+
+/** Half width, curl of the corners, drop of the lower lip, rise of the upper, fangs, height. */
+const MOUTHS: Record<Mouth, [w: number, c: number, d: number, u: number, f: number, y: number]> = {
+  grin: [9, 1.7, 5, -1.4, 1, -1.8],
+  smile: [5.2, 2.2, 0, 0, 0, 0],
+  o: [3.1, 0, 3.7, 3.7, 0, 0.2],
+  flat: [4, 0, 0, 0, 0, -0.6],
+  frown: [4.8, -1.9, 0, 0, 0, -0.4],
+  chew: [3.6, 0.3, 1.3, 0.8, 0, 0],
+}
+
+/** The face as numbers, so one expression melts into the next. */
+export class Face {
+  open = new Spring(1, 260, 26)
+  arc = new Spring(0, 320, 32)
+  size = new Spring(1, 180, 18)
+  brow = new Spring(0, 120, 14)
+  /** 1 lifts the inner ends: worry. */
+  worry = new Spring(0, 120, 16)
+  mouth = MOUTHS.grin.map((value) => new Spring(value, 240, 23))
+
+  step(dt: number, eyes: Eyes, mouth: Mouth): void {
+    const look = EYES[eyes]
+    this.open.target = look.open
+    this.arc.target = look.arc
+    this.size.target = look.size
+    this.brow.target = look.brow
+    this.worry.target = mouth === 'frown' ? 1 : mouth === 'flat' && eyes === 'open' ? -0.5 : 0
+    this.mouth.forEach((spring, i) => {
+      spring.target = MOUTHS[mouth][i]
+      spring.step(dt)
+    })
+    for (const spring of [this.open, this.arc, this.size, this.brow, this.worry]) spring.step(dt)
+  }
+}
+
+/** The fishing rod, which slides out of the claw, and what is on its line. */
+export class Rod {
+  out = new Spring(0, 90, 15)
+  angle = new Spring(-0.7, 80, 11)
+  bend = new Spring(0, 130, 8)
+  /** The line's far end: led by a routine, lying on the water, or hanging. */
+  line: 'led' | 'water' | 'hang' = 'hang'
+  length = 12
+  endX = 0
+  endY = 0
+  dip = new Spring(0, 90, 7)
+  swing = new Spring(0, 16, 1.5)
+
+  step(dt: number): void {
+    for (const s of [this.out, this.angle, this.bend, this.dip, this.swing]) s.step(dt)
+  }
+}
+
 export class Onei {
   x = -70
+  time = 0
   /** Distance walked, which drives the legs. */
   stride = 0
   /** 0 standing, 1 walking at full pace. */
@@ -99,39 +205,64 @@ export class Onei {
   crouch = new Spring(0, 60, 11)
   tilt = new Spring(0, 50, 9)
   squash = new Spring(0, 160, 12)
+  /** The crest trails behind the body and swings back. */
+  crest = new Spring(0, 90, 6)
   lookX = new Spring(0, 60, 14)
   lookY = new Spring(0, 60, 14)
-  hands: Record<Side, { x: Spring; y: Spring; open: Spring; held: Held }> = {
-    l: {
-      x: new Spring(-REST_X, 55, 11),
-      y: new Spring(REST_Y, 55, 11),
-      open: new Spring(0.25),
-      held: null,
-    },
-    r: {
-      x: new Spring(REST_X, 55, 11),
-      y: new Spring(REST_Y, 55, 11),
-      open: new Spring(0.25),
-      held: null,
-    },
-  }
+  hands: Record<Side, Hand> = { l: new Hand('l'), r: new Hand('r') }
+  rod = new Rod()
   eyes: Eyes = 'open'
   mouth: Mouth = 'grin'
+  face = new Face()
   blink = 0
   glow = new Spring(0.5, 20, 9)
-  /** Things resting on the shell. */
-  perch: 'cat' | 'gull' | null = null
 }
+
+export type WickArm = 'down' | 'wave' | 'up' | 'cover' | 'poke'
 
 export class Wick {
   x = -40
   y = STREET
   facing = 1
+  /** Follows `facing`, so Wick turns round instead of flipping. */
+  turn = 1
   stride = 0
   pace = 0
   shown = false
-  arm: 'down' | 'wave' | 'up' = 'down'
+  arm: WickArm = 'down'
+  /** The free arm's angle: 0 hangs, PI is straight up. */
+  swing = new Spring(0.2, 150, 15)
   sitting = false
+  sit = new Spring(0, 90, 14)
+  /** Looks up at Onei when positive. */
+  gaze = new Spring(0, 60, 12)
+  /** Height off the ground, for jumping. */
+  hop = 0
+  rise = 0
+  /** The tip of the hood and the lantern trail behind. */
+  trail = new Spring(0, 70, 7)
+
+  step(dt: number, time: number): void {
+    const { sin } = Math
+    this.swing.target = {
+      down: 0.25 + sin(this.stride * 0.42) * 0.7 * this.pace,
+      wave: 2.7 + sin(time * 11) * 0.45,
+      up: 3,
+      cover: 2.15,
+      poke: 1.75 + Math.max(0, sin(time * 13)) * 0.3,
+    }[this.arm]
+    this.sit.target = this.sitting ? 1 : 0
+    this.trail.target = -this.pace * 0.5 + this.rise * 0.012
+    this.rise -= 170 * dt
+    this.hop = Math.max(0, this.hop + this.rise * dt)
+    if (this.hop === 0) this.rise = 0
+    this.turn += (this.facing - this.turn) * (1 - Math.exp(-dt * 13))
+    for (const spring of [this.swing, this.sit, this.gaze, this.trail]) spring.step(dt)
+  }
+
+  jump(power = 42): void {
+    if (this.hop === 0) this.rise = power
+  }
 }
 
 export class Stage {
@@ -147,7 +278,9 @@ export class Stage {
   lamps: Lamp[] = []
   onei = new Onei()
   wick = new Wick()
-  tram = { x: -200, shown: false, lit: true }
+  cat = new Cat()
+  /** `offer` is how far the Tram Keeper leans out of the window with a cup. */
+  tram = { x: -200, shown: false, rolled: 0, speed: 0, offer: 0 }
   moths = { shown: false, x: 0, y: 0, swarm: [] as Array<{ x: number; y: number; seed: number }> }
   gate = new Spring(0, 14, 7)
   /** 1 when Onei holds the moon. */
@@ -187,6 +320,9 @@ export class Stage {
     this.time += dt
     for (const task of [...this.tasks]) this.advance(task)
     this.stepOnei(dt)
+    this.wick.step(dt, this.time)
+    this.stepCat(dt)
+    this.stepItems(dt)
     this.stepMoths(dt)
     this.stepParticles(dt)
     this.gate.step(dt)
@@ -238,7 +374,8 @@ export class Stage {
     this.wick = new Wick()
     this.onei = new Onei()
     this.onei.sink.snap(this.setting.wade)
-    this.tram = { x: -200, shown: false, lit: true }
+    this.cat = new Cat()
+    this.tram = { x: -200, shown: false, rolled: 0, speed: 0, offer: 0 }
     this.moths.shown = false
     this.gate.snap(0)
     this.moonHeld = 0
@@ -267,6 +404,12 @@ export class Stage {
       flip: false,
       text: '',
       behind: false,
+      left: 0,
+      right: 0,
+      grip: null,
+      gripX: 0,
+      gripY: 0,
+      held: 0,
       ...more,
     }
     this.items.push(item)
@@ -275,6 +418,56 @@ export class Stage {
 
   drop(item: Item): void {
     this.items = this.items.filter((other) => other !== item)
+  }
+
+  /** Hands a thing to a claw, the shell (gripX and gripY on the mark's grid) or the hook. */
+  carry(item: Item, grip: Grip, gripX = 0, gripY = 0): void {
+    Object.assign(item, { grip, gripX, gripY, held: 0 })
+  }
+
+  /** Lets go of a thing where it is. */
+  release(item: Item): void {
+    item.grip = null
+  }
+
+  private gripPoint(item: Item): [x: number, y: number, rot: number] {
+    const o = this.onei
+    const floor = GROUND + o.sink.value
+    if (item.grip === 'hook') {
+      const [x, y] = this.lineEnd()
+      return [x + item.gripX, y + item.gripY, o.rod.swing.value * -0.8]
+    }
+    if (item.grip === 'shell') {
+      const [x, y] = bodyPoint(o, item.gripX, item.gripY)
+      return [o.x + x, floor + y, o.tilt.value]
+    }
+    const [x, y] = this.clawTip(item.grip as Side)
+    return [x + item.gripX, y + item.gripY, 0]
+  }
+
+  /** Between the fingers of a claw, in the world. */
+  clawTip(side: Side): [number, number] {
+    const o = this.onei
+    const { tip } = armPose(o, side)
+    return [o.x + tip[0], GROUND + o.sink.value + tip[1]]
+  }
+
+  /** The end of the fishing rod, in the world. */
+  rodTip(): [number, number] {
+    const { rod } = this.onei
+    const [x, y] = this.clawTip('r')
+    const long = 50 * clamp(rod.out.value, 0, 1.1)
+    const angle = rod.angle.value + rod.bend.value * 0.5
+    return [x + Math.cos(angle) * long, y + Math.sin(angle) * long]
+  }
+
+  lineEnd(): [number, number] {
+    const { rod } = this.onei
+    if (rod.line === 'led') return [rod.endX, rod.endY]
+    if (rod.line === 'water') return [rod.endX, WATER_LINE + 1 + rod.dip.value]
+    const [x, y] = this.rodTip()
+    const angle = rod.swing.value
+    return [x + Math.sin(angle) * rod.length, y + Math.cos(angle) * rod.length]
   }
 
   burst(kind: ParticleKind, x: number, y: number, count: number, power = 20, hue = 3): void {
@@ -294,6 +487,47 @@ export class Stage {
         life: 0.7 + this.random() * 0.8,
         size: 0.7 + this.random() * 0.9,
         hue,
+      })
+    }
+  }
+
+  /** A firework going off: sparks in an even circle. */
+  ring(x: number, y: number, count: number, power: number, hue: number): void {
+    const total = this.calm ? Math.ceil(count / 2) : count
+    const turn = this.random()
+    for (let i = 0; i < total; i += 1) {
+      const angle = ((i + turn) / total) * Math.PI * 2
+      const push = power * (0.92 + this.random() * 0.16)
+      this.particles.push({
+        kind: 'firework',
+        x,
+        y,
+        vx: Math.cos(angle) * push,
+        vy: Math.sin(angle) * push,
+        gravity: 14,
+        age: 0,
+        life: 1.2 + this.random() * 0.5,
+        size: 0.8 + this.random() * 0.5,
+        hue,
+      })
+    }
+  }
+
+  /** Breath, going one way. */
+  blow(x: number, y: number, vx: number, vy: number, count = 6, size = 1): void {
+    for (let i = 0; i < count; i += 1) {
+      const push = 0.6 + this.random() * 0.6
+      this.particles.push({
+        kind: 'puff',
+        x: x + (this.random() - 0.5) * 4,
+        y: y + (this.random() - 0.5) * 4,
+        vx: vx * push,
+        vy: vy * push + (this.random() - 0.5) * 8,
+        gravity: 0,
+        age: 0,
+        life: 0.6 + this.random() * 0.5,
+        size: (0.6 + this.random() * 0.7) * size,
+        hue: 3,
       })
     }
   }
@@ -382,26 +616,145 @@ export class Stage {
     o.speed = 0
   }
 
-  /** Reaches a claw to a point in the world. */
-  reach(side: Side, x: number, y: number): void {
+  /** Lets a thing fall, bounce and roll until it is out of sight. */
+  *tumble(item: Item, vx: number, floor = STREET - 3): Script {
+    let vy = -30
+    let speed = vx
+    this.release(item)
+    const from = item.x
+    while (Math.abs(item.x - from) < this.viewWidth && item.x > -30 && item.x < WORLD_W + 30) {
+      yield 0
+      vy += 190 * this.dt
+      item.x += speed * this.dt
+      item.y += vy * this.dt
+      item.rot += (speed / 6) * this.dt
+      if (item.y >= floor) {
+        item.y = floor
+        vy = vy > 26 ? vy * -0.5 : 0
+        if (vy === 0) speed = Math.sign(speed) * Math.max(30, Math.abs(speed) - 12 * this.dt)
+      }
+    }
+    this.drop(item)
+  }
+
+  /** Reaches a claw to a point in the world, optionally pointing it somewhere. */
+  reach(side: Side, x: number, y: number, aim?: number): void {
     const o = this.onei
-    o.hands[side].x.target = x - o.x
-    o.hands[side].y.target = y - GROUND - o.sink.target
+    const hand = o.hands[side]
+    hand.x.target = x - o.x
+    hand.y.target = y - GROUND - o.sink.target
+    hand.ride.target = 0
+    this.aim(side, aim)
+  }
+
+  /** Brings the tips of a claw to a point in the world. */
+  grab(side: Side, x: number, y: number, aim: number): void {
+    this.reach(side, x - Math.cos(aim) * CLAW, y - Math.sin(aim) * CLAW, aim)
+  }
+
+  /** Holds a claw somewhere relative to the body, so it moves along with it. */
+  pose(side: Side, x: number, y: number, aim?: number): void {
+    const hand = this.onei.hands[side]
+    hand.x.target = x
+    hand.y.target = y
+    hand.ride.target = 1
+    this.aim(side, aim)
+  }
+
+  private aim(side: Side, angle?: number): void {
+    const hand = this.onei.hands[side]
+    hand.aimed.target = angle === undefined ? 0 : 1
+    if (angle === undefined) return
+    // From an idle wrist, start at the angle asked for instead of sweeping through others.
+    if (hand.aimed.value < 0.1) hand.aim.snap(angle)
+    hand.aim.target = angle
   }
 
   rest(side?: Side): void {
-    const o = this.onei
     for (const s of side ? [side] : (['l', 'r'] as const)) {
-      o.hands[s].x.target = s === 'l' ? -REST_X : REST_X
-      o.hands[s].y.target = REST_Y
-      o.hands[s].open.target = 0.25
+      this.pose(s, s === 'l' ? -REST_X : REST_X, REST_Y)
+      this.onei.hands[s].open.target = 0.25
     }
   }
 
-  /** Where a claw is, in the world. */
-  hand(side: Side): [number, number] {
-    const o = this.onei
-    return [o.x + o.hands[side].x.value, GROUND + o.sink.value + o.hands[side].y.value]
+  // ---- the cat -------------------------------------------------------------
+
+  /** Where the cat's feet are, in the world. */
+  catAt(): [number, number] {
+    const { cat, onei } = this
+    if (!cat.aboard) return [cat.x, cat.y]
+    const [x, y] = bodyPoint(onei, cat.x, cat.y)
+    return [onei.x + x, GROUND + onei.sink.value + y]
+  }
+
+  /** Gathers, leaps to a spot that may be moving, and lands. */
+  *catLeap(to: () => [number, number], height: number, seconds: number): Script {
+    const { cat } = this
+    cat.facing = Math.sign(to()[0] - this.catAt()[0]) || 1
+    cat.pose = 'crouch'
+    yield 0.75
+    const from = this.catAt()
+    cat.aboard = false
+    cat.near = true
+    cat.pose = 'leap'
+    ;[cat.x, cat.y] = from
+    let t = 0
+    while (t < 1) {
+      yield 0
+      t = Math.min(1, t + this.dt / seconds)
+      const [x, y] = to()
+      const nextX = lerp(from[0], x, t)
+      const nextY = lerp(from[1], y, t) - 4 * height * t * (1 - t)
+      const climb = Math.atan2(nextY - cat.y, Math.abs(nextX - cat.x) + 0.01)
+      cat.rot += (clamp(climb, -0.9, 0.9) * 0.75 - cat.rot) * Math.min(1, this.dt * 14)
+      cat.x = nextX
+      cat.y = nextY
+      if (t > 0.58) cat.pose = 'drop'
+    }
+    cat.squash = 0.34
+    cat.pose = 'crouch'
+  }
+
+  /** Puts the cat down on the shell, at a spot on the mark's grid. */
+  catBoards(x: number, y: number): void {
+    this.cat.aboard = true
+    this.cat.x = x
+    this.cat.y = y
+  }
+
+  *catWalk(x: number, pace = 20): Script {
+    const { cat } = this
+    cat.pose = 'stand'
+    cat.facing = Math.sign(x - cat.x) || 1
+    while (Math.abs(x - cat.x) > 0.2) {
+      yield 0
+      const step = Math.sign(x - cat.x) * Math.min(Math.abs(x - cat.x), pace * this.dt)
+      cat.x += step
+      cat.stride += Math.abs(step)
+      cat.pace = Math.min(1, cat.pace + this.dt * 8)
+    }
+    cat.pace = 0
+  }
+
+  private stepCat(dt: number): void {
+    const { cat, onei } = this
+    if (cat.aboard && (Math.abs(onei.squash.value) > 0.16 || Math.abs(onei.tilt.value) > 0.12)) {
+      cat.startled = 1.6
+    }
+    cat.step(dt, this.time)
+  }
+
+  private stepItems(dt: number): void {
+    for (const item of this.items) {
+      if (!item.grip) continue
+      item.held += (1 - item.held) * (1 - Math.exp(-dt * 9))
+      const [x, y, rot] = this.gripPoint(item)
+      // Glides in at first, then is simply there.
+      const k = item.held > 0.985 ? 1 : 1 - Math.exp(-dt * (6 + 40 * item.held ** 2))
+      item.x = lerp(item.x, x, k)
+      item.y = lerp(item.y, y, k)
+      item.rot = lerp(item.rot, rot, k)
+    }
   }
 
   look(x: number, y: number): void {
@@ -432,6 +785,7 @@ export class Stage {
     o.sink.target = this.setting.wade
     o.hands.l.held = null
     o.hands.r.held = null
+    o.rod.out.target = 0
   }
 
   get headY(): number {
@@ -444,13 +798,17 @@ export class Stage {
     w.shown = true
     w.sitting = false
     w.facing = Math.sign(x - w.x) || 1
+    let speed = 0
     while (Math.abs(x - w.x) > 0.5) {
       yield 0
       const left = x - w.x
-      const step = Math.sign(left) * Math.min(Math.abs(left), pace * this.dt)
+      // Starts and stops over a few steps.
+      const want = Math.min(pace, 6 + Math.abs(left) * 3)
+      speed += (want - speed) * Math.min(1, this.dt * 8)
+      const step = Math.sign(left) * Math.min(Math.abs(left), speed * this.dt)
       w.x += step
-      w.stride += step
-      w.pace = 1
+      w.stride += Math.abs(step)
+      w.pace = Math.min(1, speed / 24)
     }
     w.pace = 0
   }
@@ -468,14 +826,16 @@ export class Stage {
 
   private stepOnei(dt: number): void {
     const o = this.onei
+    o.time = this.time
     o.pace += (Math.min(1, Math.abs(o.speed) / 26) - o.pace) * Math.min(1, dt * 8)
-    const springs = [o.sink, o.crouch, o.tilt, o.squash, o.lookX, o.lookY, o.glow]
-    for (const spring of springs) spring.step(dt)
-    for (const hand of [o.hands.l, o.hands.r]) {
-      hand.x.step(dt)
-      hand.y.step(dt)
-      hand.open.step(dt)
+    o.crest.target = clamp(-o.speed / 40, -1, 1) * 0.16 - o.tilt.value * 0.9
+    for (const spring of [o.sink, o.crouch, o.tilt, o.squash, o.crest, o.lookX, o.lookY, o.glow]) {
+      spring.step(dt)
     }
+    o.hands.l.step(dt)
+    o.hands.r.step(dt)
+    o.rod.step(dt)
+    o.face.step(dt, o.eyes, o.mouth)
     this.nextBlink -= dt
     if (this.nextBlink < 0) {
       o.blink = 1
@@ -514,6 +874,12 @@ export class Stage {
   private stepParticles(dt: number): void {
     for (const p of this.particles) {
       p.age += dt
+      if (p.kind === 'firework') {
+        // Sparks shoot out, slow down in the air and sink.
+        const drag = Math.exp(-dt * 1.7)
+        p.vx *= drag
+        p.vy *= drag
+      }
       p.vy += p.gravity * dt
       p.x += p.vx * dt
       p.y += p.vy * dt

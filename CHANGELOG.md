@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Voice and screen sharing work without LiveKit. Members join a voice channel, a game party or the household lobby and talk from browser to browser; a bar on every page mutes, shares the screen and leaves. No container, keys or extra ports are needed: remove the `livekit` service, its ports and the `LIVEKIT_*` variables. `ENABLE_VOICE` replaces `ENABLE_LIVEKIT`; if your `.env` still says `ENABLE_LIVEKIT=false`, voice stays off until you set `ENABLE_VOICE=true`. The microphone needs an HTTPS address, and members outside your home network need `WEBRTC_ICE_SERVERS`.
+- The side menu is wider and easier to read: 212 px with larger names and even rows, 62 px as icons only, and full-size rows in the phone drawer. Small and Large in Preferences still change it.
 - Fields and the buttons beside them are the same height and sit on one line across the member and admin pages, and stacked panels keep a gap. The buttons on a game's page share one size, and the rating has its own line.
 - Wording matches across pages: button names and headings use one style, spelling is American throughout, and the Collections page says collection where it said shelf.
 - Admin pages carry the name of the menu entry that opens them, such as **People**, **Activity** and **Stores**. **Find tools** still finds them by their old names.
 - The main save button is the highlighted one on the admin settings pages and the report form. **Identify game** highlights **Search all sources**, and the single sources beside it are plain buttons.
 - The arcade is lighter for a headset: a hall takes about a third fewer drawing steps, and the game room, hands and figures take fewer too. **Low** graphics use fewer lamps, and a headset that was too slow once starts on **Low** the next time when graphics are on **Automatic**.
 - Friends in one arcade look different from each other from the start, also when nobody picked a color.
+- The idle screen's show is redrawn and better acted. Onei, Wick, the cat, the gull and the small crab have new designs, and faces and claws move smoothly from one pose to the next. The cat stretches out when it jumps, lands on Onei's claw, then on the shell, and only there curls up. All 22 routines are reworked: Onei casts a real line, juggles properly, turns the pages of the book, and Wick rows a boat where the street is water.
 - The download page for the desktop apps sends Mac users to the release page. Mac files are no longer built on GitHub, so they can come later than the others.
 
 ### Fixed

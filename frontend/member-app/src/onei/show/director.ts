@@ -8,7 +8,8 @@ import { PLACE_NAMES, type OneiPlace, type OneiScene } from '../story'
 import { weatherFor, type OneiSlot, type OneiWeather } from '../oneiClock'
 import { openPlaces, placeTonight, sceneAt } from '../chapters'
 import { lerp } from './motion'
-import { ROUTINES, tendLamp, tramArrives, tramLeaves, type Routine } from './routines'
+import { tendLamp, tramArrives, tramLeaves } from './moves'
+import { ROUTINES, type Routine } from './routines'
 import { GROUND, STREET, type Script, type Stage } from './stage'
 
 const RARE_CHANCE = 0.12
@@ -232,15 +233,16 @@ function* tramVisit(s: Stage): Script {
 function* liftHigh(s: Stage): Script {
   const o = s.onei
   yield* s.walkTo(240)
-  s.reach('l', 204, GROUND - 40)
-  s.reach('r', 276, GROUND - 40)
+  s.pose('l', -40, -26, -1.9)
+  s.pose('r', 40, -26, -1.24)
   s.face('closed', 'flat')
   o.crouch.target = 8
   yield 0.9
   s.gate.target = 1
   o.crouch.target = -10
-  s.reach('l', 200, GROUND - 84)
-  s.reach('r', 280, GROUND - 84)
+  s.pose('l', -44, -72, -1.75)
+  s.pose('r', 44, -72, -1.39)
+  o.squash.kick(2)
   s.burst('dust', 240, GROUND, 18, 34)
   yield 1.4
   s.face('happy', 'grin')
@@ -253,18 +255,27 @@ function* readNote(s: Stage): Script {
   const o = s.onei
   const note = s.items.find((item) => item.kind === 'note')
   if (!note) return
-  yield* s.walkTo(note.x < 240 ? note.x + 40 : note.x - 40)
+  yield* s.walkTo(note.x < 240 ? note.x + 62 : note.x - 62)
   const side = note.x > o.x ? 'r' : 'l'
+  const way = side === 'r' ? 1 : -1
   s.look(note.x, note.y)
-  s.reach(side, note.x, note.y)
+  s.grab(side, note.x, note.y, way > 0 ? 0.5 : Math.PI - 0.5)
+  o.hands[side].open.target = 0.8
   yield 0.9
-  s.drop(note)
-  o.hands[side].held = 'note'
-  s.reach(side, o.x + (side === 'r' ? 16 : -16), GROUND - 34)
-  o.lookY.target = 0.4
-  yield 1.8
+  o.hands[side].open.target = 0.1
+  s.carry(note, side, 0, -4)
+  s.pose(side, way * 36, -34, -Math.PI / 2 - way * 0.35)
+  yield 0.7
+  o.lookY.target = 0
+  for (const x of [0.4, 0.8, 0.4, 0.8]) {
+    o.lookX.target = way * x
+    yield 0.45
+  }
   s.face('happy', 'smile')
   s.waft('heart', o.x, s.headY + 4)
   yield 1.4
-  o.hands[side].held = null
+  // Tucked away behind the shell.
+  s.pose(side, way * 34, -22, way > 0 ? 2.6 : 0.54)
+  yield* s.tween(note, { scale: 0 }, 0.5)
+  s.drop(note)
 }

@@ -153,17 +153,31 @@ browser cannot draw a canvas.
   to another place the story has opened. In a story scene Onei lights the
   lamps one by one (a lamp the story keeps dark will not take) and the
   scene's residents turn up. Every visit adds one or two routines.
-- `routines.ts` holds the routines. Each is a generator that reads like stage
-  directions and says where and in which weather it fits. They are drawn from
-  a shuffled bag, so none repeats until the others that fit have played;
-  those marked `rare` come up about one time in eight. To add one, write the
-  generator and list it in `ROUTINES`; the tests then play it in every place
-  it fits.
-- `stage.ts` is the state and the verbs (walk, reach, look, toss), with no
-  drawing, so the show runs in tests without a browser.
-- `scenery.ts`, `actors.ts` and `painter.ts` draw it on a canvas, with colors
-  from the theme tokens. Scenery is painted once per visit; on a slow machine
-  the canvas drops resolution to keep moving.
+- `routines.ts` holds the routines, with the ones that need water in
+  `waterside.ts` and the business they share (tending a lamp, the tram) in
+  `moves.ts`. Each is a generator that reads like stage directions and says
+  where and in which weather it fits. They are drawn from a shuffled bag, so
+  none repeats until the others that fit have played; those marked `rare`
+  come up about one time in eight. To add one, write the generator and list
+  it in `ROUTINES`; the tests then play it in every place it fits.
+- `stage.ts` is the state and the verbs (walk, pose, reach, grab, carry,
+  look, toss), with no drawing, so the show runs in tests without a browser.
+- `rig.ts` is Onei's skeleton: where the body, elbows and claw tips are for
+  the current pose. Drawing and stage directions use the same numbers, so
+  what a claw carries is really in it. `pose` places a claw relative to the
+  body, `reach` and `grab` at a spot in the world.
+- `cat.ts` poses the cat by numbers. Every pose melts into the next, so to
+  add one, give its numbers and set `cat.pose`.
+- `crab.ts` draws Onei, `folk.ts` Wick, the cat, the gull and the small crab,
+  `actors.ts` the props and the tram, `scenery.ts` the places, and
+  `painter.ts` puts it together on a canvas, with colors from the theme
+  tokens. Scenery is painted once per visit; on a slow machine the canvas
+  drops resolution to keep moving.
+
+Rules that keep it looking right: nothing pops in or out (scale it, or bring
+it from behind the shell), nothing covers the eyes while Onei holds it, a
+claw never jumps to a new angle, and everything stays within 120 units of
+Onei, which is what a narrow screen shows.
 
 ## Decisions for the owner
 
