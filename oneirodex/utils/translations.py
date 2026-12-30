@@ -1,6 +1,6 @@
 """Translation catalogs for the web apps.
 
-`oneirodex/locales/<language>.json` maps the American English text in the
+`oneirodex/locales/<language>/*.json` map the American English text in the
 sources to a translation. A regional file such as `es-MX.json` holds only what
 differs from its language's file. `source.json` lists every English message and
 the apps that show it, and is written by `scripts/i18n.py`.
@@ -41,10 +41,11 @@ def message_key(text: str) -> str:
 
 @lru_cache(maxsize=64)
 def _read(name: str) -> dict:
-    try:
-        return json.loads((LOCALES_DIR / f'{name}.json').read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        return {}
+    found = {}
+    for path in (LOCALES_DIR / f'{name}.json', *sorted((LOCALES_DIR / name).glob('*.json'))):
+        if path.is_file():
+            found.update(json.loads(path.read_text(encoding='utf-8')))
+    return found
 
 
 def catalog(locale: str) -> dict[str, str]:

@@ -5,7 +5,7 @@ The sources hold plain American English. Do not add translation calls to a page:
 | What | Where |
 | --- | --- |
 | Languages and regional versions | `oneirodex/utils/locale_core.py`, `frontend/shared/src/LanguagePicker.tsx` |
-| Translations, English text to translation | `oneirodex/locales/<language>.json` |
+| Translations, English text to translation | `oneirodex/locales/<language>/`: `member.json`, `admin.json`, and `shared.json` for text on both |
 | Regional differences only | `oneirodex/locales/<language>-<REGION>.json` |
 | Every English message, and the app that shows it | `oneirodex/locales/source.json` |
 | Script that puts one language on a page | `/api/i18n.js` |

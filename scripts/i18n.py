@@ -132,13 +132,13 @@ def main() -> int:
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     from oneirodex.utils.locale_core import LANGUAGES
+    from oneirodex.utils.translations import _read
 
     source = messages()
     if not args.check:
         write('source', source)
     for language, _name, regions in LANGUAGES[1:]:
-        path = LOCALES / f'{language}.json'
-        done = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+        done = _read(language)
         missing = sum(1 for text in source if text not in done)
         old = sum(1 for text in done if text not in source)
         print(f'{language}: {len(source) - missing} of {len(source)} translated, {old} no longer used')
