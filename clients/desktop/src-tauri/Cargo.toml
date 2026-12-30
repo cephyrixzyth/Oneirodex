@@ -17,6 +17,8 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zip = "9.1"
+# Already locked through zip; the checksums of BPS and UPS patches.
+crc32fast = "1"
 # Host/scheme parsing for the http:// transport policy in `save_config` — same
 # WHATWG normalisation (0x7f.1, userinfo tricks) the webview's `new URL` applies.
 url = "2"

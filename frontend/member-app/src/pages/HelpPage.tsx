@@ -153,10 +153,10 @@ const FAQ_SECTIONS = [
     tone: 'info',
     title: 'Translations & patches',
     short: 'Patches',
-    summary: 'Locale chips and Flips',
+    summary: 'Locale chips and patches',
     items: [
       'Preferred game language (default en-US) ≠ UI language.',
-      'LANG / PATCH chips mark mismatches and curated extras. Apply with Flips; keep a ROM backup.',
+      'LANG / PATCH chips mark mismatches and curated extras. The desktop companion or the browser player applies a patch to a copy; your ROM stays as it is.',
       'AI overlay / patch catalog / companion apply only when the operator enables those flags.',
     ],
   },

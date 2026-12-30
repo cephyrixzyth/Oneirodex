@@ -83,9 +83,7 @@
 
     "allow-launch-reporting",
 
-    "allow-get-flips-path",
-
-    "allow-run-flips-apply",
+    "allow-apply-rom-patch",
 
     "allow-inspect-staged-mod",
 

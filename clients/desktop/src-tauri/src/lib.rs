@@ -30,6 +30,7 @@ mod pc_saves;
 #[cfg(any(target_os = "linux", test))]
 mod proton;
 mod redist;
+mod rom_patch;
 mod sideload;
 mod steam_shortcuts;
 mod steam_vdf;
@@ -2024,7 +2025,7 @@ fn remove_path_within_roots(target: &Path, roots: &[&Path]) -> Result<(), String
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct FlipsApplyResult {
+pub struct PatchedRom {
     pub output_path: String,
 }
 
@@ -2280,24 +2281,17 @@ fn apply_staged_mod_pack(
     )
 }
 
-#[tauri::command]
-fn get_flips_path() -> Result<String, String> {
-    Ok(std::env::var("FLIPS_PATH").unwrap_or_default())
-}
-
-/// Apply an IPS/BPS patch with Flips. Paths must live under app_data/patches.
+/// Apply a patch to a copy of a game. The patch must live under app_data/patches.
 ///
-/// The Flips program comes only from the `FLIPS_PATH` environment variable.
-/// It used to accept a path from the webview too, which made this the one
-/// command that would run any program the page named.
-#[tauri::command]
-fn run_flips_apply(
+/// Async, so a large disc image does not hold up the window.
+#[tauri::command(async)]
+fn apply_rom_patch(
     app: tauri::AppHandle,
     patch_path: String,
     rom_path: String,
     output_path: Option<String>,
     game_uuid: String,
-) -> Result<FlipsApplyResult, String> {
+) -> Result<PatchedRom, String> {
     let patches = resolve_subdir(&app, "patches")?;
     let downloads = resolve_subdir(&app, "downloads")?;
     let installs = resolve_subdir(&app, "installs")?;
@@ -2311,14 +2305,6 @@ fn run_flips_apply(
     if !rom.is_file() {
         return Err(format!("ROM not found: {rom_path}"));
     }
-
-    let flips = std::env::var("FLIPS_PATH")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .ok_or_else(|| {
-            "FLIPS_PATH not configured. Install Flips and set FLIPS_PATH, or apply manually."
-                .to_string()
-        })?;
 
     let work = patches.join(format!(".apply-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&work).map_err(|error| error.to_string())?;
@@ -2339,8 +2325,8 @@ fn run_flips_apply(
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    patch_inputs::invoke_flips(Path::new(&flips), &patch, &rom, &work, &out)?;
-    Ok(FlipsApplyResult {
+    patch_inputs::apply(&patch, &rom, &work, &out)?;
+    Ok(PatchedRom {
         output_path: out.to_string_lossy().into_owned(),
     })
 }
@@ -2758,8 +2744,7 @@ pub fn run() {
             forget_launch_bindings,
             remove_path,
             rename_path,
-            get_flips_path,
-            run_flips_apply,
+            apply_rom_patch,
             inspect_staged_mod,
             apply_staged_mod_pack,
         ])

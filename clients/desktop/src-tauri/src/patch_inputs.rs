@@ -1,4 +1,4 @@
-//! Resolve transport containers before invoking Flips. Each apply owns its work directory.
+//! Resolve transport containers before a patch is applied. Each apply owns its work directory.
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -25,7 +25,10 @@ fn candidate(path: &Path, kind: Input) -> bool {
         .unwrap_or("")
         .to_ascii_lowercase();
     match kind {
-        Input::Patch => matches!(ext.as_str(), "ips" | "bps" | "ups"),
+        Input::Patch => matches!(
+            ext.as_str(),
+            "ips" | "bps" | "ups" | "ppf" | "xdelta" | "vcdiff"
+        ),
         Input::Rom => matches!(
             ext.as_str(),
             "rom"
@@ -56,6 +59,8 @@ fn candidate(path: &Path, kind: Input) -> bool {
                 | "wsc"
                 | "ngp"
                 | "ngc"
+                | "iso"
+                | "img"
         ),
     }
 }
@@ -85,7 +90,7 @@ pub fn prepare(source: &Path, work: &Path, kind: Input) -> Result<PathBuf, Strin
             }
             if chosen.is_some() {
                 return Err(format!(
-                    "Multiple {name} files in archive. Choose the correct input in Flips manually."
+                    "Multiple {name} files in the archive. Keep only the right one in it."
                 ));
             }
             let basename = rel
@@ -94,9 +99,8 @@ pub fn prepare(source: &Path, work: &Path, kind: Input) -> Result<PathBuf, Strin
                 .to_string_lossy();
             chosen = Some((index, super::sanitize_mod_filename(&basename)));
         }
-        let (index, filename) = chosen.ok_or_else(|| {
-            format!("No supported {name} file in archive. Select the input in Flips manually.")
-        })?;
+        let (index, filename) =
+            chosen.ok_or_else(|| format!("No supported {name} file in the archive."))?;
         let entry = zip.by_index(index).map_err(|e| e.to_string())?;
         let limit = match kind {
             Input::Rom => 1024 * 1024 * 1024,
@@ -124,37 +128,17 @@ pub fn prepare(source: &Path, work: &Path, kind: Input) -> Result<PathBuf, Strin
         }
         source.to_path_buf()
     };
-    if matches!(kind, Input::Patch) {
-        let magic = prefix(&path)?;
-        if ![&b"PATCH"[..], &b"BPS1"[..], &b"UPS1"[..]]
-            .iter()
-            .any(|sig| magic.starts_with(sig))
-        {
-            return Err("Unsupported patch bytes. Select an IPS, BPS or UPS patch.".into());
-        }
+    if matches!(kind, Input::Patch) && super::rom_patch::kind_of(&prefix(&path)?).is_none() {
+        return Err("This is not an IPS, BPS, UPS, PPF or xdelta patch.".into());
     }
     Ok(path)
 }
 
-pub fn invoke_flips(
-    flips: &Path,
-    patch: &Path,
-    rom: &Path,
-    work: &Path,
-    out: &Path,
-) -> Result<(), String> {
+/// Writes the patched game, and shows it under its name only once it is complete.
+pub fn apply(patch: &Path, rom: &Path, work: &Path, out: &Path) -> Result<(), String> {
     let generated = work.join("patched-output");
-    let status = std::process::Command::new(flips)
-        .arg("--apply")
-        .arg(patch)
-        .arg(rom)
-        .arg(&generated)
-        .status()
-        .map_err(|error| format!("Failed to start Flips: {error}"))?;
-    if !status.success() {
-        return Err(format!("Flips exited with status {status}"));
-    }
-    // Publish the completed result without overwriting a previous patch or either input.
+    super::rom_patch::apply(rom, patch, &generated)?;
+    // Never over an earlier patched game or one of the inputs.
     std::fs::hard_link(&generated, out)
         .map_err(|e| format!("Could not publish patched ROM: {e}"))?;
     Ok(())
@@ -216,10 +200,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires an installed Flips CLI in FLIPS_PATH"]
-    fn actual_flips_applies_authored_ips_from_two_archives() {
-        let flips =
-            std::env::var_os("FLIPS_PATH").expect("Supply FLIPS_PATH to the real Flips executable");
+    fn applies_an_ips_patch_from_two_archives() {
         let temp = tempfile::tempdir().unwrap();
         let rom_zip = temp.path().join("base.zip");
         let patch_zip = temp.path().join("translation.zip");
@@ -232,7 +213,7 @@ mod tests {
         let rom = prepare(&rom_zip, temp.path(), Input::Rom).unwrap();
         let patch = prepare(&patch_zip, temp.path(), Input::Patch).unwrap();
         let out = temp.path().join("translated.sfc");
-        invoke_flips(Path::new(&flips), &patch, &rom, temp.path(), &out).unwrap();
+        apply(&patch, &rom, temp.path(), &out).unwrap();
         assert_eq!(std::fs::read(&rom).unwrap(), source);
         let mut expected = source;
         expected[2..5].copy_from_slice(b"ODX");

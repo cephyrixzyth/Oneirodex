@@ -1121,7 +1121,7 @@ async function runApplyPatchCommand(
     if (!staged.ok) {
       throw new Error(staged.error)
     }
-    setGameActivity(uuid, 'Applying patch with Flips…')
+    setGameActivity(uuid, 'Applying the patch…')
     let applied = await kickoffApplyPatch({
       gameUuid: uuid,
       patchPath: staged.path,
@@ -1131,9 +1131,9 @@ async function runApplyPatchCommand(
       await invoke('remove_path', { path: staged.path }).catch(() => undefined)
     })
     if (!applied.ok) {
-      // INSP-20: Flips reads IPS and BPS only and needs FLIPS_PATH; the server
-      // applies every supported format (xdelta, PPF, UPS too).
-      const flipsError = applied.error
+      // The server has its own copy of the game and also reads xdelta patches
+      // with compressed sections.
+      const ownError = applied.error
       setGameActivity(uuid, 'Asking the server to apply the patch…')
       applied = await fetchServerPatchedRom({
         gameUuid: uuid,
@@ -1142,7 +1142,7 @@ async function runApplyPatchCommand(
         authHeader: authHeader || undefined,
       })
       if (!applied.ok) {
-        throw new Error(`${applied.error} (Flips: ${flipsError})`)
+        throw new Error(`${applied.error} (on this computer: ${ownError})`)
       }
     }
     setStatus(`Patched ROM written to ${applied.outputPath}`, 'success')

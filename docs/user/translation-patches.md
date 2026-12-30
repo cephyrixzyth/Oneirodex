@@ -1,4 +1,4 @@
-# Translation patches (IPS / BPS / UPS)
+# Translation patches (IPS / BPS / UPS / PPF / xdelta)
 
 > **Doc status:** Active
 
@@ -22,31 +22,17 @@ When `ENABLE_ROM_AI_TRANSLATE=true`, game details can show **Live translate (Ret
 
 Offline dump→rebuild is **stubbed** per system (local strategy notes).
 
-## Apply with Flips (recommended)
-
-[Flips](https://github.com/Alcaro/Flips) applies IPS and BPS patches on Windows / Linux / macOS.
-
-1. Install Flips and note the binary path (`flips.exe` or `flips`).
-2. Download the base ROM from Oneirodex (or use your local copy).
-3. Download the `.ips` / `.bps` patch from **Translations & patches** on the game details page (or from extras).
-4. Open Flips → **Apply patch** → select patch + base ROM → choose an output path.
-5. Play the patched ROM; leave the original untouched.
-
-UPS patches: use Flips if supported for your build, or another UPS-capable tool. Prefer BPS when available.
-
 ## Play patched in the browser
 
 On a game that plays in the browser, each patch in **Translations & patches** has **Play patched**. The server applies the patch to a copy of the ROM for that session and streams the result; the ROM file in your library is never changed. Supported formats: IPS, BPS, UPS, PPF (1.0 to 3.0) and xdelta (VCDIFF, with no or LZMA secondary compression, which are xdelta3's defaults). BPS, UPS and xdelta carry checksums, so a patch made for another dump of the game is refused with "This patch was made for a different version of the ROM" instead of producing a broken game. A 512-byte SNES copier header is dropped automatically when the checksum only matches without it. Patches for multi-file discs (cue sheets, archives with several files) are not applied in the browser.
 
-## Companion apply (optional)
+## Apply with the desktop companion
 
-When the operator sets `ENABLE_ROM_PATCH_APPLY=true` and configures `FLIPS_PATH`, the desktop companion can queue **Apply with companion** for a cataloged patch. Until that flag is on, the UI shows this how-to instead.
+With `ENABLE_ROM_PATCH_APPLY=true` (the default), **Apply with companion** downloads the patch, applies it to a copy of the game you downloaded with the companion, and saves the result in `app_data/patches/{gameUuid}/`. No other program is needed, and the original stays as it is.
 
-Companion stages files under `app_data/patches/{gameUuid}/` (ACL-safe like cheats) and invokes Flips CLI. Output is written beside the staged ROM — never overwrite the only copy of a base ROM without a backup.
+It reads the same formats as the browser player and refuses a patch made for another version of the game in the same way. The game may be inside a ZIP. When it cannot apply a patch itself, for example an xdelta patch with compressed sections, it asks the server to do it.
 
-When Flips is not configured, or the patch is xdelta, PPF or UPS, the companion asks the server to apply it and saves the patched ROM in the same `app_data/patches/{gameUuid}/` folder.
-
-Companion patch downloads are limited to 256 MiB. Larger patches are rejected before staging; download them through the browser and apply them manually with Flips.
+Patches can be up to 256 MiB. A cartridge game can be up to 1 GiB; disc images have no limit with PPF patches.
 
 ## Operator: catalog patches
 

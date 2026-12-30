@@ -1,8 +1,9 @@
 """ROM patch formats applied on the server (INSP-20).
 
-Browser play cannot run Flips, so ``/api/downloadrom/<game>?patch=<extra>``
+For browser play ``/api/downloadrom/<game>?patch=<extra>``
 applies a translation patch from the game's extras before streaming the ROM.
-The companion uses the same route for formats Flips does not read.
+The companion patches on its own (``rom_patch.rs``, the same rules) and falls
+back to this route.
 
 Supported: IPS, BPS, UPS, PPF (1.0, 2.0, 3.0) and xdelta / VCDIFF with no or
 LZMA secondary compression (the xdelta3 defaults; DJW and FGK are refused).
